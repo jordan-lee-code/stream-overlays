@@ -112,6 +112,35 @@ sudo systemctl enable --now cloudflared
 
 Then check from another network, such as a phone with Wi-Fi off, that `https://lie.example.com/health` answers.
 
+## Several services on one address
+
+If this machine runs more than one of these services, or one for more than one channel, they can all share a hostname, each under a path of its own such as `overlays.example.com/yourchannel/spot-the-lie`. One tunnel serves them all.
+
+1. In this service's `/etc/lie-server.env`, set `LIE_PATH=/yourchannel/spot-the-lie` and restart it with `sudo systemctl restart lie-server`. Each copy on the machine needs its own port, folder, settings file and service name.
+2. Give the tunnel one rule for each service, all with the same hostname, above its final catch-all rule. Cloudflare passes the whole path on, which is why the service needs to know its own. The `(/|$)` stops one path from also matching a longer one.
+
+   ```yaml
+   ingress:
+     - hostname: overlays.example.com
+       path: ^/yourchannel/spot-the-lie(/|$)
+       service: http://localhost:8099
+     - service: http_status:404
+   ```
+
+3. Check the rules before restarting the tunnel. The second command says which rule an address would use.
+
+   ```sh
+   cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate
+   cloudflared tunnel --config /etc/cloudflared/config.yml ingress rule https://overlays.example.com/yourchannel/spot-the-lie/health
+   sudo systemctl restart cloudflared
+   ```
+
+If your tunnel is managed in the Cloudflare dashboard, add a public hostname there for each service instead, with the same hostname, the path pattern from step 2 and that service's `http://localhost` address.
+
+The service answers with or without its path, so an address you already use keeps working until you take its rule away. Once the new address answers, use it everywhere the old one appears.
+
+With a shared address, `https://overlays.example.com/yourchannel/spot-the-lie` takes the place of `https://lie.example.com` in steps 6 and 7.
+
 ## 6. Add the chat commands
 
 There are two ways to run the five commands, `!lie`, `!lieprev`, `!lienext`, `!liereset` and `!lierefresh`. **Pick one**, because with both set up a single message can move the round on twice.
@@ -174,6 +203,7 @@ These go in `/etc/lie-server.env`. Restart with `sudo systemctl restart lie-serv
 | --- | --- |
 | `LIE_SECRET` | Required, at least 12 characters. Use letters, numbers, `-` and `_`, so that it is safe in a web address. |
 | `LIE_PORT` | The port, 8099 unless you change it. |
+| `LIE_PATH` | The path this server sits under on a shared address, such as `/yourchannel/spot-the-lie`. Empty means none. |
 | `LIE_HOST` | `127.0.0.1`, so only this machine, and a tunnel on it, can connect. Change it only if your tunnel or proxy runs on another machine. |
 | `LIE_SOURCE_URL` | Optional. An address that returns the same JSON list as `running-order.json`. `!lierefresh` then downloads it and saves it. A failed or empty reply keeps the old list. Anyone who can open that address can read your answers, so keep it private. |
 | `LIE_DATA` | The folder for `running-order.json` and `state.json`, which is the server's own folder unless you change it. |
