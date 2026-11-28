@@ -12,6 +12,7 @@ const { pyJson } = require("./format");
 const KINDS = {
   "sub-goals": { kind: "goals" },
   "spin-wheel": { kind: "wheel" },
+  "giveaway-wheel": { kind: "wheel" },
   "chat-poll": { kind: "poll" },
   "spot-the-lie": { kind: "poll" },
   "squat-tracker": { kind: "squat" },

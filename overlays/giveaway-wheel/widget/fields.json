@@ -1,0 +1,884 @@
+{
+  "serverUrl": {
+    "type": "text",
+    "label": "Your service's address, such as https://wheel.example.com. Everything about who can enter is set on the service",
+    "value": "",
+    "group": "Service"
+  },
+  "pollSeconds": {
+    "type": "number",
+    "label": "How often to ask the service for news, in seconds",
+    "value": 2,
+    "min": 1,
+    "max": 30,
+    "step": 1,
+    "group": "Service"
+  },
+  "showEntryToast": {
+    "type": "checkbox",
+    "label": "Pop a toast when someone joins the giveaway",
+    "value": true,
+    "group": "Wheel"
+  },
+  "idleMessage": {
+    "type": "text",
+    "label": "Message on the empty wheel ({cmd} is filled in with the first join word)",
+    "value": "Type {cmd} to join ☀️",
+    "group": "Wording"
+  },
+  "modeGiveawayLabel": {
+    "type": "text",
+    "label": "Badge text in giveaway mode",
+    "value": "Giveaway",
+    "group": "Wording"
+  },
+  "entryWord": {
+    "type": "text",
+    "label": "Word for one entry (1 entry)",
+    "value": "entry",
+    "group": "Wording"
+  },
+  "entriesWord": {
+    "type": "text",
+    "label": "Word for several entries (9 entries)",
+    "value": "entries",
+    "group": "Wording"
+  },
+  "openLabel": {
+    "type": "text",
+    "label": "Badge text while entries are open",
+    "value": "Entries open",
+    "group": "Wording"
+  },
+  "closedLabel": {
+    "type": "text",
+    "label": "Badge text while entries are closed",
+    "value": "Entries closed",
+    "group": "Wording"
+  },
+  "checkingText": {
+    "type": "text",
+    "label": "Pill shown while the service is checking people ({n} is how many)",
+    "value": "Checking {n}",
+    "group": "Wording"
+  },
+  "offlineText": {
+    "type": "text",
+    "label": "Pill shown when the service can't be reached",
+    "value": "Can't reach the giveaway service",
+    "group": "Wording"
+  },
+  "noAddressText": {
+    "type": "text",
+    "label": "Pill shown when no service address is set",
+    "value": "Add your service address in the settings",
+    "group": "Wording"
+  },
+  "toastSuffix": {
+    "type": "text",
+    "label": "Text after a name in the joined toast",
+    "value": " joined!",
+    "group": "Wording"
+  },
+  "winnerLabel": {
+    "type": "text",
+    "label": "Label above a winner",
+    "value": "Winner",
+    "group": "Wording"
+  },
+  "winnerOfLabel": {
+    "type": "text",
+    "label": "Label when several winners are drawn ({n} and {total} are filled in)",
+    "value": "Winner {n} of {total}",
+    "group": "Wording"
+  },
+  "lastWinnerLabel": {
+    "type": "text",
+    "label": "Label when the last winner is shown again",
+    "value": "Last winner",
+    "group": "Wording"
+  },
+  "drawnFromText": {
+    "type": "text",
+    "label": "Line under a weighted winner ({n} is the number of entries)",
+    "value": "drawn from {n} entries",
+    "group": "Wording"
+  },
+  "wheelShape": {
+    "type": "dropdown",
+    "label": "Wheel shape",
+    "value": "semicircle",
+    "options": {
+      "semicircle": "Semicircle (half height, saves space)",
+      "full": "Full circle"
+    },
+    "group": "Wheel"
+  },
+  "idleSpin": {
+    "type": "checkbox",
+    "label": "Gently rotate the wheel while it waits",
+    "value": true,
+    "group": "Wheel"
+  },
+  "useChatColors": {
+    "type": "checkbox",
+    "label": "Colour each slice by the entrant's Twitch chat colour",
+    "value": false,
+    "group": "Wheel"
+  },
+  "outerFrame": {
+    "type": "checkbox",
+    "label": "An outer frame: the wheel's rim, in the accent colour. Untick it for no rim",
+    "value": true,
+    "group": "Wheel"
+  },
+  "rimWidth": {
+    "type": "number",
+    "label": "Rim thickness in pixels, when the outer frame is ticked",
+    "value": 8,
+    "min": 0,
+    "max": 40,
+    "step": 1,
+    "group": "Wheel"
+  },
+  "dividerWidth": {
+    "type": "number",
+    "label": "Line between slices, in pixels (0 for none)",
+    "value": 2,
+    "min": 0,
+    "max": 20,
+    "step": 0.5,
+    "group": "Wheel"
+  },
+  "dividerOpacity": {
+    "type": "number",
+    "label": "Line between slices, opacity (used when the preset is Custom)",
+    "value": 0.22,
+    "min": 0,
+    "max": 1,
+    "step": 0.02,
+    "group": "Wheel"
+  },
+  "labelScale": {
+    "type": "number",
+    "label": "Size of the names on the wheel compared with the default (1 is the default)",
+    "value": 1,
+    "min": 0.5,
+    "max": 2,
+    "step": 0.05,
+    "group": "Wheel"
+  },
+  "labelWeight": {
+    "type": "dropdown",
+    "label": "Boldness of the names on the wheel",
+    "value": "700",
+    "options": {
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semi-bold",
+      "700": "Bold",
+      "800": "Extra bold"
+    },
+    "group": "Wheel"
+  },
+  "hubRing": {
+    "type": "number",
+    "label": "Thickness of the ring around the hub, in design pixels",
+    "value": 6,
+    "min": 0,
+    "max": 30,
+    "step": 1,
+    "group": "Wheel"
+  },
+  "wheelShadow": {
+    "type": "checkbox",
+    "label": "Soft shadow under the wheel",
+    "value": false,
+    "group": "Wheel"
+  },
+  "pillRadius": {
+    "type": "number",
+    "label": "Pill corner roundness, in design pixels",
+    "value": 14,
+    "min": 0,
+    "max": 60,
+    "step": 1,
+    "group": "Pills and cards"
+  },
+  "pillPaddingV": {
+    "type": "number",
+    "label": "Pill space above and below its text",
+    "value": 6,
+    "min": 0,
+    "max": 40,
+    "step": 1,
+    "group": "Pills and cards"
+  },
+  "pillPaddingH": {
+    "type": "number",
+    "label": "Pill space either side of its text",
+    "value": 16,
+    "min": 0,
+    "max": 80,
+    "step": 1,
+    "group": "Pills and cards"
+  },
+  "pillTilt": {
+    "type": "number",
+    "label": "Pill tilt in degrees (0 is straight)",
+    "value": 0,
+    "min": -20,
+    "max": 20,
+    "step": 0.5,
+    "group": "Pills and cards"
+  },
+  "toastRadius": {
+    "type": "number",
+    "label": "Joined-toast corner roundness",
+    "value": 14,
+    "min": 0,
+    "max": 60,
+    "step": 1,
+    "group": "Pills and cards"
+  },
+  "toastTilt": {
+    "type": "number",
+    "label": "Joined-toast tilt in degrees",
+    "value": 0,
+    "min": -20,
+    "max": 20,
+    "step": 0.5,
+    "group": "Pills and cards"
+  },
+  "cardRadius": {
+    "type": "number",
+    "label": "Winner card corner roundness",
+    "value": 30,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Pills and cards"
+  },
+  "cardTilt": {
+    "type": "number",
+    "label": "Winner card tilt in degrees",
+    "value": 0,
+    "min": -20,
+    "max": 20,
+    "step": 0.5,
+    "group": "Pills and cards"
+  },
+  "cardPaddingV": {
+    "type": "number",
+    "label": "Winner card space above and below its text",
+    "value": 34,
+    "min": 0,
+    "max": 120,
+    "step": 1,
+    "group": "Pills and cards"
+  },
+  "cardPaddingH": {
+    "type": "number",
+    "label": "Winner card space either side of its text",
+    "value": 48,
+    "min": 0,
+    "max": 160,
+    "step": 1,
+    "group": "Pills and cards"
+  },
+  "cardBorderWidth": {
+    "type": "number",
+    "label": "Winner card outline width in pixels (0 for none)",
+    "value": 0,
+    "min": 0,
+    "max": 30,
+    "step": 1,
+    "group": "Pills and cards"
+  },
+  "showTail": {
+    "type": "checkbox",
+    "label": "Show the little circle tails on pills and the toast",
+    "value": false,
+    "group": "Pills and cards"
+  },
+  "pillShadow": {
+    "type": "checkbox",
+    "label": "Soft shadow under pills and the toast",
+    "value": false,
+    "group": "Pills and cards"
+  },
+  "cardShadow": {
+    "type": "checkbox",
+    "label": "Soft shadow under the winner card and the pointer",
+    "value": false,
+    "group": "Pills and cards"
+  },
+  "textShadow": {
+    "type": "checkbox",
+    "label": "Soft shadow behind the text, to help it read over bright scenes",
+    "value": false,
+    "group": "Pills and cards"
+  },
+  "idleScale": {
+    "type": "number",
+    "label": "Size of the empty-wheel message compared with the default (1 is the default)",
+    "value": 1,
+    "min": 0.4,
+    "max": 3,
+    "step": 0.05,
+    "group": "Text"
+  },
+  "idleWeight": {
+    "type": "dropdown",
+    "label": "Boldness of the empty-wheel message",
+    "value": "700",
+    "options": {
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semi-bold",
+      "700": "Bold",
+      "800": "Extra bold"
+    },
+    "group": "Text"
+  },
+  "toastScale": {
+    "type": "number",
+    "label": "Size of the joined toast compared with the default (1 is the default)",
+    "value": 1,
+    "min": 0.4,
+    "max": 3,
+    "step": 0.05,
+    "group": "Text"
+  },
+  "toastWeight": {
+    "type": "dropdown",
+    "label": "Boldness of the joined toast",
+    "value": "700",
+    "options": {
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semi-bold",
+      "700": "Bold",
+      "800": "Extra bold"
+    },
+    "group": "Text"
+  },
+  "pillScale": {
+    "type": "number",
+    "label": "Size of the status pills compared with the default (1 is the default)",
+    "value": 1,
+    "min": 0.4,
+    "max": 3,
+    "step": 0.05,
+    "group": "Text"
+  },
+  "pillWeight": {
+    "type": "dropdown",
+    "label": "Boldness of the status pills",
+    "value": "700",
+    "options": {
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semi-bold",
+      "700": "Bold",
+      "800": "Extra bold"
+    },
+    "group": "Text"
+  },
+  "eyebrowScale": {
+    "type": "number",
+    "label": "Size of the label above the winner compared with the default (1 is the default)",
+    "value": 1,
+    "min": 0.4,
+    "max": 3,
+    "step": 0.05,
+    "group": "Text"
+  },
+  "eyebrowWeight": {
+    "type": "dropdown",
+    "label": "Boldness of the label above the winner",
+    "value": "700",
+    "options": {
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semi-bold",
+      "700": "Bold",
+      "800": "Extra bold"
+    },
+    "group": "Text"
+  },
+  "nameScale": {
+    "type": "number",
+    "label": "Size of the winner name compared with the default (1 is the default)",
+    "value": 1,
+    "min": 0.4,
+    "max": 3,
+    "step": 0.05,
+    "group": "Text"
+  },
+  "nameWeight": {
+    "type": "dropdown",
+    "label": "Boldness of the winner name",
+    "value": "800",
+    "options": {
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semi-bold",
+      "700": "Bold",
+      "800": "Extra bold"
+    },
+    "group": "Text"
+  },
+  "subScale": {
+    "type": "number",
+    "label": "Size of the line under the winner compared with the default (1 is the default)",
+    "value": 1,
+    "min": 0.4,
+    "max": 3,
+    "step": 0.05,
+    "group": "Text"
+  },
+  "subWeight": {
+    "type": "dropdown",
+    "label": "Boldness of the line under the winner",
+    "value": "600",
+    "options": {
+      "400": "Regular",
+      "500": "Medium",
+      "600": "Semi-bold",
+      "700": "Bold",
+      "800": "Extra bold"
+    },
+    "group": "Text"
+  },
+  "eyebrowSpacing": {
+    "type": "number",
+    "label": "Space between the winner label's letters, in design pixels",
+    "value": 2,
+    "min": 0,
+    "max": 12,
+    "step": 0.5,
+    "group": "Text"
+  },
+  "eyebrowUppercase": {
+    "type": "checkbox",
+    "label": "Show the label above the winner in capitals",
+    "value": true,
+    "group": "Text"
+  },
+  "themePreset": {
+    "type": "dropdown",
+    "label": "Style preset (pick Custom to use your own colours below)",
+    "value": "glass",
+    "options": {
+      "glass": "Soft black (default)",
+      "textonly": "Text only (no box)",
+      "frost": "Soft white",
+      "midnight": "Midnight blue",
+      "sunset": "Sunset",
+      "forest": "Forest",
+      "ocean": "Ocean",
+      "rose": "Rose",
+      "neon": "Neon",
+      "cosycabin": "Cosy cabin",
+      "pastel": "Cosy summer pastel",
+      "celestial": "Celestial",
+      "pastelgoth": "Pastel goth",
+      "pastelpink": "Pastel pink",
+      "pastelsage": "Pastel sage",
+      "faegreen": "Fae green",
+      "pride": "Rainbow pride",
+      "trans": "Trans pride",
+      "bi": "Bi pride",
+      "pan": "Pan pride",
+      "enby": "Non-binary pride",
+      "lesbian": "Lesbian pride",
+      "ace": "Ace pride",
+      "custom": "Custom (use the colours below)"
+    },
+    "group": "Look"
+  },
+  "fontFamily": {
+    "type": "googleFont",
+    "label": "Font",
+    "value": "BioRhyme",
+    "group": "Look"
+  },
+  "colorPanel": {
+    "type": "colorpicker",
+    "label": "Panel colour (used when the preset is Custom)",
+    "value": "#000000",
+    "group": "Custom colours"
+  },
+  "usePanelOpacity": {
+    "type": "checkbox",
+    "label": "Use the panel opacity below with the style preset too, not only with Custom",
+    "value": false,
+    "group": "Custom colours"
+  },
+  "panelOpacity": {
+    "type": "number",
+    "label": "Panel opacity for pills, the toast and the winner card (used when the preset is Custom, or with any preset if the box above it is ticked)",
+    "value": 0.55,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Custom colours"
+  },
+  "cText": {
+    "type": "colorpicker",
+    "label": "Text colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "cAccent": {
+    "type": "colorpicker",
+    "label": "Accent colour: the rim and the empty wheel (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorPointer": {
+    "type": "colorpicker",
+    "label": "Pointer colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorPillBg": {
+    "type": "colorpicker",
+    "label": "Pill background colour (used when the preset is Custom)",
+    "value": "#000000",
+    "group": "Custom colours"
+  },
+  "colorPill": {
+    "type": "colorpicker",
+    "label": "Pill text colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorToastBg": {
+    "type": "colorpicker",
+    "label": "Joined toast background colour (used when the preset is Custom)",
+    "value": "#000000",
+    "group": "Custom colours"
+  },
+  "colorToast": {
+    "type": "colorpicker",
+    "label": "Joined toast text colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorCardBg": {
+    "type": "colorpicker",
+    "label": "Winner card background colour (used when the preset is Custom)",
+    "value": "#000000",
+    "group": "Custom colours"
+  },
+  "colorCard": {
+    "type": "colorpicker",
+    "label": "Winner card text colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorEyebrowBg": {
+    "type": "colorpicker",
+    "label": "Winner label background colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorEyebrow": {
+    "type": "colorpicker",
+    "label": "Winner label text colour (used when the preset is Custom)",
+    "value": "#111111",
+    "group": "Custom colours"
+  },
+  "colorIdle": {
+    "type": "colorpicker",
+    "label": "Empty-wheel message colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorHub": {
+    "type": "colorpicker",
+    "label": "Hub colour (used when the preset is Custom)",
+    "value": "#111111",
+    "group": "Custom colours"
+  },
+  "colorHubRing": {
+    "type": "colorpicker",
+    "label": "Hub ring colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorBorder": {
+    "type": "colorpicker",
+    "label": "Winner card outline colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorLabelDark": {
+    "type": "colorpicker",
+    "label": "Names on light slices colour (used when the preset is Custom)",
+    "value": "#111111",
+    "group": "Custom colours"
+  },
+  "colorLabelLight": {
+    "type": "colorpicker",
+    "label": "Names on dark slices colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorDivider": {
+    "type": "colorpicker",
+    "label": "Line between slices colour (used when the preset is Custom)",
+    "value": "#000000",
+    "group": "Custom colours"
+  },
+  "colorSegA": {
+    "type": "colorpicker",
+    "label": "Slice A colour (used when the preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "colorSegB": {
+    "type": "colorpicker",
+    "label": "Slice B colour (used when the preset is Custom)",
+    "value": "#D9D9D9",
+    "group": "Custom colours"
+  },
+  "colorSegC": {
+    "type": "colorpicker",
+    "label": "Slice C colour (used when the preset is Custom)",
+    "value": "#BFBFBF",
+    "group": "Custom colours"
+  },
+  "colorSegD": {
+    "type": "colorpicker",
+    "label": "Slice D colour (used when the preset is Custom)",
+    "value": "#EDEDED",
+    "group": "Custom colours"
+  },
+  "colorSegE": {
+    "type": "colorpicker",
+    "label": "Slice E colour (used when the preset is Custom)",
+    "value": "#A6A6A6",
+    "group": "Custom colours"
+  },
+  "colorSegF": {
+    "type": "colorpicker",
+    "label": "Slice F colour (used when the preset is Custom)",
+    "value": "#CCCCCC",
+    "group": "Custom colours"
+  },
+  "decoration": {
+    "type": "dropdown",
+    "label": "Decorations drawn behind the words, in the accent colour (or the flag's colours in a pride preset)",
+    "value": "none",
+    "options": {
+      "none": "None",
+      "sparkles": "Sparkles",
+      "hearts": "Hearts",
+      "stars": "Stars",
+      "flowers": "Flowers",
+      "moons": "Moons",
+      "snowflakes": "Snowflakes",
+      "bubbles": "Bubbles",
+      "butterflies": "Butterflies",
+      "clouds": "Clouds",
+      "leaves": "Leaves",
+      "paws": "Paw prints",
+      "notes": "Music notes",
+      "bows": "Bows",
+      "mixed": "Sparkles, hearts and stars"
+    },
+    "group": "Decorations"
+  },
+  "decorationCount": {
+    "type": "number",
+    "label": "How many decorations (1 to 24)",
+    "value": 8,
+    "min": 1,
+    "max": 24,
+    "step": 1,
+    "group": "Decorations"
+  },
+  "decorationSize": {
+    "type": "number",
+    "label": "Decoration size, as a multiple of the usual",
+    "value": 1,
+    "min": 0.3,
+    "max": 4,
+    "step": 0.1,
+    "group": "Decorations"
+  },
+  "decorationMotion": {
+    "type": "dropdown",
+    "label": "How decorations move (with Animate off they stay still)",
+    "value": "twinkle",
+    "options": {
+      "twinkle": "Twinkle in place",
+      "drift": "Drift upwards and fade",
+      "still": "Stay still"
+    },
+    "group": "Decorations"
+  },
+  "decorationPlacement": {
+    "type": "dropdown",
+    "label": "Where the decorations go",
+    "value": "scatter",
+    "options": {
+      "scatter": "Scattered over the panel",
+      "edges": "Along the inside of the edges",
+      "corners": "In the corners",
+      "offset": "A little way in from the corners (top right and bottom right first)",
+      "border": "On the border, half outside it (leave a little room round the widget)"
+    },
+    "group": "Decorations"
+  },
+  "decorationColor": {
+    "type": "dropdown",
+    "label": "Decoration colour",
+    "value": "accent",
+    "options": {
+      "accent": "The accent colour (a pride preset's flag colours)",
+      "text": "The text colour",
+      "mixed": "The accent and text colours, in turn",
+      "custom": "The colour picked below"
+    },
+    "group": "Decorations"
+  },
+  "decorationTint": {
+    "type": "colorpicker",
+    "label": "Decoration colour to use when the colour above is the one picked here",
+    "value": "#FFB6D9",
+    "group": "Decorations"
+  },
+  "decorationOpacity": {
+    "type": "number",
+    "label": "Decoration opacity, 0.1 to 1 (separate from the panel's opacity, and 1 is fully solid). Twinkling dips a little and drifting fades in and out, so choose Stay still to keep them fully solid",
+    "value": 0.5,
+    "min": 0.1,
+    "max": 1,
+    "step": 0.05,
+    "group": "Decorations"
+  },
+  "animate": {
+    "type": "checkbox",
+    "label": "Animate pills, the toast and the winner card (untick to switch every animation off)",
+    "value": true,
+    "group": "Animation"
+  },
+  "spinDuration": {
+    "type": "number",
+    "label": "Spin length (ms)",
+    "value": 6000,
+    "min": 800,
+    "max": 60000,
+    "step": 100,
+    "group": "Animation"
+  },
+  "winnerDisplayDuration": {
+    "type": "number",
+    "label": "Winner reveal length (ms)",
+    "value": 6000,
+    "min": 800,
+    "max": 120000,
+    "step": 100,
+    "group": "Animation"
+  },
+  "toastSeconds": {
+    "type": "number",
+    "label": "Seconds the joined toast takes to appear",
+    "value": 0.45,
+    "min": 0,
+    "max": 5,
+    "step": 0.05,
+    "group": "Animation"
+  },
+  "cardSeconds": {
+    "type": "number",
+    "label": "Seconds the winner card takes to appear",
+    "value": 0.55,
+    "min": 0,
+    "max": 5,
+    "step": 0.05,
+    "group": "Animation"
+  },
+  "pulseSeconds": {
+    "type": "number",
+    "label": "Seconds one pulse of the entry countdown takes",
+    "value": 1,
+    "min": 0.2,
+    "max": 5,
+    "step": 0.05,
+    "group": "Animation"
+  },
+  "enableSounds": {
+    "type": "checkbox",
+    "label": "Play sounds (untick to mute everything, keeping the files)",
+    "value": true,
+    "group": "Sounds"
+  },
+  "enterSound": {
+    "type": "sound-input",
+    "label": "Sound when someone joins the wheel. Leave empty for none.",
+    "value": "",
+    "group": "Sounds"
+  },
+  "enterSoundVolume": {
+    "type": "number",
+    "label": "Join sound volume (0 to 100)",
+    "value": 60,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "group": "Sounds"
+  },
+  "tickSound": {
+    "type": "sound-input",
+    "label": "Sound as each slice passes the pointer. Leave empty for none.",
+    "value": "",
+    "group": "Sounds"
+  },
+  "tickSoundVolume": {
+    "type": "number",
+    "label": "Tick sound volume (0 to 100)",
+    "value": 45,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "group": "Sounds"
+  },
+  "winSound": {
+    "type": "sound-input",
+    "label": "Sound when the winner is revealed. Leave empty for none.",
+    "value": "",
+    "group": "Sounds"
+  },
+  "winSoundVolume": {
+    "type": "number",
+    "label": "Winner sound volume (0 to 100)",
+    "value": 80,
+    "min": 0,
+    "max": 100,
+    "step": 5,
+    "group": "Sounds"
+  },
+  "btnSoundEnter": {
+    "type": "button",
+    "label": "Test the join sound",
+    "value": "Play join sound",
+    "group": "Manual controls"
+  },
+  "btnSoundTick": {
+    "type": "button",
+    "label": "Test the tick sound",
+    "value": "Play tick sound",
+    "group": "Manual controls"
+  },
+  "btnSoundWin": {
+    "type": "button",
+    "label": "Test the winner sound",
+    "value": "Play winner sound",
+    "group": "Manual controls"
+  }
+}
