@@ -9,7 +9,7 @@ You will need:
 - a Twitch account that is the channel's own or one of its moderators, with two-factor authentication on;
 - for the bot's replies, **the channel's own StreamElements token**. If you moderate someone else's channel, only theirs will do. Without it the giveaway still works, and nobody gets a reply.
 
-The service has automated tests against pretend versions of Twitch and StreamElements. **It has not yet been run against the real ones, and these steps have not been followed from start to finish on a fresh machine.** If something does not match what you see, trust the tool's own documentation, and try everything with a friend before a real giveaway.
+The service has automated tests against pretend versions of Twitch and StreamElements. On a Raspberry Pi it has signed in to the real Twitch, joined a channel's chat and been allowed to see its followers. **It has not yet handled a real entry or draw, the bot's replies have never been sent through StreamElements, and these steps have not been followed from start to finish on a fresh machine.** If something does not match what you see, trust the tool's own documentation, and try everything with a friend before a real giveaway.
 
 ## 1. Copy the files across
 

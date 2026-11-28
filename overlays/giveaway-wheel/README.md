@@ -76,7 +76,7 @@ The tests drive the widget with a pretend service, and the service with a preten
 ## Compatibility and limitations
 
 - Twitch only, one channel to each running copy of the service.
-- **The service has not yet been run against the real Twitch and StreamElements**, so treat your first giveaway as a trial and try it with a friend first. StreamElements lists the address the bot posts through in its API file, and says little more about it.
+- **The service has signed in to the real Twitch and joined a chat, but has not yet handled a real entry or draw, and its replies have never been sent through the real StreamElements.** Treat your first giveaway as a trial and try it with a friend first. StreamElements lists the address the bot posts through in its API file, and says little more about it.
 - Chat sent while the service is offline is not read later.
 - People are checked once, when they join. Someone who unfollows afterwards stays on the list.
 - The widget has no spin or clear buttons, because it can't change anything on the service. Use chat.
