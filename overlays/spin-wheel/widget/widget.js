@@ -338,6 +338,10 @@
       startOpen: bool(f.startOpen, true),
       oneEntryPerUser: bool(f.oneEntryPerUser, true),
       subscriberOnly: bool(f.subscriberOnly, false),
+      followersOnly: bool(f.followersOnly, false),
+      followedBy: String(f.followedBy || "").trim(),
+      decapiToken: String(f.decapiToken || "").trim(),
+      followChannel: String(f.followChannel || "").trim().replace(/^@/, "").toLowerCase(),
       maxEntriesCap: num(f.maxEntriesCap, 0),
       subscriberWeight: Math.max(1, Math.round(num(f.subscriberWeight, 1))),
       vipWeight: Math.max(1, Math.round(num(f.vipWeight, 1))),
@@ -423,7 +427,7 @@
         question: str(f.questionWord, "question"), questions: str(f.questionsWord, "questions"),
         open: str(f.openLabel, "Entries open"), closed: str(f.closedLabel, "Entries closed"),
         timerPrefix: txt(f.timerPrefix, "Entries close in "), timerSuffix: txt(f.timerSuffix, "s"),
-        toastSuffix: txt(f.toastSuffix, " joined!"),
+        followError: str(f.followErrorText, "Can't check follows, see settings"), toastSuffix: txt(f.toastSuffix, " joined!"),
         winner: str(f.winnerLabel, "Winner"), winnerOf: str(f.winnerOfLabel, "Winner {n} of {total}"),
         lastWinner: str(f.lastWinnerLabel, "Last winner"), drawnFrom: txt(f.drawnFromText, "drawn from {n} entries"),
         lifelines: str(f.lifelinesLabel, "Lifelines"), heartFull: str(f.heartFull, "♥"), heartEmpty: str(f.heartEmpty, "♡"),
@@ -713,6 +717,12 @@
     var display = String(data.displayName || data.nick || nick);
     var color = validHex(data.color) || validHex(data.tags && data.tags.color) || "";
     var weight = weightFor(roles);
+    var add = function () { addEntry(nick, display, weight, color); };
+    if (!needsFollow(roles) || (cfg.oneEntryPerUser && findEntry(nick) >= 0)) add();
+    else checkFollow(nick, add);
+  }
+  function addEntry(nick, display, weight, color) {
+    if (state.mode !== "giveaway") return;
     var idx = findEntry(nick);
     if (idx >= 0) {
       if (cfg.oneEntryPerUser) {
@@ -738,6 +748,7 @@
       hideWinner();
     } else {
       entries = [];
+      dropFollowChecks();
     }
     refresh();
     saveState();
@@ -795,11 +806,110 @@
       if (questions.length !== qBefore) { refresh(); saveState(); }
       return;
     }
+    delete follows.waiting[key];
     var before = entries.length;
     entries = entries.filter(function (e) {
       return e.nick !== key && e.displayName.toLowerCase() !== key;
     });
     if (entries.length !== before) { refresh(); saveState(); }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Follower checks, through DecAPI, because chat messages don't say who follows
+  // ---------------------------------------------------------------------------
+  // DecAPI allows 100 Twitch lookups a minute from one address.
+  var FOLLOW_PER_MINUTE = 90, FOLLOW_AT_ONCE = 4, FOLLOW_TIMEOUT_MS = 20000;
+  var FOLLOW_KEEP_MS = 600000, FOLLOW_RETRY_MS = 30000, FOLLOW_WARN_MS = 30000;
+  var follows = { cache: {}, waiting: {}, queue: [], sent: [], active: 0, run: 0, timer: null, warnedAt: 0 };
+  var sessionChannel = "";
+
+  function needsFollow(roles) {
+    if (roles.broadcaster) return false;
+    if (cfg.followedBy) return true;
+    return cfg.followersOnly && !roles.sub;
+  }
+  // The first moment that is too late: midnight at the end of the chosen day, on the streaming computer's clock.
+  function followDeadline() {
+    if (!cfg.followedBy) return Infinity;
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(cfg.followedBy);
+    if (!m) return null;
+    var day = new Date(+m[1], +m[2] - 1, +m[3]);
+    if (day.getMonth() !== +m[2] - 1 || day.getDate() !== +m[3]) return null;
+    return new Date(+m[1], +m[2] - 1, +m[3] + 1).getTime();
+  }
+  function followSetupProblem() {
+    if (followDeadline() === null) return "the follow date has to be a real day written as YYYY-MM-DD";
+    if (!cfg.decapiToken) return "the DecAPI token is empty";
+    if (!(cfg.followChannel || sessionChannel)) return "the channel name is empty";
+    return "";
+  }
+  function followProblem(detail) {
+    if (follows.warnedAt && nowMs() - follows.warnedAt < FOLLOW_WARN_MS) return;
+    follows.warnedAt = nowMs();
+    showToast(cfg.words.followError);
+    if (typeof console !== "undefined" && console.warn) console.warn("[spin-wheel] follow check: " + String(detail).slice(0, 300));
+  }
+  function checkFollow(nick, accept) {
+    var problem = followSetupProblem();
+    if (problem) { followProblem(problem); return; }
+    var deadline = followDeadline();
+    var decide = function (since) { if (since !== null && since < deadline) accept(); };
+    var known = follows.cache[nick];
+    if (known && nowMs() - known.checked < (known.since === null ? FOLLOW_RETRY_MS : FOLLOW_KEEP_MS)) { decide(known.since); return; }
+    if (follows.waiting[nick]) {
+      if (!cfg.oneEntryPerUser) follows.waiting[nick].push(decide);
+      return;
+    }
+    follows.waiting[nick] = [decide];
+    if (follows.queue.indexOf(nick) < 0) follows.queue.push(nick);
+    sendFollowChecks();
+  }
+  function sendFollowChecks() {
+    if (follows.timer) { clearTimeout(follows.timer); follows.timer = null; }
+    follows.sent = follows.sent.filter(function (at) { return nowMs() - at < 60000; });
+    while (follows.queue.length && follows.active < FOLLOW_AT_ONCE) {
+      if (follows.sent.length >= FOLLOW_PER_MINUTE) {
+        follows.timer = setTimeout(sendFollowChecks, follows.sent[0] + 60000 - nowMs());
+        return;
+      }
+      var nick = follows.queue.shift();
+      if (follows.waiting[nick]) requestFollow(nick);
+    }
+  }
+  function requestFollow(nick) {
+    var run = follows.run;
+    follows.active++;
+    follows.sent.push(nowMs());
+    var finish = function (status, body) {
+      if (run !== follows.run) return;
+      follows.active--;
+      var waiting = follows.waiting[nick] || [];
+      delete follows.waiting[nick];
+      var text = String(body || "").trim();
+      var since = null;
+      if (status === 200 && /^\d+$/.test(text)) since = Number(text) * 1000;
+      else if (!(status === 200 && /^\S+ does not follow \S+$/i.test(text))) {
+        followProblem(text || "no answer from DecAPI (status " + status + ")");
+        sendFollowChecks();
+        return;
+      }
+      follows.cache[nick] = { since: since, checked: nowMs() };
+      waiting.forEach(function (decide) { decide(since); });
+      sendFollowChecks();
+    };
+    var xhr = new XMLHttpRequest();
+    xhr.open("GET", "https://decapi.me/twitch/followed/" + encodeURIComponent(cfg.followChannel || sessionChannel) + "/" +
+      encodeURIComponent(nick) + "?format=U&token=" + encodeURIComponent(cfg.decapiToken));
+    xhr.timeout = FOLLOW_TIMEOUT_MS;
+    xhr.onloadend = function () { finish(xhr.status, xhr.responseText); };
+    xhr.send();
+  }
+  function dropFollowChecks() {
+    if (follows.timer) { clearTimeout(follows.timer); follows.timer = null; }
+    follows.run++;
+    follows.waiting = {};
+    follows.queue = [];
+    follows.active = 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -1737,6 +1847,10 @@
   window.addEventListener("onWidgetLoad", function (obj) {
     var fieldData = (obj && obj.detail && obj.detail.fieldData) || {};
     readConfig(fieldData);
+    sessionChannel = String((obj && obj.detail && obj.detail.channel && obj.detail.channel.username) || "").toLowerCase();
+    dropFollowChecks();
+    follows.cache = {};
+    follows.warnedAt = 0;
 
     // Start from a clean slate (as a fresh browser source would), then let the
     // store restore whatever it saved. Keeps a re-dispatched load deterministic.
@@ -1794,6 +1908,7 @@
       }
       refresh();
       startIdle();
+      if ((cfg.followersOnly || cfg.followedBy) && followSetupProblem()) followProblem(followSetupProblem());
     });
   });
 })();

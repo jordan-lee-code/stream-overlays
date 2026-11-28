@@ -70,8 +70,23 @@ class Audio {
   constructor(src) { this.src = src; this.volume = 1; audioLog.push(this); }
   play() { this.played = true; return Promise.resolve(); }
 }
+const lookups = [];          // every request the widget makes to the pretend DecAPI
+let decapi = () => null;     // answers one, or returns null to leave it waiting
+class XMLHttpRequest {
+  open(method, url) { this.url = url; }
+  send() {
+    lookups.push(this);
+    const reply = decapi(decodeURIComponent(new URL(this.url).pathname.split("/").pop()), this);
+    if (reply !== null) vclock.setTimeout(() => this.answer(reply), 1);
+  }
+  answer(reply) {
+    this.status = reply.status === undefined ? 200 : reply.status;
+    this.responseText = reply.body === undefined ? String(reply) : reply.body;
+    this.onloadend();
+  }
+}
 const sandbox = {
-  window, document, CustomEvent, SE_API, Audio, performance,
+  XMLHttpRequest, window, document, CustomEvent, SE_API, Audio, performance,
   requestAnimationFrame: cb => vclock.setTimeout(() => cb(performance.now()), 1),
   setTimeout: vclock.setTimeout, clearTimeout: vclock.clearTimeout, setInterval: vclock.setInterval, clearInterval: vclock.clearInterval, Date: vclock.Date,
   console, Math, Promise, JSON, parseFloat, parseInt, isNaN, String
@@ -91,6 +106,12 @@ function load(ov) {
   window.dispatchEvent(new CustomEvent("onWidgetLoad", { detail: { fieldData: lastFD } }));
 }
 function reload() { window.dispatchEvent(new CustomEvent("onWidgetLoad", { detail: { fieldData: lastFD } })); }
+async function loadWithFollows(ov, channel) {
+  load(ov);
+  if (channel !== null) window.dispatchEvent(new CustomEvent("onWidgetLoad", { detail: { fieldData: lastFD, channel: { username: channel || "TheStreamer" } } }));
+  await wait(5);
+  lookups.length = 0;
+}
 function chat(text, o) {
   o = o || {}; const badges = [];
   if (o.broadcaster) badges.push({ type: "broadcaster" });
@@ -569,6 +590,108 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
       await settle({ decoration: "confetti" }); ok(!layer(), "and a shape that does not exist is none");
     }
   }
+  console.log("\n[followers and subscribers only]");
+  {
+    const secs = (y, m, d, h, min) => String(Math.floor(new Date(y, m - 1, d, h || 0, min || 0).getTime() / 1000));
+    const since = { early: secs(2026, 3, 2), lastminute: secs(2026, 11, 29, 23, 59), toolate: secs(2026, 11, 30), subearly: secs(2025, 1, 1), sublate: secs(2026, 12, 4) };
+    const dec = nick => since[nick] || nick + " does not follow thestreamer";
+    const toasts = [];
+    let toastText = "";
+    Object.defineProperty(elements["entry-toast"], "textContent", { get: () => toastText, set: v => { toastText = v; toasts.push(v); }, configurable: true });
+    const warned = () => toasts.some(v => /Can't check follows/.test(v));
+    const enter = async (nick, o) => { chat("!spin", Object.assign({ nick }, o || {})); await wait(10); };
+    decapi = dec;
+
+    await loadWithFollows({});
+    await enter("stranger");
+    ok(entryCount() === "1 entry" && lookups.length === 0, "with both settings off, anyone gets in and nothing is looked up");
+
+    await loadWithFollows({ followersOnly: true, decapiToken: "tok&en" });
+    await enter("Early"); await enter("stranger");
+    ok(entryCount() === "1 entry", "a follower gets in and someone who does not follow stays out (" + entryCount() + ")");
+    ok(lookups[0].url === "https://decapi.me/twitch/followed/thestreamer/early?format=U&token=tok%26en" && lookups[0].timeout === 20000, "the lookup names the channel and the chatter, asks for a plain time, and escapes the token (" + lookups[0].url + ")");
+    lookups.length = 0;
+    await enter("subber", { sub: true });
+    ok(entryCount() === "2 entries" && lookups.length === 0, "a subscriber gets in on their badge, with no lookup");
+    await enter("streamer", { broadcaster: true });
+    ok(entryCount() === "3 entries" && lookups.length === 0, "so does the broadcaster, who cannot follow themself");
+    await enter("Early"); await enter("stranger");
+    ok(entryCount() === "3 entries" && lookups.length === 0, "asking again straight away looks nothing up");
+    since.stranger = secs(2026, 11, 1);
+    await wait(31000); await enter("stranger");
+    ok(entryCount() === "4 entries" && lookups.length === 1, "someone who has just followed gets in half a minute later");
+    delete since.stranger;
+    await enter("vip", { vip: true }); await enter("modperson", { mod: true });
+    ok(entryCount() === "4 entries", "a VIP or moderator who does not follow or subscribe stays out");
+    chat("!spin add byhand", { broadcaster: true }); await wait(5);
+    ok(entryCount() === "5 entries", "a name added by hand needs no check");
+
+    await loadWithFollows({ followedBy: "2026-11-29", decapiToken: "t" });
+    await enter("early"); await enter("lastminute"); await enter("toolate"); await enter("stranger");
+    ok(entryCount() === "2 entries", "a date on its own asks for a follow by the end of that day (" + entryCount() + ")");
+    await enter("sublate", { sub: true }); await enter("nofollowsub", { sub: true });
+    ok(entryCount() === "2 entries", "subscribers have to meet the date too");
+    await enter("subearly", { sub: true });
+    ok(entryCount() === "3 entries", "and one who followed in time gets in");
+
+    await loadWithFollows({ followersOnly: true, decapiToken: "t", followChannel: "@OtherName" }, null);
+    await enter("early");
+    ok(entryCount() === "1 entry" && lookups[0].url.indexOf("/followed/othername/early?") !== -1, "the channel name setting is used where nothing else says it, as with Mix It Up");
+
+    for (const [ov, channel, why] of [[{ followersOnly: true }, undefined, "no token"], [{ followersOnly: true, decapiToken: "t" }, null, "no channel name"],
+      [{ followedBy: "29/11/2026", decapiToken: "t" }, undefined, "a date written another way"], [{ followedBy: "2026-11-31", decapiToken: "t" }, undefined, "a day that does not exist"]]) {
+      await wait(20000); toasts.length = 0;
+      await loadWithFollows(ov, channel);
+      await enter("early"); await enter("subearly", { sub: !!ov.followedBy });
+      ok(entryCount() === "0 entries" && lookups.length === 0 && warned(), "with " + why + " nobody is let in unchecked, and the overlay says so");
+    }
+
+    for (const [reply, why] of [["Invalid `token` parameter provided. No user found with this token.", "a wrong token"], [{ status: 500, body: "123" }, "a server error"],
+      [{ status: 0, body: "" }, "no answer"], ["[Error from Twitch API] x does not follow along", "an error that mentions following"]]) {
+      decapi = () => reply;
+      await wait(20000); toasts.length = 0;
+      await loadWithFollows({ followersOnly: true, decapiToken: "t" });
+      await enter("early");
+      ok(entryCount() === "0 entries" && warned(), why + " keeps them out and says so");
+      decapi = dec; await enter("early");
+      ok(entryCount() === "1 entry", "and the next try after " + why + " is asked afresh");
+    }
+
+    decapi = () => null;
+    await loadWithFollows({ followersOnly: true, decapiToken: "t" });
+    await enter("early"); await enter("early");
+    ok(lookups.length === 1, "one lookup at a time for each name");
+    chat("!spin close", { broadcaster: true }); lookups[0].answer(since.early); await wait(5);
+    ok(entryCount() === "1 entry", "someone who typed while entries were open still gets in if the answer arrives after they close");
+    for (const [command, why] of [["!spin clear", "clearing the wheel"], ["!spin remove lastminute", "removing the name"], ["!spin mode forfeits", "changing mode"]]) {
+      await loadWithFollows({ followersOnly: true, decapiToken: "t" });
+      await enter("lastminute"); chat(command, { broadcaster: true }); await wait(5);
+      lookups[0].answer(since.lastminute); await wait(5);
+      chat("!spin mode giveaway", { broadcaster: true }); await wait(5);
+      ok(entryCount() === "0 entries", why + " while a lookup is out means it adds nobody");
+    }
+
+    await loadWithFollows({ followersOnly: true, decapiToken: "t" });
+    for (let i = 0; i < 10; i++) chat("!spin", { nick: "wait" + i });
+    await wait(5);
+    ok(lookups.length === 4, "no more than four lookups wait at once (" + lookups.length + ")");
+
+    decapi = () => "1000";
+    await wait(61000);
+    await loadWithFollows({ followersOnly: true, decapiToken: "t" });
+    for (let i = 0; i < 100; i++) chat("!spin", { nick: "crowd" + i });
+    await wait(2000);
+    ok(lookups.length === 90 && entryCount() === "90 entries", "a rush stops at 90 lookups in a minute, inside DecAPI's limit (" + lookups.length + ")");
+    await wait(61000);
+    ok(lookups.length === 100 && entryCount() === "100 entries", "and the rest follow a minute later, with nobody lost");
+
+    decapi = dec;
+    await loadWithFollows({ followersOnly: true, decapiToken: "t", oneEntryPerUser: false });
+    chat("!spin", { nick: "early" }); chat("!spin", { nick: "early" }); await wait(10);
+    ok(entryCount() === "2 entries" && lookups.length === 1, "where repeat entries are allowed, both count from one lookup");
+    decapi = () => null;
+  }
+
   console.log("\n=== " + pass + " passed, " + fail + " failed ===");
   process.exit(fail ? 1 : 0);
 })();

@@ -687,7 +687,7 @@ asection("Mix It Up");
     names.forEach(n => {
       const src = fs.readFileSync(path.join(repoRoot, "overlays", n, "widget", "widget.js"), "utf8");
       (src.match(/SE_API\.[a-zA-Z]+/g) || []).forEach(x => assert.ok(x === "SE_API.store", n + " uses " + x + " which Mix It Up has no equivalent for"));
-      (src.match(/\b(?:d|obj)\.detail\.[a-zA-Z]+/g) || []).forEach(x => assert.ok(/(fieldData|listener|event)$/.test(x), n + " reads " + x + " from what StreamElements sends"));
+      (src.match(/\b(?:d|obj)\.detail\.[a-zA-Z]+/g) || []).forEach(x => assert.ok(/(fieldData|listener|event|channel)$/.test(x), n + " reads " + x + " from what StreamElements sends"));
       (src.match(/listener === "([a-z:-]+)"/g) || []).concat(src.match(/case "([a-z:-]+-latest)"/g) || []).forEach(x => {
         const l = /"([^"]+)"/.exec(x)[1]; assert.ok(provided.indexOf(l) !== -1, n + " listens for " + l);
       });

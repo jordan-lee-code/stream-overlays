@@ -24,6 +24,24 @@
   var fieldData = {};
   var fieldDefs = {};
 
+  // ---- a pretend DecAPI, so follower checks can be tried without a token and nothing is sent anywhere ----
+  var PRETEND_TOKEN = "dev-page";
+  var followers = {};
+  window.XMLHttpRequest = function () {
+    var url = "";
+    this.open = function (method, u) { url = u; };
+    this.send = function () {
+      var xhr = this, nick = decodeURIComponent(url.split("?")[0].split("/").pop());
+      setTimeout(function () {
+        xhr.status = 200;
+        xhr.responseText = followers[nick] ? String(Math.floor(followers[nick].getTime() / 1000)) : nick + " does not follow devstreamer";
+        xhr.onloadend();
+      }, 300);
+    };
+  };
+  function daysAgo(n) { var d = new Date(); d.setDate(d.getDate() - n); return d; }
+  function isoDay(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement("script");
@@ -43,7 +61,7 @@
   }
 
   function dispatchLoad() {
-    window.dispatchEvent(new CustomEvent("onWidgetLoad", { detail: { fieldData: fieldData } }));
+    window.dispatchEvent(new CustomEvent("onWidgetLoad", { detail: { fieldData: fieldData, channel: { username: "devstreamer" } } }));
     syncLook();
   }
 
@@ -58,6 +76,7 @@
       var d = JSON.parse(JSON.stringify(fieldDefs[k]));
       // Test beeps are made up by this page, so a sound keeps its own default.
       if (d.type !== "button" && d.type !== "sound-input" && fieldData.hasOwnProperty(k)) d.value = fieldData[k];
+      if (k === "decapiToken" && d.value === PRETEND_TOKEN) d.value = "";
       out[k] = d;
     });
     return JSON.stringify(out, null, 2) + "\n";
@@ -198,6 +217,7 @@
     for (var i = 0; i < n; i++) {
       var name = NAMES[Math.floor(Math.random() * NAMES.length)] + Math.floor(Math.random() * 900 + 10);
       var roll = Math.random();
+      if (Math.random() > 0.3) followers[name.toLowerCase()] = daysAgo(Math.floor(Math.random() * 60));
       sendChat(fieldData.enterCommand || "!spin", {
         nick: name,
         sub: roll > 0.6,
@@ -351,6 +371,10 @@
         '<label><input type="checkbox" id="r-sub"> sub</label>' +
         '<label><input type="checkbox" id="r-vip"> vip</label>' +
       '</div>' +
+      '<div class="row">' +
+        '<label><input type="checkbox" id="r-follows"> follows, since</label>' +
+        '<input id="r-since" type="date">' +
+      '</div>' +
       '<div class="row"><button id="send-chat" class="go">Send message</button></div>' +
       '<p class="hint">Try !spin, then !spin go as broadcaster. Mod commands: !spin open, !spin close, !spin clear, !spin remove name, !spin mode forfeits.</p>' +
 
@@ -360,6 +384,14 @@
         '<button class="alt" data-add="5">+5</button>' +
         '<button class="alt" data-add="20">+20</button>' +
       '</div>' +
+
+      '<h2>Who can enter</h2>' +
+      '<div class="row">' +
+        '<button id="limit-none" class="alt">Anyone</button>' +
+        '<button id="limit-followers" class="alt">Followers and subs</button>' +
+        '<button id="limit-date" class="alt">Followed 30+ days ago</button>' +
+      '</div>' +
+      '<p class="hint">Quick entrants follow at random, some recently. Follow checks here are pretend: no token is needed and nothing is sent to DecAPI. Clear the wheel after changing this.</p>' +
 
       '<h2>Streamer actions</h2>' +
       '<div class="row">' +
@@ -421,7 +453,23 @@
       };
     }
 
+    function limit(only, by) {
+      fieldData.followersOnly = only;
+      fieldData.followedBy = by;
+      if (!fieldData.decapiToken) fieldData.decapiToken = PRETEND_TOKEN;
+      rebuildSettings();
+      dispatchLoad();
+    }
+    document.getElementById("limit-none").onclick = function () { limit(false, ""); };
+    document.getElementById("limit-followers").onclick = function () { limit(true, ""); };
+    document.getElementById("limit-date").onclick = function () { limit(true, isoDay(daysAgo(30))); };
+    document.getElementById("r-since").value = isoDay(daysAgo(90));
+
     document.getElementById("send-chat").onclick = function () {
+      var nick = (document.getElementById("chat-user").value || "Viewer").toLowerCase();
+      var since = document.getElementById("r-since").value.split("-");
+      if (document.getElementById("r-follows").checked && since.length === 3) followers[nick] = new Date(+since[0], since[1] - 1, +since[2], 12);
+      else delete followers[nick];
       sendChat(document.getElementById("chat-text").value, opts());
     };
     document.getElementById("spin3").onclick = function () {

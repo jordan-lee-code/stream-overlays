@@ -11,6 +11,7 @@ It started as a raffle and grew into a wheel that also runs forfeit spins, weigh
 - Giveaway raffle: viewers join with `!spin`, their name lands on the wheel with a small toast, and `!spin go` draws a winner with a reveal and confetti.
 - Forfeits mode: a wheel of things chat makes you do, starting empty and built live from chat. Forfeits can be crossed off as they are landed on, and the wheel can spin itself on a bits, subs, follows or donation trigger.
 - Truth or... mode: chat submits questions, the wheel draws one, and it stays on screen while it is answered. A set number of lifelines lets the streamer skip questions, and moderators can strike an inappropriate one for free.
+- Entry limits: keep a giveaway to followers and subscribers, and ask for a follow by a date you choose.
 - Subscriber-weighted odds: give subscribers and VIPs extra slots, reflected both in the maths and in how wide their slice is.
 - Goal auto-spin: spin on each new sub, every N followers, or when cumulative bits or tips cross a threshold, with an optional progress bar.
 - Multi-winner draws: `!spin go 3` draws several distinct winners in a row.
@@ -113,6 +114,32 @@ Every command word is configurable. The defaults are:
 
 Whether moderators can use the streamer commands, or only the broadcaster, is a setting.
 
+## Followers and subscribers
+
+Two settings under **Rules** control who can join a giveaway. Both are off to begin with.
+
+- **Only followers and subscribers may enter.** Anyone with a subscriber badge gets straight in, and everyone else has to follow you.
+- **Must have followed on or before this date.** Write it as `YYYY-MM-DD`, so `2026-11-29` lets in anyone who followed by the end of 29 November, on the clock of the computer showing the overlay. **Everyone has to meet it, subscribers, VIPs and moderators included.** Filling in a date asks for a follow even if the first setting is unticked.
+
+If **Only subscribers may enter** is also ticked, it still applies, so an entrant has to pass both. A VIP or moderator who neither follows nor subscribes stays out of a followers-only giveaway. You can always get in with `!spin`, and names you add with `!spin add` are not checked. These settings leave Truth or... mode alone.
+
+### Setting up the follow check
+
+Twitch's chat messages don't say who follows you, so the wheel asks [DecAPI](https://decapi.me), a free service run by someone else.
+
+1. While logged into Twitch as yourself or one of your moderators, open [DecAPI's sign-in page](https://decapi.me/auth/twitch?redirect=followed&scopes=moderator:read:followers) and authorise it. It asks for permission to read followers.
+2. Copy the token it shows you into **DecAPI token** under **Rules**.
+3. On Mix It Up, or if the overlay says it can't check, also fill in **Your Twitch channel name**.
+4. Before you go live, ask someone who follows you and someone who doesn't to type `!spin`.
+
+**Keep the token private.** It is saved with the widget's settings, so don't show the settings on stream, don't share your overlay address, and take the token out before you share a copy of your settings.
+
+For each person who needs checking, your channel name, their username and your token are sent to DecAPI. Nothing is sent while both settings are off, and subscribers aren't looked up unless you've set a date.
+
+A name joins the wheel a moment after its `!spin`. DecAPI can take around 10 seconds the first time it looks someone up, and the wheel waits up to 20, so give the last entrants a little while before you draw. DecAPI limits how fast it can be asked, so the wheel checks up to 90 people a minute and the rest wait their turn. Someone who typed while entries were open still gets in if their check finishes after entries close.
+
+People who don't qualify are left off without any message. If the check itself fails, nobody who needs it is added, and the overlay shows **Can't check follows, see settings**. Look at the date, token and channel name first. They can type `!spin` again once it's sorted.
+
 ## Forfeits mode
 
 Switch with `!spin mode forfeits`. The wheel starts empty and is built live: `!spin forfeit add Karaoke hour, Pyjama party` adds one or more forfeits (each optionally `label|weight|#colour`), `!spin forfeit remove` takes one out and `!spin forfeit clear` empties the wheel. Forfeits are saved, so a refresh keeps what has been built. By default a forfeit is **crossed off** once it is landed on, so the wheel works like a bucket list to spin through. Turn that off if forfeits should stay and repeat.
@@ -140,7 +167,7 @@ Every setting has a plain label in StreamElements, grouped as follows.
 | Group | What it covers |
 | --- | --- |
 | Commands | Every command word. |
-| Rules | Who can spin, the default mode, whether entries start open, one entry per user, subscriber-only entry, the entry cap and the entry countdown. |
+| Rules | Who can spin, the default mode, whether entries start open, one entry per user, subscriber-only entry, follower limits and the DecAPI token, the entry cap and the entry countdown. |
 | Odds | Subscriber and VIP weights, removing winners, forfeit cross-off and the winner cooldown. |
 | Truth or... | The lifeline count, anonymous questions and the maximum question length. |
 | Goal auto-spin | The trigger type, count or threshold, and an optional goal bar. |
@@ -183,7 +210,7 @@ npm run dev
 # then open http://localhost:8000/dev/
 ```
 
-The harness stands in for StreamElements. Use its panel to send `!spin` as different users (toggling subscriber, VIP and moderator), spin, switch modes and fire goal events. Its **Every setting** section is generated from `widget/fields.json`, so it offers exactly what StreamElements will, and each sound setting has a **Use a test beep** button. The local dev page also shows a Ko-fi support button in the corner. That button belongs to the harness only and is not part of the widget, so it never appears on stream.
+The harness stands in for StreamElements. Use its panel to send `!spin` as different users (toggling subscriber, VIP and moderator), spin, switch modes and fire goal events. Its **Who can enter** buttons and **follows, since** box try the follower limits against a pretend DecAPI. Its **Every setting** section is generated from `widget/fields.json`, so it offers exactly what StreamElements will, and each sound setting has a **Use a test beep** button. The local dev page also shows a Ko-fi support button in the corner. That button belongs to the harness only and is not part of the widget, so it never appears on stream.
 
 At the top of the harness, **Look and export** switches the style preset on the live widget, and can download or copy a `fields.json` with your current settings as its defaults. Paste that into the Fields tab of a new custom widget in StreamElements and it starts out looking the way it does here.
 
@@ -219,7 +246,7 @@ docs/     screenshots used in this README
 - With a very large entry list the names on the wheel thin out and some labels are hidden to stay readable. The winner is always shown clearly in the reveal card, so this is cosmetic and does not affect fairness.
 - Entrants, mode, recent winners, lifelines and a running countdown are saved to the StreamElements widget store, so a browser-source refresh mid-giveaway loses nothing.
 
-The widget uses the StreamElements events `onWidgetLoad`, `onEventReceived` (`message`, `subscriber-latest`, `follower-latest`, `cheer-latest`, `tip-latest`, `widget-button`) and `SE_API.store`. The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
+The widget uses the StreamElements events `onWidgetLoad`, `onEventReceived` (`message`, `subscriber-latest`, `follower-latest`, `cheer-latest`, `tip-latest`, `widget-button`) and `SE_API.store`, and takes your channel name from `onWidgetLoad`. Follower checks need DecAPI to be up, and have been tested against a pretend copy of it and its published replies, not with a real token on a live stream. The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 
 ## Related overlays
 

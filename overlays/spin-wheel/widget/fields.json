@@ -50,6 +50,30 @@
     "value": false,
     "group": "Rules"
   },
+  "followersOnly": {
+    "type": "checkbox",
+    "label": "Giveaway: only followers and subscribers may enter (needs a DecAPI token below)",
+    "value": false,
+    "group": "Rules"
+  },
+  "followedBy": {
+    "type": "text",
+    "label": "Giveaway: must have followed on or before this date, as YYYY-MM-DD (blank = any date). Subscribers need to meet it too",
+    "value": "",
+    "group": "Rules"
+  },
+  "decapiToken": {
+    "type": "text",
+    "label": "DecAPI token, only for the two follower settings above. Get it at https://decapi.me/auth/twitch?redirect=followed&scopes=moderator:read:followers and keep it private",
+    "value": "",
+    "group": "Rules"
+  },
+  "followChannel": {
+    "type": "text",
+    "label": "Your Twitch channel name for follower checks (blank = taken from StreamElements; fill in for Mix It Up)",
+    "value": "",
+    "group": "Rules"
+  },
   "maxEntriesCap": {
     "type": "number",
     "label": "Maximum entries (0 = unlimited)",
@@ -256,6 +280,12 @@
     "type": "text",
     "label": "Text after the entry countdown number",
     "value": "s",
+    "group": "Wording"
+  },
+  "followErrorText": {
+    "type": "text",
+    "label": "Toast when follows cannot be checked",
+    "value": "Can't check follows, see settings",
     "group": "Wording"
   },
   "toastSuffix": {
