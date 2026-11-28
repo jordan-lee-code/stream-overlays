@@ -67,7 +67,7 @@ An overlay can keep a deliberate difference by naming it in its `package.json`, 
 "overlay-kit": { "exceptions": { "debug": "Why this overlay differs." } }
 ```
 
-An exception with no reason is itself an error, so a difference is always explained. The Subathon has one, a second command word, because it is two widgets in one (goals and clock). The Rage Bar has another: its `debug` starts on, because channel point redemptions are not documented for custom widgets and the first real one needs capturing.
+An exception with no reason is itself an error, so a difference is always explained. The Subathon has one, a second command word, because it is two widgets in one (goals and clock). The Spin Wheel has one for its join words, `!enter` and `!join`, because joining is what viewers type most. The Rage Bar has another: its `debug` starts on, because channel point redemptions are not documented for custom widgets and the first real one needs capturing.
 
 ### A blank is a blank
 

@@ -29,6 +29,7 @@
   var followers = {};
   window.XMLHttpRequest = function () {
     var url = "";
+    this.abort = function () {};
     this.open = function (method, u) { url = u; };
     this.send = function () {
       var xhr = this, nick = decodeURIComponent(url.split("?")[0].split("/").pop());
@@ -36,7 +37,7 @@
         xhr.status = 200;
         xhr.responseText = followers[nick] ? String(Math.floor(followers[nick].getTime() / 1000)) : nick + " does not follow devstreamer";
         xhr.onloadend();
-      }, 300);
+      }, document.getElementById("slow-checks") && document.getElementById("slow-checks").checked ? 8000 : 300);
     };
   };
   function daysAgo(n) { var d = new Date(); d.setDate(d.getDate() - n); return d; }
@@ -218,7 +219,7 @@
       var name = NAMES[Math.floor(Math.random() * NAMES.length)] + Math.floor(Math.random() * 900 + 10);
       var roll = Math.random();
       if (Math.random() > 0.3) followers[name.toLowerCase()] = daysAgo(Math.floor(Math.random() * 60));
-      sendChat(fieldData.enterCommand || "!spin", {
+      sendChat(Math.random() > 0.5 ? "!enter" : "!join", {
         nick: name,
         sub: roll > 0.6,
         vip: roll > 0.9,
@@ -363,7 +364,7 @@
       '<div class="row">' +
         '<input id="chat-user" type="text" value="Viewer" placeholder="username">' +
         '<input id="chat-color" type="color" value="#9146ff" title="chat colour">' +
-        '<input id="chat-text" type="text" value="!spin" placeholder="message / command">' +
+        '<input id="chat-text" type="text" value="!enter" placeholder="message / command">' +
       '</div>' +
       '<div class="row">' +
         '<label><input type="checkbox" id="r-broadcaster"> broadcaster</label>' +
@@ -376,7 +377,7 @@
         '<input id="r-since" type="date">' +
       '</div>' +
       '<div class="row"><button id="send-chat" class="go">Send message</button></div>' +
-      '<p class="hint">Try !spin, then !spin go as broadcaster. Mod commands: !spin open, !spin close, !spin clear, !spin remove name, !spin mode forfeits.</p>' +
+      '<p class="hint">Try !enter or !join, then !spin as broadcaster. Mod commands: !spin open, !spin close, !spin clear, !spin remove name, !spin mode forfeits.</p>' +
 
       '<h2>Quick entrants</h2>' +
       '<div class="row">' +
@@ -391,6 +392,7 @@
         '<button id="limit-followers" class="alt">Followers and subs</button>' +
         '<button id="limit-date" class="alt">Followed 30+ days ago</button>' +
       '</div>' +
+      '<div class="row"><label><input type="checkbox" id="slow-checks"> slow follow checks (8 seconds)</label></div>' +
       '<p class="hint">Quick entrants follow at random, some recently. Follow checks here are pretend: no token is needed and nothing is sent to DecAPI. Clear the wheel after changing this.</p>' +
 
       '<h2>Streamer actions</h2>' +
@@ -418,8 +420,8 @@
       '<h2>Truth or...</h2>' +
       '<div class="row">' +
         '<button id="ask-random" class="alt">Ask (random)</button>' +
-        '<button data-btn="btnVeto" class="go">Veto</button>' +
-        '<button data-btn="btnStrike" class="alt">Strike</button>' +
+        '<button data-btn="btnVeto" class="go">Skip</button>' +
+        '<button data-btn="btnStrike" class="alt">Delete</button>' +
         '<button data-btn="btnResetLives" class="alt">Reset lives</button>' +
       '</div>' +
       '<p class="hint">Switch the wheel to Truth or... first (Switch mode, or the mode setting below). Chatters use !spin ask your question.</p>' +
@@ -473,7 +475,7 @@
       sendChat(document.getElementById("chat-text").value, opts());
     };
     document.getElementById("spin3").onclick = function () {
-      sendChat((fieldData.spinCommand || "!spin go") + " 3", { nick: "Streamer", broadcaster: true });
+      sendChat("!spin 3", { nick: "Streamer", broadcaster: true });
     };
     document.getElementById("ask-random").onclick = askRandom;
     document.getElementById("forfeit-add").onclick = function () {
