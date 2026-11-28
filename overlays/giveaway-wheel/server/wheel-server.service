@@ -1,0 +1,17 @@
+[Unit]
+Description=Giveaway Wheel service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Change YOURNAME to the account that holds the folder, in all three places.
+User=YOURNAME
+WorkingDirectory=/home/YOURNAME/wheel-server
+ExecStart=/usr/bin/node /home/YOURNAME/wheel-server/wheel-server.js
+# The settings and the StreamElements token live in this file, which only root can read.
+EnvironmentFile=/etc/wheel-server.env
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

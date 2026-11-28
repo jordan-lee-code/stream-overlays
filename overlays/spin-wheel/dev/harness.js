@@ -24,6 +24,25 @@
   var fieldData = {};
   var fieldDefs = {};
 
+  // ---- a pretend DecAPI, so follower checks can be tried without a token and nothing is sent anywhere ----
+  var PRETEND_TOKEN = "dev-page";
+  var followers = {};
+  window.XMLHttpRequest = function () {
+    var url = "";
+    this.abort = function () {};
+    this.open = function (method, u) { url = u; };
+    this.send = function () {
+      var xhr = this, nick = decodeURIComponent(url.split("?")[0].split("/").pop());
+      setTimeout(function () {
+        xhr.status = 200;
+        xhr.responseText = followers[nick] ? String(Math.floor(followers[nick].getTime() / 1000)) : nick + " does not follow devstreamer";
+        xhr.onloadend();
+      }, document.getElementById("slow-checks") && document.getElementById("slow-checks").checked ? 8000 : 300);
+    };
+  };
+  function daysAgo(n) { var d = new Date(); d.setDate(d.getDate() - n); return d; }
+  function isoDay(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+
   function loadScript(src) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement("script");
@@ -43,7 +62,7 @@
   }
 
   function dispatchLoad() {
-    window.dispatchEvent(new CustomEvent("onWidgetLoad", { detail: { fieldData: fieldData } }));
+    window.dispatchEvent(new CustomEvent("onWidgetLoad", { detail: { fieldData: fieldData, channel: { username: "devstreamer" } } }));
     syncLook();
   }
 
@@ -58,6 +77,7 @@
       var d = JSON.parse(JSON.stringify(fieldDefs[k]));
       // Test beeps are made up by this page, so a sound keeps its own default.
       if (d.type !== "button" && d.type !== "sound-input" && fieldData.hasOwnProperty(k)) d.value = fieldData[k];
+      if (k === "decapiToken" && d.value === PRETEND_TOKEN) d.value = "";
       out[k] = d;
     });
     return JSON.stringify(out, null, 2) + "\n";
@@ -198,7 +218,8 @@
     for (var i = 0; i < n; i++) {
       var name = NAMES[Math.floor(Math.random() * NAMES.length)] + Math.floor(Math.random() * 900 + 10);
       var roll = Math.random();
-      sendChat(fieldData.enterCommand || "!spin", {
+      if (Math.random() > 0.3) followers[name.toLowerCase()] = daysAgo(Math.floor(Math.random() * 60));
+      sendChat(Math.random() > 0.5 ? "!enter" : "!join", {
         nick: name,
         sub: roll > 0.6,
         vip: roll > 0.9,
@@ -343,7 +364,7 @@
       '<div class="row">' +
         '<input id="chat-user" type="text" value="Viewer" placeholder="username">' +
         '<input id="chat-color" type="color" value="#9146ff" title="chat colour">' +
-        '<input id="chat-text" type="text" value="!spin" placeholder="message / command">' +
+        '<input id="chat-text" type="text" value="!enter" placeholder="message / command">' +
       '</div>' +
       '<div class="row">' +
         '<label><input type="checkbox" id="r-broadcaster"> broadcaster</label>' +
@@ -351,8 +372,12 @@
         '<label><input type="checkbox" id="r-sub"> sub</label>' +
         '<label><input type="checkbox" id="r-vip"> vip</label>' +
       '</div>' +
+      '<div class="row">' +
+        '<label><input type="checkbox" id="r-follows"> follows, since</label>' +
+        '<input id="r-since" type="date">' +
+      '</div>' +
       '<div class="row"><button id="send-chat" class="go">Send message</button></div>' +
-      '<p class="hint">Try !spin, then !spin go as broadcaster. Mod commands: !spin open, !spin close, !spin clear, !spin remove name, !spin mode forfeits.</p>' +
+      '<p class="hint">Try !enter or !join, then !spin as broadcaster. Mod commands: !spin open, !spin close, !spin clear, !spin remove name, !spin mode forfeits.</p>' +
 
       '<h2>Quick entrants</h2>' +
       '<div class="row">' +
@@ -360,6 +385,15 @@
         '<button class="alt" data-add="5">+5</button>' +
         '<button class="alt" data-add="20">+20</button>' +
       '</div>' +
+
+      '<h2>Who can enter</h2>' +
+      '<div class="row">' +
+        '<button id="limit-none" class="alt">Anyone</button>' +
+        '<button id="limit-followers" class="alt">Followers and subs</button>' +
+        '<button id="limit-date" class="alt">Followed 30+ days ago</button>' +
+      '</div>' +
+      '<div class="row"><label><input type="checkbox" id="slow-checks"> slow follow checks (8 seconds)</label></div>' +
+      '<p class="hint">Quick entrants follow at random, some recently. Follow checks here are pretend: no token is needed and nothing is sent to DecAPI. Clear the wheel after changing this.</p>' +
 
       '<h2>Streamer actions</h2>' +
       '<div class="row">' +
@@ -386,8 +420,8 @@
       '<h2>Truth or...</h2>' +
       '<div class="row">' +
         '<button id="ask-random" class="alt">Ask (random)</button>' +
-        '<button data-btn="btnVeto" class="go">Veto</button>' +
-        '<button data-btn="btnStrike" class="alt">Strike</button>' +
+        '<button data-btn="btnVeto" class="go">Skip</button>' +
+        '<button data-btn="btnStrike" class="alt">Delete</button>' +
         '<button data-btn="btnResetLives" class="alt">Reset lives</button>' +
       '</div>' +
       '<p class="hint">Switch the wheel to Truth or... first (Switch mode, or the mode setting below). Chatters use !spin ask your question.</p>' +
@@ -421,11 +455,27 @@
       };
     }
 
+    function limit(only, by) {
+      fieldData.followersOnly = only;
+      fieldData.followedBy = by;
+      if (!fieldData.decapiToken) fieldData.decapiToken = PRETEND_TOKEN;
+      rebuildSettings();
+      dispatchLoad();
+    }
+    document.getElementById("limit-none").onclick = function () { limit(false, ""); };
+    document.getElementById("limit-followers").onclick = function () { limit(true, ""); };
+    document.getElementById("limit-date").onclick = function () { limit(true, isoDay(daysAgo(30))); };
+    document.getElementById("r-since").value = isoDay(daysAgo(90));
+
     document.getElementById("send-chat").onclick = function () {
+      var nick = (document.getElementById("chat-user").value || "Viewer").toLowerCase();
+      var since = document.getElementById("r-since").value.split("-");
+      if (document.getElementById("r-follows").checked && since.length === 3) followers[nick] = new Date(+since[0], since[1] - 1, +since[2], 12);
+      else delete followers[nick];
       sendChat(document.getElementById("chat-text").value, opts());
     };
     document.getElementById("spin3").onclick = function () {
-      sendChat((fieldData.spinCommand || "!spin go") + " 3", { nick: "Streamer", broadcaster: true });
+      sendChat("!spin 3", { nick: "Streamer", broadcaster: true });
     };
     document.getElementById("ask-random").onclick = askRandom;
     document.getElementById("forfeit-add").onclick = function () {

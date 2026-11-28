@@ -28,6 +28,11 @@
     "node": ">=18"
   },
   "funding": "https://ko-fi.com/journeyingjordan",
+  "overlay-kit": {
+    "exceptions": {
+      "enterCommand": "Joining is what viewers type most, so it has short words of its own, !enter and !join, apart from the !spin command the streamer and mods use."
+    }
+  },
   "scripts": {
     "test": "node test/test-widget.js",
     "build": "node build/build-overlay.js",

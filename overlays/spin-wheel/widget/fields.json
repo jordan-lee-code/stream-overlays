@@ -1,8 +1,14 @@
 {
   "command": {
     "type": "text",
-    "label": "Command word. Anyone can type it alone to enter the giveaway. Mods add a verb: go [n], open, close, clear, remove name, add names, mode, lastwinner, reroll, veto, strike, resetlifelines, forfeit add/remove/clear. Anyone can use: ask question",
+    "label": "Command word. On its own it draws a winner, or add a number to draw several. Mods add a verb: open, close, clear, remove name, add names, mode, winner, reroll, skip, delete, lives reset, forfeit add/remove/clear. Anyone can use: ask question",
     "value": "!spin",
+    "group": "Commands"
+  },
+  "enterCommand": {
+    "type": "text",
+    "label": "Words anyone types to join the giveaway, separated by commas",
+    "value": "!enter, !join",
     "group": "Commands"
   },
   "whoCanSpin": {
@@ -48,6 +54,30 @@
     "type": "checkbox",
     "label": "Only subscribers may enter",
     "value": false,
+    "group": "Rules"
+  },
+  "followersOnly": {
+    "type": "checkbox",
+    "label": "Giveaway: only followers and subscribers may enter (needs a DecAPI token below)",
+    "value": false,
+    "group": "Rules"
+  },
+  "followedBy": {
+    "type": "text",
+    "label": "Giveaway: must have followed on or before this date, as YYYY-MM-DD (blank = any date). Subscribers need to meet it too",
+    "value": "",
+    "group": "Rules"
+  },
+  "decapiToken": {
+    "type": "text",
+    "label": "DecAPI token, only for the two follower settings above. Get it at https://decapi.me/auth/twitch?redirect=followed&scopes=moderator:read:followers and keep it private",
+    "value": "",
+    "group": "Rules"
+  },
+  "followChannel": {
+    "type": "text",
+    "label": "Your Twitch channel name for follower checks (blank = taken from StreamElements; fill in for Mix It Up)",
+    "value": "",
     "group": "Rules"
   },
   "maxEntriesCap": {
@@ -109,7 +139,7 @@
   },
   "lifelineCount": {
     "type": "number",
-    "label": "Lifelines (how many questions you may veto)",
+    "label": "Lifelines (how many questions you may skip)",
     "value": 4,
     "min": 0,
     "max": 20,
@@ -176,8 +206,8 @@
   },
   "idleMessage": {
     "type": "text",
-    "label": "Message on the empty wheel in giveaway mode",
-    "value": "Type !spin to enter ☀️",
+    "label": "Message on the empty wheel in giveaway mode ({cmd} is filled in with the first join word)",
+    "value": "Type {cmd} to join ☀️",
     "group": "Wording"
   },
   "modeGiveawayLabel": {
@@ -256,6 +286,24 @@
     "type": "text",
     "label": "Text after the entry countdown number",
     "value": "s",
+    "group": "Wording"
+  },
+  "followErrorText": {
+    "type": "text",
+    "label": "Toast when follows cannot be checked",
+    "value": "Can't check follows, see settings",
+    "group": "Wording"
+  },
+  "checkingText": {
+    "type": "text",
+    "label": "Pill shown while follows are being checked ({n} is how many people)",
+    "value": "Checking {n}",
+    "group": "Wording"
+  },
+  "drawHeldText": {
+    "type": "text",
+    "label": "Toast when a spin has to wait for follow checks ({n} is how many people)",
+    "value": "Can't spin yet, still checking {n}",
     "group": "Wording"
   },
   "toastSuffix": {
@@ -1291,14 +1339,14 @@
   },
   "btnVeto": {
     "type": "button",
-    "label": "Veto question (spend a lifeline)",
-    "value": "Veto question",
+    "label": "Skip question (spend a lifeline)",
+    "value": "Skip question",
     "group": "Manual controls"
   },
   "btnStrike": {
     "type": "button",
-    "label": "Strike question (mod, no lifeline)",
-    "value": "Strike question",
+    "label": "Delete question (no lifeline)",
+    "value": "Delete question",
     "group": "Manual controls"
   },
   "btnResetLives": {

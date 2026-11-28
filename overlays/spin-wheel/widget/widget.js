@@ -3,7 +3,7 @@
  *
  * Reads all configuration from the editor Fields (delivered on onWidgetLoad),
  * listens to Twitch chat + goal events on onEventReceived, and drives a canvas
- * wheel for a giveaway raffle (!spintowin to enter, !spin to draw) plus a
+ * wheel for a giveaway raffle (!enter to join, !spin to draw) plus a
  * fixed-forfeit mode, subscriber-weighted odds, mod controls and goal auto-spins.
  *
  * It has no dependency on the StreamElements runtime beyond the two custom
@@ -301,7 +301,7 @@
   var segments = [];           // current render model (names or forfeits)
   var rotation = 0;            // current wheel rotation, degrees clockwise
   var pendingWinner = null;
-  var lastDraw = null;         // { entry, removed } for !spinreroll
+  var lastDraw = null;         // { entry, removed } for !spin reroll
   var saveTimer = null;
   var timerInterval = null;
   var idleStarted = false;
@@ -328,16 +328,26 @@
     });
   }
 
+  function wordList(value, fallback) {
+    var words = String(value || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
+    return words.length ? words : fallback.split(", ");
+  }
+
   function readConfig(f) {
     f = f || {};
     cfg = {
       decor: readDecor(f),
       cmd: str(f.command, "!spin").toLowerCase().trim(),
+      enterWords: wordList(f.enterCommand, "!enter, !join"),
       whoCanSpin: str(f.whoCanSpin, "mods"),
       defaultMode: str(f.defaultMode, "giveaway"),
       startOpen: bool(f.startOpen, true),
       oneEntryPerUser: bool(f.oneEntryPerUser, true),
       subscriberOnly: bool(f.subscriberOnly, false),
+      followersOnly: bool(f.followersOnly, false),
+      followedBy: String(f.followedBy || "").trim(),
+      decapiToken: String(f.decapiToken || "").trim(),
+      followChannel: String(f.followChannel || "").trim().replace(/^@/, "").toLowerCase(),
       maxEntriesCap: num(f.maxEntriesCap, 0),
       subscriberWeight: Math.max(1, Math.round(num(f.subscriberWeight, 1))),
       vipWeight: Math.max(1, Math.round(num(f.vipWeight, 1))),
@@ -423,6 +433,8 @@
         question: str(f.questionWord, "question"), questions: str(f.questionsWord, "questions"),
         open: str(f.openLabel, "Entries open"), closed: str(f.closedLabel, "Entries closed"),
         timerPrefix: txt(f.timerPrefix, "Entries close in "), timerSuffix: txt(f.timerSuffix, "s"),
+        followError: str(f.followErrorText, "Can't check follows, see settings"),
+        checking: str(f.checkingText, "Checking {n}"), drawHeld: str(f.drawHeldText, "Can't spin yet, still checking {n}"),
         toastSuffix: txt(f.toastSuffix, " joined!"),
         winner: str(f.winnerLabel, "Winner"), winnerOf: str(f.winnerOfLabel, "Winner {n} of {total}"),
         lastWinner: str(f.lastWinnerLabel, "Last winner"), drawnFrom: txt(f.drawnFromText, "drawn from {n} entries"),
@@ -443,7 +455,7 @@
         win: { url: str(f.winSound, ""), vol: clamp(num(f.winSoundVolume, 80), 0, 100) }
       },
       enableSounds: bool(f.enableSounds, true),
-      idleMessage: txt(f.idleMessage, "Type !spintowin to enter"),
+      idleMessage: txt(f.idleMessage, "Type {cmd} to join ☀️"),
       spinDuration: Math.max(800, num(f.spinDuration, 6000)),
       winnerDisplayDuration: Math.max(800, num(f.winnerDisplayDuration, 6000))
     };
@@ -713,6 +725,12 @@
     var display = String(data.displayName || data.nick || nick);
     var color = validHex(data.color) || validHex(data.tags && data.tags.color) || "";
     var weight = weightFor(roles);
+    var add = function () { addEntry(nick, display, weight, color); };
+    if (!needsFollow(roles) || (cfg.oneEntryPerUser && findEntry(nick) >= 0)) add();
+    else checkFollow(nick, add);
+  }
+  function addEntry(nick, display, weight, color) {
+    if (state.mode !== "giveaway") return;
     var idx = findEntry(nick);
     if (idx >= 0) {
       if (cfg.oneEntryPerUser) {
@@ -738,12 +756,14 @@
       hideWinner();
     } else {
       entries = [];
+      dropFollowChecks();
     }
     refresh();
     saveState();
+    followChecksChanged();
   }
 
-  // Truth or...: a viewer submits a question with !spinask <question>.
+  // Truth or...: a viewer submits a question with !spin ask <question>.
   function handleAsk(data, roles, rawText) {
     if (state.mode !== "questions" || !state.open) return;
     if (cfg.subscriberOnly && !roles.sub && !roles.vip && !roles.mod && !roles.broadcaster) return;
@@ -795,11 +815,166 @@
       if (questions.length !== qBefore) { refresh(); saveState(); }
       return;
     }
+    var checking = !!follows.waiting[key];
+    delete follows.waiting[key];
     var before = entries.length;
     entries = entries.filter(function (e) {
       return e.nick !== key && e.displayName.toLowerCase() !== key;
     });
     if (entries.length !== before) { refresh(); saveState(); }
+    if (checking) followChecksChanged();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Follower checks, through DecAPI, because chat messages don't say who follows
+  // ---------------------------------------------------------------------------
+  // DecAPI allows 100 Twitch lookups a minute from one address.
+  var FOLLOW_PER_MINUTE = 90, FOLLOW_AT_ONCE = 4, FOLLOW_TIMEOUT_MS = 45000;
+  // Most answers come in under a second, but now and then one takes many, while the same question asked again comes straight back.
+  var FOLLOW_AGAIN_MS = 2000, FOLLOW_TRIES = 3;
+  var FOLLOW_KEEP_MS = 600000, FOLLOW_RETRY_MS = 30000, FOLLOW_WARN_MS = 30000;
+  var follows = { cache: {}, waiting: {}, queue: [], sent: [], active: 0, run: 0, timer: null, warnedAt: 0, nextDraw: null };
+  var sessionChannel = "";
+
+  function needsFollow(roles) {
+    if (roles.broadcaster) return false;
+    if (cfg.followedBy) return true;
+    return cfg.followersOnly && !roles.sub;
+  }
+  // The first moment that is too late: midnight at the end of the chosen day, on the streaming computer's clock.
+  function followDeadline() {
+    if (!cfg.followedBy) return Infinity;
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(cfg.followedBy);
+    if (!m) return null;
+    var day = new Date(+m[1], +m[2] - 1, +m[3]);
+    if (day.getMonth() !== +m[2] - 1 || day.getDate() !== +m[3]) return null;
+    return new Date(+m[1], +m[2] - 1, +m[3] + 1).getTime();
+  }
+  function followSetupProblem() {
+    if (followDeadline() === null) return "the follow date has to be a real day written as YYYY-MM-DD";
+    if (!cfg.decapiToken) return "the DecAPI token is empty";
+    if (!(cfg.followChannel || sessionChannel)) return "the channel name is empty";
+    return "";
+  }
+  function followProblem(detail) {
+    if (follows.warnedAt && nowMs() - follows.warnedAt < FOLLOW_WARN_MS) return;
+    follows.warnedAt = nowMs();
+    showToast(cfg.words.followError);
+    if (typeof console !== "undefined" && console.warn) console.warn("[spin-wheel] follow check: " + String(detail).slice(0, 300));
+  }
+  function checkFollow(nick, accept) {
+    var problem = followSetupProblem();
+    if (problem) { followProblem(problem); return; }
+    var deadline = followDeadline();
+    var decide = function (since) { if (since !== null && since < deadline) accept(); };
+    var known = follows.cache[nick];
+    if (known && nowMs() - known.checked < (known.since === null ? FOLLOW_RETRY_MS : FOLLOW_KEEP_MS)) { decide(known.since); return; }
+    if (follows.waiting[nick]) {
+      if (!cfg.oneEntryPerUser) follows.waiting[nick].push(decide);
+      return;
+    }
+    follows.waiting[nick] = [decide];
+    if (follows.queue.indexOf(nick) < 0) follows.queue.push(nick);
+    showFollowChecks();
+    sendFollowChecks();
+  }
+  // How many people are still waiting for an answer. Only a giveaway waits for them.
+  function pendingChecks() {
+    return state.mode === "giveaway" ? Object.keys(follows.waiting).length : 0;
+  }
+  function showFollowChecks() {
+    if (!el.followChecks) return;
+    var n = pendingChecks();
+    el.followChecks.hidden = !n;
+    el.followChecks.textContent = tpl(cfg.words.checking, { n: n });
+  }
+  function drawHeld() {
+    var n = pendingChecks();
+    if (n) showToast(tpl(cfg.words.drawHeld, { n: n }));
+    return n > 0;
+  }
+  function followChecksChanged() {
+    showFollowChecks();
+    if (pendingChecks()) return;
+    var next = follows.nextDraw;
+    follows.nextDraw = null;
+    if (next) next();
+    else maybeAutoSpin();
+  }
+  function sendFollowChecks() {
+    if (follows.timer) { clearTimeout(follows.timer); follows.timer = null; }
+    while (follows.queue.length && follows.active < FOLLOW_AT_ONCE) {
+      if (!followAllowance()) {
+        follows.timer = setTimeout(sendFollowChecks, follows.sent[0] + 60000 - nowMs());
+        return;
+      }
+      var nick = follows.queue.shift();
+      if (follows.waiting[nick]) requestFollow(nick);
+    }
+  }
+  function followAllowance() {
+    follows.sent = follows.sent.filter(function (at) { return nowMs() - at < 60000; });
+    return follows.sent.length < FOLLOW_PER_MINUTE;
+  }
+  // The follow time, or no time for someone who doesn't follow. Anything else is not an answer.
+  function readFollow(status, text) {
+    if (status !== 200) return null;
+    if (/^\d+$/.test(text)) return { since: Number(text) * 1000 };
+    return /^\S+ does not follow \S+$/i.test(text) ? { since: null } : null;
+  }
+  function requestFollow(nick) {
+    var run = follows.run, sent = [], unanswered = 0, over = false, again = null;
+    var url = "https://decapi.me/twitch/followed/" + encodeURIComponent(cfg.followChannel || sessionChannel) + "/" +
+      encodeURIComponent(nick) + "?format=U&token=" + encodeURIComponent(cfg.decapiToken);
+    follows.active++;
+    var settle = function () {
+      over = true;
+      if (again) clearTimeout(again);
+      sent.forEach(function (xhr) { xhr.abort(); });
+    };
+    var finish = function (answer, problem) {
+      settle();
+      if (run !== follows.run) return;
+      follows.active--;
+      var waiting = follows.waiting[nick] || [];
+      delete follows.waiting[nick];
+      if (answer) {
+        follows.cache[nick] = { since: answer.since, checked: nowMs() };
+        waiting.forEach(function (decide) { decide(answer.since); });
+      } else {
+        followProblem(problem);
+      }
+      sendFollowChecks();
+      followChecksChanged();
+    };
+    var ask = function () {
+      var xhr = new XMLHttpRequest();
+      sent.push(xhr);
+      unanswered++;
+      follows.sent.push(nowMs());
+      xhr.open("GET", url);
+      xhr.timeout = FOLLOW_TIMEOUT_MS;
+      xhr.onloadend = function () {
+        if (over) return;
+        unanswered--;
+        var text = String(xhr.responseText || "").trim();
+        var answer = readFollow(xhr.status, text);
+        if (answer) finish(answer);
+        else if (!unanswered) finish(null, text || "no answer from DecAPI (status " + xhr.status + ")");
+      };
+      xhr.send();
+      if (sent.length < FOLLOW_TRIES) again = setTimeout(function () {
+        if (!over && run === follows.run && followAllowance()) ask();
+      }, FOLLOW_AGAIN_MS);
+    };
+    ask();
+  }
+  function dropFollowChecks() {
+    if (follows.timer) { clearTimeout(follows.timer); follows.timer = null; }
+    follows.run++;
+    follows.waiting = {};
+    follows.queue = [];
+    follows.active = 0;
   }
 
   // ---------------------------------------------------------------------------
@@ -822,7 +997,7 @@
     for (var i = 0; i < forfeits.length; i++) if (forfeits[i].label.toLowerCase() === key) return i;
     return -1;
   }
-  // !spinforfeitadd Karaoke hour, Pyjama party  (each item may be label|weight|#colour)
+  // !spin forfeit add Karaoke hour, Pyjama party  (each item may be label|weight|#colour)
   function addForfeit(rest) {
     var added = false;
     String(rest || "").split(",").forEach(function (part) {
@@ -1014,7 +1189,7 @@
 
   // count = how many winners to draw in this sequence (via `!spin 3`).
   function triggerSpin(count) {
-    if (state.spinning) return;
+    if (state.spinning || drawHeld()) return;
     if (state.mode === "questions") { questionAdvance(true); return; }
     buildSegments();
     if (!segments.length) return;
@@ -1118,7 +1293,8 @@
         : state.mode === "forfeits" ? forfeits.length : 1;
       if (state.drawIndex < state.drawsTotal - 1 && poolLeft > 0) {
         state.drawIndex++;
-        spinOnce();
+        if (drawHeld()) follows.nextDraw = spinOnce;
+        else spinOnce();
       } else {
         endSequence();
       }
@@ -1166,7 +1342,7 @@
 
   // Put the last drawn winner back and spin again.
   function reroll() {
-    if (state.spinning) return;
+    if (state.spinning || drawHeld()) return;
     if (lastDraw && lastDraw.removed && lastDraw.entry) {
       if (findEntry(lastDraw.entry.nick) < 0) entries.push(lastDraw.entry);
       lastDraw.removed = false;
@@ -1198,7 +1374,7 @@
   function lifelineText() {
     var n = lifelinesLeft();
     return n > 0
-      ? tpl(n === 1 ? cfg.words.lifelineLeft : cfg.words.lifelinesLeft, { n: n, cmd: cfg.cmd + " veto" })
+      ? tpl(n === 1 ? cfg.words.lifelineLeft : cfg.words.lifelinesLeft, { n: n, cmd: cfg.cmd + " skip" })
       : cfg.words.noLifelines;
   }
   function showQuestion(q) {
@@ -1402,7 +1578,7 @@
     updateGoalBar();
   }
   function maybeAutoSpin() {
-    if (!cfg.enableAutoSpin || state.spinning) { updateGoalBar(); return; }
+    if (!cfg.enableAutoSpin || state.spinning || pendingChecks()) { updateGoalBar(); return; }
     var need = goalNeed();
     if (state.goalProgress >= need) {
       buildSegments();
@@ -1509,8 +1685,12 @@
     state.current = null;
     hideWinner();
     if (m === "questions" && typeof state.lifelines !== "number") state.lifelines = cfg.lifelineCount;
+    var heldDraw = follows.nextDraw;
+    follows.nextDraw = null;
     refresh();
     saveState();
+    if (heldDraw) endSequence();
+    showFollowChecks();
   }
   function toggleMode() {
     var order = ["giveaway", "forfeits", "questions"];
@@ -1554,7 +1734,7 @@
         ? tpl(cfg.words.idleQuestions, { cmd: cfg.cmd + " ask" })
         : state.mode === "forfeits"
         ? tpl(cfg.words.idleForfeits, { cmd: cfg.cmd + " forfeit add" })
-        : cfg.idleMessage;
+        : tpl(cfg.idleMessage, { cmd: cfg.enterWords[0] });
     }
   }
 
@@ -1593,12 +1773,18 @@
     var first = text.toLowerCase().split(/\s+/)[0];
     var rest = text.replace(/^\S+\s*/, "").trim();
     var roles = rolesOf(data);
-    if (first !== cfg.cmd) return;
+    if (first !== cfg.cmd) {
+      if (cfg.enterWords.indexOf(first) >= 0) handleEnter(data, roles);
+      return;
+    }
 
-    // One command word with verbs after it. A bare word enters the giveaway, and
-    // "ask" is open to everyone; every other verb is for the broadcaster and mods.
+    // Viewers join with their own words. Everything else is one command word with verbs after it: on its own
+    // or with a number it draws, "ask" is open to everyone, and the rest is for the broadcaster and mods.
     var parts = /^(\S+)\s*(.*)$/.exec(rest);
-    if (!parts) { handleEnter(data, roles); return; }
+    if (!parts || /^\d+$/.test(rest)) {
+      if (canManage(roles)) triggerSpin(parseInt(rest, 10) || 1);
+      return;
+    }
     var verb = parts[1].toLowerCase(), arg = parts[2];
     if (verb === "ask") { handleAsk(data, roles, arg); return; }
     if (!canManage(roles)) return;
@@ -1611,18 +1797,17 @@
       return;
     }
     switch (verb) {
-      case "go": triggerSpin(parseInt(arg, 10) || 1); break;
       case "open": setOpen(true); break;
       case "close": setOpen(false); break;
       case "clear": clearEntries(); break;
       case "remove": removeEntrant(arg); break;
       case "add": addManualEntry(arg); break;
       case "mode": setMode(arg.toLowerCase()); break;
-      case "lastwinner": showLastWinner(); break;
+      case "winner": showLastWinner(); break;
       case "reroll": reroll(); break;
-      case "veto": veto(); break;
-      case "strike": strike(); break;
-      case "resetlifelines": resetLifelines(); break;
+      case "skip": veto(); break;
+      case "delete": strike(); break;
+      case "lives": if (arg.toLowerCase() === "reset") resetLifelines(); break;
     }
   }
 
@@ -1737,6 +1922,11 @@
   window.addEventListener("onWidgetLoad", function (obj) {
     var fieldData = (obj && obj.detail && obj.detail.fieldData) || {};
     readConfig(fieldData);
+    sessionChannel = String((obj && obj.detail && obj.detail.channel && obj.detail.channel.username) || "").toLowerCase();
+    dropFollowChecks();
+    follows.nextDraw = null;
+    follows.cache = {};
+    follows.warnedAt = 0;
 
     // Start from a clean slate (as a fresh browser source would), then let the
     // store restore whatever it saved. Keeps a re-dispatched load deterministic.
@@ -1769,12 +1959,13 @@
     el.entryTimer = document.getElementById("entry-timer");
     el.lifelines = document.getElementById("lifelines");
     el.toast = document.getElementById("entry-toast");
+    el.followChecks = document.getElementById("follow-checks");
 
     applyTheme();
     el.app.classList.toggle("shape-semicircle", cfg.wheelShape === "semicircle");
     setupCanvas();
 
-    el.idle.textContent = cfg.idleMessage;
+    el.idle.textContent = tpl(cfg.idleMessage, { cmd: cfg.enterWords[0] });
 
     // defaults only apply the first time, when the store had nothing to restore
     restoreState(function (restored) {
@@ -1793,7 +1984,9 @@
         state.openUntil = 0;
       }
       refresh();
+      showFollowChecks();
       startIdle();
+      if ((cfg.followersOnly || cfg.followedBy) && followSetupProblem()) followProblem(followSetupProblem());
     });
   });
 })();

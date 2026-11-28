@@ -50,6 +50,7 @@ These work alongside a separate service that you run yourself, so they take more
 
 | Overlay | What it does |
 | --- | --- |
+| [Giveaway Wheel](overlays/giveaway-wheel) | A giveaway wheel backed by a service you run, which collects entries while the overlay is closed, checks who may enter and replies to anyone who can't. |
 | [Two Truths and a Lie](overlays/spot-the-lie) | Chat votes on the lie, and an [answer server you host](overlays/spot-the-lie/server/README.md) reveals it. Without the server, you can reveal it by hand. |
 
 ## Using an overlay

@@ -26,6 +26,18 @@ function start(extra) {
 }
 
 (async () => {
+  console.log("\n[a path of its own on a shared address]");
+  {
+    writeOrder(ORDER);
+    const shared = await start({ LIE_PATH: "yourchannel/spot-the-lie/" });
+    const at = async (p) => { const r = await fetch(shared.base + p); return { status: r.status, text: await r.text() }; };
+    ok((await at("/yourchannel/spot-the-lie/health")).status === 200 && (await at("/yourchannel/spot-the-lie/state")).status === 200, "health and state answer under the path");
+    ok((await at("/yourchannel/spot-the-lie/?q=step&key=wrong")).text === "Sorry, that link is missing its key." && (await at("/yourchannel/spot-the-lie?q=step&key=wrong")).text === "Sorry, that link is missing its key.", "so do commands, with or without the last slash, and they still need the key");
+    ok((await at("/health")).status === 200, "the address without the path still works while you move over");
+    ok((await at("/otherchannel/spot-the-lie/health")).status === 404 && (await at("/yourchannel/spot-the-lie-two/health")).status === 404, "another channel's path does not");
+    shared.child.kill();
+  }
+
   console.log("\n[the key]");
   ["", "short"].forEach((secret) => {
     const r = spawnSync(process.execPath, [SERVER], { env: Object.assign({}, process.env, { LIE_SECRET: secret, LIE_PORT: "0", LIE_DATA: dir }), timeout: 5000 });

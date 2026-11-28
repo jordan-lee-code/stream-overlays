@@ -28,6 +28,7 @@ const ORDER_FILE = path.join(DATA, "running-order.json");
 const STATE_FILE = path.join(DATA, "state.json");
 // Optional: an address that returns a running order as JSON, fetched when you refresh.
 const SOURCE_URL = process.env.LIE_SOURCE_URL || "";
+const BASE_PATH = tidyPath(process.env.LIE_PATH);
 const MIN_SECRET = 12;
 const UNDO_DEPTH = 100;
 const REMEMBERED = 200;
@@ -195,6 +196,17 @@ function readQuery(params) {
   return { number: number ? parseInt(number, 10) : 0, what };
 }
 
+// Where this service sits when several share one address, such as /yourchannel/spot-the-lie. Cloudflare Tunnel
+// passes the whole path on, so it is taken off here. A request without it is answered too, so an old address keeps working.
+function underPath(pathname, base) {
+  if (!base || (pathname !== base && pathname.indexOf(base + "/") !== 0)) return pathname;
+  return pathname.slice(base.length) || "/";
+}
+function tidyPath(p) {
+  const t = String(p || "").trim().replace(/^\/+|\/+$/g, "");
+  return t ? "/" + t : "";
+}
+
 const digest = (s) => crypto.createHash("sha256").update(s).digest();
 const keyMatches = (given) => crypto.timingSafeEqual(digest(String(given || "")), digest(SECRET));
 
@@ -244,11 +256,12 @@ function send(res, status, type, body, extra) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");
+    const where = underPath(url.pathname, BASE_PATH);
     if (req.method !== "GET") return send(res, 405, "text/plain", "Only GET is answered here.\n");
-    if (url.pathname === "/health") return send(res, 200, "text/plain", "ok, " + rows.length + " people loaded\n");
+    if (where === "/health") return send(res, 200, "text/plain", "ok, " + rows.length + " people loaded\n");
     // The overlay runs on another site, so the browser needs to be told this may be read from there.
-    if (url.pathname === "/state") return send(res, 200, "application/json", JSON.stringify(publicState()), { "access-control-allow-origin": "*" });
-    if (url.pathname !== "/") return send(res, 404, "text/plain", "Nothing here.\n");
+    if (where === "/state") return send(res, 200, "application/json", JSON.stringify(publicState()), { "access-control-allow-origin": "*" });
+    if (where !== "/") return send(res, 404, "text/plain", "Nothing here.\n");
     // The overlay reads these replies from another site too. The key is what protects them.
     const open = { "access-control-allow-origin": "*" };
     // A chatbot posts whatever comes back, so even a refusal is a plain sentence.
