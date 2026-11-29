@@ -567,6 +567,8 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     return people().find((p) => p.login === key || p.name.toLowerCase() === key);
   }
 
+  function empty() { data.people = {}; replies.forget(); dropAnnouncements(); }
+
   function manage(verb, arg) {
     if (/^\d*$/.test(verb) && !arg) draw(Number(verb) || 1);
     else if (verb === "open") {
@@ -575,7 +577,10 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       people().forEach((p) => { if (p.status === "won") p.released = true; });
     }
     else if (verb === "close") data.open = false;
-    else if (verb === "clear") { data.people = {}; replies.forget(); dropAnnouncements(); }
+    else if (verb === "clear") empty();
+    // Clear, and the past goes too. The numbering carries on, so that an open overlay still shows what comes next.
+    // Only the bare word does it, since there is no undoing it.
+    else if (verb === "wipe" && !arg) { empty(); data.draws = []; delete data.replay; data.notice = null; chatters.clear(); }
     else if (verb === "remove" && arg) { const p = byName(arg); if (p) delete data.people[p.userId]; }
     else if (verb === "add") arg.split(",").map((n) => n.trim().replace(/^@/, "")).filter(Boolean).forEach((name) => {
       if (byName(name)) { const p = byName(name); if (p.status !== "in") accept(p); return; }

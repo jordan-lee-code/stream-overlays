@@ -173,7 +173,7 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 
 ## What it keeps, and what others can see
 
-- `wheel-state.json` holds the list, including who was turned away and why. Back it up if the giveaway matters.
+- `wheel-state.json` holds the list, including who was turned away and why, and the recent draws. Back it up if the giveaway matters. `!spin wipe` removes the names from it, but not from copies you have made.
 - `twitch-token.json` is your Twitch sign-in. Keep it private.
 - `/state` is open to anyone with the address. It shows the names on the wheel, how many are being checked and the recent draw, and never why anyone was turned away, a follow date or a token.
 - `/health` is open too, and shows the channel, counts and any problem.

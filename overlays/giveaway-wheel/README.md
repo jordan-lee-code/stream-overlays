@@ -16,6 +16,15 @@ It is for giveaways that run longer than one stream, or that need rules applied 
 
 The service can't see the overlay, so it works the timing out from the spin and winner reveal lengths in [its settings](server/README.md#settings). **If you change either in the widget, change it on the service too**, or the message could arrive early and give the winner away. The overlay checks for news every couple of seconds, so expect the message 2 to 4 seconds after the winner appears, if you leave that setting as it is. A new draw or re-roll is refused until the last one has finished showing.
 
+## Clear or wipe
+
+Both empty the wheel, let everyone ask to join again, past winners included, and leave entries open or closed as they were.
+
+- **`!spin clear`** keeps the recent draws, so `!spin winner` can still show the last winner. The service keeps up to 20 of them, with the names that were on the wheel, and the latest can be read at its `/state` address.
+- **`!spin wipe`** removes those too, along with any message on the wheel and the badges the service remembers from chat. No name from before is left in its saved list or at `/state`. **It can't be undone.** It doesn't reach copies you have made of the files, or what chat and your stream have already shown.
+
+Neither changes your settings or the Twitch sign-in.
+
 ## Entering someone else
 
 The broadcaster and moderators can type `!enter @Alice` (or `!join @Alice`) for someone who can't. **Alice is checked just like anyone else**, and the draw waits for the check. Use `!spin add` only when you mean to skip the checks.
@@ -58,7 +67,8 @@ The service reads these, so they work whether or not the overlay is open. The wo
 | `!spin 3` | broadcaster, mods | Draws several different winners in turn. |
 | `!spin open` | broadcaster, mods | Opens entries, and lets earlier winners join again. |
 | `!spin close` | broadcaster, mods | Closes entries. People already waiting are still checked. |
-| `!spin clear` | broadcaster, mods | Starts a new giveaway with an empty list. |
+| `!spin clear` | broadcaster, mods | Starts a new giveaway with an empty list. Keeps the history of recent draws. |
+| `!spin wipe` | broadcaster, mods | Resets completely: the list and the history of draws. It can't be undone. |
 | `!spin remove Alice` | broadcaster, mods | Removes one person. |
 | `!spin add Alice, Bob` | broadcaster, mods | Adds people by hand, without checking them. |
 | `!spin reroll` | broadcaster, mods | Puts the last winner back and draws again. |
