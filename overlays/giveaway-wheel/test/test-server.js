@@ -233,13 +233,16 @@ function world(env, opts) {
   ok(w.names() === "ann,cat", "the winner comes off the list");
   await w.chat("ben", "!enter", { subscriber: true });
   ok(w.names() === "ann,cat", "and cannot walk straight back on");
+  await w.clock.advance(15000);
   await w.boss("!spin reroll");
   ok(w.state().draw.id === 2 && w.state().draw.rounds[0].pool.length === 3 && w.state().entries.length === 2, "a re-roll puts them back and draws again");
+  await w.clock.advance(15000);
   await w.boss("!spin winner");
   ok(w.state().replay.winner.winner === w.state().draw.rounds[0].winner, "the last winner can be shown again");
   await w.boss("!spin add @Dee, Eve"); await w.boss("!spin remove eve"); await w.boss("!spin 9");
   d = w.state().draw;
   ok(d.rounds.length === 3 && new Set(d.rounds.map((r) => r.winner)).size === 3 && w.state().entries.length === 0, "several winners are all different, and no more than there are");
+  await w.clock.advance(60000);
   await w.boss("!spin");
   ok(w.state().draw.id === 3 && /nobody on the wheel/.test(w.state().notice.text), "an empty wheel says so");
   await w.boss("!spin clear"); await w.chat("ben", "!enter");
@@ -251,6 +254,68 @@ function world(env, opts) {
   await w.boss("!draw");
   ok(w.state().draw.id === 1 && w.names() === "a,b", "and winners can be left on");
   w.service.stop();
+
+  console.log("\n[congratulating the winner]");
+  {
+    const won = () => w.said.filter((m) => /Congratulations/.test(m));
+    w = await world({ WHEEL_WHO: "anyone" }).go();
+    await w.chat("ann", "!enter", { name: "Ann" }); await w.chat("ben", "!enter"); await w.chat("cat", "!enter");
+    await w.boss("!spin");
+    await w.clock.advance(9500);
+    ok(won().length === 0, "nothing is said while the wheel may still be spinning, or in the moment after");
+    await w.clock.advance(1000);
+    ok(won().join() === "Congratulations @ann, you won the giveaway! \ud83c\udf89", "then the winner is congratulated by their login, ten seconds after the draw (" + won().join() + ")");
+    await w.clock.advance(60000);
+    ok(won().length === 1, "once");
+
+    await w.boss("!spin"); await w.clock.advance(5000);
+    const first = w.state().draw.id;
+    await w.boss("!spin"); await w.boss("!spin reroll");
+    ok(w.state().draw.id === first && /Still showing/.test(w.state().notice.text), "while a draw is on screen, no other draw or re-roll is made, so nobody wins unseen");
+    await w.clock.advance(9000);
+    await w.boss("!spin reroll");
+    ok(w.state().draw.id === first + 1, "and once it has gone, one is");
+    await w.clock.advance(3000); await w.boss("!spin winner"); await w.clock.advance(60000);
+    ok(won().length === 3, "a re-rolled winner is congratulated, and showing a winner again says nothing (" + won().length + ")");
+
+    await w.boss("!spin clear"); await w.boss("!spin open"); await w.chat("dee", "!enter"); await w.boss("!spin"); await w.clock.advance(4000);
+    await w.boss("!spin clear"); await w.clock.advance(60000);
+    ok(won().length === 3, "clearing before the message is due cancels it");
+    w.service.stop();
+
+    w = await world({ WHEEL_WHO: "anyone" }).go();
+    await w.chat("ann", "!enter"); await w.chat("ben", "!enter"); await w.chat("cat", "!enter");
+    await w.boss("!spin 3");
+    const at = []; let said = 0;
+    for (let t = 1; t <= 45; t++) { await w.clock.advance(1000); if (won().length > said) { said = won().length; at.push(t); } }
+    ok(said === 3 && at.join() === "10,22,34", "several winners are each congratulated as their turn is shown (" + at.join() + " seconds)");
+    ok(new Set(won()).size === 3, "each by name");
+    w.service.stop();
+
+    w = await world({ WHEEL_WHO: "anyone", WHEEL_SPIN_SECONDS: "2", WHEEL_CARD_SECONDS: "4", WHEEL_SAY_WINNER_AFTER: "0", WHEEL_SAY_WINNER: "Well done {names}!" }).go();
+    await w.chat("ann", "!enter"); await w.boss("!spin"); await w.clock.advance(2800);
+    const early = w.said.length;
+    await w.clock.advance(400);
+    ok(early === 0 && w.said.join() === "Well done @ann!", "the wording and all the timings are settings");
+    w.service.stop();
+
+    w = await world({ WHEEL_WHO: "anyone", WHEEL_SAY_WINNER: "" }).go();
+    await w.chat("ann", "!enter"); await w.boss("!spin"); await w.clock.advance(30000);
+    ok(w.said.length === 0, "an empty message turns it off");
+    w.service.stop();
+
+    w = await world({ WHEEL_WHO: "anyone", WHEEL_SE_TOKEN: "" }).go();
+    await w.chat("ann", "!enter"); await w.boss("!spin"); await w.clock.advance(30000);
+    ok(w.said.length === 0 && w.state().draw.id === 1, "with no StreamElements token the draw works and nothing is posted");
+    w.service.stop();
+
+    w = await world().go();
+    await w.boss("!spin add Zed");
+    for (let i = 100; i < 120; i++) await w.chat("viewer" + i, "!enter");
+    await w.boss("!spin"); await w.clock.advance(10500);
+    ok(won().join().indexOf("@zed") !== -1, "a winner added by hand is congratulated too, without waiting behind other replies");
+    w.service.stop();
+  }
 
   console.log("\n[a moderator entering someone else]");
   w = await world().go();

@@ -164,6 +164,9 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 | `WHEEL_WHO_CAN_SPIN` | `mods` (the default) or `broadcaster`. |
 | `WHEEL_COMMAND`, `WHEEL_JOIN_WORDS` | `!spin`, and `!enter, !join`. |
 | `WHEEL_SAY_NOT_FOLLOWING`, `WHEEL_SAY_TOO_LATE`, `WHEEL_SAY_NOT_SUBSCRIBER` | What the bot says. `{names}` is who it is for and `{date}` is the follow date. |
+| `WHEEL_SAY_WINNER` | What the bot says to a winner. `{names}` is the winner. Set it to nothing to say nothing. |
+| `WHEEL_SAY_WINNER_AFTER` | How many seconds after the wheel shows a winner to say it. 3 unless you change it. |
+| `WHEEL_SPIN_SECONDS`, `WHEEL_CARD_SECONDS` | **Must match Spin length and Winner reveal length in the widget's settings**, in seconds. Both are 6 unless you change them. The service cannot see the overlay, and times the message and the next draw by these. |
 | `WHEEL_PATH` | The path this service sits under on a shared address, such as `/yourchannel/giveaway-wheel`. Empty means none. |
 | `WHEEL_PORT`, `WHEEL_HOST` | `8098` and `127.0.0.1`, so only this machine, and a tunnel on it, can connect. |
 | `WHEEL_DATA` | The folder for the list and the sign-in, which is the service's own folder unless you change it. |

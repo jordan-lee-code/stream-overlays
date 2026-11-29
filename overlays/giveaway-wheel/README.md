@@ -12,6 +12,9 @@ It is for giveaways that run longer than one stream, or that need rules applied 
 2. It checks them against your rules, asking Twitch about follows where it needs to. If Twitch can't answer, they stay waiting and are asked about again. **Nobody is told they aren't eligible because a check failed.**
 3. If they qualify, they join the list. If not, the bot says why, grouping people turned away at the same moment into one message.
 4. You type `!spin`. The service picks the winner from its list, and every open copy of the widget shows the same result.
+5. About 3 seconds after the wheel shows the winner, the bot congratulates them by name. It needs the same StreamElements token as the other replies.
+
+The service can't see the overlay, so it works the timing out from the spin and winner reveal lengths in [its settings](server/README.md#settings). **If you change either in the widget, change it on the service too**, or the message could arrive early and give the winner away. The overlay checks for news every couple of seconds, so expect the message 2 to 4 seconds after the winner appears, if you leave that setting as it is. A new draw or re-roll is refused until the last one has finished showing.
 
 ## Entering someone else
 

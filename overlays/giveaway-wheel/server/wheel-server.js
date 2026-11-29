@@ -33,19 +33,23 @@ const REQUEST_TIMEOUT_MS = 15000;
 const VALIDATE_MS = 3600000;       // Twitch asks for a sign-in to be checked every hour
 const QUIET_MS = 360000;           // Twitch pings every five minutes or so
 const DRAWS_KEPT = 20;
+// The overlay asks for news every couple of seconds, so on average it starts a spin about a second after the draw.
+const OVERLAY_LAG_MS = 1000;
 const REMEMBERED = 500;
 const CHATTERS_KEPT = 5000;
 
 const MESSAGES = {
   notFollowing: "{names} sorry, you need to be following to enter this giveaway.",
   tooLate: "{names} sorry, you need to have followed on or before {date} to enter this giveaway.",
-  notSubscriber: "{names} sorry, this giveaway is for subscribers."
+  notSubscriber: "{names} sorry, this giveaway is for subscribers.",
+  winner: "Congratulations {names}, you won the giveaway! \ud83c\udf89"
 };
 
 function readConfig(env) {
   const text = (k, d) => String(env[k] === undefined ? d : env[k]).trim();
   const flag = (k, d) => /^(1|true|yes|on)$/i.test(text(k, d ? "1" : "0"));
   const whole = (k, d, min) => { const n = Math.floor(Number(text(k, d))); return Number.isFinite(n) && n >= min ? n : d; };
+  const seconds = (k, d) => { const n = Number(text(k, d) || d); return (Number.isFinite(n) && n >= 0 ? n : d) * 1000; };
   const words = (k, d) => (text(k, d) || d).toLowerCase().split(/[\s,]+/).filter(Boolean);
   const cfg = {
     channel: text("WHEEL_CHANNEL", "").replace(/^[@#]/, "").toLowerCase(),
@@ -62,10 +66,15 @@ function readConfig(env) {
     vipWeight: whole("WHEEL_VIP_WEIGHT", 1, 1),
     maxEntries: whole("WHEEL_MAX_ENTRIES", 0, 0),
     startOpen: flag("WHEEL_START_OPEN", false),
+    // These two have to match the overlay's spin and winner reveal lengths, which the service cannot see.
+    spinMs: seconds("WHEEL_SPIN_SECONDS", 6),
+    cardMs: seconds("WHEEL_CARD_SECONDS", 6),
+    winnerAfterMs: seconds("WHEEL_SAY_WINNER_AFTER", 3),
     messages: {
       notFollowing: text("WHEEL_SAY_NOT_FOLLOWING", MESSAGES.notFollowing),
       tooLate: text("WHEEL_SAY_TOO_LATE", MESSAGES.tooLate),
-      notSubscriber: text("WHEEL_SAY_NOT_SUBSCRIBER", MESSAGES.notSubscriber)
+      notSubscriber: text("WHEEL_SAY_NOT_SUBSCRIBER", MESSAGES.notSubscriber),
+      winner: text("WHEEL_SAY_WINNER", MESSAGES.winner)
     }
   };
   // A rule that cannot be understood stops the service, because guessing could let the wrong people in.
@@ -264,7 +273,7 @@ function twitchSocket() {
 
 // ---- the bot's replies, through StreamElements ----
 function createReplies({ cfg, fetchImpl, log, timers, now }) {
-  const waiting = [], told = new Map();
+  const waiting = [], urgent = [], told = new Map();
   let channelId = "", timer = null, sending = false, lastSent = 0, problem = cfg.seToken ? "StreamElements has not been checked yet." : "Replies are off: WHEEL_SE_TOKEN is empty.";
   const headers = () => ({ Authorization: "Bearer " + cfg.seToken, "Content-Type": "application/json", Accept: "application/json; charset=utf-8" });
 
@@ -302,17 +311,25 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     return fill(names).slice(0, 500);
   }
 
+  // A congratulation is only worth saying at its moment, so if the bot cannot speak now it is not saved for later.
+  function congratulate(name) {
+    if (!cfg.messages.winner || !channelId) return;
+    urgent.push(cfg.messages.winner.replace(/\{names?\}/g, "@" + name).slice(0, 500));
+    timers.clearTimeout(timer); timer = null;
+    schedule();
+  }
+
   function schedule() {
-    if (timer || sending || !channelId || !waiting.length) return;
-    timer = timers.setTimeout(send, Math.max(REPLY_GATHER_MS, lastSent + REPLY_GAP_MS - now()));
+    if (timer || sending || !channelId || !(urgent.length || waiting.length)) return;
+    timer = timers.setTimeout(send, Math.max(urgent.length ? 0 : REPLY_GATHER_MS, lastSent + REPLY_GAP_MS - now()));
   }
 
   // A message that fails is not sent again, because it may have arrived, and saying it twice is worse than not at all.
   async function send() {
     timer = null;
-    if (!waiting.length) return;
+    if (!(urgent.length || waiting.length)) return;
     sending = true;
-    const message = compose();
+    const message = urgent.length ? urgent.shift() : compose();
     try {
       const r = await fetchImpl("https://api.streamelements.com/kappa/v2/bot/" + encodeURIComponent(channelId) + "/say", { method: "POST", headers: headers(), body: JSON.stringify({ message }), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       problem = r.status === 200 ? "" : "StreamElements did not post a reply (" + r.status + ").";
@@ -323,13 +340,14 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     schedule();
   }
 
-  return { check, add, problem: () => problem, ready: () => !!channelId, forget() { waiting.length = 0; told.clear(); }, stop() { timers.clearTimeout(timer); timer = null; waiting.length = 0; } };
+  return { check, add, congratulate, problem: () => problem, ready: () => !!channelId, forget() { waiting.length = 0; urgent.length = 0; told.clear(); }, stop() { timers.clearTimeout(timer); timer = null; waiting.length = 0; urgent.length = 0; } };
 }
 
 // ---- the giveaway ----
 function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now, random }) {
   const data = readJson(file, null) || { open: cfg.startOpen, people: {}, draws: [], drawId: 0, notice: null, noticeId: 0 };
   const busy = new Set(), seen = [], chatters = new Map();
+  let showingUntil = 0, announcements = [];
   let broadcasterId = "", pausedUntil = 0, wake = null, lookupProblem = "", stopped = false;
   const lastDay = cfg.followedBy ? deadline(cfg.followedBy) : Infinity;
 
@@ -493,15 +511,30 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   }
   const slice = (p) => ({ id: p.userId, name: p.name, color: p.color, weight: p.weight });
 
+  const stillShowing = () => now() < showingUntil;
+  const dropAnnouncements = () => { announcements.forEach((t) => timers.clearTimeout(t)); announcements = []; };
+
+  // Each winner is congratulated a few seconds after the overlay shows them, and not when they are picked,
+  // which is before the wheel has moved.
+  function announce(winners) {
+    const each = cfg.spinMs + cfg.cardMs;
+    showingUntil = now() + OVERLAY_LAG_MS + winners.length * each;
+    dropAnnouncements();
+    announcements = winners.map((p, i) => timers.setTimeout(() => replies.congratulate(p.login), OVERLAY_LAG_MS + i * each + cfg.spinMs + cfg.winnerAfterMs));
+  }
+
   function draw(count) {
+    // The overlay cannot show a second draw while the first is on screen, so one is not made.
+    if (stillShowing()) { notice("Still showing the last draw, try again in a moment"); return false; }
     const waiting = checking().length;
     if (waiting) { notice("Can't spin yet, still checking " + waiting); return false; }
     let pool = entered();
     if (!pool.length) { notice("There is nobody on the wheel yet"); return false; }
-    const total = Math.min(Math.max(1, count), pool.length), rounds = [], removed = [];
+    const total = Math.min(Math.max(1, count), pool.length), rounds = [], removed = [], winners = [];
     for (let i = 0; i < total; i++) {
       const winner = pick(pool);
       rounds.push({ pool: pool.map(slice), winner: winner.userId });
+      winners.push(winner);
       // Several winners are always different people.
       if (cfg.removeWinner || total > 1) {
         pool = pool.filter((p) => p !== winner);
@@ -510,10 +543,12 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     }
     data.draws.push({ id: ++data.drawId, at: now(), rounds, removed: removed.map((p) => p.userId) });
     if (data.draws.length > DRAWS_KEPT) data.draws.shift();
+    announce(winners);
     return true;
   }
 
   function reroll() {
+    if (stillShowing()) { notice("Still showing the last draw, try again in a moment"); return; }
     const waiting = checking().length;
     if (waiting) { notice("Can't spin yet, still checking " + waiting); return; }
     const last = data.draws[data.draws.length - 1];
@@ -532,7 +567,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     if (/^\d*$/.test(verb) && !arg) draw(Number(verb) || 1);
     else if (verb === "open") data.open = true;
     else if (verb === "close") data.open = false;
-    else if (verb === "clear") { data.people = {}; replies.forget(); }
+    else if (verb === "clear") { data.people = {}; replies.forget(); dropAnnouncements(); }
     else if (verb === "remove" && arg) { const p = byName(arg); if (p) delete data.people[p.userId]; }
     else if (verb === "add") arg.split(",").map((n) => n.trim().replace(/^@/, "")).filter(Boolean).forEach((name) => {
       if (byName(name)) { const p = byName(name); if (p.status !== "in") accept(p); return; }
@@ -589,7 +624,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     problem: () => (broadcasterId ? lookupProblem : lookupProblem || "Not yet connected to Twitch."),
     setProblem: (text) => { lookupProblem = text; },
     connected: () => !!broadcasterId,
-    stop() { stopped = true; timers.clearTimeout(wake); }
+    stop() { stopped = true; timers.clearTimeout(wake); dropAnnouncements(); }
   };
 }
 
