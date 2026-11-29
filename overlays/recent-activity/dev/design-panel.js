@@ -141,6 +141,57 @@
     return ka.length === kb.length && ka.every(function (k, i) { return k === kb[i] && String(a[k]) === String(b[k]); });
   }
 
+  // ---- the parts some overlays colour one by one ----
+  // A design carries the main colours only. A few overlays also give separate parts a colour of their own, white to begin
+  // with, which vanishes on a pale panel. For a Custom design these are filled in from the main colours. They are listed
+  // overlay by overlay, since one name can mean something else elsewhere. Writing on a filled shape is the panel colour on
+  // the text colour, which reads as well as the design's text does on its panel.
+  function pollParts() {
+    return {
+      colorTitle: "cAccent", colorBorder: "cAccent", colorLabel: "cText", colorCount: "cText", colorFoot: "cText",
+      colorRow: "cTrack", colorPillBg: "cText", colorPill: "colorPanel", colorEyebrowBg: "cText", colorEyebrow: "colorPanel",
+      colorWinBg: "cText", colorWin: "colorPanel", colorOnAccent: "colorPanel", colorKey: "colorPanel",
+      colorSegA: "cText", colorSegB: "cText", colorSegC: "cText", colorSegD: "cText", colorSegE: "cText", colorSegF: "cText", colorSegG: "cText", colorSegH: "cText"
+    };
+  }
+  var PARTS = {
+    "chat-poll": pollParts(),
+    "spot-the-lie": pollParts(),
+    "rage-bar": {
+      colorTitle: "cAccent", colorBorder: "cAccent", colorTimer: "cText", colorReadout: "cText", colorNote: "cText",
+      colorFillFrom: "cAccent", colorFillTo: "cText", colorLock: "cText", colorLockHole: "colorPanel", colorFloat: "colorPanel", colorFloatBg: "cText",
+      colorAlarm: "cWarn", colorAlert: "colorPanel", colorAlertFill: "colorPanel"
+    },
+    "sub-goals": { colorTitle: "cAccent", colorTotal: "cText", colorWaiting: "cText", colorDone: "cText", colorGlow: "cAccent", colorThanks: "cText" }
+  };
+
+  function overlayOf(path) { var m = /\/([a-z0-9-]+)\/dev\/(?:index\.html)?$/.exec(String(path || "")); return m ? m[1] : ""; }
+
+  // What to set this overlay's parts to for a look. A Custom look colours them from itself. Any other look puts them back
+  // to the overlay's own (`own`), so that one design's colours aren't left behind for the next.
+  function partsFor(overlay, look, own) {
+    var map = Object.prototype.hasOwnProperty.call(PARTS, overlay) ? PARTS[overlay] : {}, out = {};
+    Object.keys(map).forEach(function (part) {
+      var from = look && look.themePreset === "custom" ? look[map[part]] : undefined;
+      if (from !== undefined && from !== "") out[part] = from;
+      else if (own && own[part] !== undefined) out[part] = own[part];
+    });
+    return out;
+  }
+
+  // The colours the parts are filled from. An overlay need not have every main colour as a setting of its own (the
+  // Rage Bar has no warning colour), so the design's are kept even where `applied`, which the overlay took, lacks them.
+  function coloursFor(standing, design, applied) { return merge(merge(standing, design), applied); }
+
+  // This overlay's parts as its fields.json has them.
+  function ownParts(overlay, fields) {
+    var out = {};
+    Object.keys(Object.prototype.hasOwnProperty.call(PARTS, overlay) ? PARTS[overlay] : {}).forEach(function (k) {
+      if (fields && fields[k] && fields[k].value !== undefined) out[k] = fields[k].value;
+    });
+    return out;
+  }
+
   // Every profile's file in a folder. Other files are left alone, and counted so that it can be said.
   function readFolder(dir) {
     var profiles = {}, others = [];
@@ -174,7 +225,7 @@
     });
   }
 
-  var api = { validName: validName, readProfile: readProfile, profileText: profileText, merge: merge, lookFor: lookFor, sameLook: sameLook, readFolder: readFolder, writeProfile: writeProfile, DESIGN_KEYS: DESIGN_KEYS, NOT_DESIGN: NOT_DESIGN, isDesign: isDesign, pick: pick, parse: parse, choose: choose, describe: describe, STORE_KEY: STORE_KEY };
+  var api = { coloursFor: coloursFor, PARTS: PARTS, overlayOf: overlayOf, partsFor: partsFor, ownParts: ownParts, validName: validName, readProfile: readProfile, profileText: profileText, merge: merge, lookFor: lookFor, sameLook: sameLook, readFolder: readFolder, writeProfile: writeProfile, DESIGN_KEYS: DESIGN_KEYS, NOT_DESIGN: NOT_DESIGN, isDesign: isDesign, pick: pick, parse: parse, choose: choose, describe: describe, STORE_KEY: STORE_KEY };
   if (typeof module === "object" && module.exports) { module.exports = api; return; }
 
   var STYLE = "#design-panel { margin: 0 0 14px; padding: 12px; border: 2px solid #9fd8c8; border-radius: 12px; background: #f2fbf8; }" +
@@ -207,7 +258,8 @@
     if (typeof window.__importFields !== "function") { say("This page is not ready yet."); return; }
     var r = choose(d.settings, defs());
     if (!Object.keys(r.values).length) { say("None of those design settings are in this overlay."); return; }
-    window.__importFields(r.values);
+    var look = coloursFor(pick(defs()), d.settings, r.values);
+    window.__importFields(look.themePreset === "custom" ? merge(r.values, partsFor(overlayOf(location.pathname), look)) : r.values);
     say(describe(d.from, Object.keys(r.values).length, r));
   }
 
@@ -235,7 +287,8 @@
   }
 
   // `defaults` is this overlay's look as the page opened, before any design was put on it.
-  function buildProfiles(defaults) {
+  function buildProfiles(defaults, own) {
+    var overlay = overlayOf(location.pathname);
     var canFolder = typeof window.showDirectoryPicker === "function" && typeof indexedDB !== "undefined";
     var box = document.createElement("div"); box.id = "profile-panel";
     function el(tag, text, id) { var n = document.createElement(tag); if (text) n.textContent = text; if (id) n.id = id; return n; }
@@ -278,7 +331,7 @@
     function put(settings) {
       if (typeof window.__importFields !== "function") return { values: {}, missing: 0, skipped: [] };
       var r = choose(lookFor(defaults, settings), defs());
-      window.__importFields(r.values);
+      window.__importFields(merge(r.values, partsFor(overlay, coloursFor(defaults, settings, r.values), own)));
       baseline = now();
       return r;
     }
@@ -334,7 +387,8 @@
       var look = now();
       var write = function () {
         var p = { name: name, from: title(), savedAt: Date.now(), settings: merge(profiles[name] && profiles[name].settings, look) };
-        var done = function (t) { profiles[name] = p; remember(); baseline = look; list(); say(t); };
+        // Put on again once saved, so that parts coloured from the main colours follow any change to them.
+        var done = function (t) { profiles[name] = p; remember(); put(p.settings); list(); say(t); };
         if (ready) return writeProfile(folder, p).then(function () { done("Saved " + name + "'s design to " + name + ".json."); });
         var a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([profileText(p)], { type: "application/json" }));
@@ -424,7 +478,8 @@
   }
 
   function build() {
-    var chooser = buildProfiles(pick(defs()));
+    var opening = defs();
+    var chooser = buildProfiles(pick(opening), ownParts(overlayOf(location.pathname), opening));
     var panel = document.createElement("div");
     panel.id = "design-panel";
     panel.appendChild(chooser.panel);
