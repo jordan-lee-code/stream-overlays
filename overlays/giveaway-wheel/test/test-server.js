@@ -411,6 +411,129 @@ function world(env, opts) {
     w.service.stop();
   }
 
+  console.log("\n[what the log shows]");
+  {
+    w = await world({ WHEEL_WHO: "anyone" }).go();
+    await w.boss("!spin add Ann, Ben, Cat");
+    await w.boss("!spin"); await w.clock.advance(20000); await w.boss("!spin"); await w.clock.advance(20000);
+    const logged = () => w.logs.join("\n");
+    ok(w.said.length === 2 && /Draw 1: Ann[\s\S]*accepted: Congratulations @ann[\s\S]*Draw 2: Ben[\s\S]*accepted: Congratulations @ben/.test(logged()), "two single spins in a row both congratulate, and the log shows each draw and message (" + w.said.join(" / ") + ")");
+    ok(!/Not congratulating/.test(logged()), "nothing is said to be dropped when nothing was");
+    await w.boss("!spin"); await w.clock.advance(5000); await w.boss("!spin clear"); await w.clock.advance(20000);
+    ok(w.said.length === 2 && /Not congratulating cat, because the wheel was cleared/.test(logged()), "a message dropped by clearing too soon is logged");
+    ok(!/se-secret|access-|refresh-/.test(logged()), "without any token");
+    w.service.stop();
+  }
+
+  console.log("\n[a winner who has been shown keeps their message]");
+  {
+    // With the standard timings the wheel shows a winner about 7 seconds after the draw, and the bot speaks at 10.
+    const go = async (env, opts) => { const x = await world(Object.assign({ WHEEL_WHO: "anyone" }, env || {}), opts).go(); return x; };
+    const won = (x) => x.said.filter((m) => /Congratulations/.test(m)).map((m) => m.split(",")[0].replace("Congratulations ", "")).join();
+    for (const verb of ["clear", "wipe"]) {
+      w = await go(); await w.boss("!spin add Ann, Ben");
+      await w.boss("!spin"); await w.clock.advance(8000); await w.boss("!spin " + verb); await w.clock.advance(20000);
+      ok(won(w) === "@ann", "!spin " + verb + " just after the reveal still congratulates the winner (" + won(w) + ")");
+      ok(!/ann/i.test(fs.readFileSync(path.join(w.dir, "wheel-state.json"), "utf8")) === (verb === "wipe"), verb === "wipe" ? "and after a wipe their name is gone once it is said" : "while a clear keeps the draw history as before");
+      w.service.stop();
+      w = await go(); await w.boss("!spin add Ann, Ben");
+      await w.boss("!spin"); await w.clock.advance(5000); await w.boss("!spin " + verb); await w.clock.advance(20000);
+      ok(won(w) === "" && /before it showed them/.test(w.logs.join()), "!spin " + verb + " before the reveal cancels it");
+      w.service.stop();
+    }
+    w = await go(); await w.boss("!spin add Ann, Ben, Cat");
+    await w.boss("!spin 3"); await w.clock.advance(9000); await w.boss("!spin clear"); await w.clock.advance(60000);
+    ok(won(w) === "@ann", "of several, only those already shown are congratulated after a clear (" + won(w) + ")");
+    w.service.stop();
+
+    w = await go(); await w.boss("!spin add Ann, Ben"); await w.boss("!spin"); await w.clock.advance(2000);
+    w.service.stop();
+    let next = await go({}, { dir: w.dir }); await next.clock.advance(20000);
+    ok(won(next) === "@ann", "a winner's message waiting through a restart is still sent (" + won(next) + ")");
+    next.service.stop();
+    next = await go({}, { dir: w.dir }); await next.clock.advance(200000);
+    ok(won(next) === "", "and is not sent a second time after another");
+    next.service.stop();
+
+    w = await go(); await w.boss("!spin add Ann"); await w.boss("!spin"); await w.clock.advance(2000); w.service.stop();
+    const file = path.join(w.dir, "wheel-state.json"), kept = JSON.parse(fs.readFileSync(file, "utf8"));
+    kept.owed.forEach((o) => { o.at -= 600000; });
+    fs.writeFileSync(file, JSON.stringify(kept));
+    next = await go({}, { dir: w.dir }); await next.clock.advance(20000);
+    ok(won(next) === "" && /too long after their draw/.test(next.logs.join()), "one from long ago is dropped, not sprung on chat");
+    next.service.stop();
+
+    w = await go(); await w.boss("!spin add Ann"); await w.boss("!spin"); await w.clock.advance(2000); w.service.stop();
+    const owedNow = () => JSON.parse(fs.readFileSync(path.join(w.dir, "wheel-state.json"), "utf8")).owed.length;
+    next = await go({}, { dir: w.dir, seStatus: 401 }); await next.clock.advance(30000);
+    ok(won(next) === "" && owedNow() === 1, "while the bot cannot speak it stays owed");
+    next.seStatus = 200; await next.service.replies.check(); await next.clock.advance(10000);
+    ok(won(next) === "@ann" && owedNow() === 0, "and is sent once it can (" + won(next) + ")");
+    next.service.stop();
+
+    w = await go({ WHEEL_SE_TOKEN: "" }); await w.boss("!spin add Ann"); await w.boss("!spin"); await w.clock.advance(20000);
+    ok(JSON.parse(fs.readFileSync(path.join(w.dir, "wheel-state.json"), "utf8")).owed.length === 0, "with replies off nothing is owed");
+    ok(w.state().timings.spin === 6000 && w.state().timings.card === 6000, "the overlay can read the lengths the service times things by");
+    w.service.stop();
+    w = await go({ WHEEL_SPIN_SECONDS: "9", WHEEL_CARD_SECONDS: "4.5" });
+    ok(w.state().timings.spin === 9000 && w.state().timings.card === 4500, "including changed ones");
+    w.service.stop();
+  }
+
+  console.log("\n[checking messages reach chat]");
+  {
+    const health = async (x) => { if (!x.service.server.listening) await new Promise((r) => x.service.server.listen(0, "127.0.0.1", r)); return (await fetch("http://127.0.0.1:" + x.service.server.address().port + "/health")).json(); };
+    const echo = (x, text) => x.chat("streamelements", text, { moderator: true, id: "se-bot" });
+    w = await world().go();
+    await w.chat("user9", "!enter"); await w.clock.advance(3000); await echo(w, w.said[0]); await w.clock.advance(30000);
+    let h = await health(w);
+    ok(h.ok && !/Not seen in chat/.test(w.logs.join()), "a message that shows up in chat raises nothing (" + h.problems.join() + ")");
+    await w.chat("user8", "!enter"); await w.clock.advance(3000);
+    ok((await health(w)).ok, "a message is given time to arrive");
+    await w.clock.advance(25000); h = await health(w);
+    ok(!h.ok && /wasn't seen in chat/.test(h.problems.join()), "one that never shows up is reported on /health");
+    ok(!/user8|following/i.test(JSON.stringify(h)), "without its words, which can say why someone was turned away");
+    ok(w.logs.some((l) => /^Not seen in chat: @user8 sorry/.test(l)), "the log has them");
+    await w.chat("user7", "!enter"); await w.clock.advance(3000); await echo(w, "  " + w.said[2].replace(" ", "  ") + " \udb40\udc00"); await w.clock.advance(100);
+    ok((await health(w)).ok, "and the next one seen clears it, whatever spacing or hidden characters chat adds");
+    await w.chat("user6", "!enter"); await w.clock.advance(3000); w.sockets[w.sockets.length - 1].emit("close"); await w.clock.advance(40000);
+    ok((await health(w)).ok, "nothing is claimed when chat dropped while it was waiting");
+    w.sayStatus = 500; await w.chat("user5", "!enter"); await w.clock.advance(40000);
+    ok(!/Not seen in chat: @user5/.test(w.logs.join()), "a message StreamElements refused is reported as refused, not as unseen");
+    w.service.stop();
+  }
+
+  console.log("\n[asking again after chat was lost]");
+  {
+    const asked = (x) => x.said.filter((m) => /lost touch with chat/.test(m));
+    const goQuiet = async (x) => { await x.clock.advance(420000); };
+    w = await world().go();
+    w.sockets[0].emit("close"); await w.clock.advance(10000);
+    ok(w.sockets.length === 2 && asked(w).length === 0, "a reconnection of a second or so asks nothing");
+    await goQuiet(w);
+    ok(asked(w).length === 1 && asked(w)[0] === "I lost touch with chat for a bit. If you tried to enter and aren't on the wheel, please type !enter again.", "after longer out of reach it asks people to try again (" + w.said.join(" / ") + ")");
+    w.service.stop();
+
+    w = await world({ WHEEL_START_OPEN: "0" }).go();
+    await goQuiet(w);
+    ok(asked(w).length === 0, "not while entries are closed");
+    w.service.stop();
+
+    const restart = async (away, env) => {
+      const first = await world(env).go(); first.service.stop();
+      const note = path.join(first.dir, "wheel-alive.json");
+      ok(fs.existsSync(note), "a stop notes when chat was last there");
+      fs.writeFileSync(note, JSON.stringify({ at: createClock(new Date(2026, 11, 10, 12).getTime()).now() - away }));
+      const second = world(env, { dir: first.dir });
+      await second.go(); await second.clock.advance(10000);
+      second.service.stop();
+      return second;
+    };
+    ok(asked(await restart(60000)).length === 1, "a restart after a while away asks too");
+    ok(asked(await restart(2000)).length === 0, "a quick restart does not");
+    ok(asked(await restart(60000, { WHEEL_SAY_MISSED: "" })).length === 0, "and an empty message turns it off");
+  }
+
   console.log("\n[who may enter, from chat]");
   {
     const mod = { moderator: true };

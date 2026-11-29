@@ -68,6 +68,12 @@
     "value": "Can't reach the giveaway service",
     "group": "Wording"
   },
+  "timingText": {
+    "type": "text",
+    "label": "Pill shown when the spin or winner reveal length differs from the service's ({spin} and {card} are the service's, in ms)",
+    "value": "Timing mismatch: set spin to {spin} ms and reveal to {card} ms",
+    "group": "Wording"
+  },
   "noAddressText": {
     "type": "text",
     "label": "Pill shown when no service address is set",
