@@ -169,6 +169,23 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   await watch(4000);
   ok(names.join() === "Winner: z", "after the service starts over, its next draw still plays");
 
+  console.log("\n[a draw that arrives early]");
+  {
+    const people = [who("ann"), who("ben"), who("cat")];
+    // A long reveal, so that the next draw is sure to be read while the first winner is still up.
+    await load(fresh({ entries: people }), { winnerDisplayDuration: 6000 });
+    const seenCards = [];
+    const look = async ms => { for (let t = 0; t < ms; t += 100) { await wait(100); if (card() && seenCards[seenCards.length - 1] !== card()) seenCards.push(card()); } };
+    service = fresh({ entries: [people[1], people[2]], draw: { id: 1, at: 2, rounds: [round(people, "ann")] } });
+    await look(3500);
+    ok(seenCards.join() === "Winner: ann", "the first winner is still up");
+    service = fresh({ entries: [people[2]], draw: { id: 2, at: 3, rounds: [round([people[1], people[2]], "ben")] } });
+    await look(12000);
+    ok(seenCards.join(" | ") === "Winner: ann | Winner: ben", "one that comes while the last is still on screen plays straight after it (" + seenCards.join(" | ") + ")");
+    await look(9000);
+    ok(seenCards.length === 2 && count() === "1 entry", "once only");
+  }
+
   console.log("\n[when something is wrong]");
   await load(fresh({ entries: [who("ann")] }));
   down = true; await wait(2500);

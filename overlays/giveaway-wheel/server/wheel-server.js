@@ -36,6 +36,7 @@ const QUIET_MS = 360000;           // Twitch pings every five minutes or so
 const DRAWS_KEPT = 20;
 // The overlay asks for news every couple of seconds, so on average it starts a spin about a second after the draw.
 const OVERLAY_LAG_MS = 1000;
+const SETTLE_MS = 2000;            // the overlay can hear of a draw a few seconds late, so the next waits this much longer
 const OWED_FOR_MS = 120000;        // a winner's message later than this would only confuse chat, so it is dropped
 const OWED_RETRY_MS = 5000;
 const SEEN_WAIT_MS = 20000;        // how long an accepted message has to show up in chat
@@ -700,7 +701,24 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   }
   const slice = (p) => ({ id: p.userId, name: p.name, color: p.color, weight: p.weight });
 
-  const stillShowing = () => now() < showingUntil;
+  const stillShowing = () => now() < showingUntil + SETTLE_MS;
+
+  // A spin asked for while the last is on screen waits its turn. Only one waits, and a newer one takes its place, so that
+  // typing it twice never draws twice. It is not saved: after a restart nobody is expecting it.
+  let waitingSpin = null, spinTimer = null;
+  function dropSpin() { timers.clearTimeout(spinTimer); spinTimer = null; waitingSpin = null; }
+  function holdSpin(run) {
+    waitingSpin = run;
+    answer("A " + cfg.command + " is in the queue, one moment");
+    if (spinTimer) return;
+    spinTimer = timers.setTimeout(() => {
+      const next = waitingSpin;
+      dropSpin();
+      if (!next || stopped) return;
+      next();
+      answerFinished(); save(); pump();
+    }, showingUntil + SETTLE_MS - now());
+  }
   // Each winner is owed a message a few seconds after the overlay shows them, and not when they are picked, which is
   // before the wheel has moved. What is owed is saved with the list, so that a restart does not lose it.
   const settle = (owed) => {
@@ -746,8 +764,8 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   }
 
   function draw(count) {
-    // The overlay cannot show a second draw while the first is on screen, so one is not made.
-    if (stillShowing()) { answer("Still showing the last draw, try again in a moment"); return false; }
+    // The overlay cannot show a second draw while the first is on screen, so it is made afterwards.
+    if (stillShowing()) { holdSpin(() => draw(count)); return false; }
     const waiting = checking().length;
     if (waiting) { answer("Can't spin yet, still checking " + waiting); return false; }
     let pool = entered();
@@ -771,7 +789,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   }
 
   function reroll() {
-    if (stillShowing()) { answer("Still showing the last draw, try again in a moment"); return; }
+    if (stillShowing()) { holdSpin(reroll); return; }
     const waiting = checking().length;
     if (waiting) { answer("Can't spin yet, still checking " + waiting); return; }
     const last = data.draws[data.draws.length - 1];
@@ -854,7 +872,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     replies.confirm(ruleSentence());
   }
 
-  function empty() { data.people = {}; data.batches = {}; replies.forget(); cancelUnshown(); }
+  function empty() { data.people = {}; data.batches = {}; replies.forget(); cancelUnshown(); dropSpin(); }
 
   function addByHand(arg) {
     const names = arg.split(",").map((n) => n.trim().replace(/^@/, "")).filter(Boolean);
@@ -962,7 +980,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     problem: () => (broadcasterId ? lookupProblem : lookupProblem || "Not yet connected to Twitch."),
     setProblem: (text) => { lookupProblem = text; },
     connected: () => !!broadcasterId,
-    stop() { stopped = true; timers.clearTimeout(wake); owing.forEach((t) => timers.clearTimeout(t)); owing.clear(); togetherTimers.forEach((t) => timers.clearTimeout(t)); }
+    stop() { stopped = true; timers.clearTimeout(wake); dropSpin(); owing.forEach((t) => timers.clearTimeout(t)); owing.clear(); togetherTimers.forEach((t) => timers.clearTimeout(t)); }
   };
 }
 
