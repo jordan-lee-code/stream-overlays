@@ -699,6 +699,10 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     load({ wheelPadding: 5000 }); await wait(5);
     ok(outer() === "200px", "up to a limit");
     load(); await wait(5);
+    Object.assign(box, { clientWidth: 1304, clientHeight: 400 }); load(); await wait(5);
+    frame.offsetHeight = 500; chat("!enter", { nick: "Taller" }); await wait(5);
+    ok(scale() === 0.8, "when what is in it grows taller, it refits without waiting to be told of the new size (" + scale() + ")");
+    frame.offsetHeight = 400;
     ["clientWidth", "clientHeight"].forEach(k => delete box[k]); ["offsetWidth", "offsetHeight"].forEach(k => { frame[k] = 0; });
   }
 

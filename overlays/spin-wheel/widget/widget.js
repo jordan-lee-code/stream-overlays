@@ -529,6 +529,8 @@
   // canvas would keep the fallback font it was first drawn in.
   function onFontsReady() {
     drawWheel();
+    // A web font changes how tall the pills are. The fit doesn't wait to be told of that by the resize watcher.
+    fitWheel();
     if (el.winnerOverlay && !el.winnerOverlay.hidden) {
       fitEyebrow();
       if (el.winnerOverlay.classList.contains("is-question")) fitQuestion();
@@ -892,6 +894,7 @@
     var n = pendingChecks();
     el.followChecks.hidden = !n;
     el.followChecks.textContent = tpl(cfg.words.checking, { n: n });
+    fitWheel();
   }
   function drawHeld() {
     var n = pendingChecks();
@@ -1118,6 +1121,7 @@
       watcher.observe(el.frame);
     }
     window.addEventListener("resize", fitWheel);
+    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(fitWheel);
   }
 
   function setupCanvas() {
@@ -1723,6 +1727,7 @@
     if (active) {
       el.entryTimer.textContent = cfg.words.timerPrefix + Math.ceil((state.openUntil - nowMs()) / 1000) + cfg.words.timerSuffix;
     }
+    fitWheel();
   }
   function nowMs() { return (typeof Date !== "undefined" && Date.now) ? Date.now() : 0; }
 
@@ -1802,6 +1807,7 @@
       : state.mode === "forfeits" ? W.forfeits : W.entries;
     el.entryCount.textContent = count + " " + (count === 1 ? noun : nounP);
     el.openBadge.textContent = state.open ? W.open : W.closed;
+    fitWheel();
   }
 
   function refresh() {
@@ -1818,6 +1824,7 @@
         ? tpl(cfg.words.idleForfeits, { cmd: cfg.cmd + " forfeit add" })
         : tpl(cfg.idleMessage, { cmd: cfg.enterWords[0] });
     }
+    fitWheel();
   }
 
   function pulse(node) {

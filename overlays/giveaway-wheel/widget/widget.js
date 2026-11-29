@@ -469,6 +469,8 @@
   // canvas would keep the fallback font it was first drawn in.
   function onFontsReady() {
     drawWheel();
+    // A web font changes how tall the pills are. The fit doesn't wait to be told of that by the resize watcher.
+    fitWheel();
     if (el.winnerOverlay && !el.winnerOverlay.hidden) {
       fitEyebrow();
       if (el.winnerOverlay.classList.contains("is-question")) fitQuestion();
@@ -677,6 +679,7 @@
       watcher.observe(el.frame);
     }
     window.addEventListener("resize", fitWheel);
+    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(fitWheel);
   }
 
   function setupCanvas() {
@@ -1055,6 +1058,7 @@
       el.offline.hidden = !trouble;
       el.offline.textContent = trouble;
     }
+    fitWheel();
   }
 
   // ---------------------------------------------------------------------------
@@ -1090,12 +1094,14 @@
     el.entryCount.textContent = entries.length + " " + (entries.length === 1 ? W.entry : W.entries);
     el.openBadge.textContent = open ? W.open : W.closed;
     el.idle.textContent = tpl(cfg.idleMessage, { cmd: (latest && latest.join) || "!enter" });
+    fitWheel();
   }
 
   function refresh() {
     buildSegments();
     drawWheel();
     updateStatus();
+    fitWheel();
   }
 
   function pulse(node) {
