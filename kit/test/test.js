@@ -302,6 +302,51 @@ asection("the website");
     assert.throws(() => P.parse('{"a":1}'), /no settings in it/);
     assert.throws(() => P.parse("[1,2,3,4,5]"), /nothing to load|no settings/);
   });
+  // A pretend folder, answering as the browser's does.
+  const pretendFolder = (files) => ({
+    files,
+    values() { const it = Object.keys(files).sort().map(n => ({ kind: "file", name: n, getFile: async () => ({ text: async () => files[n] }) })).concat([{ kind: "directory", name: "old.json" }])[Symbol.iterator](); return { next: async () => it.next() }; },
+    async getFileHandle(name, o) {
+      if (!(name in files)) { if (!(o && o.create)) { const e = new Error("no such file"); e.name = "NotFoundError"; throw e; } files[name] = ""; }
+      let next = "";
+      return { getFile: async () => ({ text: async () => files[name] }), createWritable: async () => ({ write: async t => { next += t; }, close: async () => { files[name] = next; } }) };
+    }
+  });
+  atest("a streamer's design file is read, with or without a design in it, and nothing else is mistaken for one", () => {
+    const D = require("../shared/design-panel.js");
+    const empty = D.profileText({ name: "someone", settings: {} });
+    assert.deepStrictEqual(D.readProfile("someone.json", empty), { name: "someone", settings: {}, from: "", savedAt: 0 });
+    const full = D.readProfile("a_streamer_.json", "\ufeff" + D.profileText({ settings: { themePreset: "trans", radius: 30 }, from: "Counter", savedAt: 5 }));
+    assert.deepStrictEqual([full.name, full.settings, full.from, full.savedAt], ["a_streamer_", { themePreset: "trans", radius: 30 }, "Counter", 5]);
+    const edited = D.readProfile("x.json", JSON.stringify({ "stream-overlays-design": 1, settings: { themePreset: "trans", command: "!oops", title: "no" } }));
+    assert.deepStrictEqual(edited.settings, { themePreset: "trans" }, "a file edited by hand cannot change commands or wording");
+    ["not json", "{}", "[1]", JSON.stringify({ themePreset: "trans" }), JSON.stringify({ "stream-overlays-design": 1, settings: [] })].forEach(t => assert.strictEqual(D.readProfile("x.json", t), null, t));
+    ["x.txt", "has space.json", "../up.json", "a.b.json", "__proto__.json", ".json", "y".repeat(41) + ".json"].forEach(n => assert.strictEqual(D.readProfile(n, empty), null, n));
+  });
+  atest("saving a design keeps what this overlay lacks, and choosing one leaves nothing of the last", () => {
+    const D = require("../shared/design-panel.js");
+    assert.deepStrictEqual(D.merge({ themePreset: "trans", radius: 30 }, { themePreset: "neon", rimOnly: 1 }), { themePreset: "neon", radius: 30, rimOnly: 1 }, "a radius saved elsewhere survives a save from an overlay with none");
+    const defaults = { themePreset: "glass", decoration: "none", radius: 24 };
+    assert.deepStrictEqual(D.lookFor(defaults, { themePreset: "neon" }), { themePreset: "neon", decoration: "none", radius: 24 }, "the last streamer's decorations do not linger");
+    assert.ok(D.sameLook({ a: 1, b: true }, { b: "true", a: "1" }) && !D.sameLook({ a: 1 }, { a: 2 }) && !D.sameLook({ a: 1 }, { a: 1, b: 2 }));
+  });
+  atest("designs are read from a folder and written back, and a file that is not a design is never written over", async () => {
+    const D = require("../shared/design-panel.js");
+    const dir = pretendFolder({ "one.json": D.profileText({ settings: {} }), "two.json": D.profileText({ settings: { themePreset: "trans" } }), "package.json": '{"name":"mine"}', "notes.txt": "hello" });
+    const found = await D.readFolder(dir);
+    assert.deepStrictEqual([Object.keys(found.profiles).sort(), found.others], [["one", "two"], ["package.json"]]);
+    await D.writeProfile(dir, { name: "one", settings: { themePreset: "neon" }, from: "Counter", savedAt: 9 });
+    assert.deepStrictEqual((await D.readFolder(dir)).profiles.one.settings, { themePreset: "neon" });
+    await D.writeProfile(dir, { name: "three", settings: {} });
+    assert.ok("three.json" in dir.files);
+    await assert.rejects(D.writeProfile(dir, { name: "package", settings: {} }), /not a design, so it was left alone/);
+    assert.strictEqual(dir.files["package.json"], '{"name":"mine"}');
+    await assert.rejects(D.writeProfile(dir, { name: "../escape", settings: {} }), /name can use/);
+  });
+  atest("no streamer's name is built into the dev pages", () => {
+    const src = fs.readFileSync(path.join(__dirname, "../shared/design-panel.js"), "utf8");
+    assert.ok(!/profiles\s*=\s*\{\s*[A-Za-z"]/.test(src), "the list starts empty, and is only ever filled from your files");
+  });
   atest("the design panel picks, reads and applies only the design", () => {
     const D = require("../shared/design-panel.js");
     const ids = require("../src/settings").STANDARD;
