@@ -46,7 +46,7 @@ function makeEl(id) {
   };
   e.classList._s = e._cls; return e;
 }
-const ids = ["wheel-app", "wheel-frame", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
+const ids = ["wheel-app", "wheel-frame", "wheel-deco", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
   "entry-count", "open-badge", "goal-wrap", "goal-text", "goal-fill", "winner-overlay",
   "winner-eyebrow", "winner-name", "winner-sub", "entry-timer", "lifelines", "entry-toast", "follow-checks",
   "wheel-font-link"];
@@ -556,7 +556,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   {
     const settle = async o => { await load(o); await wait(5); };
     {
-      const host = () => elements["wheel-frame"];
+      const host = () => elements["wheel-deco"];
       const layer = () => host().children.find(c => String(c.className).indexOf("w-deco") === 0);
       const items = () => (layer() ? layer().children : []);
       await settle({});
@@ -574,15 +574,31 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
       await settle({ decoration: "stars", decorationCount: 7, themePreset: "trans" });
       ok(items().every((i, n) => i.style["--c"].toLowerCase() === ["#5bcefa", "#f5a9b8", "#ffffff", "#f5a9b8", "#5bcefa"][n % 5]), "in a pride preset they take the colours of the flag in turn (" + items().map(i => i.style["--c"]).join(" ") + ")");
       await settle({ decoration: "butterflies", decorationCount: 8, decorationPlacement: "edges" });
-      ok(items().every(i => i.className === "w-di butterflies") && items().map(i => [parseFloat(i.style["--x"]), parseFloat(i.style["--y"])]).every(([x, y]) => x <= 6 || x >= 86 || y <= 6 || y >= 82), "the newer shapes work, and along the edges every one sits on the border");
-      await settle({ decoration: "stars", decorationCount: 8, decorationPlacement: "border" });
-      ok(layer().className.split(" ").indexOf("outside") !== -1 && items().map(i => [parseFloat(i.style["--x"]), parseFloat(i.style["--y"])]).every(([x, y]) => x < 0.1 || x > 99.9 || y < 0.1 || y > 99.9), "on the border every shape sits on the edge itself, and the layer is let out");
-      await settle({ decoration: "stars", decorationCount: 4, decorationPlacement: "corners" });
-      ok(new Set(items().map(i => (parseFloat(i.style["--x"]) < 50 ? "l" : "r") + (parseFloat(i.style["--y"]) < 50 ? "t" : "b"))).size === 4, "in the corners, four shapes take one corner each");
+      // Where each shape's middle is, measured from the middle of the wheel, with "up" positive.
+      const half = () => hasCls("shape-semicircle");
+      const middles = () => items().map(i => {
+        const x = parseFloat(i.style["--x"]) / 100 * 620 - 310;
+        const y = 310 - parseFloat(i.style["--y"]) / 100 * (half() ? 310 : 620);
+        return { x, y, r: Math.hypot(x, y), s: Number(i.style["--s"]) };
+      });
+      ok(items().every(i => i.className === "w-di butterflies"), "the newer shapes work");
+      const outside = [];
+      for (const wheelShape of ["semicircle", "full"]) for (const decorationPlacement of ["scatter", "edges", "border", "corners", "offset"]) for (const decorationSize of [0.3, 1, 2, 4]) for (const decorationCount of [4, 24]) {
+        await settle({ decoration: "stars", wheelShape, decorationPlacement, decorationSize, decorationCount });
+        middles().forEach(m => {
+          const across = Math.min(150, 30 * decorationSize * m.s);
+          if (m.r + across / 2 > 310 - 8 || (half() && m.y - across / 2 < 0)) outside.push([wheelShape, decorationPlacement, decorationSize, Math.round(m.x), Math.round(m.y)].join(" "));
+        });
+      }
+      ok(!outside.length, "every layout, size and shape of wheel keeps the whole of every decoration inside the wheel and its rim (" + outside.slice(0, 3).join("; ") + ")");
+      await settle({ decoration: "stars", decorationCount: 12, decorationPlacement: "border" });
+      const rim = middles();
+      await settle({ decoration: "stars", decorationCount: 12 });
+      ok(rim.every(m => m.r > 250 || (m.y < 30)) && middles().some(m => m.r < 220), "on the border they run along the inside of the rim, and scattered they fill the wheel");
+      await settle({ decoration: "stars", decorationCount: 4, decorationPlacement: "corners", wheelShape: "full" });
+      ok(new Set(middles().map(m => (m.x < 0 ? "l" : "r") + (m.y > 0 ? "t" : "b"))).size === 4, "in the corners of a full wheel, four shapes take one quarter each");
       await settle({ decoration: "stars", decorationCount: 2, decorationPlacement: "offset" });
-      ok(items().length === 2 && items().every(i => parseFloat(i.style["--x"]) > 50) && parseFloat(items()[0].style["--y"]) < 50 && parseFloat(items()[1].style["--y"]) > 50, "offset from the corners, two shapes take the top right and the bottom right");
-      await settle({ decoration: "stars", decorationCount: 12, decorationPlacement: "offset" });
-      ok(items().every(i => parseFloat(i.style["--x"]) >= 7 && parseFloat(i.style["--x"]) <= 84 && parseFloat(i.style["--y"]) >= 6 && parseFloat(i.style["--y"]) <= 84), "and a second and third ring stay inside the panel");
+      ok(middles().length === 2 && middles().every(m => m.x > 0 && m.y > 0), "offset, two shapes sit together on the right");
       await settle({ decoration: "stars", decorationCount: 3, decorationColor: "custom", decorationTint: "#ABCDEF" });
       ok(items().every(i => i.style["--c"] === "#ABCDEF"), "a colour of your own");
       await settle({ decoration: "stars", decorationColor: "text" }); ok(new Set(items().map(i => i.style["--c"])).size === 1, "or the text colour");
@@ -652,10 +668,6 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(elements["wheel-canvas"].width === 1240, "drawn with more pixels so it stays sharp (" + elements["wheel-canvas"].width + ")");
     Object.assign(box, { clientWidth: 326, clientHeight: 800 }); load(); await wait(5);
     ok(elements["wheel-canvas"].width === 620, "and fewer again when it shrinks");
-    frame.querySelectorAll = () => [{ offsetWidth: 100 }];
-    load({ decoration: "hearts", decorationPlacement: "border" }); await wait(5);
-    ok(scale() === Math.floor(326 / (652 + 124) * 10000) / 10000, "shapes on the border are given room, so none leaves the box (" + scale() + ")");
-    delete frame.querySelectorAll;
     ["clientWidth", "clientHeight"].forEach(k => delete box[k]); ["offsetWidth", "offsetHeight"].forEach(k => { frame[k] = 0; });
   }
 

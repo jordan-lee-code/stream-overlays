@@ -35,7 +35,7 @@ One setting picks the look, from the same twenty-three presets as every overlay 
 
 ## Size
 
-**The whole widget scales with the box you give it in StreamElements**, larger or smaller, with the decorations drawn round the wheel and kept inside the box. Resize the box to change the size.
+**The whole widget scales with the box you give it in StreamElements**, larger or smaller. Resize the box to change the size. Decorations are drawn on the wheel itself, over the slices and under the pointer, hub and winner card, and never outside it. If they are hard to see or get in the way of names, change their colour, size, number or opacity.
 
 ## Quick start
 

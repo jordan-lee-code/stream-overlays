@@ -105,8 +105,6 @@
   transform: translate(-50%, -50%);
   transform-origin: 50% 50%;
 }
-/* Decorations sit behind the wheel, so they need room round it to be seen in. */
-#wheel-app.has-decor #wheel-frame { --room: 56px; }
 
 /* The Animate field: when it is off, nothing moves or eases anywhere. */
 #wheel-app.no-motion *,
@@ -149,6 +147,25 @@
   transition: opacity 0.3s ease;
   transform-origin: 50% 50%;
 }
+
+/* ---- Decorations on the wheel ----
+   They lie on the slices, under the pointer, the hub and the winner card, and are cut to the wheel's own
+   shape so that none shows outside it. They stay still while the wheel turns beneath them. */
+.wheel-deco {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  clip-path: circle(50%);
+  pointer-events: none;
+  z-index: 1;
+}
+#wheel-app.shape-semicircle .wheel-deco {
+  border-radius: 310px 310px 0 0;
+  clip-path: ellipse(50% 100% at 50% 100%);
+}
+/* A shape's point is its middle. */
+.wheel-deco .w-di { margin: calc(var(--wd) * -0.5) 0 0 calc(var(--wd) * -0.5); }
 
 .wheel-hub {
   position: absolute;

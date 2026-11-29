@@ -42,7 +42,7 @@ function makeEl(id) {
   };
   e.classList._s = e._cls; return e;
 }
-const ids = ["wheel-app", "wheel-frame", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
+const ids = ["wheel-app", "wheel-frame", "wheel-deco", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
   "entry-count", "open-badge", "goal-wrap", "goal-text", "goal-fill", "winner-overlay",
   "winner-eyebrow", "winner-name", "winner-sub", "follow-checks", "service-problem", "entry-toast",
   "wheel-font-link"];
@@ -198,10 +198,6 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(elements["wheel-canvas"].width === 1240, "drawn with more pixels so it stays sharp (" + elements["wheel-canvas"].width + ")");
     Object.assign(box, { clientWidth: 326, clientHeight: 800 }); await load();
     ok(elements["wheel-canvas"].width === 620, "and fewer again when it shrinks");
-    frame.querySelectorAll = () => [{ offsetWidth: 100 }];
-    await load(fresh(), { decoration: "hearts", decorationPlacement: "border" });
-    ok(scale() === Math.floor(326 / (652 + 124) * 10000) / 10000, "shapes on the border are given room, so none leaves the box (" + scale() + ")");
-    delete frame.querySelectorAll;
     ["clientWidth", "clientHeight"].forEach(k => delete box[k]); ["offsetWidth", "offsetHeight"].forEach(k => { frame[k] = 0; });
   }
 
