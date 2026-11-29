@@ -46,7 +46,7 @@ function makeEl(id) {
   };
   e.classList._s = e._cls; return e;
 }
-const ids = ["wheel-app", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
+const ids = ["wheel-app", "wheel-frame", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
   "entry-count", "open-badge", "goal-wrap", "goal-text", "goal-fill", "winner-overlay",
   "winner-eyebrow", "winner-name", "winner-sub", "entry-timer", "lifelines", "entry-toast", "follow-checks",
   "wheel-font-link"];
@@ -556,7 +556,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   {
     const settle = async o => { await load(o); await wait(5); };
     {
-      const host = () => elements["wheel-app"];
+      const host = () => elements["wheel-frame"];
       const layer = () => host().children.find(c => String(c.className).indexOf("w-deco") === 0);
       const items = () => (layer() ? layer().children : []);
       await settle({});
@@ -636,6 +636,27 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(lives() !== full, "!spin lives on its own changes nothing");
     chat("!spin lives reset", { broadcaster: true });
     ok(lives() === full, "!spin lives reset restores them");
+  }
+
+  console.log("\n[fitting the box]");
+  {
+    const box = elements["wheel-app"], frame = elements["wheel-frame"];
+    Object.assign(box, { clientWidth: 326, clientHeight: 800 }); Object.assign(frame, { offsetWidth: 652, offsetHeight: 400 });
+    const scale = () => Number((/scale\(([\d.]+)\)/.exec(frame.style.transform || "") || [])[1]);
+    load(); await wait(5);
+    ok(scale() === 0.5, "in a narrow box the whole wheel shrinks to its width (" + scale() + ")");
+    Object.assign(box, { clientWidth: 1920, clientHeight: 200 }); load(); await wait(5);
+    ok(scale() === 0.5, "in a short one, to its height (" + scale() + ")");
+    Object.assign(box, { clientWidth: 1304, clientHeight: 900 }); load(); await wait(5);
+    ok(scale() === 2, "and in a big one it grows (" + scale() + ")");
+    ok(elements["wheel-canvas"].width === 1240, "drawn with more pixels so it stays sharp (" + elements["wheel-canvas"].width + ")");
+    Object.assign(box, { clientWidth: 326, clientHeight: 800 }); load(); await wait(5);
+    ok(elements["wheel-canvas"].width === 620, "and fewer again when it shrinks");
+    frame.querySelectorAll = () => [{ offsetWidth: 100 }];
+    load({ decoration: "hearts", decorationPlacement: "border" }); await wait(5);
+    ok(scale() === Math.floor(326 / (652 + 124) * 10000) / 10000, "shapes on the border are given room, so none leaves the box (" + scale() + ")");
+    delete frame.querySelectorAll;
+    ["clientWidth", "clientHeight"].forEach(k => delete box[k]); ["offsetWidth", "offsetHeight"].forEach(k => { frame[k] = 0; });
   }
 
   console.log("\n[followers and subscribers only]");

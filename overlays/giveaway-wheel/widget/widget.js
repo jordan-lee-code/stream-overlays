@@ -287,6 +287,7 @@
   var segments = [];           // current render model
   var rotation = 0;            // current wheel rotation, degrees clockwise
   var idleStarted = false;
+  var canvasSharpness = 1;
   var idleLast = 0;
   var toastQueue = [];
   var toastActive = false;
@@ -553,7 +554,9 @@
     document.body.style.background = "transparent";
     loadFont(t.font);
     el.app._theme = t;
-    applyDecor(cfg.decor, el.app, t.flag || [t.accent], L.animate, t.text);
+    el.app.classList.toggle("has-decor", cfg.decor.kind !== "none");
+    applyDecor(cfg.decor, el.frame || el.app, t.flag || [t.accent], L.animate, t.text);
+    fitWheel();
     // The web font arrives after this runs, so redraw once it is ready or the
     // canvas labels and reveal are measured with the wrong (fallback) metrics.
     whenFontReady(t.font, onFontsReady);
@@ -613,8 +616,37 @@
   // ---------------------------------------------------------------------------
   // Canvas wheel
   // ---------------------------------------------------------------------------
+  // Fits the frame to the box, larger or smaller, keeping its shape. A shape on the border has half of itself
+  // outside the frame, and twinkling swells it a little, so room is left for that too.
+  function fitWheel() {
+    var app = el.app, frame = el.frame;
+    if (!app || !frame) return;
+    var boxW = app.clientWidth, boxH = app.clientHeight, w = frame.offsetWidth, h = frame.offsetHeight;
+    if (!(boxW > 0 && boxH > 0 && w > 0 && h > 0)) return;
+    var bleed = 0;
+    if (cfg.decor && cfg.decor.kind !== "none" && cfg.decor.place === "border" && frame.querySelectorAll) {
+      Array.prototype.forEach.call(frame.querySelectorAll(".w-di"), function (shape) { bleed = Math.max(bleed, shape.offsetWidth * 0.62); });
+    }
+    var scale = Math.min(boxW / (w + 2 * bleed), boxH / (h + 2 * bleed));
+    frame.style.transform = "translate(-50%, -50%) scale(" + (Math.floor(scale * 10000) / 10000) + ")";
+    // A wheel scaled up is drawn with more pixels, so that it stays sharp.
+    var sharp = clamp(Math.ceil(scale * 4) / 4, 1, 4);
+    if (sharp !== canvasSharpness) { canvasSharpness = sharp; setupCanvas(); drawWheel(); }
+  }
+  // The box can be resized, and the frame grows and shrinks as pills and bars come and go.
+  function watchBox() {
+    if (!el.frame || el.frame.__watched) return;
+    el.frame.__watched = true;
+    if (typeof ResizeObserver === "function") {
+      var watcher = new ResizeObserver(fitWheel);
+      watcher.observe(el.app);
+      watcher.observe(el.frame);
+    }
+    window.addEventListener("resize", fitWheel);
+  }
+
   function setupCanvas() {
-    var dpr = window.devicePixelRatio || 1;
+    var dpr = (window.devicePixelRatio || 1) * canvasSharpness;
     el.canvas.width = SIZE * dpr;
     el.canvas.height = SIZE * dpr;
     ctx = el.canvas.getContext("2d");
@@ -1154,6 +1186,7 @@
     toastQueue = [];
 
     el.app = document.getElementById("wheel-app");
+    el.frame = document.getElementById("wheel-frame");
     el.canvas = document.getElementById("wheel-canvas");
     el.confetti = document.getElementById("confetti-canvas");
     el.idle = document.getElementById("idle-message");
@@ -1176,6 +1209,8 @@
     refresh();
     showPills();
     startIdle();
+    watchBox();
+    fitWheel();
     if (cfg.serverUrl) poll(link.run);
   });
 })();

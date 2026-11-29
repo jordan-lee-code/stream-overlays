@@ -33,6 +33,10 @@ One setting picks the look, from the same twenty-three presets as every overlay 
 
 <p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets" width="760"></p>
 
+## Size
+
+**The whole widget scales with the box you give it in StreamElements**, larger or smaller, with the decorations drawn round the wheel and kept inside the box. Resize the box to change the size.
+
 ## Quick start
 
 1. Set up the service by following [the hosting guide](server/README.md). **It takes more setting up than most overlays here.**

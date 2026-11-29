@@ -42,7 +42,7 @@ function makeEl(id) {
   };
   e.classList._s = e._cls; return e;
 }
-const ids = ["wheel-app", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
+const ids = ["wheel-app", "wheel-frame", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
   "entry-count", "open-badge", "goal-wrap", "goal-text", "goal-fill", "winner-overlay",
   "winner-eyebrow", "winner-name", "winner-sub", "follow-checks", "service-problem", "entry-toast",
   "wheel-font-link"];
@@ -183,6 +183,27 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(asked.length === 0 && el("service-problem").textContent === "Add your service address in the settings", "with no address it asks nothing and says what to do");
   await load(); await load(); asked.length = 0; await wait(10000);
   ok(asked.length <= 5, "loading again does not leave a second reader running (" + asked.length + ")");
+
+  console.log("\n[fitting the box]");
+  {
+    const box = elements["wheel-app"], frame = elements["wheel-frame"];
+    Object.assign(box, { clientWidth: 326, clientHeight: 800 }); Object.assign(frame, { offsetWidth: 652, offsetHeight: 400 });
+    const scale = () => Number((/scale\(([\d.]+)\)/.exec(frame.style.transform || "") || [])[1]);
+    await load();
+    ok(scale() === 0.5, "in a narrow box the whole wheel shrinks to its width (" + scale() + ")");
+    Object.assign(box, { clientWidth: 1920, clientHeight: 200 }); await load();
+    ok(scale() === 0.5, "in a short one, to its height (" + scale() + ")");
+    Object.assign(box, { clientWidth: 1304, clientHeight: 900 }); await load();
+    ok(scale() === 2, "and in a big one it grows (" + scale() + ")");
+    ok(elements["wheel-canvas"].width === 1240, "drawn with more pixels so it stays sharp (" + elements["wheel-canvas"].width + ")");
+    Object.assign(box, { clientWidth: 326, clientHeight: 800 }); await load();
+    ok(elements["wheel-canvas"].width === 620, "and fewer again when it shrinks");
+    frame.querySelectorAll = () => [{ offsetWidth: 100 }];
+    await load(fresh(), { decoration: "hearts", decorationPlacement: "border" });
+    ok(scale() === Math.floor(326 / (652 + 124) * 10000) / 10000, "shapes on the border are given room, so none leaves the box (" + scale() + ")");
+    delete frame.querySelectorAll;
+    ["clientWidth", "clientHeight"].forEach(k => delete box[k]); ["offsetWidth", "offsetHeight"].forEach(k => { frame[k] = 0; });
+  }
 
   console.log("\n[what it never does]");
   const source = fs.readFileSync(ROOT + "/widget/widget.js", "utf8");

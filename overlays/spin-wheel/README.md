@@ -160,7 +160,7 @@ The default look is *Soft black*: see-through black pills and cards, white text 
 - Set the style preset to **Custom** to use your own colours and font. There is a colour picker for the panel (with an opacity), the text, the accent, the pointer, each of the six slices, and every individual part: pills, the joined toast, the winner card and its label, the empty-wheel message, the goal bar, the hub, the outline and the names on light and dark slices.
 - Choose the **wheel shape**: *Semicircle* (the default) shows only the top half so it takes about half the height, which suits tucking it along an edge of a scene, and *Full circle* is the classic wheel. Both spin and draw the same way.
 
-Everything scales with the box the wheel is drawn in, text included, so it looks the same at any size.
+**The whole widget scales with the box you give it in StreamElements**, larger or smaller: the wheel, pills, winner card and decorations keep their proportions and stay inside it. Resize the box to change the size. Decorations are drawn round the wheel, and the shapes on the border are given room so they stay in the box too.
 
 ## Configuration
 
