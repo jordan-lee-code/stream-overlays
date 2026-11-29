@@ -77,6 +77,21 @@
     var hex = m[0].charAt(0) === "#";
     return "rgb(" + (hex ? parseInt(m[1], 16) : +m[1]) + ", " + (hex ? parseInt(m[2], 16) : +m[2]) + ", " + (hex ? parseInt(m[3], 16) : +m[3]) + ")";
   }
+  // Shrinks a line of words until it fits the width it has, through --line-fit on the line itself. The stylesheet
+  // gives such a line one row of a fixed height, so long words get smaller and nothing around them moves.
+  function fitLine(node) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty("--line-fit", "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    }
+  }
   // Shrinks a card until it fits the box it has been given, and never enlarges it. The text already scales with
   // the box's width, so this is for a box that is short for its width, where the card would run off the bottom.
   // CSS zoom keeps the card full width and scales its text, padding and corners together. The height does not
@@ -232,7 +247,8 @@
     s.setProperty("--w-bgimg", t.bgimg || "none");
     s.setProperty("--w-edge", t.flag ? "inset 0 0 0 1px rgba(20, 16, 38, 0.38)" : "none");
     s.setProperty("--w-font", '"' + t.font + '", Georgia, serif');
-    s.setProperty("--w-radius", c.radius + "px");
+    // The radius is the size it has in a box 420 wide, and grows and shrinks with the box, as the text and the frame do.
+    s.setProperty("--w-radius", "calc(" + c.radius + " * 100cqw / 420)");
     s.setProperty("--w-pad", c.pad);
     s.setProperty("--w-weight", c.weight);
     // The outer frame: a border round the widget in the accent colour, as thick as the Outline setting says, or, left at 0,

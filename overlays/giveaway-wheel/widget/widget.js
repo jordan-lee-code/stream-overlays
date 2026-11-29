@@ -55,6 +55,21 @@
     var hex = m[0].charAt(0) === "#";
     return "rgb(" + (hex ? parseInt(m[1], 16) : +m[1]) + ", " + (hex ? parseInt(m[2], 16) : +m[2]) + ", " + (hex ? parseInt(m[3], 16) : +m[3]) + ")";
   }
+  // Shrinks a line of words until it fits the width it has, through --line-fit on the line itself. The stylesheet
+  // gives such a line one row of a fixed height, so long words get smaller and nothing around them moves.
+  function fitLine(node) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty("--line-fit", "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    }
+  }
   // Shrinks a card until it fits the box it has been given, and never enlarges it. The text already scales with
   // the box's width, so this is for a box that is short for its width, where the card would run off the bottom.
   // CSS zoom keeps the card full width and scales its text, padding and corners together. The height does not
@@ -620,8 +635,27 @@
   // ---------------------------------------------------------------------------
   // Canvas wheel
   // ---------------------------------------------------------------------------
+  // Scales the line of pills down when it is wider than the wheel. Scaling, not resizing, leaves its height alone.
+  function fitPills() {
+    fitRow(el.statusBar);
+    fitRow(el.statusExtra);
+  }
+  function fitRow(bar) {
+    if (!bar || !bar.style) return;
+    var kids = bar.children || [], wide = 0, shown = 0;
+    for (var i = 0; i < kids.length; i++) if (!kids[i].hidden && kids[i].offsetWidth > 0) { wide += kids[i].offsetWidth; shown++; }
+    wide += Math.max(0, shown - 1) * 10;
+    var room = bar.clientWidth;
+    if (!(room > 0) || !(wide > room)) { bar.style.transform = ""; bar.style.justifyContent = ""; return; }
+    // From the left edge, since a line too wide to be centred would hang over the left side where it couldn't be measured.
+    bar.style.justifyContent = "flex-start";
+    bar.style.transformOrigin = "0 50%";
+    bar.style.transform = "scale(" + (Math.floor(room / wide * 1000) / 1000) + ")";
+  }
+
   // Fits the frame to the box, larger or smaller, keeping its shape.
   function fitWheel() {
+    fitPills();
     var app = el.app, frame = el.frame;
     if (!app || !frame) return;
     var boxW = app.clientWidth, boxH = app.clientHeight, w = frame.offsetWidth, h = frame.offsetHeight;
@@ -1243,6 +1277,8 @@
 
     el.app = document.getElementById("wheel-app");
     el.frame = document.getElementById("wheel-frame");
+    el.statusBar = el.app && el.app.querySelector ? el.app.querySelector(".status-main") : null;
+    el.statusExtra = el.app && el.app.querySelector ? el.app.querySelector(".status-extra") : null;
     el.deco = document.getElementById("wheel-deco");
     el.canvas = document.getElementById("wheel-canvas");
     el.confetti = document.getElementById("confetti-canvas");

@@ -299,12 +299,27 @@
 }
 
 /* ---- Status pills ---- */
+/* Always one line of one height, so a pill coming or going never changes the size of the wheel. When they are too
+   wide to sit side by side, widget.js makes the whole line smaller. */
 .status-bar {
   display: flex;
   gap: 10px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
+  align-items: center;
+  align-self: stretch;
+  transform-origin: 50% 50%;
 }
+.status-bar > * { flex: 0 0 auto; white-space: nowrap; }
+/* The three pills that are always there keep steady widths, so new words in one do not push the others along. */
+.status-main > * { text-align: center; }
+.status-main .mode-badge { min-width: 11ch; }
+.status-main .entry-count { min-width: 11ch; font-variant-numeric: tabular-nums; }
+.status-main .open-badge { min-width: 15ch; }
+/* Pills that come and go have a row of their own under the others, where they move nothing else. Its room is always
+   held, so the wheel is one size with or without them and they never cover it. */
+.status-area { position: relative; align-self: stretch; padding-bottom: calc(var(--pill-row) + 8px); --pill-row: calc(max(8px, calc(18 * var(--u) * var(--pill-scale))) * 1.4 + 2 * var(--pill-pad-v) * var(--u)); }
+.status-extra { position: absolute; left: 0; right: 0; bottom: 0; height: var(--pill-row); }
 
 /* Sticker badges: cream pill with a little circle "tail", gently hand-placed,
    echoing div.bubble.small in the Bubblepop reference. */
@@ -346,7 +361,7 @@
 }
 
 #wheel-app.mode-forfeits.state-open .open-badge,
-#wheel-app.mode-forfeits .open-badge { display: none; }
+#wheel-app.mode-forfeits .open-badge { visibility: hidden; }
 
 /* ---- Goal bar ---- */
 .goal-wrap {
@@ -472,12 +487,12 @@
 
 /* ---- Lifelines (Truth or... question mode) ---- */
 .lifelines {
-  font-size: max(8px, calc(22 * var(--u) * var(--life-scale)));
+  font-size: max(8px, calc(18 * var(--u) * var(--life-scale)));
   font-weight: var(--life-w);
   letter-spacing: calc(2 * var(--u));
   color: var(--c-life);
   background: var(--c-life-bg);
-  padding: calc(5 * var(--u)) calc(18 * var(--u));
+  padding: calc(var(--pill-pad-v) * var(--u)) calc(var(--pill-pad-h) * var(--u));
   border-radius: calc(var(--pill-radius) * var(--u));
   position: relative;
   transform: rotate(var(--pill-tilt));

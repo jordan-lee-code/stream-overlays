@@ -2,7 +2,6 @@
 <div id="wheel-app" class="mode-giveaway state-closed">
   <div id="wheel-frame">
     <div id="entry-toast" class="entry-toast" hidden></div>
-    <div id="lifelines" class="lifelines" hidden>Lifelines ♥♥♥♥</div>
 
     <div class="wheel-stage">
       <div class="wheel-clip">
@@ -16,12 +15,17 @@
       </div>
     </div>
 
-    <div class="status-bar">
-      <span id="mode-badge" class="pill mode-badge">Raffle</span>
-      <span id="entry-count" class="pill entry-count">0 entries</span>
-      <span id="open-badge" class="pill open-badge">Closed</span>
-      <span id="follow-checks" class="pill follow-checks" hidden>Checking 0</span>
-      <span id="entry-timer" class="pill entry-timer" hidden>Entries close in 0s</span>
+    <div class="status-area">
+      <div class="status-bar status-extra">
+        <span id="lifelines" class="lifelines" hidden>Lifelines ♥♥♥♥</span>
+        <span id="follow-checks" class="pill follow-checks" hidden>Checking 0</span>
+        <span id="entry-timer" class="pill entry-timer" hidden>Entries close in 0s</span>
+      </div>
+      <div class="status-bar status-main">
+        <span id="mode-badge" class="pill mode-badge">Raffle</span>
+        <span id="entry-count" class="pill entry-count">0 entries</span>
+        <span id="open-badge" class="pill open-badge">Closed</span>
+      </div>
     </div>
 
     <div id="goal-wrap" class="goal-wrap" hidden>

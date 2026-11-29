@@ -422,7 +422,7 @@ const until = async (test, ms) => { for (let i = 0; i < (ms || 2000) / 25 && !te
   ok(v["--w-bg"] === "rgba(0, 0, 0, 0.55)" && v["--w-text"] === "#FFFFFF", "Soft black is the default");
   await load({ themePreset: "custom", radius: 10, outerFrame: false, borderWidth: 2, borderColor: "#FF0000", weight: 600, pad: 1, shadow: true, animate: false });
   const w = env.vars("cf-app");
-  ok(w["--w-radius"] === "10px" && w["--w-border"] === "2px solid #FF0000" && w["--w-weight"] === 600 && w["--w-pad"] === 1 && w["--w-shadow"] !== "none", "the corner, outline, boldness, padding and shadow follow the settings");
+  ok(w["--w-radius"] === "calc(10 * 100cqw / 420)" && w["--w-border"] === "2px solid #FF0000" && w["--w-weight"] === 600 && w["--w-pad"] === 1 && w["--w-shadow"] !== "none", "the corner, outline, boldness, padding and shadow follow the settings");
   ok(E("cf-root").classList.contains("no-motion"), "and Animate off stops motion");
   await env.checkPresets("cf-app");
   await env.checkFrame("cf-app");

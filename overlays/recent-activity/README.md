@@ -8,7 +8,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Features
 
-- Stays put in OBS: the panel is always as tall as the box you draw, with its content in the middle, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
+- Stays put in OBS: the panel is always as tall as the box you draw, with its list starting at the top so that its heading holds still, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
 - Every kind of event: new subs and resubs, gifted subs, bits, tips, follows and raids, each on or off.
 - Gift bombs counted once: a gift of 10 is one line saying so, not one per recipient (see [How events are read](#how-events-are-read)).
 - Your wording: every sentence is a setting, with tokens for the name, count, amount and months, and each kind has a small tag you can rename.

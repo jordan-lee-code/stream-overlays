@@ -110,30 +110,30 @@
    bitmap-scales what was rendered small and is exactly where the blur came from.
    With room to grow, a large source renders large natively and stays crisp. */
 .vote-card {
-  font-size: calc(clamp(11px, 4.4cqmin, 120px) * var(--scale, 1) * var(--fit, 1));
+  font-size: calc(clamp(1px, 4.4cqmin, 120px) * var(--scale, 1) * var(--fit, 1));
 
-  /* Sized to its content, not to the box that was drawn, so a two-option poll
-     is a small card and only a long statement pushes it out to the
-     full width. The minimum stops a Yes/No poll collapsing into a sliver. */
-  width: fit-content;
-  min-width: min(100%, 14em);
-  max-width: 100%;
-  max-height: 100%;
+  /* Always the size of the box, so that nothing on stream moves when the words change. Only the text changes size. */
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  flex: none;
+  box-sizing: border-box;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--gap) * 1em);
+  /* The heading's own em. Everything round the rows is measured in it, so it stays put when there are more rows. */
+  --hem: calc(1em * var(--head-ratio, 1));
+  gap: calc(var(--gap) * var(--hem));
   /* The least room round the content that keeps its corners inside the card's rounded ones. */
-  --w-inset: max(0em, calc((var(--radius) - 0.8) * 0.36em));
-  padding: max(calc(var(--pad-v) * 1em), var(--w-inset)) max(calc(var(--pad-h) * 1em), var(--w-inset)) max(calc(var(--pad-v) * 0.8em), var(--w-inset));
+  --w-inset: max(0em, calc((var(--radius) - 0.8) * var(--hem) * 0.36));
+  padding: max(calc(var(--pad-v) * var(--hem)), var(--w-inset)) max(calc(var(--pad-h) * var(--hem)), var(--w-inset)) max(calc(var(--pad-v) * 0.8 * var(--hem)), var(--w-inset));
   background: var(--bg);
   background-image: var(--bg-img, none);
-  border: calc(var(--border-w) * 1em) solid var(--c-border);
-  border-radius: calc(var(--radius) * 1em);
-  /* The outer frame is an outline drawn inside the card's edge and not a border, so it takes no room: the card's width is worked
-     out from its measured size, and a border's thickness, rounded to whole pixels at each scale, would put that out by a pixel or two. */
-  outline: calc(var(--frame-w, 0) * 1em) solid var(--c-border);
-  outline-offset: calc(var(--frame-w, 0) * -1em);
+  border: calc(var(--border-w) * var(--hem)) solid var(--c-border);
+  border-radius: calc(var(--radius) * var(--hem));
+  /* The outer frame is an outline drawn inside the card's edge and not a border, so it takes no room from what the card holds. */
+  outline: calc(var(--frame-w, 0) * var(--hem)) solid var(--c-border);
+  outline-offset: calc(var(--frame-w, 0) * -1 * var(--hem));
   box-shadow: var(--shadow);
   text-shadow: var(--text-shadow);
   animation: vote-in var(--in-s) cubic-bezier(0.18, 1.4, 0.4, 1) both;
@@ -144,42 +144,16 @@
   to { transform: translateY(0) scale(1); opacity: 1; }
 }
 
-/* Applied for a single frame while widget.js measures how much room the card
-   would want if nothing were in its way. Every constraint comes off and the
-   statements go to one line, so the measurement is the card's true appetite,
-   not whatever it has already been squeezed into. */
-.vote-card.measuring {
-  width: max-content;
-  min-width: 0;
-  max-width: none;
-  max-height: none;
-
-  /* Without this the card is still a flex item while being measured, and flex
-     shrinks it back to the container. It would then report wanting exactly the
-     room it already has, however much it really needed, and the fit would come
-     out as "no change required" while the rows overflowed unnoticed. */
-  flex: none;
-}
-/* `overflow: visible` matters as much as the nowrap here, and its absence was a
-   real bug. Dense mode gives the label `overflow: hidden` to hold statements to
-   two lines. Left on during measurement, the one-line text is clipped inside a
-   label that stays narrow, so the card reports wanting far less room than it
-   does, the fit decides no shrinking is needed, and every statement ends up
-   broken across two lines in a column a few characters wide. */
-.vote-card.measuring .vote-label {
-  white-space: nowrap;
-  max-height: none;
-  overflow: visible;
-  /* Sized by its own text while measuring, so the widest one can be found. */
-  flex: 0 0 auto;
-  width: auto;
-}
-.vote-card.measuring .vote-options { overflow: visible; }
-.vote-card.measuring .vote-option { overflow: visible; }
-.vote-card.measuring .vote-count { flex: 0 0 auto; width: auto; min-width: 0; }
+/* Used while widget.js finds the height every part needs, to choose the text size for this box. */
+.vote-card.measuring { height: auto; }
+.vote-card.measuring .vote-options { flex: none; }
+.vote-card.measuring .vote-option { flex: none; height: calc(var(--em, 1em) * 2); }
 
 /* ---- Head: the question, and the countdown as a tilted sticker pill ---- */
 .vote-head {
+  flex: none;
+  height: calc(var(--em, 1em) * 2 * var(--head-ratio, 1));
+  font-size: calc(1em * var(--head-ratio, 1));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -187,7 +161,8 @@
 }
 
 .vote-title {
-  font-size: calc(var(--title-scale) * 1em);
+  flex: 1;
+  font-size: calc(var(--title-scale) * var(--title-fit, 1) * 1em);
   font-weight: var(--title-w);
   line-height: 1.15;
   color: var(--c-title);
@@ -234,7 +209,14 @@
 /* ---- Result eyebrow: a small tilted tag above the options ---- */
 .vote-eyebrow {
   align-self: flex-start;
-  font-size: calc(var(--eyebrow-scale) * 1em);
+  flex: none;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 1.2;
+  min-height: calc(1.2em + 0.3em);
+  font-size: calc(var(--eyebrow-scale) * var(--head-ratio, 1) * 1em);
   font-weight: var(--eyebrow-w);
   letter-spacing: var(--eyebrow-spacing);
   text-transform: var(--eyebrow-case);
@@ -253,12 +235,16 @@
   display: flex;
   flex-direction: column;
   gap: calc(var(--row-gap) * 1em);
+  flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
 }
 
 .vote-option {
   position: relative;
+  flex: 1 1 0;
+  min-height: 2em;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 0.45em;
@@ -271,8 +257,8 @@
 /* The keyword chip: what someone actually types in chat. */
 .vote-key {
   box-shadow: var(--edge, none);
-  flex: none;
-  min-width: 1.7em;
+  flex: 0 0 2em;
+  box-sizing: border-box;
   text-align: center;
   font-size: calc(var(--key-scale) * 1em);
   font-weight: var(--key-w);
@@ -283,35 +269,24 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
-/* The statement is never trimmed. The card is sized by its contents, so the
-   honest thing is to let the widest option decide how wide the card gets, instead
-   of cutting a word in half to protect a width nobody chose.
-
-   No `min-width: 0` here, deliberately. That flag lets a flex item shrink below
-   its own content, which is what was squeezing `spaghetti` into a column narrow
-   enough to wrap and then clipping what did not fit. Left at its default the
-   label refuses to go below its longest word, and the card grows to suit.
-
-   `break-word` handles the one case that cannot be solved by growing: a single
-   run of characters longer than the whole card, which has to break somewhere. */
-/* `--label-w` is set by widget.js to the width of the longest statement, in em
-   so it rides along with the type size. Every label taking the same width is
-   what lines the bars, counts and percentages up into columns; left to size
-   themselves each row would start its bar wherever its own text happened to
-   end, which is tidy on no row and ragged on all of them. */
+/* The columns are fixed shares, so they line up and never move. widget.js shrinks the text to fit them. */
 .vote-label {
-  flex: 0 0 var(--label-w, auto);
-  font-size: calc(var(--label-scale) * 1em);
+  flex: 0 0 34%;
+  min-width: 0;
+  max-height: calc(var(--em, 1em) * 1.9);
+  overflow: hidden;
+  font-size: calc(var(--label-scale) * var(--label-fit, 1) * 1em);
   font-weight: var(--label-weight);
   color: var(--c-label);
-  line-height: 1.25;
+  line-height: 1.2;
   overflow-wrap: break-word;
 }
 
 /* A fixed width, not a percentage, because a percentage would be resolving
    against a card that is itself being sized by its contents. */
 .vote-bar {
-  flex: 0 0 var(--bar-w);
+  flex: 1 1 var(--bar-w);
+  min-width: 0;
   height: var(--bar-h);
   border-radius: 999px;
   background: var(--c-track);
@@ -329,18 +304,11 @@
   transition: width var(--fill-s) ease;
 }
 
-/* Measured and set like the label column. `min-width` alone was a guess at how
-   wide `128 · 55%` would be, and a guess is exactly the wrong thing here: too
-   small and the percentage is cut off, too large and every card carries dead
-   space. The measurement knows. */
 .vote-count {
-  /* No `min-width` alongside this. A minimum wider than the measured column
-     silently wins, the row then overflows by the difference, and the corrective
-     loop shrinks the whole card over and over trying to fix something that is
-     not about size at all. The fallback in the var covers the unmeasured case. */
-  flex: 0 0 var(--count-w, 3.9em);
+  flex: 0 0 calc(var(--em, 1em) * 5);
+  overflow: hidden;
   text-align: right;
-  font-size: calc(var(--count-scale) * 1em);
+  font-size: calc(var(--count-scale) * var(--count-fit, 1) * 1em);
   font-weight: var(--count-weight);
   color: var(--c-count);
   opacity: var(--count-opacity);
@@ -352,24 +320,6 @@
    row is just the keyword and the statement and nobody can read the room. */
 .vote-card.blind .vote-bar,
 .vote-card.blind .vote-count { display: none; }
-
-/* There used to be a "dense" mode here that dropped the type a step and clamped
-   statements to two lines once a poll had five or more options, back when a long
-   poll could grow off the bottom of the box with nothing to stop it.
-
-   It is gone, and the card is better for it. Fitting to the box does that job
-   properly and for every case, not just the one the threshold happened to catch,
-   and it does it by shrinking only as far as it must. Measured against eight
-   options, dropping dense mode left the type larger in every box tried: 47.5px
-   against 38.9px on a 1080p canvas, 30.8 against 25.2 in a narrow one.
-   Its clamp was also what made the card mismeasure itself, since a clipped label
-   reports needing almost no room at all. */
-
-/* `!vote A, B, C` and `!vote 1, 2, 3` carry no information in their labels, so
-   the label is dropped entirely and the bar takes the space it would have used.
-   What is left is the chip, the bar and the count, which is the smallest honest
-   version of a poll row. */
-.vote-card.keys-only .vote-bar { flex: 1 1 7em; }
 
 /* ---- The result ---- */
 .vote-option.win {
@@ -399,17 +349,20 @@
 
 /* ---- Foot ---- */
 .vote-foot {
+  flex: none;
+  height: calc(var(--em, 1em) * 1.1 * var(--head-ratio, 1));
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.6em;
-  font-size: calc(var(--foot-scale) * 1em);
+  font-size: calc(var(--foot-scale) * var(--head-ratio, 1) * 1em);
   font-weight: var(--foot-w);
   color: var(--c-foot);
   opacity: var(--foot-opacity);
 }
 
 .vote-hint {
+  font-size: calc(var(--foot-fit, 1) * 1em);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -417,6 +370,11 @@
 }
 
 .vote-total { flex: none; font-variant-numeric: tabular-nums; }
+
+/* An empty part keeps its place. */
+#vote-app .vote-timer[hidden],
+#vote-app .vote-eyebrow[hidden],
+#vote-app .vote-hint[hidden] { display: block !important; visibility: hidden; }
 
 /* Off unless the troubleshooting toggle is on. Deliberately plain and small: it
    exists so a screenshot can answer questions about sizing that guessing cannot,

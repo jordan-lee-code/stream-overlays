@@ -8,7 +8,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Features
 
-- Stays put in OBS: the panel is always as tall as the box you draw, with its content in the middle, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
+- Stays put in OBS: the panel is always as tall as the box you draw, with its list starting at the top so that its heading holds still, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
 - A task list you run from chat: `!task add`, `done`, `undo`, `remove`, `edit` and `clear`, with a tick box that fills as each is done.
 - Done where people can see it: a count such as 2 / 5, a bar that fills, and a title that turns to "All done, well done!" when the last one is ticked.
 - Gone when idle: with nothing on the list, the whole widget disappears and leaves its box empty.

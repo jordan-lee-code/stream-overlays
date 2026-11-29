@@ -65,6 +65,21 @@
     var hex = m[0].charAt(0) === "#";
     return "rgb(" + (hex ? parseInt(m[1], 16) : +m[1]) + ", " + (hex ? parseInt(m[2], 16) : +m[2]) + ", " + (hex ? parseInt(m[3], 16) : +m[3]) + ")";
   }
+  // Shrinks a line of words until it fits the width it has, through --line-fit on the line itself. The stylesheet
+  // gives such a line one row of a fixed height, so long words get smaller and nothing around them moves.
+  function fitLine(node) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty("--line-fit", "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    }
+  }
   // Shrinks a card until it fits the box it has been given, and never enlarges it. The text already scales with
   // the box's width, so this is for a box that is short for its width, where the card would run off the bottom.
   // CSS zoom keeps the card full width and scales its text, padding and corners together. The height does not
@@ -282,7 +297,6 @@
   var LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
   var MAX_OPTIONS = 8;
   var MIN_OPTIONS = 2;
-  var MAX_GROW = 12;                 // how many times larger than its natural size the card may grow to fill a box
   var UNDO_DEPTH = 6;
 
   // ---- runtime state ----
@@ -325,7 +339,6 @@
       showHint: bool(f.showHint, true),
       debug: bool(f.debug, false),
       scale: clamp(Math.round(num(f.scale, 100)), 25, 400) / 100,
-      grow: bool(f.grow, true),
       themePreset: str(f.themePreset, "glass"),
       panelOpacity: clamp(num(f.panelOpacity, 0.55), 0, 1),
       usePanelOpacity: bool(f.usePanelOpacity, false),
@@ -946,21 +959,11 @@
 
     renderDebug();
 
-    /* Re-fitting costs two layout passes, so it only happens when something
-       that changes the card's shape has changed. A vote landing moves a bar and
-       a number inside a row that is already the right size, and doing this for
-       every one of two thousand votes would be a waste. */
-    /* The widest count text belongs in the key. The card is measured when a poll
-       opens, when every count reads `0 · 0%`, and `128 · 55%` is a good deal
-       wider than that. Without this the column keeps the width it was measured
-       at and the percentages get cut off as soon as the votes arrive.
-
-       It is the text's *length*, not its value, so this refits when a
-       count gains a digit and not on every single vote. Three or four times in a
-       busy poll, not two thousand. */
+    /* Refitting is costly, so it only happens when some text has changed. It is the length of the counts that is
+       watched and not their value, so a poll of two thousand votes refits a handful of times. */
     var fitKey = poll.options.map(function (o) { return o.label; }).join("|") +
-      "|" + poll.status + "|" + cfg.scale + "|" + cfg.grow + "|" + (poll.title || "") +
-      "|" + widestCountLength(total, best, blind);
+      "|" + poll.status + "|" + cfg.scale + "|" + (poll.title || "") + "|" + el.eyebrow.textContent + "|" + el.hint.textContent +
+      "|" + el.total.textContent.length + "|" + widestCountLength(total, best, blind);
     if (fitKey !== lastFitKey) {
       lastFitKey = fitKey;
       fitToBox();
@@ -1093,74 +1096,11 @@
      helps nobody, and a statement pushed onto a third line disappears entirely.
      So the size setting is treated as a ceiling, not a fixed value.
 
-     Everything in the card is sized in em from one font-size, so its appetite
-     for space is exactly proportional to that number. That means one
-     measurement is enough: ask what it would want unconstrained, compare with
-     what the box has, and scale by the ratio. No loop, no guessing. */
-  /* How far anything is currently spilling past the room it has.
-     The rows have to be asked individually. `.vote-options` clips its overflow,
-     so a row that is too wide never shows up in the card's own scrollWidth, and
-     the corrective loop used to stop while the counts were being cut off the
-     right-hand edge of every row. */
-  function overflowNow() {
-    if (!el.card) return 0;
-
-    var over = Math.max(
-      el.card.scrollHeight - el.card.clientHeight,
-      el.card.scrollWidth - el.card.clientWidth
-    );
-
-    if (el.options) {
-      over = Math.max(over,
-        el.options.scrollHeight - el.options.clientHeight,
-        el.options.scrollWidth - el.options.clientWidth);
-
-      var space = el.options.clientWidth;
-      var kids = el.options.children || [];
-      for (var i = 0; i < kids.length; i++) {
-        over = Math.max(over, (kids[i].scrollWidth || 0) - space);
-      }
-    }
-
-    return over;
-  }
-
-  /* The widest statement, expressed in em of the label's own font size. Called
-     while the card is being measured, so every label is on one line at its
-     natural width and the widest is a real answer, not whatever the
-     current column happens to allow. Returns 0 when there is nothing to measure,
-     which leaves the column at `auto` and the old behaviour. */
-  function widestInEm(selector) {
-    if (!el.options || typeof el.options.querySelectorAll !== "function") return 0;
-    if (typeof window === "undefined" || typeof window.getComputedStyle !== "function") return 0;
-
-    var nodes = el.options.querySelectorAll(selector);
-    var widest = 0;
-    for (var i = 0; i < nodes.length; i++) {
-      widest = Math.max(widest, nodes[i].offsetWidth || 0);
-    }
-    if (!widest) return 0;
-
-    var fontPx = parseFloat(window.getComputedStyle(nodes[0]).fontSize);
-    if (!fontPx) return 0;
-
-    /* Rounded up, and not a hair more. There used to be an extra 0.05em of
-       slack here "to be safe", and it was the opposite of safe: the card's width
-       comes from a measurement taken without it, so every row ended up wider
-       than the card by the slack on its two columns. That overflow is a ratio,
-       not a fixed amount, so shrinking the card scaled the gap down with
-       everything else and never closed it. The corrective loop ran its full
-       eight passes on every poll and left the type at 72% of the size it should
-       have been. Rounding up to the nearest thousandth is enough. */
-    return { em: Math.ceil((widest / fontPx) * 1000) / 1000, fontPx: fontPx };
-  }
-
-  /* A hair of slack on each column so a rounded measurement never clips its own
-     last glyph, and the same slack added to the card's width so the row and the
-     card agree. Adding it to one and not the other is what left every row a
-     fraction wider than the card it sits in, an overflow that scales with the
-     type and so survives any amount of shrinking. */
-  var COLUMN_SLACK_EM = 0.05;
+  /* The widest the layout is designed to be, in the card's own text size. A narrower box gets smaller text. */
+  var DESIGN_EM = 17;
+  var SMALLEST_TEXT = 0.35;
+  // The heading, timer, foot and frame are sized as for a card with this many rows, however many there are.
+  var REFERENCE_ROWS = 3;
 
   function paddingOf(node) {
     if (typeof window === "undefined" || typeof window.getComputedStyle !== "function") {
@@ -1177,106 +1117,105 @@
     }
   }
 
+  function gapOf(node) {
+    if (!node || typeof window === "undefined" || typeof window.getComputedStyle !== "function") return 0;
+    return parseFloat(window.getComputedStyle(node).rowGap) || 0;
+  }
+
+  function fontPxOf(node) {
+    if (typeof window === "undefined" || typeof window.getComputedStyle !== "function") return 0;
+    return parseFloat(window.getComputedStyle(node).fontSize) || 0;
+  }
+
+  // Exact, because text a fraction of a pixel too wide still gets cut off with dots.
+  function tooWide(node) {
+    if (node.scrollWidth > node.clientWidth) return true;
+    if (typeof document.createRange !== "function") return false;
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getBoundingClientRect().width > node.getBoundingClientRect().width + 0.05;
+  }
+
+  // For text that may wrap. Tall letters can poke a little past their line, so only part of a further line counts.
+  function spills(node) {
+    return node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + Math.max(1, fontPxOf(node) * 0.4);
+  }
+
+  // Shrinks one kind of text, through a property on the card, until every piece of it fits its own space.
+  function fitText(property, nodes, over) {
+    var size = 1;
+    el.card.style.setProperty(property, "1");
+    while (size > SMALLEST_TEXT && nodes.some(over)) {
+      size = Math.max(SMALLEST_TEXT, size * 0.94);
+      el.card.style.setProperty(property, size.toFixed(3));
+    }
+  }
+
+  function found(selector) {
+    if (!el.options || typeof el.options.querySelectorAll !== "function") return [];
+    return Array.prototype.slice.call(el.options.querySelectorAll(selector));
+  }
+
+  /* The card is always the size of the box. Its text size comes from the box and the number of rows, never from
+     the words, and then any words too long for their space are shrunk on their own. */
   function fitToBox() {
     if (!el.card || !el.app || !el.card.classList) return;
 
-    el.card.style.width = "";   // inline width would beat the measuring rule
-    el.card.style.removeProperty("--label-w");   // last run's columns must not bias this one
-    el.card.style.removeProperty("--count-w");
+    el.card.style.removeProperty("--em");
     el.card.style.setProperty("--fit", "1");
-    el.card.classList.add("measuring");
+    el.card.style.setProperty("--head-ratio", "1");
 
-    var wantsW = Math.max(el.card.offsetWidth, el.card.scrollWidth);
-    var wantsH = Math.max(el.card.offsetHeight, el.card.scrollHeight);
-    var label = widestInEm(".vote-label");
-    var count = widestInEm(".vote-count");
-    var labelEm = label ? label.em + COLUMN_SLACK_EM : 0;
-    var countEm = count ? count.em + COLUMN_SLACK_EM : 0;
-    var slackPx = (label ? COLUMN_SLACK_EM * label.fontPx : 0) +
-                  (count ? COLUMN_SLACK_EM * count.fontPx : 0);
-
-    el.card.classList.remove("measuring");
-    wantsW += slackPx;   // the columns will be that much wider than measured
-
-    /* `clientWidth` counts the padding, and the card only gets the content box.
-       Taking the padding off matters: without it the fit believes it has more
-       room than it does, sizes the card to the whole box, and the padding it
-       forgot about pushes the rows straight back into overflow. */
     var pad = paddingOf(el.app);
     var hasW = el.app.clientWidth - pad.x;
     var hasH = el.app.clientHeight - pad.y;
 
-    // A DOM without real layout (the headless tests) reports zeroes. Nothing
-    // sensible can be computed from those, so leave the card to the stylesheet.
-    if (!wantsW || !wantsH || !hasW || !hasH) { el.card.style.width = ""; return; }
+    el.card.classList.add("measuring");
+    var basePx = fontPxOf(el.card);
+    if (basePx) el.card.style.setProperty("--em", basePx + "px");
+    var needsH = el.card.offsetHeight;
+    var rows = found(".vote-option");
+    var listH = rows.length && el.options ? el.options.offsetHeight : 0;
+    var rowGap = rows.length ? gapOf(el.options) : 0;
+    var rowH = rows.length ? (listH - (rows.length - 1) * rowGap) / rows.length : 0;
+    var changing = listH;
+    el.card.classList.remove("measuring");
 
-    // A couple of percent of breathing room, so the card never lands exactly on
-    // the boundary where a rounding error costs you the bottom row.
-    // With Grow on, the card is as large as the box allows, and a box twice the size gives a card twice the size. With it
-    // off, the card never goes past the size the Size setting asks for, and only shrinks to fit.
-    var fit = Math.min(cfg.grow ? MAX_GROW : 1, (hasW / wantsW) * 0.98, (hasH / wantsH) * 0.98);
+    // The headless tests have no layout and report zeroes.
+    if (!hasW || !hasH || !needsH) return;
 
-    /* A floor, because past a point shrinking stops being a kindness and just
-       produces a poll nobody can read from the sofa. It is measured against the
-       card's natural size, not the requested one: half of natural, never
-       half of whatever multiplier happens to be set. A floor tied to the setting
-       would mean asking for 400% left the card stuck at an effective 140%, too
-       big for a small box, still wrapping, and mystifying. */
-    var extraW = 0;   // pixels the corrective passes have handed back to the card
-    var floor = Math.min(1, 0.5 / (cfg.scale || 1));
-    fit = Math.max(floor, fit);
-
-    apply(fit);
-    lastFit = { wantsW: wantsW, wantsH: wantsH, hasW: hasW, hasH: hasH, fit: fit };
-
-    /* The width is set outright instead of being left to `width: fit-content`.
-       Asking the browser to size the card from its own contents works here and
-       does not work in StreamElements, where the card was settling at 639px
-       while reporting that it wanted 758px and had 1920px of room, and the rows
-       overflowed into the clipping. We have already measured what it wants and
-       we know what we are scaling it by, so there is nothing to ask: the number
-       is simply known, and guessing at intrinsic sizing across two environments
-       was never going to be the reliable path. */
-    function apply(f) {
-      el.card.style.setProperty("--fit", String(Math.floor(f * 1000) / 1000));
-      el.card.style.width = Math.min(hasW, Math.ceil(wantsW * f) + extraW) + "px";
-      // In em, so it follows the type without needing recomputing per pass.
-      if (labelEm) el.card.style.setProperty("--label-w", labelEm + "em");
-      if (countEm) el.card.style.setProperty("--count-w", countEm + "em");
+    var wantsW = basePx ? basePx * DESIGN_EM : el.card.offsetWidth;
+    // The rows share what the rest of the card leaves them. The rest is sized from the box alone, as for a card of
+    // REFERENCE_ROWS rows, so a new poll or the result does not move the heading, the timer or the foot.
+    var usual = rowH ? needsH - changing + REFERENCE_ROWS * rowH + (REFERENCE_ROWS - 1) * rowGap : needsH;
+    // The Text size setting can only make text smaller than the largest that fits.
+    var most = 0.98 * Math.min(1, cfg.scale);
+    var headFit = Math.min(hasW / wantsW, hasH / usual) * most;
+    var fit = headFit;
+    if (changing > 0 && needsH > usual) {
+      fit = Math.min(headFit, Math.max(headFit * 0.3, (hasH * most - (needsH - changing) * headFit) / changing));
     }
+    var passes = 0;
+    var apply = function () {
+      var rounded = Math.floor(fit * 1000) / 1000;
+      el.card.style.setProperty("--fit", String(rounded));
+      el.card.style.setProperty("--head-ratio", String(rounded > 0 ? Math.round(headFit / rounded * 1000) / 1000 : 1));
+      var px = fontPxOf(el.card);
+      if (px) el.card.style.setProperty("--em", px + "px");
+    };
+    apply();
 
-    /* The ratio gets it right to within a percent or so, but line boxes round to
-       whole pixels and seven of those add up, so the card can still sit a hair
-       over the edge. A few corrective nudges settle it. This asks the elements
-       whether they are actually overflowing instead of trusting the arithmetic,
-       which is the only question that matters. */
-    /* Correcting what the arithmetic did not quite get right.
-
-       Widening comes first, and that ordering is the point. An overflow of a
-       dozen pixels inside a box with thirteen hundred to spare is not a reason
-       to shrink the type; it is a reason to take twelve more pixels. Only when
-       the card is already against the edge of the box does making it smaller
-       become the right answer. Getting that the wrong way round left polls
-       rendering at 72% of the size they could have been, because the loop kept
-       shrinking to solve a problem that a few spare pixels would have fixed. */
-    for (var pass = 0; pass < 10; pass++) {
-      var over = overflowNow();
-      if (over <= 1) break;
-
-      var room = hasW - el.card.offsetWidth;
-      if (room > 1) {
-        extraW += Math.min(room, over + 2);
-        apply(fit);
-        lastFit.passes = pass + 1;
-        continue;
-      }
-
-      if (fit <= floor) break;
-      fit = Math.max(floor, fit * 0.96);
-      apply(fit);
-      lastFit.fit = fit;
-      lastFit.passes = pass + 1;
+    // Line boxes round to whole pixels, so nudge down until the fixed parts are all inside.
+    while (passes < 10 && el.card.scrollHeight > el.card.clientHeight + 1) {
+      fit *= 0.96;
+      passes++;
+      apply();
     }
+    lastFit = { wantsW: Math.round(wantsW), wantsH: needsH, hasW: hasW, hasH: hasH, fit: fit, passes: passes };
+
+    fitText("--title-fit", el.title ? [el.title] : [], tooWide);
+    fitText("--label-fit", found(".vote-label"), spills);
+    fitText("--count-fit", found(".vote-count"), tooWide);
+    fitText("--foot-fit", el.hint && !el.hint.hidden ? [el.hint] : [], tooWide);
   }
 
   // ---------------------------------------------------------------------------

@@ -131,7 +131,7 @@ const chatter = (n, o) => chat("hi", Object.assign({ nick: n }, o || {}));
   await load({ titleSize: 8, headingSize: 3, nameSize: 4, gap: 6, columns: 3, radius: 10, outerFrame: false, borderWidth: 2, borderColor: "#FF0000", shadow: true, weight: 600 });
   const v = env.vars("ec-app");
   ok(v["--ec-title"] === 8 && v["--ec-head"] === 3 && v["--ec-name"] === 4 && v["--ec-gap"] === 6 && v["--ec-cols"] === 3, "the size, spacing and column settings apply");
-  ok(v["--w-radius"] === "10px" && v["--w-border"] === "2px solid #FF0000" && v["--w-weight"] === 600 && v["--w-shadow"] !== "none", "the corner, outline, weight and shadow settings apply");
+  ok(v["--w-radius"] === "calc(10 * 100cqw / 420)" && v["--w-border"] === "2px solid #FF0000" && v["--w-weight"] === 600 && v["--w-shadow"] !== "none", "the corner, outline, weight and shadow settings apply");
   await env.checkPresets("ec-app");
   await env.checkFrame("ec-app");
   await env.checkDecor("ec-app");

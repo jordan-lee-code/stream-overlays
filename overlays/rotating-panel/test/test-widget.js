@@ -82,7 +82,7 @@ const ENTRIES = { entry1: "Twitch | twitch.tv/me", entry2: "Discord | discord.gg
   await load(Object.assign({ textSize: 6, headingScale: 2.2, titleScale: 0.8, gap: 0.5, seconds: 5, align: "left", transition: "slide", radius: 10, outerFrame: false, borderWidth: 2, borderColor: "#FF0000", shadow: true, weight: 600, pad: 1, animate: false }, ENTRIES));
   const v = env.vars("rp-app");
   ok(v["--rp-size"] === "6cqw" && v["--rp-head"] === 2.2 && v["--rp-title"] === 0.8 && v["--rp-gap"] === "0.5em" && v["--rp-dur"] === "5s" && v["--rp-align"] === "left", "the size, spacing, timing and alignment settings apply");
-  ok(v["--w-radius"] === "10px" && v["--w-border"] === "2px solid #FF0000" && v["--w-weight"] === 600 && v["--w-pad"] === 1 && v["--w-shadow"] !== "none", "the corner, outline, weight, padding and shadow settings apply");
+  ok(v["--w-radius"] === "calc(10 * 100cqw / 420)" && v["--w-border"] === "2px solid #FF0000" && v["--w-weight"] === 600 && v["--w-pad"] === 1 && v["--w-shadow"] !== "none", "the corner, outline, weight, padding and shadow settings apply");
   ok(E("rp-root").classList.contains("no-motion"), "Animate off stops motion");
   ok(E("rp-app").classList.contains("fx-slide"), "the arrival style applies");
   await load(Object.assign({ transition: "none" }, ENTRIES)); ok(E("rp-app").classList.contains("fx-none"), "including none");

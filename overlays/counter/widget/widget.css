@@ -34,7 +34,7 @@
   --w-alarm: #D64545;
   --w-font: "BioRhyme", Georgia, serif;
   --w-radius: 24px;
-  --w-inset: max(0px, calc((var(--w-radius) - 24px) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
+  --w-inset: max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
   --w-pad: 0.5;
   --w-weight: 800;
   --w-border: 0 solid #FFFFFF;
@@ -140,6 +140,10 @@
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
 }
+
+/* A line that comes and goes while live keeps its place while it is away, so nothing else on the card moves. */
+#ct-root .keep[hidden] { display: block !important; visibility: hidden; }
+#ct-root .keep:empty::before { content: "\00a0"; }
 
 /* ---- decorations, shared by every overlay in this set ---- */
 /* The shapes widget.js draws behind a panel's words. Each takes its position, size, colour and timing from custom properties. */

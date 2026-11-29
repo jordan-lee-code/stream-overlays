@@ -134,7 +134,7 @@ const cls = c => E("sc-app").classList.contains(c);
   await load({ clockSize: 20, titleSize: 7, messageSize: 3, atSize: 3.5, barSize: 2, gap: 2, radius: 12, outerFrame: false, borderWidth: 2, borderColor: "#FF0000", shadow: true, weight: 600, animate: false });
   const v = env.vars("sc-app");
   ok(v["--sc-clock"] === 20 && v["--sc-title"] === 7 && v["--sc-msg"] === 3 && v["--sc-at"] === 3.5 && v["--sc-bar"] === 2 && v["--sc-gap"] === 2, "the size and spacing settings apply");
-  ok(v["--w-radius"] === "12px" && v["--w-border"] === "2px solid #FF0000" && v["--w-weight"] === 600 && v["--w-shadow"] !== "none", "the corner, outline, weight and shadow settings apply");
+  ok(v["--w-radius"] === "calc(12 * 100cqw / 420)" && v["--w-border"] === "2px solid #FF0000" && v["--w-weight"] === 600 && v["--w-shadow"] !== "none", "the corner, outline, weight and shadow settings apply");
   ok(E("sc-root").classList.contains("no-motion"), "and Animate off stops motion");
   await load({ title: "" }); ok(E("sc-title").hidden, "a blank headline hides it");
   await load({ showTitle: false }); ok(E("sc-title").hidden, "so does turning it off");

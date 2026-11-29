@@ -63,6 +63,21 @@
     var hex = m[0].charAt(0) === "#";
     return "rgb(" + (hex ? parseInt(m[1], 16) : +m[1]) + ", " + (hex ? parseInt(m[2], 16) : +m[2]) + ", " + (hex ? parseInt(m[3], 16) : +m[3]) + ")";
   }
+  // Shrinks a line of words until it fits the width it has, through --line-fit on the line itself. The stylesheet
+  // gives such a line one row of a fixed height, so long words get smaller and nothing around them moves.
+  function fitLine(node) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty("--line-fit", "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    }
+  }
   // Shrinks a card until it fits the box it has been given, and never enlarges it. The text already scales with
   // the box's width, so this is for a box that is short for its width, where the card would run off the bottom.
   // CSS zoom keeps the card full width and scales its text, padding and corners together. The height does not
@@ -372,7 +387,8 @@
     var set = function (k, v) { root.style.setProperty(k, v); };
     set("--panel", T.panel);
     set("--panel-img", T.bgimg || "none");
-    set("--radius", L.radius + "px");
+    // As on every overlay: its size in a box 420 wide, growing with the box like the text.
+    set("--radius", "calc(" + L.radius + " * 100cqw / 420)");
     set("--pad-v", L.padV + "em");
     set("--pad-h", L.padH + "em");
     // The outer frame is a border in the accent colour; with it off, the outline is what the settings describe, if anything.
@@ -489,17 +505,25 @@
     // of its own, which would replace that size, not scale it.
     el.header.style.setProperty("--heading-fit", "1");
     if (el.title.hidden) return;
+    // The paused note is counted whether or not it is showing, so pausing does not change the size of the heading.
+    var away = el.paused && el.paused.hidden;
+    if (away) el.paused.hidden = false;
+    // The total is counted as at least three figures wide, so the heading keeps its size as the total climbs.
+    var total = el.total ? el.total.textContent : "";
+    if (el.total) el.total.textContent = total.replace(/\d+/, function (n) { return n.length < 3 ? "888" : n.replace(/\d/g, "8"); });
+    var restore = function () { if (away) el.paused.hidden = true; if (el.total) el.total.textContent = total; };
     var natural = el.title.scrollWidth;
     var room = el.title.clientWidth;
     // A title with no room at all (squeezed to nothing by a wide count) still has to
     // be shrunk, so only a title that already fits is left alone.
-    if (!(natural > 0) || natural <= room) return;
+    if (!(natural > 0) || natural <= room) { restore(); return; }
     // Everything on the right of the title (the count and the paused note) shrinks
     // with it, so the whole row stays on one line. When the row's width is known the
     // pair is scaled to fill it exactly; otherwise the room the title was given
     // stands in for it.
     var count = el.headerRight ? (el.headerRight.offsetWidth || 0) : 0;
     var rowWidth = el.header.clientWidth;
+    restore();
     var gap = 0;
     if (typeof getComputedStyle === "function") {
       try { gap = parseFloat(getComputedStyle(el.header).columnGap) || 0; } catch (e) { gap = 0; }
@@ -512,30 +536,100 @@
   // The text already scales with the box's width. If the content is still too tall
   // for the box's height, everything is scaled down by the amount that makes it fit,
   // so the panel uses exactly the space it was given and never spills out of it.
-  // The bits strip is left out of the measurement because it comes and goes, and
-  // the text should not jump each time someone cheers.
+  // While the bits strip is switched on it is always counted, shown or not: it comes
+  // and goes with each cheer, and the text must neither jump nor lose it off the foot.
+  // A copy of the panel is measured, so that the rows on screen carry on easing between their sizes. It is as things
+  // will be once they have settled, with room for two goals at full size: the one in progress and one being
+  // celebrated. A finished goal folds to one line, and sizing the text to what is showing would make it all grow and
+  // shrink as goals unlock. With `usual`, the copy holds exactly those two rows, whatever the list holds.
+  function copyPanel(usual) {
+    if (!el.panel.cloneNode || !el.panel.parentNode || !el.panel.querySelectorAll) return null;
+    var copy = el.panel.cloneNode(true);
+    var going = copy.querySelectorAll(".incentive-row.leaving");
+    for (var g = 0; g < going.length; g++) going[g].parentNode.removeChild(going[g]);
+    var list = copy.querySelectorAll(".incentive-row");
+    var strip = usual && copy.querySelector(".incentive-thanks");
+    if (strip) strip.hidden = true;
+    if (usual && list.length) {
+      var parent = list[0].parentNode, first = list[0];
+      for (var d = list.length - 1; d >= 0; d--) parent.removeChild(list[d]);
+      first.classList.remove("condensed"); first.classList.remove("done");
+      parent.appendChild(first); parent.appendChild(first.cloneNode(true));
+      list = copy.querySelectorAll(".incentive-row");
+    }
+    var full = list.length - copy.querySelectorAll(".incentive-row.condensed").length;
+    for (var i = list.length - 1; i >= 0 && full < 2; i--) {
+      if (list[i].classList.contains("condensed")) { list[i].classList.remove("condensed"); list[i].classList.remove("done"); full++; }
+    }
+    copy.classList.add("measuring");
+    el.panel.parentNode.appendChild(copy);
+    return copy;
+  }
+  function dropCopy(copy) { copy.parentNode.removeChild(copy); }
+  function heightOf(copy) {
+    // The thank you strip only shows once every goal is finished, so it takes the room those two goals would have had.
+    var thanks = copy.querySelector(".incentive-thanks"), thanked = 0;
+    if (thanks && !thanks.hidden) { thanked = copy.offsetHeight; thanks.hidden = true; }
+    var height = Math.max(thanked, copy.offsetHeight);
+    if (thanked) thanks.hidden = false;
+    return height;
+  }
+  // The scale at which the usual panel fits the box. The heading keeps this size however long the list is.
+  function headingScale(boxHeight) {
+    var copy = copyPanel(true);
+    if (!copy) return 0;
+    var height = heightOf(copy);
+    dropCopy(copy);
+    if (!(boxHeight > 0) || !(height > 0)) return 0;
+    return height <= boxHeight ? 1 : Math.max(0.1, Math.floor(boxHeight / height * 1000) / 1000 * 0.99);
+  }
+  // The largest scale for everything under the heading, at most the heading's own, at which the whole list fits.
+  function listScale(boxHeight, most) {
+    var copy = copyPanel(false);
+    if (!copy) return most;
+    var fits = function (k) {
+      el.app.style.setProperty("--fit-h", String(k));
+      el.app.style.setProperty("--head-ratio", String(Math.round(most / k * 1000) / 1000));
+      return heightOf(copy) <= boxHeight;
+    };
+    var best = most;
+    if (!fits(most)) {
+      var low = 0.1, high = most;
+      for (var i = 0; i < 9; i++) { var mid = (low + high) / 2; if (fits(mid)) low = mid; else high = mid; }
+      best = Math.floor(low * 1000) / 1000;
+    }
+    dropCopy(copy);
+    return best;
+  }
   function fitBox() {
     if (!el.app || !el.panel) return;
     el.app.style.setProperty("--fit-h", "1");
+    el.app.style.setProperty("--head-ratio", "1");
     if (!cfg.look.fit || el.panel.hidden) return;
     var boxHeight = el.app.clientHeight;
     // A panel that fills the box is always as tall as the box, so it is measured as tall as its content.
     var filled = el.app.classList.contains("fill");
     if (filled) el.app.classList.remove("fill");
-    var height = el.panel.offsetHeight;
+    var absent = cfg.showBits && el.bits && el.bits.hidden;
+    var blank = absent && el.bitsGain && !el.bitsGain.textContent;
+    if (absent) el.bits.hidden = false;
+    if (blank) el.bitsGain.textContent = "\u00a0";
+    var most = headingScale(boxHeight), k = 0;
+    if (most) k = listScale(boxHeight, most);
+    var height = most ? 0 : el.panel.offsetHeight;
+    if (blank) el.bitsGain.textContent = "";
+    if (absent) el.bits.hidden = true;
     if (filled) el.app.classList.add("fill");
-    if (!(boxHeight > 0) || !(height > 0)) return;
-    if (el.bits && !el.bits.hidden) {
-      var margin = 0;
-      if (typeof getComputedStyle === "function") {
-        try { margin = parseFloat(getComputedStyle(el.bits).marginTop) || 0; } catch (e) { margin = 0; }
-      }
-      height -= (el.bits.offsetHeight || 0) + margin;
+    if (most) {
+      el.app.style.setProperty("--fit-h", String(k));
+      el.app.style.setProperty("--head-ratio", String(Math.round(most / k * 1000) / 1000));
+      return;
     }
-    if (height <= boxHeight) return;
+    // Where a copy cannot be measured, the panel on screen is, and everything in it is scaled together.
+    if (!(boxHeight > 0) || !(height > 0) || height <= boxHeight) return;
     // A touch under the exact ratio, so rounding never leaves the last line clipped.
-    var k = Math.max(0.1, Math.floor(boxHeight / height * 1000) / 1000 * 0.99);
-    el.app.style.setProperty("--fit-h", String(Math.round(k * 1000) / 1000));
+    var all = Math.max(0.1, Math.floor(boxHeight / height * 1000) / 1000 * 0.99);
+    el.app.style.setProperty("--fit-h", String(Math.round(all * 1000) / 1000));
   }
 
   // Rows ease between their condensed and full sizes, and the height is only right
@@ -1461,6 +1555,21 @@
     var hex = m[0].charAt(0) === "#";
     return "rgb(" + (hex ? parseInt(m[1], 16) : +m[1]) + ", " + (hex ? parseInt(m[2], 16) : +m[2]) + ", " + (hex ? parseInt(m[3], 16) : +m[3]) + ")";
   }
+  // Shrinks a line of words until it fits the width it has, through --line-fit on the line itself. The stylesheet
+  // gives such a line one row of a fixed height, so long words get smaller and nothing around them moves.
+  function fitLine(node) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty("--line-fit", "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    }
+  }
   // Shrinks a card until it fits the box it has been given, and never enlarges it. The text already scales with
   // the box's width, so this is for a box that is short for its width, where the card would run off the bottom.
   // CSS zoom keeps the card full width and scales its text, padding and corners together. The height does not
@@ -1996,7 +2105,8 @@
     s.setProperty("--sa-track", theme.track);
     s.setProperty("--sa-alarm", theme.alarm);
     s.setProperty("--sa-font", '"' + theme.font + '", Georgia, serif');
-    s.setProperty("--sa-radius", cfg.radius + "px");
+    // As on every overlay: its size in a box 420 wide, growing with the box like the text.
+    s.setProperty("--sa-radius", "calc(" + cfg.radius + " * 100cqw / 420)");
     s.setProperty("--sa-pad", cfg.pad + "em");
     s.setProperty("--sa-clock-size", cfg.clockSize + "cqw");
     s.setProperty("--sa-title-scale", cfg.titleScale);
@@ -2091,6 +2201,8 @@
     var status = statusLine();
     el.status.textContent = status;
     el.status.hidden = !status || !cfg.showStatus;
+    if (el.status.classList) el.status.classList.toggle("reserved", !!cfg.showStatus);
+    if (el.feed && el.feed.classList) el.feed.classList.add("reserved");
     el.title.textContent = cfg.title;
     el.title.hidden = !cfg.title || !cfg.showTitle;
   }

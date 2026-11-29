@@ -34,7 +34,7 @@
   --w-alarm: #D64545;
   --w-font: "BioRhyme", Georgia, serif;
   --w-radius: 24px;
-  --w-inset: max(0px, calc((var(--w-radius) - 24px) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
+  --w-inset: max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
   --w-pad: 0.5;
   --w-weight: 800;
   --w-border: 0 solid #FFFFFF;
@@ -95,10 +95,14 @@
 .ac-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-row.type-gift .ac-tag, .ac-row.type-raid .ac-tag { color: var(--w-text); }
 .ac-totals {
-  margin-top: 0.5em;
-  padding-top: 0.35em;
+  margin-top: calc(0.5em / var(--line-fit, 1));
+  padding-top: calc(0.35em / var(--line-fit, 1));
   border-top: 1px solid var(--w-track);
-  font-size: 0.75em;
+  font-size: calc(0.75em * var(--line-fit, 1));
+  line-height: calc(1.4em / var(--line-fit, 1));
+  height: calc(1.75em / var(--line-fit, 1));
+  white-space: nowrap;
+  overflow: hidden;
   font-weight: 700;
   opacity: 0.85;
   text-align: center;
@@ -111,7 +115,10 @@
 #ac-app { position: relative; }
 
 /* Fill the height of the box: the panel is as tall as the box, with its content in the middle. */
-#ac-root.fill #ac-app { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+/* A list starts at the top, so its heading stays where it is as rows are added and taken away. */
+#ac-root.fill #ac-app { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: flex-start; }
+/* The spare room goes under the list, so the totals stay at the foot of the card. */
+#ac-root.fill .ac-list { margin-bottom: auto; }
 
 /* The outer frame in a pride preset: the flag's stripes, as a ring over the panel's edge that follows its corners. It is the
    panel's padding box with the inside masked out. A preset with no flag has no ring, and its frame is the border. */

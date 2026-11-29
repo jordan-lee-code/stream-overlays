@@ -91,7 +91,14 @@
 .cam-text {
   font-weight: var(--w-weight);
   letter-spacing: 0.02em;
-  overflow-wrap: anywhere;
+  width: 100%;
+  font-size: calc(1em * var(--line-fit, 1));
+  height: 1.3em;
+  height: calc(1.3em / var(--line-fit, 1));
+  line-height: calc(1.3em / var(--line-fit, 1));
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .cam-sub {
   margin-top: 0.3em;
@@ -123,7 +130,7 @@
 .cam-hold.done { display: none; }
 
 .cam-app {
-  --w-inset: max(0px, calc((var(--w-radius) - 24px) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
+  --w-inset: max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
   flex: 0 0 auto;
   width: 100%;
   padding: max(calc(var(--w-pad) * 1em), var(--w-inset, 0px)) max(3cqw, var(--w-inset, 0px));
@@ -196,6 +203,10 @@
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
 }
+
+/* A line that comes and goes while live keeps its place while it is away, so nothing else on the card moves. */
+#cam-root .keep[hidden] { display: block !important; visibility: hidden; }
+#cam-root .keep:empty::before { content: "\00a0"; }
 
 /* ---- decorations, shared by every overlay in this set ---- */
 /* The shapes widget.js draws behind a panel's words. Each takes its position, size, colour and timing from custom properties. */

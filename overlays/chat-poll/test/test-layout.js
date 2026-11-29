@@ -97,7 +97,7 @@ setTimeout(function(){
     var app=document.getElementById("vote-app"), card=document.getElementById("vote-card");
     var rows=[].slice.call(document.querySelectorAll(".vote-option"));
     document.title=JSON.stringify({
-      cardW:card.offsetWidth, cardInner:card.clientWidth,
+      cardW:card.offsetWidth, cardH:card.offsetHeight, cardInner:card.clientWidth,
       cardOverflowY:card.scrollHeight-card.clientHeight,
       // the content box, since the widget box now carries padding for the shadow
       boxW:app.clientWidth-(parseFloat(getComputedStyle(app).paddingLeft)||0)
@@ -216,6 +216,16 @@ scenarios.forEach((s, i) => {
   ok(!r.countClipped,
     "no count or percentage is clipped (widest shown: " +
     r.counts.reduce(function (a, b) { return b.length > a.length ? b : a; }, "") + ")");
+});
+
+// The card's size is the box's and nothing else's: however many options, however long, and whatever stage the poll is at.
+console.log("\n[one size, whatever is on it]");
+const byBox = {};
+scenarios.forEach((s, i) => { (byBox[s.box.join(" by ")] = byBox[s.box.join(" by ")] || []).push({ name: s.name, r: results[i] }); });
+Object.keys(byBox).forEach((box) => {
+  const wrong = byBox[box].filter((x) => Math.abs(x.r.cardW - x.r.boxW) > 1 || Math.abs(x.r.cardH - x.r.boxH) > 1);
+  ok(!wrong.length, "in a " + box + " box the card fills it in all " + byBox[box].length + " polls drawn there" +
+    (wrong.length ? " (" + wrong.slice(0, 3).map((x) => x.name + ": " + x.r.cardW + " by " + x.r.cardH + " of " + x.r.boxW + " by " + x.r.boxH).join("; ") + ")" : ""));
 });
 
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* best effort */ }

@@ -8,7 +8,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Features
 
-- Stays put in OBS: the panel is always as tall as the box you draw, with its content in the middle, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
+- Stays put in OBS: the panel is always as tall as the box you draw, with its list starting at the top so that its heading holds still, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
 - Three boards: top gifters (gifted subs), top cheerers (bits) and top tippers, shown one at a time, rotating, or pinned to one.
 - Gift bombs counted once: a gift of 10 credits the gifter 10, not once per recipient (see [How counting works](#how-counting-works)).
 - Names matched ignoring case: `alice` and `Alice` are one person, and the latest spelling is shown.

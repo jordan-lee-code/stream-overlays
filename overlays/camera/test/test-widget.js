@@ -177,7 +177,7 @@ const app = () => E("cam-app");
   await load({ coverSize: 12 }); ok(env.vars("cam-root")["--cam-cover"] === 12, "the cover's text size is a setting");
   await load({ coverSize: 999 }); ok(env.vars("cam-root")["--cam-cover"] === 30, "within limits");
   await load({ coverSize: 0 }); ok(env.vars("cam-root")["--cam-cover"] === 2, "both ways");
-  await load({ radius: 10 }); ok(env.vars("cam-root")["--cam-radius"] === "10px", "the corner is a setting");
+  await load({ radius: 10 }); ok(env.vars("cam-root")["--cam-radius"] === "calc(10 * 100cqw / 420)", "the corner is a setting");
   await load({ shape: "circle" }); ok(env.vars("cam-root")["--cam-radius"] === "50%", "and it can be a circle, for a round camera");
   await load({ animate: false }); ok(E("cam-root").classList.contains("no-motion"), "Animate off stops motion");
   await load({ offText: "Hidden", offSub: "", offIcon: "" }); boss("!camera off");
@@ -289,7 +289,7 @@ const app = () => E("cam-app");
   await load(); ok(env.vars("cam-root")["--w-bg"] === "rgba(0, 0, 0, 0.55)", "Soft black is the default");
   await load({ themePreset: "custom", radius: 10, outerFrame: false, borderWidth: 2, borderColor: "#FF0000", weight: 600, pad: 1, shadow: true });
   const w = env.vars("cam-root");
-  ok(w["--w-radius"] === "10px" && w["--w-border"] === "2px solid #FF0000" && w["--w-weight"] === 600 && w["--w-pad"] === 1 && w["--w-shadow"] !== "none", "the corner, outline, boldness, padding and shadow follow the settings");
+  ok(w["--w-radius"] === "calc(10 * 100cqw / 420)" && w["--w-border"] === "2px solid #FF0000" && w["--w-weight"] === 600 && w["--w-pad"] === 1 && w["--w-shadow"] !== "none", "the corner, outline, boldness, padding and shadow follow the settings");
 
   section("the buttons");
   await load();
