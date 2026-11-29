@@ -534,6 +534,31 @@ function world(env, opts) {
     ok(asked(await restart(60000, { WHEEL_SAY_MISSED: "" })).length === 0, "and an empty message turns it off");
   }
 
+  console.log("\n[repeats with hidden characters]");
+  {
+    // What chat tools add so that the same message can be sent twice.
+    for (const [label, hidden] of [["a tag character", " \udb40\udc00"], ["a tag character with no space", "\udb40\udc00"], ["a zero width space", " \u200b"], ["a joining mark", " \u034f"]]) {
+      w = await world({ WHEEL_WHO: "anyone" }).go();
+      await w.boss("!spin add Ann, Ben, Cat"); await w.boss("!spin"); await w.clock.advance(30000);
+      await w.boss("!spin" + hidden); await w.clock.advance(30000);
+      ok(w.state().draw.id === 2 && w.said.length === 2, "a repeated !spin carrying " + label + " still draws and congratulates (" + w.said.length + ")");
+      w.service.stop();
+    }
+    w = await world({ WHEEL_WHO: "anyone" }).go();
+    const hidden = " \udb40\udc00";
+    await w.boss("!spin close" + hidden);
+    ok(w.state().open === false, "so does closing");
+    await w.boss("!spin open" + hidden); await w.chat("user1", "!enter" + hidden);
+    await w.chat("moddy", "!enter @user2" + hidden, { moderator: true }); await w.clock.advance(100);
+    ok(w.state().open === true && w.names() === "user1,User2", "opening, joining and entering someone (" + w.names() + ")");
+    await w.boss("!spin wipe" + hidden);
+    ok(w.names() === "", "and a wipe, which takes nothing after it");
+    ok(w.logs.some((l) => l === "Command: !spin close (sent with a hidden character, which was ignored)") && !w.logs.some((l) => /Command: !enter/.test(l)), "the log shows each command and says when something hidden came with it");
+    await w.boss("!spin close");
+    ok(w.logs.indexOf("Command: !spin close") !== -1, "and nothing of the sort for a plain one");
+    w.service.stop();
+  }
+
   console.log("\n[who may enter, from chat]");
   {
     const mod = { moderator: true };

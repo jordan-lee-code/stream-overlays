@@ -211,12 +211,17 @@ function parseLine(line) {
   out.params = parts;
   return out;
 }
+// Some chat tools add a character you can't see when the same thing is typed twice, to get it past Twitch's block on
+// repeats. Left in, it would turn "!spin" into a command nothing knows.
+const HIDDEN = /[\u034f\u200b-\u200f\u2060\ufeff]|\udb40[\udc00-\udc7f]/g;
+const withoutHidden = (text) => String(text).replace(HIDDEN, "").trim();
+
 function chatMessage(line) {
   const t = line.tags, login = line.prefix.split("!")[0].toLowerCase();
   const badges = String(t.badges || "").split(",").map((b) => b.split("/")[0]);
   return {
     id: t.id || "", userId: t["user-id"] || "", login, name: t["display-name"] || login, color: /^#[0-9a-f]{6}$/i.test(t.color || "") ? t.color : "",
-    text: line.text.trim(),
+    text: withoutHidden(line.text), hadHidden: withoutHidden(line.text) !== line.text.trim(),
     broadcaster: badges.indexOf("broadcaster") !== -1,
     mod: t.mod === "1" || badges.indexOf("moderator") !== -1 || badges.indexOf("lead_moderator") !== -1,
     sub: t.subscriber === "1" || badges.indexOf("subscriber") !== -1 || badges.indexOf("founder") !== -1,
@@ -350,7 +355,7 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
 
   // StreamElements accepting a message does not prove chat showed it, so each one is watched for in the chat the service
   // is already reading. Some chat tools add invisible characters, which are ignored.
-  const asRead = (text) => String(text).replace(/[\u034f\u200b-\u200f\u2060\ufeff]|\udb40[\udc00-\udc7f]/g, "").replace(/\s+/g, " ").trim();
+  const asRead = (text) => withoutHidden(text).replace(/\s+/g, " ");
   const dropExpected = (item) => { timers.clearTimeout(item.timer); const i = expected.indexOf(item); if (i !== -1) expected.splice(i, 1); };
   function heard(text) {
     const read = asRead(text), item = expected.find((e) => !e.seen && e.text === read);
@@ -924,6 +929,8 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     const parts = m.text.split(/\s+/), first = (parts[0] || "").toLowerCase();
     if (first === cfg.command) {
       if (!(m.broadcaster || (cfg.whoCanSpin === "mods" && m.mod))) return;
+      // So that a command that seems to have done nothing can be traced.
+      log("Command: " + m.text + (m.hadHidden ? " (sent with a hidden character, which was ignored)" : ""));
       const verb = (parts[1] || "").toLowerCase(), arg = parts.slice(2).join(" ");
       manage(verb, arg);
     } else if (cfg.joinWords.indexOf(first) !== -1) {
