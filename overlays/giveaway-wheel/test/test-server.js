@@ -19,7 +19,7 @@ function world(env, opts) {
   const w = {
     clock, dir, said: [], lookups: [], renewals: [], logs: [], sockets: [],
     followers: { 1: day(2025, 3, 1), 2: day(2026, 11, 1, 23, 59), 3: day(2026, 11, 2) },
-    seName: "streamer", answer: null, follow: null, canSee: true, access: "access-0"
+    seName: "streamer", seDown: opts.seDown, seStatus: opts.seStatus, seProvider: opts.seProvider, answer: null, follow: null, canSee: true, access: "access-0"
   };
   async function fetchImpl(url, o) {
     o = o || {};
@@ -46,7 +46,10 @@ function world(env, opts) {
       if (o.headers.Authorization !== "Bearer " + w.access) return reply(401, {});
       return reply(200, { total: 3, data: w.followers[id] ? [{ user_id: id, followed_at: w.followers[id] }] : [] });
     }
-    if (u.pathname === "/kappa/v2/channels/me") return reply(200, { _id: "se-id", username: w.seName });
+    if (u.pathname === "/kappa/v2/channels/me") {
+      if (w.seDown) throw new Error("no route to StreamElements");
+      return reply(w.seStatus || 200, { _id: "se-id", username: w.seName, provider: w.seProvider || "twitch" });
+    }
     if (u.pathname === "/kappa/v2/bot/se-id/say") { w.said.push(JSON.parse(o.body).message); return reply(w.sayStatus || 200, {}); }
     throw new Error("unexpected request " + url);
   }
@@ -58,7 +61,7 @@ function world(env, opts) {
     clock.setTimeout(() => { s.emit("connect-ready"); s.emit("data", ":tmi.twitch.tv ROOMSTATE #streamer\r\n"); }, 1);
     return s;
   }
-  const { cfg, problems } = S.readConfig(Object.assign({ WHEEL_CHANNEL: "Streamer", WHEEL_TWITCH_CLIENT_ID: "client", WHEEL_SE_TOKEN: "se-secret", WHEEL_START_OPEN: "1" }, env || {}));
+  const { cfg, problems } = S.readConfig(Object.assign({ WHEEL_CHANNEL: "Streamer", WHEEL_TWITCH_CLIENT_ID: "client", WHEEL_SE_TOKEN: "se-secret", WHEEL_START_OPEN: "1", WHEEL_CONFIRM: "0", WHEEL_SAY_ENTERED: "" }, env || {}));
   w.problems = problems;
   w.service = S.createService({ cfg, dir, fetch: fetchImpl, connect, timers: clock, now: clock.now, random: opts.random || (() => 0), log: (t) => w.logs.push(t) });
   let n = 0;
@@ -116,6 +119,376 @@ function world(env, opts) {
   await w.clock.advance(8000);
   ok(w.said.length === 2 && w.said[0] === "@user3 sorry, you need to have followed on or before 1 November 2026 to enter this giveaway." && /@subby3 sorry, you need to be following/.test(w.said[1]), "each is told which of the two it was (" + w.said.join(" / ") + ")");
   w.service.stop();
+
+  console.log("\n[follow date from chat]");
+  {
+    // user1 followed in 2025, user2 on 1 November 2026 and user3 the day after.
+    const mod = { moderator: true };
+    w = await world({ WHEEL_CONFIRM: "1" }).go();
+    const said = () => (w.state().notice || {}).text;
+    await w.chat("user1", "!enter"); await w.chat("user2", "!enter"); await w.chat("user3", "!enter");
+    await w.chat("viewer", "!spin follows 20261101");
+    ok(w.names() === "user1,user2,user3" && !w.state().notice, "a viewer cannot set the follow date");
+    await w.boss("!spin follows");
+    ok(said() === "No follow date is set", "asking with none set says so");
+    await w.clock.advance(5000); w.said.length = 0;
+    let release; const held = new Promise((r) => { release = r; });
+    w.follow = async (id) => { if (id === "3") await held; return null; };
+    await w.chat("moddy", "!spin follows 20261101", mod); await w.clock.advance(100);
+    ok(said() === "Followed on or before 1 November 2026", "a moderator can, and the wheel confirms it (" + said() + ")");
+    ok(w.names() === "user1,user2,user3" && w.state().checking === 1, "people stay on the wheel while they are checked again, so nobody seems to join twice (" + w.names() + ", " + w.state().checking + ")");
+    await w.boss("!spin");
+    ok(!w.state().draw && /still checking 1/.test(said()), "and nothing can be drawn until that is done");
+    release(); await w.clock.advance(100); await w.clock.advance(8000);
+    ok(w.names() === "user1,user2" && w.state().checking === 0, "then whoever followed too late comes off (" + w.names() + ")");
+    ok(w.said.join(" / ") === "To enter the giveaway you now need to have followed on or before 1 November 2026. / Can't spin yet, still checking 1. / @user3 sorry, you need to have followed on or before 1 November 2026 to enter this giveaway.", "the bot confirms the new date first, then tells them which day it was (" + w.said.join(" / ") + ")");
+    w.follow = null;
+    await w.chat("moddy", "!spin follows 2026-11-02", mod); await w.clock.advance(100);
+    await w.chat("user3", "!enter"); await w.clock.advance(100);
+    ok(w.names() === "user1,user2,user3", "after a later date, someone just turned away can enter again at once (" + w.names() + ")");
+    for (const bad of ["20261131", "tomorrow", "2026-1101", "20261101 please"]) {
+      await w.boss("!spin follows " + bad);
+      ok(said() === "That isn't a date. Try !spin follows 20261128, or off" && w.state().checking === 0 && w.names() === "user1,user2,user3", "\"" + bad + "\" changes nothing");
+    }
+    await w.boss("!spin follows");
+    ok(said() === "Followed on or before 2 November 2026", "asking shows the date in force");
+    const looked = w.lookups.length;
+    await w.boss("!spin follows 20261102");
+    ok(w.lookups.length === looked, "setting the same date again checks nobody");
+    await w.boss("!spin clear"); await w.boss("!spin wipe"); await w.boss("!spin close"); await w.boss("!spin open");
+    ok(said() === "Followed on or before 2 November 2026", "it outlasts clear and wipe, and is shown when entries open");
+    await w.boss("!spin follows OFF");
+    ok(said() === "Follow date removed", "off removes it");
+    await w.boss("!spin close"); await w.boss("!spin open");
+    ok(said() === "Follow date removed", "and opening then has no date to show");
+    w.service.stop();
+
+    w = await world().go();
+    await w.chat("user1", "!enter"); await w.chat("user3", "!enter");
+    await w.chat("subby3", "!enter", { subscriber: true, id: "55" });
+    await w.chat("streamer", "!enter", { broadcaster: true, id: "900" });
+    await w.chat("user2", "!enter"); await w.boss("!spin add user3, Handy");
+    await w.boss("!spin follows 20260101"); await w.clock.advance(200);
+    ok(w.names() === "user1,user3,streamer,Handy", "subscribers must meet it too, while the broadcaster and anyone added by hand stay (" + w.names() + ")");
+    w.service.stop();
+
+    w = await world({ WHEEL_MAX_ENTRIES: "2" }).go();
+    await w.chat("user1", "!enter"); await w.chat("user2", "!enter");
+    await w.boss("!spin follows 20261101"); await w.clock.advance(200);
+    ok(w.names() === "user1,user2", "a full wheel keeps everyone who still qualifies (" + w.names() + ")");
+    w.service.stop();
+
+    w = await world().go();
+    await w.chat("user3", "!enter"); await w.chat("user1", "!enter");
+    await w.boss("!spin"); await w.clock.advance(15000);
+    await w.boss("!spin follows 20261101"); await w.clock.advance(200);
+    const first = w.state().draw.id;
+    await w.boss("!spin reroll"); await w.clock.advance(200);
+    ok(w.state().draw.id === first && w.names() === "user1", "a re-roll checks an earlier winner against the new date before they can be drawn again (" + w.names() + ")");
+    await w.boss("!spin reroll");
+    ok(w.state().draw.id === first + 1 && w.state().draw.rounds[0].pool.map((e) => e.name).join() === "user1", "and the next one draws from those who qualify");
+    w.service.stop();
+
+    w = await world().go();
+    w.follow = () => reply(500, {});
+    await w.boss("!spin add Handy");
+    w.follow = null; await w.chat("user1", "!enter");
+    w.follow = () => reply(500, {});
+    await w.boss("!spin follows 20261101"); await w.clock.advance(200);
+    ok(w.names() === "Handy,user1" && w.state().checking === 1, "if Twitch cannot answer, they are neither removed nor drawn");
+    await w.boss("!spin follows off");
+    ok(w.state().checking === 1, "taking the date off still leaves the follow itself to be checked");
+    w.follow = null; await w.clock.advance(120000);
+    ok(w.names() === "Handy,user1" && w.state().checking === 0, "and it is, once Twitch answers");
+    w.follow = () => new Promise(() => {});
+    await w.boss("!spin follows 20261101"); await w.clock.advance(100);
+    w.service.stop();
+    const again = world({ WHEEL_FOLLOWED_BY: "2026-10-01" }, { dir: w.dir, signedOut: true });
+    ok(again.state().checking === 1, "a check still waiting is kept through a restart");
+    await again.go(); await again.clock.advance(200); await again.boss("!spin follows");
+    ok(again.state().notice.text === "Followed on or before 1 November 2026" && again.names() === "Handy,user1", "and so is the date from chat, which wins over the settings file");
+    again.service.stop();
+
+    w = await world({ WHEEL_WHO: "anyone", WHEEL_FOLLOWED_BY: "2026-11-01" }).go();
+    await w.boss("!spin follows off");
+    await w.chat("user9", "!enter"); await w.clock.advance(100);
+    ok(w.names() === "user9" && w.lookups.length === 0, "off means no date even when the settings file has one");
+    w.service.stop();
+  }
+
+  console.log("\n[confirming the follow date in chat]");
+  {
+    w = await world({ WHEEL_CONFIRM: "1" }).go();
+    const heard = async () => { await w.clock.advance(10000); return w.said.splice(0).join(" / "); };
+    await w.boss("!spin follows 2026-11-28");
+    ok(await heard() === "To enter the giveaway you now need to have followed on or before 28 November 2026.", "the bot says the new date");
+    await w.boss("!spin follows 20261128");
+    ok(/28 November 2026/.test(await heard()), "and says it again if the same date is set again, so a command is never met with silence");
+    await w.boss("!spin follows off");
+    ok(await heard() === "The giveaway no longer has a follow date.", "it says when the date is removed");
+    await w.chat("user1", "!spin follows 20261101");
+    ok(await heard() === "", "a viewer's attempt says nothing in chat");
+    await w.boss("!spin follows");
+    ok(await heard() === "There's no follow date.", "asking is answered in chat too");
+    await w.boss("!spin follows 20261131");
+    ok(await heard() === "That isn't a date. Try !spin follows 20261128, or off.", "and so is a date that isn't real");
+    w.service.stop();
+    w = await world({ WHEEL_CONFIRM: "1", WHEEL_SAY_FOLLOW_DATE: "Follow by {date}!", WHEEL_SAY_FOLLOW_OFF: "" }).go();
+    await w.boss("!spin follows 20261128"); await w.clock.advance(10000); await w.boss("!spin follows off"); await w.clock.advance(10000);
+    ok(w.said.join(" / ") === "Follow by 28 November 2026!", "the wording is a setting, and an empty one says nothing (" + w.said.join(" / ") + ")");
+    w.service.stop();
+    w = await world({ WHEEL_SE_TOKEN: "" }).go();
+    await w.boss("!spin follows 20261128"); await w.clock.advance(10000);
+    ok(w.said.length === 0 && /28 November 2026/.test(w.state().notice.text), "with replies off the wheel still confirms it");
+    w.service.stop();
+  }
+
+  console.log("\n[the bot answers commands]");
+  {
+    const mod = { moderator: true };
+    ok(S.readConfig({ WHEEL_SE_TOKEN: "t" }, { clientId: "c" }).cfg.confirm === true, "confirmations are on unless turned off");
+    w = await world({ WHEEL_CONFIRM: "1", WHEEL_START_OPEN: "0" }).go();
+    const heard = async () => { await w.clock.advance(20000); return w.said.splice(0).join(" / "); };
+    const says = async (command, text, msg) => { await w.boss(command); const got = await heard(); ok(got === text, msg + " (" + got + ")"); };
+    await says("!spin", "There is nobody on the wheel yet.", "why a spin did nothing");
+    await says("!spin reroll", "There has been no draw yet.", "a re-roll with nothing to re-roll");
+    await says("!spin winner", "There has been no draw yet.", "or no winner to show");
+    await says("!spin open", "Giveaway entries are open, type !enter to join. Followers and subscribers can enter.", "opening says how to join and who can");
+    await w.chat("user1", "!enter"); await w.chat("user2", "!enter");
+    ok(await heard() === "", "viewers who get in are not answered");
+    await says("!spin who subscribers", "Only subscribers can enter. / @user1 @user2 sorry, this giveaway is for subscribers.", "a new rule is said before anyone it removes is told");
+    await says("!spin who", "Only subscribers can enter.", "asking who can enter");
+    await says("!spin who everyone", "Try !spin who followers, subscribers or anyone.", "a rule that isn't one");
+    await w.boss("!spin who anyone"); await w.boss("!spin follows 20261101"); await heard();
+    await says("!spin open", "Giveaway entries are open, type !enter to join. To enter, you need to have followed on or before 1 November 2026.", "opening with a follow date");
+    await w.boss("!spin follows off"); await heard();
+    await says("!spin add Handy, @Dee", "Added Handy, Dee to the wheel.", "who was added by hand");
+    await says("!spin remove @dee", "Removed Dee from the giveaway.", "who was removed, without pinging them");
+    await says("!spin remove nobody", "Nobody called nobody is in the giveaway.", "and a name that isn't there");
+    for (const typed of ["!spin clear", "!enter", "/clear"]) await says("!spin remove " + typed, "Nobody called " + typed + " is in the giveaway.", "a reply never starts with what was typed, so the bot can't be made to run it");
+    await w.chat("moddy", "!enter @user1", mod);
+    ok(await heard() === "user1 is on the wheel.", "someone a moderator enters is confirmed");
+    await w.chat("moddy", "!enter @user1", mod);
+    ok(await heard() === "user1 is already on the wheel.", "or said to be on already");
+    await w.chat("moddy", "!enter @nobodyhere", mod);
+    ok(/There's no Twitch account called nobodyhere\./.test(await heard()), "or not to exist");
+    await says("!spin close", "Giveaway entries are closed, with 2 on the wheel.", "closing says how many are on");
+    await w.chat("moddy", "!enter @user2", mod);
+    ok(await heard() === "Entries are closed.", "a moderator is told entries are closed");
+    await w.chat("user2", "!enter");
+    ok(await heard() === "", "a viewer is not, so closed entries can't fill chat");
+    await w.boss("!spin"); await w.boss("!spin"); await w.boss("!spin"); await w.boss("!spin"); await w.clock.advance(30000);
+    const burst = w.said.splice(0);
+    ok(burst.filter((m) => /Still showing/.test(m)).length <= 2 && burst.filter((m) => /Congratulations/.test(m)).length === 1, "a command typed over and over is not answered each time (" + burst.join(" / ") + ")");
+    await says("!spin clear", "The wheel has been cleared. Entries are closed.", "clearing");
+    await says("!spin wipe", "The giveaway has been reset, and its draw history removed.", "wiping");
+    await w.chat("user1", "!spin open"); await w.chat("user1", "!spin nonsense"); await w.boss("!spin dance");
+    ok(await heard() === "", "viewers' commands and words that aren't commands get nothing");
+    w.service.stop();
+
+    w = await world({ WHEEL_CONFIRM: "1", WHEEL_MAX_ENTRIES: "1" }).go();
+    await w.boss("!spin add Ann, Ben"); await w.clock.advance(5000);
+    ok(w.said.splice(0).join() === "Added Ann to the wheel. The wheel is full, so the rest weren't added.", "a full wheel is said");
+    await w.chat("moddy", "!enter @user1", mod); await w.clock.advance(5000);
+    ok(w.said.join() === "The wheel is full, so User1 wasn't added.", "for a moderator's entry too (" + w.said.join(" / ") + ")");
+    w.service.stop();
+
+    w = await world().go();
+    await w.boss("!spin open"); await w.boss("!spin close"); await w.boss("!spin follows 20261101"); await w.boss("!spin add Ann"); await w.clock.advance(20000);
+    ok(w.said.length === 0, "with WHEEL_CONFIRM off the bot answers no commands");
+    await w.boss("!spin"); await w.clock.advance(20000);
+    ok(w.said.length === 1 && /Congratulations/.test(w.said[0]), "and still congratulates winners");
+    w.service.stop();
+  }
+
+  console.log("\n[telling people they are in]");
+  {
+    const on = { WHEEL_SAY_ENTERED: undefined };
+    const standard = "@user1 you're in the giveaway, good luck!";
+    ok(S.readConfig({ WHEEL_SE_TOKEN: "t" }, { clientId: "c" }).cfg.messages.entered === "{names} you're in the giveaway, good luck!", "it is on unless turned off");
+    w = await world(on).go();
+    const heard = async () => { await w.clock.advance(20000); return w.said.splice(0).join(" / "); };
+    await w.chat("user1", "!enter");
+    let got = await heard();
+    ok(got === standard, "someone who gets in is told, even with command answers off (" + got + ")");
+    await w.chat("user1", "!enter");
+    ok(await heard() === "", "asking again while on the wheel says nothing more");
+    await w.chat("subby", "!enter", { subscriber: true, id: "77" });
+    ok(await heard() === "@subby you're in the giveaway, good luck!", "a subscriber let straight in is told too");
+    await w.boss("!spin remove user1"); await w.chat("user1", "!enter");
+    ok(await heard() === standard, "getting in again is said again, however soon");
+    let release; const held = new Promise((r) => { release = r; });
+    w.follow = async () => { await held; return null; };
+    await w.chat("user2", "!enter");
+    ok(await heard() === "", "nothing is said while someone is still being checked");
+    release(); w.follow = null;
+    ok(await heard() === "@user2 you're in the giveaway, good luck!", "only once they have passed");
+    await w.chat("user9", "!enter");
+    got = await heard();
+    ok(got === "@user9 sorry, you need to be following to enter this giveaway.", "someone turned away is not told they are in (" + got + ")");
+    await w.boss("!spin add Handy"); await w.boss("!spin follows 20261101"); await w.boss("!spin follows off");
+    ok(await heard() === "", "adding by hand, and checking people again, tell nobody they are in");
+    w.service.stop();
+
+    w = await world(Object.assign({ WHEEL_WHO: "anyone" }, on)).go();
+    for (let i = 100; i < 160; i++) await w.chat("viewer" + i, "!enter");
+    await w.clock.advance(60000);
+    const named = w.said.join(" ").match(/@viewer\d+/g) || [];
+    ok(named.length === 60 && new Set(named).size === 60 && w.said.length < 12 && w.said.every((m) => m.length <= 500), "many joining at once share a few messages, each named once (" + w.said.length + " messages)");
+    w.service.stop();
+
+    w = await world(Object.assign({ WHEEL_WHO: "anyone" }, on)).go();
+    await w.chat("user1", "!enter"); await w.boss("!spin remove user1"); await w.chat("user2", "!enter"); await w.boss("!spin who subscribers");
+    await w.clock.advance(20000);
+    ok(!/you're in/.test(w.said.join()), "someone taken off before the bot spoke is not then told they are in (" + w.said.join(" / ") + ")");
+    w.service.stop();
+
+    w = await world({ WHEEL_SAY_ENTERED: "Welcome {names}!" }).go();
+    await w.chat("moddy", "!enter @user1", { moderator: true }); await w.clock.advance(20000);
+    ok(w.said.length === 0, "someone a moderator enters gets the moderator's answer instead, not this one too");
+    await w.chat("user2", "!enter"); await w.clock.advance(20000);
+    ok(w.said.join() === "Welcome @user2!", "the wording is a setting");
+    w.service.stop();
+  }
+
+  console.log("\n[several entered at once]");
+  {
+    const mod = { moderator: true };
+    const env = { WHEEL_CONFIRM: "1", WHEEL_SAY_ENTERED: undefined };
+    w = await world(env).go();
+    const heard = async (ms) => { await w.clock.advance(ms || 20000); return w.said.splice(0); };
+    await w.chat("moddy", "!enter @user1 @user2 @user3", mod);
+    let got = await heard();
+    ok(got.length === 1 && got[0] === "@User1 @User2 @User3 are on the wheel.", "three names get one reply (" + got.join(" / ") + ")");
+    await w.chat("moddy", "!enter @user1 @user2", mod);
+    got = await heard();
+    ok(got.length === 1 && got[0] === "Already on the wheel: User1, User2.", "so do ones already on (" + got.join(" / ") + ")");
+    await w.boss("!spin follows 20261101"); await heard();
+    await w.boss("!spin clear"); await heard();
+    await w.chat("moddy", "!enter @user1 @user3 @user9 @nobodyhere", mod);
+    got = await heard();
+    ok(got.length === 1 && got[0] === "@User1 is on the wheel. Not following: @User9. Followed after 1 November 2026: @User3. No Twitch account called nobodyhere.", "a mix of answers still makes one reply, with the reasons in it (" + got.join(" / ") + ")");
+    await w.boss("!spin clear"); await w.boss("!spin follows off"); await heard();
+    let release; const held = new Promise((r) => { release = r; });
+    w.follow = async (id) => { if (id === "2") await held; return null; };
+    await w.chat("moddy", "!enter @user1 @user2", mod);
+    ok((await heard(5000)).length === 0, "it waits for everyone to be checked");
+    got = await heard(8000);
+    ok(got.length === 1 && got[0] === "@User1 is on the wheel. Still checking: User2.", "but not for ever, and says who it is still waiting for (" + got.join(" / ") + ")");
+    release();
+    got = await heard();
+    ok(got.length === 1 && got[0] === "@User2 is on the wheel.", "who is answered once checked (" + got.join(" / ") + ")");
+    w.follow = () => new Promise(() => {});
+    await w.boss("!spin clear"); await heard();
+    await w.chat("moddy", "!enter @user1 @user2", mod); await w.boss("!spin clear");
+    got = await heard(30000);
+    ok(got.join() === "The wheel has been cleared. Entries are open.", "clearing the wheel drops an answer still waiting (" + got.join(" / ") + ")");
+    w.follow = null;
+    await w.chat("moddy", "!enter @user3", mod);
+    got = await heard();
+    ok(got.join() === "User3 is on the wheel.", "one name is answered as before (" + got.join(" / ") + ")");
+    w.service.stop();
+
+    w = await world(Object.assign({ WHEEL_WHO: "anyone" }, env)).go();
+    await w.chat("moddy", "!enter " + Array.from({ length: 40 }, (x, i) => "@user" + (1000 + i)).join(" "), mod);
+    await w.clock.advance(60000);
+    const named = w.said.join(" ").match(/@User\d+/g) || [];
+    ok(named.length === 40 && w.said.every((m) => m.length <= 500) && w.said.length <= 2, "a great many names are split only as far as chat needs (" + w.said.length + " messages)");
+    w.service.stop();
+
+    w = await world({ WHEEL_CONFIRM: "0" }).go();
+    await w.chat("user8", "hello"); await w.chat("user9", "hello");
+    await w.chat("moddy", "!enter @user8 @user9", mod); await w.clock.advance(20000);
+    ok(w.said.join() === "@user8 @user9 sorry, you need to be following to enter this giveaway." || w.said.join() === "@User8 @User9 sorry, you need to be following to enter this giveaway.", "with command answers off, those turned away are still told why (" + w.said.join(" / ") + ")");
+    w.service.stop();
+  }
+
+  console.log("\n[several entered at once, never seen in chat]");
+  {
+    w = await world({ WHEEL_CONFIRM: "1" }).go();
+    await w.chat("moddy", "!enter @user1 @user8 @user9", { moderator: true }); await w.clock.advance(20000);
+    ok(w.said.length === 1 && w.said[0] === "@User1 is on the wheel. Ask these to chat and try again if they subscribe: User8, User9.", "people who might be subscribers are not said to be turned away (" + w.said.join(" / ") + ")");
+    w.service.stop();
+  }
+
+  console.log("\n[who may enter, from chat]");
+  {
+    const mod = { moderator: true };
+    w = await world({ WHEEL_WHO: "anyone" }).go();
+    const said = () => (w.state().notice || {}).text;
+    await w.chat("user1", "!enter"); await w.chat("user9", "!enter"); await w.chat("subby", "!enter", { subscriber: true, id: "77" });
+    await w.chat("streamer", "!enter", { broadcaster: true, id: "900" }); await w.boss("!spin add Handy");
+    await w.chat("user9", "!spin who subscribers");
+    ok(w.names() === "user1,user9,subby,streamer,Handy", "a viewer cannot change who may enter");
+    await w.boss("!spin who");
+    ok(said() === "Anyone can enter", "asking shows the rule in force (" + said() + ")");
+    await w.chat("moddy", "!spin who FOLLOWERS", mod); await w.clock.advance(3000);
+    ok(said() === "Followers and subscribers can enter" && w.names() === "user1,subby,streamer,Handy", "a stricter rule checks the wheel again, and keeps subscribers, the broadcaster and anyone added by hand (" + w.names() + ")");
+    ok(w.said.join() === "@user9 sorry, you need to be following to enter this giveaway.", "the one who comes off is told why (" + w.said.join(" / ") + ")");
+    await w.chat("user1", "now subscribed", { subscriber: true });
+    const looked = w.lookups.length;
+    await w.boss("!spin who subscribers"); await w.clock.advance(3000);
+    ok(said() === "Only subscribers can enter" && w.names() === "user1,subby,streamer,Handy" && w.lookups.length === looked, "subscribers only goes by their latest badges, and needs no lookups (" + w.names() + ")");
+    await w.chat("user2", "!enter"); await w.clock.advance(3000);
+    ok(!/user2/.test(w.names()) && /@user2 sorry, this giveaway is for subscribers/.test(w.said.join()), "new entries follow the new rule");
+    await w.boss("!spin who anyone");
+    await w.chat("user2", "!enter"); await w.clock.advance(100);
+    ok(said() === "Anyone can enter" && /user2/.test(w.names()), "after loosening it, someone turned away can enter again at once");
+    for (const bad of ["everyone", "followers please", "mods"]) {
+      await w.boss("!spin who " + bad);
+      ok(said() === "Try !spin who followers, subscribers or anyone", "\"" + bad + "\" is not a rule");
+    }
+    await w.boss("!spin follows 20261101"); await w.boss("!spin who subscribers");
+    ok(said() === "Subscribers who followed on or before 1 November 2026", "with a follow date, both are said (" + said() + ")");
+    await w.boss("!spin follows off"); await w.boss("!spin wipe"); await w.boss("!spin close"); await w.boss("!spin open");
+    ok(said() === "Only subscribers can enter", "the rule outlasts a wipe, and is shown when entries open");
+    w.service.stop();
+    const again = world({ WHEEL_WHO: "followers" }, { dir: w.dir, signedOut: true });
+    await again.go(); await again.boss("!spin who");
+    ok(again.state().notice.text === "Only subscribers can enter", "and a restart, winning over the settings file");
+    again.service.stop();
+
+    w = await world({ WHEEL_WHO: "anyone" }).go();
+    await w.chat("user9", "!enter"); await w.chat("user1", "!enter", { subscriber: false });
+    await w.boss("!spin"); await w.clock.advance(15000);
+    await w.boss("!spin who subscribers"); await w.chat("subby", "!enter", { subscriber: true, id: "77" });
+    await w.boss("!spin reroll");
+    ok(w.state().draw.id === 2 && w.state().draw.rounds[0].pool.map((e) => e.name).join() === "subby", "a re-roll does not bring back an earlier winner the new rule leaves out");
+    w.service.stop();
+  }
+
+  console.log("\n[the channel from the token]");
+  {
+    w = world(); w.access = "changed"; await w.go();
+    ok(w.renewals.length === 1 && JSON.parse(fs.readFileSync(path.join(w.dir, "twitch-token.json"))).clientId === "client", "renewing the sign-in keeps the Client ID with it");
+    w.service.stop();
+    w = await world({ WHEEL_CHANNEL: "" }).go();
+    await w.chat("user1", "!enter");
+    ok(w.problems.length === 0 && w.sockets[0].sent.indexOf("JOIN #streamer") !== -1 && w.names() === "user1", "with only the token, it joins that channel's chat and takes entries");
+    w.service.stop();
+    const copy = fs.readFileSync(path.join(w.dir, "wheel-channel.json"), "utf8");
+    ok(!/se-secret/.test(copy), "the kept copy of the channel does not hold the token");
+    const offline = world({ WHEEL_CHANNEL: "" }, { dir: w.dir, seDown: true });
+    await offline.go(); await offline.chat("user2", "!enter");
+    ok(offline.names() === "user1,user2", "entries are still taken after a restart while StreamElements cannot be reached");
+    offline.service.stop();
+    const other = world({ WHEEL_CHANNEL: "", WHEEL_SE_TOKEN: "another" }, { dir: w.dir, seDown: true });
+    await other.go();
+    ok(other.sockets.length === 0, "but a different token is never assumed to be the same channel");
+    other.seDown = false; await other.clock.advance(400000);
+    ok(other.sockets.length >= 1, "and it connects once StreamElements answers");
+    other.service.stop();
+    for (const opts of [{ seStatus: 401 }, { seProvider: "youtube" }]) {
+      const refused = world({ WHEEL_CHANNEL: "" }, opts);
+      await refused.go(); await new Promise((r) => refused.service.server.listen(0, "127.0.0.1", r));
+      const health = await (await fetch("http://127.0.0.1:" + refused.service.server.address().port + "/health")).json();
+      ok(!health.ok && refused.sockets.length === 0 && /channel isn't known/.test(health.problems.join()) && !/se-secret/.test(JSON.stringify(health)), "a token that does not name a Twitch channel joins nothing, and /health says why (" + health.problems.join() + ")");
+      refused.service.stop();
+    }
+    ok(S.readConfig({ WHEEL_SE_TOKEN: "t" }, { clientId: "saved" }).problems.length === 0, "after signing in, the token is the only setting needed");
+    ok(S.readConfig({ WHEEL_SE_TOKEN: "t" }, { access: "a" }).problems.join().includes("login your-client-id"), "without a saved Client ID it says how to sign in");
+    ok(S.readConfig({}, { clientId: "saved" }).problems.length === 1, "and without a token or a channel it will not start");
+  }
 
   console.log("\n[subscribers only, and nobody turned away]");
   w = await world({ WHEEL_WHO: "subscribers" }).go();
@@ -218,6 +591,7 @@ function world(env, opts) {
     await S.login({ clientId: "c", file: path.join(dir, "t.json"), say: (t) => shown.push(t), sleep: async () => {},
       fetchImpl: async (url, o) => (/device$/.test(url) ? reply(200, { device_code: "d", user_code: "ABCD", verification_uri: "https://www.twitch.tv/activate", expires_in: 100, interval: 5 })
         : ++polls < 3 ? reply(400, { message: "authorization_pending" }) : reply(200, { access_token: "secret-a", refresh_token: "secret-r" })) });
+    ok(JSON.parse(fs.readFileSync(path.join(dir, "t.json"))).clientId === "c", "and the Client ID is saved with it");
     ok(JSON.parse(fs.readFileSync(path.join(dir, "t.json"))).refresh === "secret-r" && /ABCD/.test(shown.join()) && !/secret-/.test(shown.join()), "signing in shows the code, saves the sign-in and never prints it");
   }
 

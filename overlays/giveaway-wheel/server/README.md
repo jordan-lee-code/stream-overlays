@@ -9,7 +9,7 @@ You will need:
 - a Twitch account that is the channel's own or one of its moderators, with two-factor authentication on;
 - for the bot's replies, **the channel's own StreamElements token**. If you moderate someone else's channel, only theirs will do. Without it the giveaway still works, and nobody gets a reply.
 
-The service has automated tests against pretend versions of Twitch and StreamElements. On a Raspberry Pi it has signed in to the real Twitch, joined a channel's chat, been allowed to see its followers, and taken a real entry and drawn it. **The bot's replies have never been sent through StreamElements, and these steps have not been followed from start to finish on a fresh machine.** If something does not match what you see, trust the tool's own documentation, and try everything with a friend before a real giveaway.
+The service has automated tests against pretend versions of Twitch and StreamElements. On a Raspberry Pi it has signed in to the real Twitch, joined a channel's chat, been allowed to see its followers, and taken a real entry and drawn it. A reply from its bot has reached real chat through StreamElements, though not every command and reply has been tried there. **These steps have not been followed from start to finish on a fresh machine.** If something does not match what you see, trust the tool's own documentation, and try everything with a friend before a real giveaway.
 
 ## 1. Copy the files across
 
@@ -30,7 +30,7 @@ In the [Twitch developer console](https://dev.twitch.tv/console), register an ap
 
 Signed in to StreamElements **as the channel the giveaway is for**, open [your channel settings](https://streamelements.com/dashboard/account/channels), choose **Show secrets** and copy the **JWT Token**.
 
-**This token gives wide access to that StreamElements account**, so treat it like a password. It goes in a file only your server's administrator can read, and nowhere else. The service checks which channel it belongs to, and will not post with a token from a different one.
+**This token gives wide access to that StreamElements account**, so treat it like a password. It goes in a file only your server's administrator can read, and nowhere else. **The service takes the channel's name from it**, so make sure it is the giveaway channel's token and not your own, if you moderate or edit for someone else.
 
 ## 4. Write the settings
 
@@ -41,7 +41,9 @@ sudo chmod 600 /etc/wheel-server.env
 sudo nano /etc/wheel-server.env
 ```
 
-Fill in `WHEEL_CHANNEL`, `WHEEL_TWITCH_CLIENT_ID` and `WHEEL_SE_TOKEN`, then choose who may enter. The [table below](#settings) lists everything.
+**Paste the token after `WHEEL_SE_TOKEN=`. It is the only setting you need to fill in.** The giveaway's rules are changed [from chat](../README.md#changing-the-rules-from-chat), and everything else has a default that is listed in the [table below](#settings).
+
+To run without the bot's replies, leave the token empty and set `WHEEL_CHANNEL` to the channel's Twitch login name instead.
 
 ## 5. Sign in to Twitch
 
@@ -49,10 +51,10 @@ Run this once, with your own Client ID:
 
 ```sh
 cd ~/wheel-server
-WHEEL_TWITCH_CLIENT_ID=your-client-id node wheel-server.js login
+node wheel-server.js login your-client-id
 ```
 
-Open the address it shows, sign in as the channel or one of its moderators, and approve the code. It asks to read chat and to read followers. The sign-in is saved in `twitch-token.json`, which only your account can read, and the service renews it by itself. If the service is off for more than 30 days, run this step again.
+Open the address it shows, sign in as the channel or one of its moderators, and approve the code. It asks to read chat and to read followers. The sign-in is saved in `twitch-token.json` along with the Client ID, which only your account can read, and the service renews it by itself. If the service is off for more than 30 days, run this step again.
 
 ## 6. Run it as a service
 
@@ -65,7 +67,7 @@ sudo systemctl enable --now wheel-server
 curl http://localhost:8098/health
 ```
 
-The last command should show `"ok":true`, with `"chat":true` and `"replies":true`. If not, `problems` says why, and `journalctl -u wheel-server -n 30` shows more. The service starts again by itself after a reboot.
+The last command should show `"ok":true`, with the giveaway channel as `"channel"`, `"chat":true` and `"replies":true`. If not, `problems` says why, and `journalctl -u wheel-server -n 30` shows more. The service starts again by itself after a reboot.
 
 ## 7. Give it a public address
 
@@ -148,15 +150,15 @@ In the widget's settings, put your service's address in **Service, Your service'
 
 These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-server` after a change.
 
-**People are checked when they join, so changing who may enter does not recheck anyone already on the list.** Type `!spin clear` when you start a giveaway with new rules.
+**You only need `WHEEL_SE_TOKEN`.** Change who may enter and the follow date [from chat](../README.md#changing-the-rules-from-chat), which checks everyone on the list again. Changing them in this file instead checks nobody again, so type `!spin clear` when you start a giveaway that way.
 
 | Name | What it does |
 | --- | --- |
-| `WHEEL_CHANNEL` | Required. The channel's login name. |
-| `WHEEL_TWITCH_CLIENT_ID` | Required. Your Twitch app's Client ID. |
-| `WHEEL_SE_TOKEN` | The channel's StreamElements JWT token. Empty means no replies. |
-| `WHEEL_WHO` | `followers` (the default, where subscribers get straight in), `subscribers` or `anyone`. |
-| `WHEEL_FOLLOWED_BY` | Optional, as `YYYY-MM-DD`. Everyone, subscribers, VIPs and moderators included, must have followed by the end of that day, on this computer's clock. The broadcaster is never checked. |
+| `WHEEL_SE_TOKEN` | The channel's StreamElements JWT token, which also says which channel this is. Empty means no replies, and then `WHEEL_CHANNEL` is needed. |
+| `WHEEL_CHANNEL` | Optional. The channel's login name. If you set it as well as the token, replies stay off unless the two match. |
+| `WHEEL_TWITCH_CLIENT_ID` | Optional. The Client ID is saved when you sign in, and this is used instead if you set it. |
+| `WHEEL_WHO` | `followers` (the default, where subscribers get straight in), `subscribers` or `anyone`. Once `!spin who` has been used with one of these, chat's choice is used and this setting is ignored. |
+| `WHEEL_FOLLOWED_BY` | Optional, as `YYYY-MM-DD`. Everyone, subscribers, VIPs and moderators included, must have followed by the end of that day, on this computer's clock. The broadcaster is never checked. Once `!spin follows` has been used with a date or `off`, chat's choice is used and this setting is ignored. |
 | `WHEEL_START_OPEN` | `1` opens entries the first time the service runs. After that it remembers. |
 | `WHEEL_REMOVE_WINNER` | `1` (the default) takes a winner off the list. They can join again after the next `!spin open` or `!spin clear`. |
 | `WHEEL_SUB_WEIGHT`, `WHEEL_VIP_WEIGHT` | Slots for subscribers and VIPs, 1 unless you change them. |
@@ -164,6 +166,9 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 | `WHEEL_WHO_CAN_SPIN` | `mods` (the default) or `broadcaster`. |
 | `WHEEL_COMMAND`, `WHEEL_JOIN_WORDS` | `!spin`, and `!enter, !join`. |
 | `WHEEL_SAY_NOT_FOLLOWING`, `WHEEL_SAY_TOO_LATE`, `WHEEL_SAY_NOT_SUBSCRIBER` | What the bot says. `{names}` is who it is for and `{date}` is the follow date. |
+| `WHEEL_SAY_FOLLOW_DATE`, `WHEEL_SAY_FOLLOW_OFF` | What the bot says when `!spin follows` sets or removes the date. `{date}` is the new date. Set one to nothing to say nothing. |
+| `WHEEL_CONFIRM` | `1` (the default) has the bot [answer commands](../README.md#what-the-bot-says-back) from the broadcaster and moderators. `0` turns those answers off. Replies to people turned away, and to winners, carry on. |
+| `WHEEL_SAY_ENTERED` | What the bot says to people who get in with a join word. `{names}` is who got in. Set it to nothing to say nothing. |
 | `WHEEL_SAY_WINNER` | What the bot says to a winner. `{names}` is the winner. Set it to nothing to say nothing. |
 | `WHEEL_SAY_WINNER_AFTER` | How many seconds after the wheel shows a winner to say it. 3 unless you change it. |
 | `WHEEL_SPIN_SECONDS`, `WHEEL_CARD_SECONDS` | **Must match Spin length and Winner reveal length in the widget's settings**, in seconds. Both are 6 unless you change them. The service cannot see the overlay, and times the message and the next draw by these. |
@@ -184,7 +189,9 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 | What you see | What to check |
 | --- | --- |
 | "This sign-in cannot see the channel's followers" | Sign in again (step 5) as the channel or one of its moderators. |
-| "Replies are off: the StreamElements token belongs to..." | The token is from another channel. Use the giveaway channel's own. |
+| "Replies are off: the StreamElements token belongs to..." | The token is from another channel than `WHEEL_CHANNEL`. Use the giveaway channel's own. |
+| "The channel isn't known yet" | The token was refused, isn't a Twitch channel's, or StreamElements couldn't be reached. The service keeps trying. Fix the token, then restart. |
+| `/health` shows the wrong channel | The token is for another account. Replace it with the giveaway channel's own, then restart and type `!spin wipe`. |
 | "StreamElements did not post a reply" | Check the StreamElements bot is in the channel's chat, and that the token is current. |
 | "Twitch would not renew the sign-in" | Run step 5 again, then restart the service. |
 | The wheel says it can't reach the service | Open the public `/health` address, then check `systemctl status wheel-server cloudflared`. |
