@@ -150,20 +150,20 @@ If you think the webhook address has leaked, delete the webhook in Mix It Up, ma
 
 Every overlay's dev page has a **Design** panel. Set the style preset, font, colours, shape, frame and decorations in one overlay, save the design, and apply it in any other, so the look only has to be configured once. It can also be copied or downloaded as a small file, to keep or share. Only the design travels, so each overlay keeps its own wording and behaviour settings.
 
-### A look for each streamer
+### Profiles
 
-If you set overlays up for more than one streamer, the same panel can keep a design for each, as one file each in a folder on your own computer. **No names are built into the pages.** The list is whatever files you have.
+To switch between several looks, for different channels perhaps, the same panel can keep each as a profile, one file each in a folder on your own computer. **No names are built into the pages.** The list is whatever files you have.
 
-1. Open any overlay's dev page in Chromium, Chrome or Edge, and under **Streamers** press **Choose designs folder**. Make or pick a folder of its own, such as `stream-overlay-designs` in your home folder.
-2. Add each streamer with **Add streamer**. A name can use letters, numbers, `-` and `_`.
-3. Choose a streamer, set the look, and press **Save this look for** them.
+1. Open any overlay's dev page in Chromium, Chrome or Edge, and under **Profiles** press **Choose designs folder**. Make or pick a folder of its own, such as `stream-overlay-designs` in your home folder.
+2. Add each one with **Add profile**. A name can use letters, numbers, `-` and `_`.
+3. Choose a profile, set the look, and press **Save this look for** it.
 
-Choosing a streamer puts their design on the overlay, and on each dev page you open afterwards. Switching starts from the overlay's own defaults, so nothing from the last streamer carries over, and you're warned first if you would lose changes you haven't saved. Saving keeps what the overlay you're on doesn't have, so saving from a wheel doesn't lose a corner radius set on another overlay. A streamer with no design yet leaves the look as it is, unless it was another streamer's.
+Choosing a profile puts its design on the overlay, and on each dev page you open afterwards. Switching starts from the overlay's own defaults, so nothing from the last profile carries over, and you're warned first if you would lose changes you haven't saved. Saving keeps what the overlay you're on doesn't have, so saving from a wheel doesn't lose a corner radius set on another overlay. A profile with no design yet leaves the look as it is, unless it was another profile's.
 
 - The browser may ask for permission to use the folder again in a later session. Press **Allow access**. Until you do, the designs last read are shown and nothing can be saved.
-- The folder and your choice are remembered separately for each web address, so use the same one each time: the website, or one local server for all the overlays.
+- The folder and your chosen profile are remembered separately for each web address, so use the same one each time: the website, or one local server for all the overlays.
 - **Firefox** and other browsers that can't open a folder have **Load design files** instead, and saving downloads the file for you to move over the old one.
-- Each file is an ordinary design file. To remove a streamer, delete their file.
+- Each file is an ordinary design file. To remove a profile, delete its file.
 
 ## Trying one without going live
 
@@ -175,7 +175,7 @@ npm run dev
 # then open http://localhost:8000/dev/
 ```
 
-To try several together, with the same streamer chosen on each, serve the whole repository from its top folder instead:
+To try several together, with the same profile chosen on each, serve the whole repository from its top folder instead:
 
 ```sh
 python3 -m http.server 8700 --bind 127.0.0.1

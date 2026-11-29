@@ -312,12 +312,12 @@ asection("the website");
       return { getFile: async () => ({ text: async () => files[name] }), createWritable: async () => ({ write: async t => { next += t; }, close: async () => { files[name] = next; } }) };
     }
   });
-  atest("a streamer's design file is read, with or without a design in it, and nothing else is mistaken for one", () => {
+  atest("a profile's design file is read, with or without a design in it, and nothing else is mistaken for one", () => {
     const D = require("../shared/design-panel.js");
     const empty = D.profileText({ name: "someone", settings: {} });
     assert.deepStrictEqual(D.readProfile("someone.json", empty), { name: "someone", settings: {}, from: "", savedAt: 0 });
-    const full = D.readProfile("a_streamer_.json", "\ufeff" + D.profileText({ settings: { themePreset: "trans", radius: 30 }, from: "Counter", savedAt: 5 }));
-    assert.deepStrictEqual([full.name, full.settings, full.from, full.savedAt], ["a_streamer_", { themePreset: "trans", radius: 30 }, "Counter", 5]);
+    const full = D.readProfile("a_channel_.json", "\ufeff" + D.profileText({ settings: { themePreset: "trans", radius: 30 }, from: "Counter", savedAt: 5 }));
+    assert.deepStrictEqual([full.name, full.settings, full.from, full.savedAt], ["a_channel_", { themePreset: "trans", radius: 30 }, "Counter", 5]);
     const edited = D.readProfile("x.json", JSON.stringify({ "stream-overlays-design": 1, settings: { themePreset: "trans", command: "!oops", title: "no" } }));
     assert.deepStrictEqual(edited.settings, { themePreset: "trans" }, "a file edited by hand cannot change commands or wording");
     ["not json", "{}", "[1]", JSON.stringify({ themePreset: "trans" }), JSON.stringify({ "stream-overlays-design": 1, settings: [] })].forEach(t => assert.strictEqual(D.readProfile("x.json", t), null, t));
@@ -327,7 +327,7 @@ asection("the website");
     const D = require("../shared/design-panel.js");
     assert.deepStrictEqual(D.merge({ themePreset: "trans", radius: 30 }, { themePreset: "neon", rimOnly: 1 }), { themePreset: "neon", radius: 30, rimOnly: 1 }, "a radius saved elsewhere survives a save from an overlay with none");
     const defaults = { themePreset: "glass", decoration: "none", radius: 24 };
-    assert.deepStrictEqual(D.lookFor(defaults, { themePreset: "neon" }), { themePreset: "neon", decoration: "none", radius: 24 }, "the last streamer's decorations do not linger");
+    assert.deepStrictEqual(D.lookFor(defaults, { themePreset: "neon" }), { themePreset: "neon", decoration: "none", radius: 24 }, "the last profile's decorations do not linger");
     assert.ok(D.sameLook({ a: 1, b: true }, { b: "true", a: "1" }) && !D.sameLook({ a: 1 }, { a: 2 }) && !D.sameLook({ a: 1 }, { a: 1, b: 2 }));
   });
   atest("designs are read from a folder and written back, and a file that is not a design is never written over", async () => {
@@ -343,7 +343,7 @@ asection("the website");
     assert.strictEqual(dir.files["package.json"], '{"name":"mine"}');
     await assert.rejects(D.writeProfile(dir, { name: "../escape", settings: {} }), /name can use/);
   });
-  atest("no streamer's name is built into the dev pages", () => {
+  atest("no profile names are built into the dev pages", () => {
     const src = fs.readFileSync(path.join(__dirname, "../shared/design-panel.js"), "utf8");
     assert.ok(!/profiles\s*=\s*\{\s*[A-Za-z"]/.test(src), "the list starts empty, and is only ever filled from your files");
   });
