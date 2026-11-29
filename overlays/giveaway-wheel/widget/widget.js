@@ -1053,7 +1053,8 @@
     var newDraw = !first && draw && draw.id > link.drawId;
     var newReplay = !first && replay && replay.id > link.replayId;
     if (!first && notice && notice.id > link.noticeId) showToast(notice.text, true);
-    link.drawId = draw ? draw.id : 0;
+    // A draw that arrives while the last is still on screen is not marked as seen, so that it plays next.
+    if (!(newDraw && state.spinning)) link.drawId = draw ? draw.id : 0;
     link.noticeId = notice ? notice.id : 0;
     link.replayId = replay ? replay.id : 0;
     // A winner put back by a re-roll is not someone joining.

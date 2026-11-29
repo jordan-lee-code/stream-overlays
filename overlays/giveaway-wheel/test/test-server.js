@@ -277,9 +277,9 @@ function world(env, opts) {
     ok(await heard() === "Entries are closed.", "a moderator is told entries are closed");
     await w.chat("user2", "!enter");
     ok(await heard() === "", "a viewer is not, so closed entries can't fill chat");
-    await w.boss("!spin"); await w.boss("!spin"); await w.boss("!spin"); await w.boss("!spin"); await w.clock.advance(30000);
+    await w.boss("!spin"); await w.boss("!spin"); await w.boss("!spin"); await w.boss("!spin"); await w.clock.advance(60000);
     const burst = w.said.splice(0);
-    ok(burst.filter((m) => /Still showing/.test(m)).length <= 2 && burst.filter((m) => /Congratulations/.test(m)).length === 1, "a command typed over and over is not answered each time (" + burst.join(" / ") + ")");
+    ok(burst.filter((m) => /in the queue/.test(m)).length <= 2 && burst.filter((m) => /Congratulations/.test(m)).length === 2, "a command typed over and over is not answered each time, and queues one more draw only (" + burst.join(" / ") + ")");
     await says("!spin clear", "The wheel has been cleared. Entries are closed.", "clearing");
     await says("!spin wipe", "The giveaway has been reset, and its draw history removed.", "wiping");
     await w.chat("user1", "!spin open"); await w.chat("user1", "!spin nonsense"); await w.boss("!spin dance");
@@ -556,6 +556,84 @@ function world(env, opts) {
     ok(w.logs.some((l) => l === "Command: !spin close (sent with a hidden character, which was ignored)") && !w.logs.some((l) => /Command: !enter/.test(l)), "the log shows each command and says when something hidden came with it");
     await w.boss("!spin close");
     ok(w.logs.indexOf("Command: !spin close") !== -1, "and nothing of the sort for a plain one");
+    w.service.stop();
+  }
+
+  console.log("\n[a spin typed early waits its turn]");
+  {
+    // With the standard timings a draw is on screen for 13 seconds, and the next waits 2 more.
+    const env = { WHEEL_WHO: "anyone", WHEEL_CONFIRM: "1" };
+    const start = async (extra, opts) => { const x = await world(Object.assign({}, env, extra || {}), opts).go(); await x.boss("!spin add Ann, Ben, Cat, Dee, Eve"); await x.clock.advance(5000); x.said.length = 0; return x; };
+    const draws = (x) => (x.state().draw ? x.state().draw.id : 0);
+    const won = (x) => x.said.filter((m) => /Congratulations/.test(m)).length;
+
+    w = await start();
+    await w.boss("!spin"); await w.clock.advance(11000); await w.boss("!spin");
+    ok(draws(w) === 1 && w.state().notice.text === "A !spin is in the queue, one moment", "just after the winner is announced, the wheel says the spin is queued (" + w.state().notice.text + ")");
+    await w.clock.advance(2000);
+    ok(w.said.indexOf("A !spin is in the queue, one moment.") !== -1, "and so does the bot (" + w.said.join(" / ") + ")");
+    await w.clock.advance(1900);
+    ok(draws(w) === 1, "it is not made until the overlay has had time to finish");
+    await w.clock.advance(200);
+    ok(draws(w) === 2, "then it is, without being typed again");
+    await w.clock.advance(60000);
+    ok(draws(w) === 2 && won(w) === 2, "once, and that winner is congratulated too");
+    w.service.stop();
+
+    w = await start();
+    await w.boss("!spin"); await w.clock.advance(1000);
+    await w.boss("!spin"); await w.boss("!spin"); await w.boss("!spin 2"); await w.clock.advance(120000);
+    ok(draws(w) === 2 && w.state().draw.rounds.length === 2 && won(w) === 3, "only one waits, and the latest takes its place (" + draws(w) + " draws, " + won(w) + " winners)");
+    w.service.stop();
+
+    w = await start();
+    await w.boss("!spin"); await w.clock.advance(1000); await w.boss("!spin"); await w.clock.advance(14100);
+    await w.boss("!spin");
+    ok(draws(w) === 2, "one typed while the queued draw is on screen waits as well");
+    await w.clock.advance(60000);
+    ok(draws(w) === 3, "and follows it");
+    w.service.stop();
+
+    for (const verb of ["clear", "wipe"]) {
+      w = await start();
+      await w.boss("!spin"); await w.clock.advance(11000); await w.boss("!spin"); await w.boss("!spin " + verb);
+      await w.boss("!spin add Fay"); await w.clock.advance(60000);
+      ok(!w.said.some((m) => /Congratulations @fay/i.test(m)) && (verb === "wipe" ? !w.state().draw : draws(w) === 1), "!spin " + verb + " drops a waiting spin");
+      w.service.stop();
+    }
+
+    w = await start();
+    await w.boss("!spin"); await w.clock.advance(2000); await w.boss("!spin"); await w.boss("!spin close"); await w.clock.advance(60000);
+    ok(draws(w) === 2, "closing entries does not");
+    w.service.stop();
+
+    w = await start();
+    await w.boss("!spin"); await w.clock.advance(2000); await w.boss("!spin reroll"); await w.clock.advance(60000);
+    ok(draws(w) === 2 && w.state().draw.rounds[0].pool.length === 5, "an early re-roll waits too, then puts the winner back and draws");
+    w.service.stop();
+
+    w = await start();
+    await w.boss("!spin"); await w.clock.advance(2000); await w.boss("!spin");
+    for (const n of ["ann", "ben", "cat", "dee", "eve"]) await w.boss("!spin remove " + n);
+    await w.clock.advance(60000);
+    ok(draws(w) === 1 && w.said.some((m) => /nobody on the wheel/.test(m)), "if there is nobody left when its turn comes, it says so");
+    w.service.stop();
+
+    w = await start();
+    await w.boss("!spin"); await w.clock.advance(2000); await w.chat("viewer", "!spin"); await w.clock.advance(60000);
+    ok(draws(w) === 1, "a viewer cannot queue one");
+    w.service.stop();
+
+    w = await start();
+    await w.boss("!spin"); await w.clock.advance(2000); await w.boss("!spin"); w.service.stop();
+    await w.clock.advance(60000);
+    const next = await world(env, { dir: w.dir }).go(); await next.clock.advance(60000);
+    ok(draws(next) === 1, "a restart does not spring a waiting spin on anyone");
+    next.service.stop();
+
+    w = await start({ WHEEL_CONFIRM: "0" });
+    await w.boss("!spin"); await w.clock.advance(2000); await w.boss("!spin"); await w.clock.advance(60000);
+    ok(draws(w) === 2 && !w.said.some((m) => /queue/.test(m)), "with command answers off it still queues, and only the wheel says so");
     w.service.stop();
   }
 
@@ -869,10 +947,10 @@ function world(env, opts) {
     await w.boss("!spin"); await w.clock.advance(5000);
     const first = w.state().draw.id;
     await w.boss("!spin"); await w.boss("!spin reroll");
-    ok(w.state().draw.id === first && /Still showing/.test(w.state().notice.text), "while a draw is on screen, no other draw or re-roll is made, so nobody wins unseen");
-    await w.clock.advance(9000);
-    await w.boss("!spin reroll");
-    ok(w.state().draw.id === first + 1, "and once it has gone, one is");
+    ok(w.state().draw.id === first && /in the queue/.test(w.state().notice.text), "while a draw is on screen, no other is made yet, so nobody wins unseen");
+    await w.clock.advance(11000);
+    ok(w.state().draw.id === first + 1, "and the one waiting is made once it has gone");
+    await w.clock.advance(12000);
     await w.clock.advance(3000); await w.boss("!spin winner"); await w.clock.advance(60000);
     ok(won().length === 3, "a re-rolled winner is congratulated, and showing a winner again says nothing (" + won().length + ")");
 
