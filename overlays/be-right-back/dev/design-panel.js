@@ -5,6 +5,11 @@
  * and behaviour are left alone, and so is anything this overlay does not have. A design can be saved in the browser, which every
  * dev page on the same site shares, copied or downloaded as a small JSON file, and applied from a pasted or chosen file.
  *
+ * It can also keep several designs as profiles, one file each in a folder on your own computer. Choosing
+ * a profile puts its look on this overlay, and on every other dev page opened after it. A browser that can open a folder
+ * (Chromium, Chrome and Edge) reads and saves the files there. In any other, the files are loaded and downloaded by hand.
+ * No profile names are part of these pages: the names are only ever the names of your files.
+ *
  * The page's own script gives it two hooks: `window.__exportFields()`, which returns fields.json with the current values, and
  * `window.__importFields(values)`, which sets those values, rebuilds the settings and reloads the widget. The panel adds
  * itself once the page has built its controls. */
@@ -101,11 +106,83 @@
     return s;
   }
 
-  var api = { DESIGN_KEYS: DESIGN_KEYS, NOT_DESIGN: NOT_DESIGN, isDesign: isDesign, pick: pick, parse: parse, choose: choose, describe: describe, STORE_KEY: STORE_KEY };
+  // ---- profiles ----
+  // A name is also a file name, so it is kept to what is safe as one, which covers every Twitch name.
+  function validName(n) { return typeof n === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(n) && safeKey(n); }
+
+  // One profile's file: a design file that may not have a design in it yet. Null for a file that is something else.
+  function readProfile(fileName, text) {
+    var m = /^(.+)\.json$/i.exec(String(fileName || ""));
+    if (!m || !validName(m[1])) return null;
+    var data;
+    try { data = JSON.parse(String(text || "").replace(new RegExp("^" + String.fromCharCode(0xFEFF)), "")); } catch (e) { return null; }
+    if (!data || typeof data !== "object" || !data[MARK] || !data.settings || typeof data.settings !== "object" || Array.isArray(data.settings)) return null;
+    var read = Object.keys(data.settings).length ? parse(text) : { settings: {} };
+    return { name: m[1], settings: read.settings || {}, from: typeof data.from === "string" ? data.from : "", savedAt: Number(data.savedAt) || 0 };
+  }
+
+  function profileText(p) {
+    var o = {}; o[MARK] = 1; o.from = p.from || ""; o.savedAt = p.savedAt || 0; o.settings = p.settings || {};
+    return JSON.stringify(o, null, 2) + "\n";
+  }
+
+  // What saving keeps. No overlay has every setting, so what this one lacks stays as it was saved from another.
+  function merge(kept, current) {
+    var out = {};
+    [kept, current].forEach(function (src) { Object.keys(src || {}).forEach(function (k) { if (safeKey(k)) out[k] = src[k]; }); });
+    return out;
+  }
+
+  // What choosing a design sets: the overlay's own defaults, with the design over them, so that nothing of the last one is left.
+  function lookFor(defaults, settings) { return merge(defaults, settings); }
+
+  function sameLook(a, b) {
+    var ka = Object.keys(a || {}).sort(), kb = Object.keys(b || {}).sort();
+    return ka.length === kb.length && ka.every(function (k, i) { return k === kb[i] && String(a[k]) === String(b[k]); });
+  }
+
+  // Every profile's file in a folder. Other files are left alone, and counted so that it can be said.
+  function readFolder(dir) {
+    var profiles = {}, others = [];
+    var entries = dir.values();
+    function step() {
+      return entries.next().then(function (r) {
+        if (r.done) return { profiles: profiles, others: others };
+        var h = r.value;
+        if (h.kind !== "file" || !/\.json$/i.test(h.name)) return step();
+        return h.getFile().then(function (f) { return f.text(); }).then(function (text) {
+          var p = readProfile(h.name, text);
+          if (p) profiles[p.name] = p; else others.push(h.name);
+          return step();
+        });
+      });
+    }
+    return step();
+  }
+
+  // Writes one profile's file. A file of that name which is not a design is never written over. The browser puts the new
+  // contents in place only once they are all written.
+  function writeProfile(dir, p) {
+    var file = p.name + ".json";
+    if (!validName(p.name)) return Promise.reject(new Error("A name can use letters, numbers, - and _, up to 40 of them."));
+    return dir.getFileHandle(file).then(function (h) { return h.getFile(); }).then(function (f) { return f.text(); }).then(function (text) {
+      if (text.trim() && !readProfile(file, text)) throw new Error(file + " is in the folder and is not a design, so it was left alone.");
+    }, function (e) { if (!e || e.name !== "NotFoundError") throw e; }).then(function () {
+      return dir.getFileHandle(file, { create: true });
+    }).then(function (h) { return h.createWritable(); }).then(function (w) {
+      return w.write(profileText(p)).then(function () { return w.close(); });
+    });
+  }
+
+  var api = { validName: validName, readProfile: readProfile, profileText: profileText, merge: merge, lookFor: lookFor, sameLook: sameLook, readFolder: readFolder, writeProfile: writeProfile, DESIGN_KEYS: DESIGN_KEYS, NOT_DESIGN: NOT_DESIGN, isDesign: isDesign, pick: pick, parse: parse, choose: choose, describe: describe, STORE_KEY: STORE_KEY };
   if (typeof module === "object" && module.exports) { module.exports = api; return; }
 
   var STYLE = "#design-panel { margin: 0 0 14px; padding: 12px; border: 2px solid #9fd8c8; border-radius: 12px; background: #f2fbf8; }" +
     "#design-panel h2 { margin-top: 0; }" +
+    "#profile-panel { margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid rgba(127, 127, 127, 0.4); }" +
+    "#profile-panel select, #profile-panel input[type=text] { font: inherit; padding: 5px 8px; margin: 0 6px 6px 0; max-width: 100%; }" +
+    "#profile-panel #profile-msg { min-height: 1.3em; font-size: 12px; margin: 4px 0 0; }" +
+    "#profile-panel #profile-where { font-size: 12px; margin: 0; }" +
     "#design-panel .hint { margin: 0 0 8px; }" +
     "#design-panel button { margin: 0 4px 6px 0; }" +
     "#design-panel button[disabled] { opacity: 0.5; cursor: default; }" +
@@ -134,9 +211,223 @@
     say(describe(d.from, Object.keys(r.values).length, r));
   }
 
+  var ACTIVE_KEY = "stream-overlays-profile", CACHE_KEY = "stream-overlays-profiles";
+  function keep(key, value) { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) {} }
+  function kept(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+
+  // The folder you chose is remembered by the browser itself. Only IndexedDB can hold on to it.
+  function folderStore(mode, run) {
+    return new Promise(function (resolve, reject) {
+      var open = indexedDB.open("stream-overlays-designs", 1);
+      open.onupgradeneeded = function () { open.result.createObjectStore("folder"); };
+      open.onerror = function () { reject(open.error); };
+      open.onsuccess = function () {
+        var t = open.result.transaction("folder", mode), req = run(t.objectStore("folder"));
+        t.oncomplete = function () { resolve(req && req.result); open.result.close(); };
+        t.onerror = function () { reject(t.error); };
+      };
+    });
+  }
+  function allowed(dir, ask) {
+    var how = ask ? "requestPermission" : "queryPermission";
+    if (typeof dir[how] !== "function") return Promise.resolve(true);
+    return dir[how]({ mode: "readwrite" }).then(function (state) { return state === "granted"; });
+  }
+
+  // `defaults` is this overlay's look as the page opened, before any design was put on it.
+  function buildProfiles(defaults) {
+    var canFolder = typeof window.showDirectoryPicker === "function" && typeof indexedDB !== "undefined";
+    var box = document.createElement("div"); box.id = "profile-panel";
+    function el(tag, text, id) { var n = document.createElement(tag); if (text) n.textContent = text; if (id) n.id = id; return n; }
+    function btn(label, fn, id) { var b = el("button", label, id); b.type = "button"; b.addEventListener("click", fn); return b; }
+    box.appendChild(el("h2", "Profiles"));
+    var hint = el("p", canFolder
+      ? "Keep several looks as profiles, saved as files in a folder on your computer. Choose one and it goes on this overlay and on each one you open next."
+      : "Keep several looks as profiles, saved as files on your computer. This browser can't save into a folder, so load the files here, and move each saved download back over the old file. Chromium can do both for you.");
+    hint.className = "hint"; box.appendChild(hint);
+
+    var profiles = {}, folder = null, ready = false, active = kept(ACTIVE_KEY) || "", baseline = null;
+    try {
+      var cache = JSON.parse(kept(CACHE_KEY) || "{}");
+      Object.keys(cache).forEach(function (n) { var p = readProfile(n + ".json", profileText(cache[n])); if (p) profiles[n] = p; });
+    } catch (e) {}
+
+    var msg = el("p", "", "profile-msg");
+    var say = function (t) { msg.textContent = t; };
+    var where = el("p", "", "profile-where");
+    var pick1 = el("select", "", "profile-pick"); pick1.setAttribute("aria-label", "Profile");
+    var now = function () { return pick(defs()); };
+    // Changed since the look was last chosen or saved, so choosing another would lose something.
+    var unsaved = function () { return !sameLook(now(), baseline || defaults); };
+
+    function remember() { keep(CACHE_KEY, JSON.stringify(profiles)); }
+    function list() {
+      pick1.textContent = "";
+      var none = el("option", "No profile"); none.value = ""; pick1.appendChild(none);
+      Object.keys(profiles).sort().forEach(function (n) {
+        var o = el("option", n + (Object.keys(profiles[n].settings).length ? "" : " (no design yet)")); o.value = n; pick1.appendChild(o);
+      });
+      pick1.value = profiles[active] ? active : "";
+      save.disabled = !profiles[active];
+      save.textContent = profiles[active] ? "Save this look for " + active : "Save this look";
+      where.textContent = folder ? (ready ? "Saving to the folder " + folder.name + "." : "The folder " + folder.name + " needs your permission again before anything can be saved.")
+        : canFolder ? "No folder chosen yet." : Object.keys(profiles).length ? "Using the files you loaded." : "No files loaded yet.";
+      if (allow) allow.hidden = !folder || ready;
+    }
+
+    function put(settings) {
+      if (typeof window.__importFields !== "function") return { values: {}, missing: 0, skipped: [] };
+      var r = choose(lookFor(defaults, settings), defs());
+      window.__importFields(r.values);
+      baseline = now();
+      return r;
+    }
+    // `from` is the profile chosen before. An empty design leaves the look alone, so that it can be saved to this one, unless the look
+    // is another profile's, which must not carry over.
+    function show(name, from) {
+      var p = profiles[name];
+      if (!p) { if (from) put({}); baseline = null; say(""); return; }
+      if (!Object.keys(p.settings).length) {
+        if (from && from !== name) put({}); else baseline = now();
+        say(name + " has no design yet. Set the look, then save it.");
+        return;
+      }
+      var r = choose(p.settings, defs()); put(p.settings);
+      say("Showing " + name + "'s design." + (r.skipped.length ? " " + r.skipped.join(", ") + " could not be used here." : ""));
+    }
+
+    function fromFolder() {
+      return readFolder(folder).then(function (found) {
+        profiles = found.profiles; remember();
+        return found.others;
+      });
+    }
+    var left = function (others) { return others.length ? " Left alone, as not designs: " + others.join(", ") + "." : ""; };
+
+    // The folder is read afresh each time, so a file changed or added since is what gets used.
+    function opened() {
+      ready = true;
+      var wasUnsaved = unsaved(), had = profiles[active] && profiles[active].settings;
+      return fromFolder().then(function (others) {
+        var have = profiles[active] && profiles[active].settings;
+        if (have && !wasUnsaved && !sameLook(had || {}, have)) show(active, active);
+        list();
+        if (!Object.keys(profiles).length) say("There are no designs in that folder yet. Add a profile below." + left(others));
+        else if (others.length) say(left(others).trim());
+      });
+    }
+    function failed(e) { say(e && e.message ? e.message : "That did not work."); list(); }
+
+    pick1.addEventListener("change", function () {
+      var name = pick1.value, before = active;
+      var losing = unsaved() && (before || (profiles[name] && Object.keys(profiles[name].settings).length));
+      if (losing && !window.confirm("This look has changes that aren't saved. Switch anyway and lose them?")) { pick1.value = before; return; }
+      var go = function () { active = name; keep(ACTIVE_KEY, name || null); show(name, before); list(); };
+      if (ready) fromFolder().then(go, failed); else go();
+    });
+    box.appendChild(pick1);
+
+    var save = btn("Save this look", function () {
+      var name = active;
+      if (!profiles[name]) return;
+      if (canFolder && !ready) { say(folder ? "Press Allow access first." : "Choose your designs folder first."); return; }
+      var look = now();
+      var write = function () {
+        var p = { name: name, from: title(), savedAt: Date.now(), settings: merge(profiles[name] && profiles[name].settings, look) };
+        var done = function (t) { profiles[name] = p; remember(); baseline = look; list(); say(t); };
+        if (ready) return writeProfile(folder, p).then(function () { done("Saved " + name + "'s design to " + name + ".json."); });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([profileText(p)], { type: "application/json" }));
+        a.download = name + ".json"; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        done("Downloaded " + name + ".json. Move it over the old one to keep it.");
+      };
+      // Saved on top of what the file holds now, not what it held when the page opened.
+      (ready ? fromFolder().then(write) : Promise.resolve().then(write)).catch(failed);
+    }, "profile-save");
+    box.appendChild(save);
+
+    var row = el("div");
+    var input = el("input", "", "profile-new"); input.type = "text"; input.placeholder = "New profile name"; input.setAttribute("aria-label", "New profile name");
+    row.appendChild(input);
+    row.appendChild(btn("Add profile", function () {
+      var name = input.value.trim();
+      if (!validName(name)) { say("A name can use letters, numbers, - and _, up to 40 of them."); return; }
+      if (Object.keys(profiles).some(function (n) { return n.toLowerCase() === name.toLowerCase(); })) { say(name + " is already in the list."); return; }
+      if (canFolder && !ready) { say(folder ? "Press Allow access first." : "Choose your designs folder first."); return; }
+      var p = { name: name, from: "", savedAt: 0, settings: {} }, before = active;
+      if (before && unsaved() && !window.confirm("This look has changes that aren't saved. Switch anyway and lose them?")) return;
+      (ready ? writeProfile(folder, p) : Promise.resolve()).then(function () {
+        profiles[name] = p; remember(); active = name; keep(ACTIVE_KEY, name); input.value = ""; show(name, before); list();
+      }).catch(failed);
+    }, "profile-add"));
+    box.appendChild(row);
+
+    var allow = null;
+    if (canFolder) {
+      box.appendChild(btn("Choose designs folder", function () {
+        window.showDirectoryPicker({ id: "stream-overlay-designs", mode: "readwrite" }).then(function (dir) {
+          return allowed(dir, false).then(function (yes) { return yes || allowed(dir, true); }).then(function (yes) {
+            folder = dir; ready = false;
+            folderStore("readwrite", function (s) { return s.put(dir, "chosen"); }).catch(function () {});
+            if (!yes) { list(); return; }
+            var before = active;
+            ready = true;
+            return fromFolder().then(function (others) {
+              show(profiles[active] ? active : "", before); list();
+              if (!Object.keys(profiles).length) say("There are no designs in that folder yet. Add a profile below." + left(others));
+              else if (others.length) say(msg.textContent + left(others));
+            });
+          });
+        }).catch(function (e) { if (!e || e.name !== "AbortError") failed(e); });
+      }, "profile-folder"));
+      allow = btn("Allow access", function () {
+        allowed(folder, true).then(function (yes) { if (yes) return opened(); say("The folder wasn't opened."); }).catch(failed);
+      }, "profile-allow");
+      allow.hidden = true; box.appendChild(allow);
+    } else {
+      var files = el("input", "", "profile-files"); files.type = "file"; files.accept = ".json,application/json"; files.multiple = true; files.hidden = true;
+      files.addEventListener("change", function () {
+        var chosen = Array.prototype.slice.call(files.files || []), others = [];
+        Promise.all(chosen.map(function (f) {
+          return f.text().then(function (text) { var p = readProfile(f.name, text); if (p) profiles[p.name] = p; else others.push(f.name); });
+        })).then(function () {
+          remember(); files.value = "";
+          if (profiles[active]) show(active, active);
+          list();
+          say("Loaded " + (chosen.length - others.length) + " design file" + (chosen.length - others.length === 1 ? "" : "s") + "." + left(others));
+        }).catch(failed);
+      });
+      box.appendChild(btn("Load design files", function () { files.click(); }, "profile-load"));
+      box.appendChild(files);
+    }
+    box.appendChild(where); box.appendChild(msg);
+    list();
+
+    window.addEventListener("beforeunload", function (e) {
+      if (profiles[active] && unsaved()) { e.preventDefault(); e.returnValue = ""; }
+    });
+
+    return {
+      panel: box,
+      // The chosen profile's look goes on straight away, from what was last read, and the folder is then checked for anything newer.
+      start: function () {
+        if (profiles[active]) show(active, "");
+        if (!canFolder) return;
+        folderStore("readonly", function (s) { return s.get("chosen"); }).then(function (dir) {
+          if (!dir) return;
+          folder = dir;
+          return allowed(dir, false).then(function (yes) { if (yes) return opened(); list(); });
+        }).catch(function () {});
+      },
+      active: function () { return profiles[active] ? active : ""; }
+    };
+  }
+
   function build() {
+    var chooser = buildProfiles(pick(defs()));
     var panel = document.createElement("div");
     panel.id = "design-panel";
+    panel.appendChild(chooser.panel);
     var h = document.createElement("h2"); h.textContent = "Design: set it once"; panel.appendChild(h);
     var hint = document.createElement("p"); hint.className = "hint";
     hint.textContent = "Set the look in one overlay, save it, then apply it in the others. Only the design travels: style preset, font, colours, shape, frame and decorations. Wording and behaviour stay as they are.";
@@ -197,7 +488,8 @@
     panel.appendChild(file);
     panel.appendChild(msg);
     refresh();
-    return { panel: panel, auto: function () { var s = saved(); if (cb.checked && s) apply(s, say); } };
+    // A chosen profile comes first: the one saved design is only put on by itself when no profile is chosen.
+    return { panel: panel, auto: function () { var s = saved(); if (chooser.active()) chooser.start(); else { if (cb.checked && s) apply(s, say); chooser.start(); } } };
   }
 
   var autoDone = false;
