@@ -52,5 +52,34 @@
         "animate": false
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "shapes on the border",
+      "fields": {
+        "decoration": "hearts",
+        "decorationCount": 14,
+        "decorationPlacement": "border",
+        "decorationSize": 2
+      }
+    },
+    {
+      "label": "full circle with shapes",
+      "fields": {
+        "wheelShape": "full",
+        "decoration": "stars",
+        "decorationCount": 14
+      }
+    },
+    {
+      "label": "full circle, shapes on the border",
+      "fields": {
+        "wheelShape": "full",
+        "decoration": "stars",
+        "decorationCount": 14,
+        "decorationPlacement": "border",
+        "decorationSize": 3
+      }
+    }
   ]
 }

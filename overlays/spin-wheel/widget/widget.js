@@ -305,6 +305,7 @@
   var saveTimer = null;
   var timerInterval = null;
   var idleStarted = false;
+  var canvasSharpness = 1;
   var idleLast = 0;
   var toastQueue = [];
   var toastActive = false;
@@ -613,7 +614,9 @@
     document.body.style.background = "transparent";
     loadFont(t.font);
     el.app._theme = t;
-    applyDecor(cfg.decor, el.app, t.flag || [t.accent], L.animate, t.text);
+    applyDecor(cfg.decor, el.deco, t.flag || [t.accent], L.animate, t.text);
+    placeOnWheel(el.deco, cfg.wheelShape === "semicircle");
+    fitWheel();
     // The web font arrives after this runs, so redraw once it is ready or the
     // canvas labels and reveal are measured with the wrong (fallback) metrics.
     whenFontReady(t.font, onFontsReady);
@@ -1054,8 +1057,69 @@
   // ---------------------------------------------------------------------------
   // Canvas wheel
   // ---------------------------------------------------------------------------
+  // Fits the frame to the box, larger or smaller, keeping its shape.
+  function fitWheel() {
+    var app = el.app, frame = el.frame;
+    if (!app || !frame) return;
+    var boxW = app.clientWidth, boxH = app.clientHeight, w = frame.offsetWidth, h = frame.offsetHeight;
+    if (!(boxW > 0 && boxH > 0 && w > 0 && h > 0)) return;
+    var scale = Math.min(boxW / w, boxH / h);
+    frame.style.transform = "translate(-50%, -50%) scale(" + (Math.floor(scale * 10000) / 10000) + ")";
+    // A wheel scaled up is drawn with more pixels, so that it stays sharp.
+    var sharp = clamp(Math.ceil(scale * 4) / 4, 1, 4);
+    if (sharp !== canvasSharpness) { canvasSharpness = sharp; setupCanvas(); drawWheel(); }
+  }
+  // The shared decorations are placed for a rectangular panel. This puts the same shapes, in the same turn, on the
+  // wheel: each one's middle is kept far enough inside the rim, and clear of the hub, for all of it to be seen.
+  var WHEEL_R = 310, HUB_R = 62;
+  function placeOnWheel(host, half) {
+    var layer = null;
+    for (var i = 0; host && host.children && i < host.children.length; i++) {
+      if (String(host.children[i].className).indexOf("w-deco") === 0) layer = host.children[i];
+    }
+    if (!layer) return;
+    var frac = function (v) { return v - Math.floor(v); };
+    var place = cfg.decor.place, rim = cfg.look.rimWidth;
+    // Twice round the four spots and the next ones move further in.
+    var spots = place === "offset" ? (half ? [38, 16, 142, 164] : [40, -40, 140, -140]) : (half ? [148, 32, 112, 68] : [135, 45, -45, -135]);
+    Array.prototype.forEach.call(layer.children, function (shape, n) {
+      var s = 0.7 + frac(n * 0.37 + 0.2) * 0.6;
+      var size = Math.min(150, 30 * cfg.decor.size * s);
+      var outer = Math.max(HUB_R, WHEEL_R - rim - size * 0.62);
+      var inner = Math.min(outer, HUB_R + size * 0.5);
+      var angle = frac(0.12 + n * 0.618034) * (half ? 180 : 360);
+      // Evenly over the area, so that they don't bunch in the middle.
+      var radius = Math.sqrt(inner * inner + frac(0.31 + n * 0.754878) * (outer * outer - inner * inner));
+      if (place === "edges" || place === "border") {
+        angle = frac(0.07 + n * 0.618034) * (half ? 180 : 360);
+        radius = place === "border" ? outer : Math.max(inner, outer - 24);
+      } else if (place === "corners" || place === "offset") {
+        angle = spots[n % 4];
+        radius = Math.max(inner, (place === "corners" ? outer : outer * 0.78) - Math.floor(n / 4) * 52);
+      }
+      var x = Math.cos(angle * Math.PI / 180) * radius, y = Math.sin(angle * Math.PI / 180) * radius;
+      // The half wheel has a flat bottom as well.
+      if (half) y = Math.max(y, size * 0.62);
+      shape.style.setProperty("--x", ((WHEEL_R + x) / (2 * WHEEL_R) * 100).toFixed(1) + "%");
+      shape.style.setProperty("--y", ((WHEEL_R - y) / (half ? WHEEL_R : 2 * WHEEL_R) * 100).toFixed(1) + "%");
+      shape.style.setProperty("--s", s.toFixed(2));
+    });
+  }
+
+  // The box can be resized, and the frame grows and shrinks as pills and bars come and go.
+  function watchBox() {
+    if (!el.frame || el.frame.__watched) return;
+    el.frame.__watched = true;
+    if (typeof ResizeObserver === "function") {
+      var watcher = new ResizeObserver(fitWheel);
+      watcher.observe(el.app);
+      watcher.observe(el.frame);
+    }
+    window.addEventListener("resize", fitWheel);
+  }
+
   function setupCanvas() {
-    var dpr = window.devicePixelRatio || 1;
+    var dpr = (window.devicePixelRatio || 1) * canvasSharpness;
     el.canvas.width = SIZE * dpr;
     el.canvas.height = SIZE * dpr;
     ctx = el.canvas.getContext("2d");
@@ -1401,7 +1465,7 @@
     var node = el.winnerName;
     var MAX = 34, MIN = 15;
     node.style.whiteSpace = ""; // let the CSS wrap the question
-    var capPx = (window.innerHeight || 900) * 0.42;
+    var capPx = 300; // design pixels: the card has to stay inside the frame
     node.style.fontSize = MAX + "px";
     var size = MAX, guard = 30;
     while (size > MIN && node.scrollHeight > capPx && guard-- > 0) {
@@ -1943,6 +2007,8 @@
     state.drawIndex = 0;
 
     el.app = document.getElementById("wheel-app");
+    el.frame = document.getElementById("wheel-frame");
+    el.deco = document.getElementById("wheel-deco");
     el.canvas = document.getElementById("wheel-canvas");
     el.confetti = document.getElementById("confetti-canvas");
     el.idle = document.getElementById("idle-message");
@@ -1986,6 +2052,8 @@
       refresh();
       showFollowChecks();
       startIdle();
+      watchBox();
+      fitWheel();
       if ((cfg.followersOnly || cfg.followedBy) && followSetupProblem()) followProblem(followSetupProblem());
     });
   });
