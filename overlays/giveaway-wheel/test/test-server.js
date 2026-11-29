@@ -255,6 +255,37 @@ function world(env, opts) {
   ok(w.state().draw.id === 1 && w.names() === "a,b", "and winners can be left on");
   w.service.stop();
 
+  console.log("\n[winners joining again]");
+  {
+    w = await world().go();
+    const ann = () => w.chat("user1", "!enter");
+    await w.boss("!spin open"); await ann(); await w.boss("!spin"); await w.clock.advance(15000);
+    await ann();
+    ok(w.names() === "", "a winner can't walk straight back on");
+    await w.boss("!spin open");
+    ok(w.names() === "", "opening entries does not put them back by itself");
+    const looked = w.lookups.length;
+    await ann(); await w.clock.advance(100);
+    ok(w.names() === "user1" && w.lookups.length === looked + 1, "after !spin open they can join again, and are checked again");
+    await w.boss("!spin"); await w.clock.advance(15000); await ann();
+    ok(w.names() === "", "winning again blocks them again until entries are opened again");
+    await w.boss("!spin open"); delete w.followers[1]; await ann(); await w.clock.advance(100);
+    ok(w.names() === "", "a winner who has since unfollowed does not get back in");
+    w.followers[1] = day(2025, 3, 1); await w.clock.advance(40000);
+    await w.chat("moddy", "!enter @user1", { moderator: true, id: "500" }); await w.clock.advance(100);
+    ok(w.names() === "user1", "and a moderator can enter a released winner who qualifies");
+    await w.boss("!spin"); await w.clock.advance(15000); await w.boss("!spin close"); await w.boss("!spin open"); await w.boss("!spin reroll");
+    ok(w.state().draw.rounds[0].pool.length === 1, "a re-roll after reopening still puts the last winner back");
+    w.service.stop();
+    w = await world().go();
+    await ann(); await w.boss("!spin"); await w.clock.advance(15000); await w.boss("!spin open");
+    w.service.stop();
+    const again = world({}, { dir: w.dir }); await again.go();
+    await again.chat("user1", "!enter"); await again.clock.advance(100);
+    ok(again.names() === "user1", "being let back in is kept through a restart");
+    again.service.stop();
+  }
+
   console.log("\n[congratulating the winner]");
   {
     const won = () => w.said.filter((m) => /Congratulations/.test(m));

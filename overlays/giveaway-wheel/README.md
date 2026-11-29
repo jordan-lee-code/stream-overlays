@@ -56,7 +56,7 @@ The service reads these, so they work whether or not the overlay is open. The wo
 | `!enter @Alice` | broadcaster, mods | Enters someone else, who still has to qualify. Several names can follow, each with an `@`. |
 | `!spin` | broadcaster, mods | Draws a winner. |
 | `!spin 3` | broadcaster, mods | Draws several different winners in turn. |
-| `!spin open` | broadcaster, mods | Opens entries. |
+| `!spin open` | broadcaster, mods | Opens entries, and lets earlier winners join again. |
 | `!spin close` | broadcaster, mods | Closes entries. People already waiting are still checked. |
 | `!spin clear` | broadcaster, mods | Starts a new giveaway with an empty list. |
 | `!spin remove Alice` | broadcaster, mods | Removes one person. |
@@ -83,7 +83,7 @@ The tests drive the widget with a pretend service, and the service with a preten
 ## Compatibility and limitations
 
 - Twitch only, one channel to each running copy of the service.
-- **The service has signed in to the real Twitch and joined a chat, but has not yet handled a real entry or draw, and its replies have never been sent through the real StreamElements.** Treat your first giveaway as a trial and try it with a friend first. StreamElements lists the address the bot posts through in its API file, and says little more about it.
+- **The service has taken a real entry from Twitch chat and drawn it, but not yet a whole giveaway with several people, and its replies have never been sent through the real StreamElements.** Treat your first giveaway as a trial and try it with a friend first. StreamElements lists the address the bot posts through in its API file, and says little more about it.
 - Chat sent while the service is offline is not read later.
 - People are checked once, when they join. Someone who unfollows afterwards stays on the list.
 - The widget has no spin or clear buttons, because it can't change anything on the service. Use chat.
