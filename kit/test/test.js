@@ -343,6 +343,37 @@ asection("the website");
     assert.strictEqual(dir.files["package.json"], '{"name":"mine"}');
     await assert.rejects(D.writeProfile(dir, { name: "../escape", settings: {} }), /name can use/);
   });
+  atest("parts an overlay colours one by one follow a Custom design, and are put back for any other", () => {
+    const D = require("../shared/design-panel.js"), K = require("../src/presets");
+    const fieldsOf = n => JSON.parse(fs.readFileSync(path.join(__dirname, "../../overlays", n, "widget/fields.json"), "utf8"));
+    const look = { themePreset: "custom", colorPanel: "#95C8A7", cText: "#334238", cAccent: "#475C4E", cTrack: "#DEFEE5", cWarn: "#8E2323" };
+    const ratio = (a, b) => K.contrast(K.rgb(a.slice(1)), K.rgb(b.slice(1)));
+    Object.keys(D.PARTS).forEach(n => {
+      const fields = fieldsOf(n), own = D.ownParts(n, fields), set = D.partsFor(n, look, own);
+      // every white colour setting of the overlay is dealt with, so none can be left white on a pale panel
+      Object.keys(fields).filter(k => fields[k].type === "colorpicker" && /^color/.test(k) && k !== "colorPanel").forEach(k =>
+        assert.ok(k in D.PARTS[n] || k === "colorTrack", n + " leaves " + k + " as it was"));
+      Object.keys(D.PARTS[n]).forEach(k => {
+        assert.ok(fields[k] && fields[k].type === "colorpicker", n + " has no colour setting " + k);
+        assert.ok(/^#[0-9A-F]{6}$/i.test(set[k]), n + " " + k + " was not set");
+      });
+      assert.deepStrictEqual(D.partsFor(n, { themePreset: "neon" }, own), own, n + " puts its own colours back");
+      // writing, against what is behind it
+      const behind = { colorPill: "colorPillBg", colorEyebrow: "colorEyebrowBg", colorWin: "colorWinBg", colorFloat: "colorFloatBg" };
+      Object.keys(D.PARTS[n]).forEach(k => {
+        if (behind[k]) assert.ok(ratio(set[k], set[behind[k]]) >= 4.5, n + " " + k + " on " + behind[k]);
+        else if (/^color(Label|Count|Foot|Timer|Readout|Note|Total|Waiting|Done|Thanks)$/.test(k)) assert.ok(ratio(set[k], look.colorPanel) >= 4.5, n + " " + k + " on the panel");
+        else if (k === "colorTitle") assert.ok(ratio(set[k], look.colorPanel) >= 3.5, n + " heading on the panel");
+      });
+    });
+    // the Rage Bar has no warning colour of its own, and its alarm card still takes the design's
+    const taken = D.choose(look, fieldsOf("rage-bar")).values;
+    assert.ok(!("cWarn" in taken));
+    assert.strictEqual(D.partsFor("rage-bar", D.coloursFor({ themePreset: "glass" }, look, taken), {}).colorAlarm, "#8E2323");
+    assert.deepStrictEqual(D.partsFor("spin-wheel", look, {}), {}, "an overlay that is not listed is left alone");
+    assert.deepStrictEqual(D.partsFor("__proto__", look, {}), {});
+    assert.deepStrictEqual(["/overlays/chat-poll/dev/", "/site/rage-bar/dev/index.html", "/dev/", ""].map(D.overlayOf), ["chat-poll", "rage-bar", "", ""]);
+  });
   atest("no profile names are built into the dev pages", () => {
     const src = fs.readFileSync(path.join(__dirname, "../shared/design-panel.js"), "utf8");
     assert.ok(!/profiles\s*=\s*\{\s*[A-Za-z"]/.test(src), "the list starts empty, and is only ever filled from your files");
