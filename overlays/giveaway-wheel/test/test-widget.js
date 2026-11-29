@@ -221,6 +221,14 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(elements["wheel-canvas"].width === 1240, "drawn with more pixels so it stays sharp (" + elements["wheel-canvas"].width + ")");
     Object.assign(box, { clientWidth: 326, clientHeight: 800 }); await load();
     ok(elements["wheel-canvas"].width === 620, "and fewer again when it shrinks");
+    const outer = () => frame.style["--outer"];
+    await load();
+    ok(outer() === "0px", "there is no extra outer padding unless asked for (" + outer() + ")");
+    await load(fresh(), { wheelPadding: 40 });
+    ok(outer() === "40px", "the Outer padding setting puts space round the whole wheel (" + outer() + ")");
+    await load(fresh(), { wheelPadding: 5000 });
+    ok(outer() === "200px", "up to a limit");
+    await load();
     ["clientWidth", "clientHeight"].forEach(k => delete box[k]); ["offsetWidth", "offsetHeight"].forEach(k => { frame[k] = 0; });
   }
 

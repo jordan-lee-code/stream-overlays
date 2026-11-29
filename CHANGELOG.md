@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The knob at the top of both wheels' pointer is no longer clipped. Both wheels also have a new **Outer padding** setting, which adds space round the whole wheel inside its box. It is 0 to begin with, and the wheel gets a little smaller as you add it. **To update:** copy all the widget files again.
 - The Giveaway Wheel has a new `!spin wipe` for a complete reset. `!spin clear` works as before: it empties the wheel and keeps the history of recent draws, which holds the names that were on it. Wipe removes that history too, so nothing from before is left in the saved list or on the service's public address. **It can't be undone.** **To update:** copy the new `wheel-server.js` to your server and restart it.
 - Giveaway Wheel winners can now join again after `!spin open`. Before, only `!spin clear` let them back, and it removed everyone else too. A winner still can't jump straight back in between draws, opening entries doesn't re-add them, and they are checked again when they join. **To update:** copy the new `wheel-server.js` to your server and restart it.
 - Long names on both wheels now shrink to fit their slice, so a name such as JourneyingJordan is shown whole instead of being cut off. Long Twitch names should fit, though they are smaller, so give the widget a bigger box if they are hard to read. A name made almost entirely of very wide letters, a longer one added by hand or a long forfeit can still be cut short. **To update:** copy the new `widget.js` into your wheel.

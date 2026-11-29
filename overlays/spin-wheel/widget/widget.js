@@ -368,6 +368,7 @@
       threshold: Math.max(1, num(f.threshold, 10)),
       showGoalBar: bool(f.showGoalBar, true),
       wheelShape: str(f.wheelShape, "semicircle"),
+      wheelPadding: clamp(num(f.wheelPadding, 0), 0, 200),
       themePreset: str(f.themePreset, "glass"),
       fontFamily: str(f.fontFamily, BASE.font),
       panelOpacity: clamp(num(f.panelOpacity, 0.55), 0, 1),
@@ -614,6 +615,7 @@
     document.body.style.background = "transparent";
     loadFont(t.font);
     el.app._theme = t;
+    if (el.frame && el.frame.style) el.frame.style.setProperty("--outer", cfg.wheelPadding + "px");
     applyDecor(cfg.decor, el.deco, t.flag || [t.accent], L.animate, t.text);
     placeOnWheel(el.deco, cfg.wheelShape === "semicircle");
     fitWheel();

@@ -436,6 +436,15 @@
     },
     "group": "Wheel"
   },
+  "wheelPadding": {
+    "type": "number",
+    "label": "Outer padding: extra space round the whole wheel inside its box, from 0 to 200. It scales with the wheel (the wheel is 620 across)",
+    "value": 0,
+    "min": 0,
+    "max": 200,
+    "step": 2,
+    "group": "Wheel"
+  },
   "idleSpin": {
     "type": "checkbox",
     "label": "Gently rotate the wheel while it waits",
