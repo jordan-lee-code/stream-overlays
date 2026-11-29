@@ -322,7 +322,7 @@
 
   // Fills {n}, {total} and {cmd} in a wording template.
   function tpl(text, vars) {
-    return String(text).replace(/\{(n|total|cmd)\}/g, function (m, k) {
+    return String(text).replace(/\{(n|total|cmd|spin|card)\}/g, function (m, k) {
       return vars && vars[k] !== undefined ? vars[k] : m;
     });
   }
@@ -401,6 +401,7 @@
         entry: str(f.entryWord, "entry"), entries: str(f.entriesWord, "entries"),
         open: str(f.openLabel, "Entries open"), closed: str(f.closedLabel, "Entries closed"),
         checking: str(f.checkingText, "Checking {n}"), offline: str(f.offlineText, "Can't reach the giveaway service"),
+        timing: str(f.timingText, "Timing mismatch: set spin to {spin} ms and reveal to {card} ms"),
         noAddress: str(f.noAddressText, "Add your service address in the settings"),
         toastSuffix: txt(f.toastSuffix, " joined!"),
         winner: str(f.winnerLabel, "Winner"), winnerOf: str(f.winnerOfLabel, "Winner {n} of {total}"),
@@ -1051,7 +1052,7 @@
     link.seen = true;
     var newDraw = !first && draw && draw.id > link.drawId;
     var newReplay = !first && replay && replay.id > link.replayId;
-    if (!first && notice && notice.id > link.noticeId) showToast(String(notice.text));
+    if (!first && notice && notice.id > link.noticeId) showToast(notice.text, true);
     link.drawId = draw ? draw.id : 0;
     link.noticeId = notice ? notice.id : 0;
     link.replayId = replay ? replay.id : 0;
@@ -1081,6 +1082,14 @@
     setTimeout(function () { if (run === link.run && !state.spinning) hideWinner(); }, cfg.winnerDisplayDuration);
   }
 
+  // The service times its messages and the next draw by its own copy of these two lengths, and it cannot see the overlay's.
+  function mistimed() {
+    var t = latest && latest.timings;
+    if (!t) return "";
+    var differs = function (mine, theirs) { return Math.abs(mine - Math.max(800, num(theirs, mine))) >= 500; };
+    return differs(cfg.spinDuration, t.spin) || differs(cfg.winnerDisplayDuration, t.card) ? tpl(cfg.words.timing, { spin: num(t.spin, 0), card: num(t.card, 0) }) : "";
+  }
+
   function showPills() {
     if (el.checking) {
       var n = latest ? num(latest.checking, 0) : 0;
@@ -1088,7 +1097,7 @@
       el.checking.textContent = tpl(cfg.words.checking, { n: n });
     }
     if (el.offline) {
-      var trouble = !cfg.serverUrl ? cfg.words.noAddress : link.failures >= OFFLINE_AFTER ? cfg.words.offline : "";
+      var trouble = !cfg.serverUrl ? cfg.words.noAddress : link.failures >= OFFLINE_AFTER ? cfg.words.offline : mistimed();
       el.offline.hidden = !trouble;
       el.offline.textContent = trouble;
     }
@@ -1146,21 +1155,28 @@
 
   // A little sticker toast (e.g. "GenerousViewer joined!") shown one at a time so a rush
   // of entries doesn't stack; the backlog is capped so it can't fall far behind.
-  function showToast(msg) {
+  // `keep` is for a message from the service, which a rush of people joining must not push out of the line.
+  function showToast(msg, keep) {
     if (!el.toast) return;
-    toastQueue.push(msg);
-    if (toastQueue.length > 5) toastQueue.shift();
+    toastQueue.push({ text: String(msg), keep: !!keep });
+    if (toastQueue.length > 5) {
+      var spare = 0;
+      while (spare < toastQueue.length - 1 && toastQueue[spare].keep) spare++;
+      toastQueue.splice(spare, 1);
+    }
     if (!toastActive) nextToast();
   }
   function nextToast() {
     if (!el.toast || !toastQueue.length) { toastActive = false; return; }
     toastActive = true;
-    el.toast.textContent = toastQueue.shift();
+    var msg = toastQueue.shift().text;
+    el.toast.textContent = msg;
     el.toast.hidden = false;
     el.toast.style.animation = "none";
     void el.toast.offsetWidth;
     el.toast.style.animation = "";
-    setTimeout(function () { el.toast.hidden = true; nextToast(); }, 1900);
+    // A short one stays about two seconds, and a longer one long enough to be read.
+    setTimeout(function () { el.toast.hidden = true; nextToast(); }, Math.min(7000, 1900 + Math.max(0, msg.length - 20) * 80));
   }
 
   // ---------------------------------------------------------------------------

@@ -14,7 +14,7 @@ It is for giveaways that run longer than one stream, or that need rules applied 
 4. You type `!spin`. The service picks the winner from its list, and every open copy of the widget shows the same result.
 5. About 3 seconds after the wheel shows the winner, the bot congratulates them by name. It needs the same StreamElements token as the other replies.
 
-The service can't see the overlay, so it works the timing out from the spin and winner reveal lengths in [its settings](server/README.md#settings). **If you change either in the widget, change it on the service too**, or the message could arrive early and give the winner away. The overlay checks for news every couple of seconds, so expect the message 2 to 4 seconds after the winner appears, if you leave that setting as it is. A new draw or re-roll is refused until the last one has finished showing.
+The service can't see the overlay, so it works the timing out from the spin and winner reveal lengths in [its settings](server/README.md#settings). **If you change either in the widget, change it on the service too**, or the message could arrive early and give the winner away. The wheel shows a **Timing mismatch** pill, which your viewers can see, until the two match. The overlay checks for news every couple of seconds, so expect the message 2 to 4 seconds after the winner appears, if you leave that setting as it is. A new draw or re-roll is refused until the last one has finished showing.
 
 ## Clear or wipe
 
@@ -94,6 +94,12 @@ The service reads these, so they work whether or not the overlay is open. The wo
 
 With replies on, **anyone who gets in with `!enter` or `!join` is told they're in.** Someone who has to be checked hears once they've passed, and when many join together each message names several of them. To turn this off, set `WHEEL_SAY_ENTERED` to nothing on the service.
 
+**A winner who has been shown keeps their message.** `!spin clear` or `!spin wipe` before the wheel has shown a winner cancels it, but after that it's still sent. The wheel finishes a spin it has started even if you clear, so leave it to finish if you want that winner told. A winner's message still waiting when the service restarts is sent afterwards, unless it's more than about 2 minutes late.
+
+**If chat is lost for a while** with entries open, the bot asks anyone who tried to enter and isn't on the wheel to try again, once chat is back. It covers 5 seconds or more out of reach, including a restart, and asks no more than once in 5 minutes.
+
+**The service watches for each message in chat.** If StreamElements accepts one and it doesn't appear within 20 seconds, [the health page](server/README.md#if-something-is-wrong) says so.
+
 The bot also answers what you and your moderators type, so you know it worked even with the overlay closed.
 
 - **Opening and closing:** `!spin open` says how to join and who can enter, and `!spin close` says how many are on the wheel.
@@ -124,7 +130,7 @@ The tests drive the widget with a pretend service, and the service with a preten
 
 - Twitch only, one channel to each running copy of the service.
 - **The service has taken a real entry from Twitch chat and drawn it, and a reply from its bot has reached real chat through StreamElements. Not every command and reply has been tried there, and nor has a whole busy giveaway.** Treat your first giveaway as a trial and try it with a friend first. StreamElements lists the address the bot posts through in its API file, and says little more about it.
-- Chat sent while the service is offline is not read later.
+- Chat sent while the service is offline is not read later. The bot asks people to try again, as [described above](#what-the-bot-says-back), if replies are on.
 - People are checked once, when they join. Someone who unfollows afterwards stays on the list.
 - The widget has no spin or clear buttons, because it can't change anything on the service. Use chat.
 - It works with Mix It Up as a widget that reads your service, though that has not been tried.

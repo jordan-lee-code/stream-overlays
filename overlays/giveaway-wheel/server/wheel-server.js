@@ -36,10 +36,17 @@ const QUIET_MS = 360000;           // Twitch pings every five minutes or so
 const DRAWS_KEPT = 20;
 // The overlay asks for news every couple of seconds, so on average it starts a spin about a second after the draw.
 const OVERLAY_LAG_MS = 1000;
+const OWED_FOR_MS = 120000;        // a winner's message later than this would only confuse chat, so it is dropped
+const OWED_RETRY_MS = 5000;
+const SEEN_WAIT_MS = 20000;        // how long an accepted message has to show up in chat
+const MISSED_AFTER_MS = 5000;      // chat out of reach for this long is worth asking people to enter again
+const MISSED_AGAIN_MS = 300000;    // and it is not asked more often than this
+const ALIVE_EVERY_MS = 30000;
 const REMEMBERED = 500;
 const CHATTERS_KEPT = 5000;
 
 const MESSAGES = {
+  missed: "I lost touch with chat for a bit. If you tried to enter and aren't on the wheel, please type {join} again.",
   entered: "{names} you're in the giveaway, good luck!",
   notFollowing: "{names} sorry, you need to be following to enter this giveaway.",
   tooLate: "{names} sorry, you need to have followed on or before {date} to enter this giveaway.",
@@ -85,6 +92,7 @@ function readConfig(env, signIn) {
       notSubscriber: text("WHEEL_SAY_NOT_SUBSCRIBER", MESSAGES.notSubscriber),
       winner: text("WHEEL_SAY_WINNER", MESSAGES.winner),
       entered: text("WHEEL_SAY_ENTERED", MESSAGES.entered),
+      missed: text("WHEEL_SAY_MISSED", MESSAGES.missed),
       followDate: text("WHEEL_SAY_FOLLOW_DATE", MESSAGES.followDate),
       followOff: text("WHEEL_SAY_FOLLOW_OFF", MESSAGES.followOff)
     }
@@ -216,7 +224,7 @@ function chatMessage(line) {
   };
 }
 
-function createChat({ channel, auth, connect, onMessage, onStatus, log, timers }) {
+function createChat({ channel, auth, connect, onMessage, onStatus, log, timers, now }) {
   let socket = null, stopped = false, attempts = 0, again = null, quiet = null;
   async function open() {
     again = null;
@@ -230,7 +238,8 @@ function createChat({ channel, auth, connect, onMessage, onStatus, log, timers }
     const alive = () => {
       timers.clearTimeout(quiet);
       // Silence for too long means the line has gone without saying so: ask once, then start again.
-      quiet = timers.setTimeout(() => { send("PING :wheel"); quiet = timers.setTimeout(() => drop(s), 15000); }, QUIET_MS);
+      const last = now();
+      quiet = timers.setTimeout(() => { send("PING :wheel"); quiet = timers.setTimeout(() => drop(s, last), 15000); }, QUIET_MS);
     };
     s.setEncoding("utf8");
     s.on("connect-ready", () => {
@@ -260,12 +269,13 @@ function createChat({ channel, auth, connect, onMessage, onStatus, log, timers }
     s.on("error", (e) => log("Chat connection: " + e.message));
     s.on("close", () => drop(s));
   }
-  function drop(s) {
+  // `since` is when the line was last known to work, which for one gone quiet is well before it is noticed.
+  function drop(s, since) {
     if (socket !== s) return;
     socket = null;
     timers.clearTimeout(quiet);
     s.destroy();
-    onStatus(false, "Reconnecting to chat.");
+    onStatus(false, "Reconnecting to chat.", since === undefined ? now() : since);
     later();
   }
   function later() {
@@ -285,7 +295,8 @@ function twitchSocket() {
 
 // ---- the bot's replies, through StreamElements ----
 function createReplies({ cfg, fetchImpl, log, timers, now }) {
-  const waiting = [], urgent = [], told = new Map();
+  const waiting = [], urgent = [], told = new Map(), expected = [];
+  let listening = false, unseen = "";
   let channelId = "", timer = null, sending = false, lastSent = 0, problem = cfg.seToken ? "StreamElements has not been checked yet." : "Replies are off: WHEEL_SE_TOKEN is empty.";
   const headers = () => ({ Authorization: "Bearer " + cfg.seToken, "Content-Type": "application/json", Accept: "application/json; charset=utf-8" });
 
@@ -325,15 +336,45 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
   }
 
   // Some things are only worth saying at their moment, so they go ahead of other replies, and if the bot cannot speak
-  // now they are not saved for later.
+  // now they are not saved here for later. A winner's message is the exception, which the giveaway holds on to itself.
   // A command typed over and over while the bot catches up is only answered once.
-  function sayNow(message, first) {
-    if (!message || !channelId || urgent.indexOf(message.slice(0, 500)) !== -1) return;
-    urgent[first ? "unshift" : "push"](message.slice(0, 500));
+  function sayNow(message, winner, tried) {
+    const text = String(message || "").slice(0, 500);
+    if (!text || !channelId || (!winner && urgent.some((u) => u.text === text))) return false;
+    urgent[winner ? "unshift" : "push"]({ text, winner: !!winner, tried });
     timers.clearTimeout(timer); timer = null;
     schedule();
+    return true;
   }
-  const congratulate = (name) => sayNow(cfg.messages.winner.replace(/\{names?\}/g, "@" + name), true);
+  const congratulate = (name, tried) => sayNow(cfg.messages.winner.replace(/\{names?\}/g, "@" + name), true, tried);
+
+  // StreamElements accepting a message does not prove chat showed it, so each one is watched for in the chat the service
+  // is already reading. Some chat tools add invisible characters, which are ignored.
+  const asRead = (text) => String(text).replace(/[\u034f\u200b-\u200f\u2060\ufeff]|\udb40[\udc00-\udc7f]/g, "").replace(/\s+/g, " ").trim();
+  const dropExpected = (item) => { timers.clearTimeout(item.timer); const i = expected.indexOf(item); if (i !== -1) expected.splice(i, 1); };
+  function heard(text) {
+    const read = asRead(text), item = expected.find((e) => !e.seen && e.text === read);
+    if (!item) return;
+    item.seen = true;
+    unseen = "";
+    if (item.timer) dropExpected(item);
+  }
+  function watchFor(item, message) {
+    if (item.seen || item.lost) return dropExpected(item);
+    item.timer = timers.setTimeout(() => {
+      dropExpected(item);
+      // With chat out of reach for part of the wait, not seeing it says nothing.
+      if (item.lost) return;
+      // The words stay in the log. They can say why someone was turned away, and anyone can read /health.
+      unseen = "A bot message that StreamElements accepted wasn't seen in chat at " + new Date(now()).toISOString() + ". The service's log has it.";
+      log("Not seen in chat: " + message);
+    }, SEEN_WAIT_MS);
+  }
+  function hearing(up) {
+    listening = up;
+    if (!up) expected.forEach((e) => { e.lost = true; });
+  }
+
   // Answers to what the broadcaster or a moderator typed. Viewers joining get none, so that a busy giveaway can't fill chat.
   const confirm = (message) => { if (cfg.confirm) sayNow(message); };
   const followDateSet = (day) => confirm(day ? cfg.messages.followDate.replace(/\{date\}/g, dayInWords(day)) : cfg.messages.followOff);
@@ -348,11 +389,20 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     timer = null;
     if (!(urgent.length || waiting.length)) return;
     sending = true;
-    const message = urgent.length ? urgent.shift() : compose();
+    const next = urgent.length ? urgent.shift() : { text: compose() };
+    const message = next.text;
+    // From here it may reach chat whatever happens next, so it is never owed again.
+    if (next.tried) next.tried();
+    // Chat can show it before StreamElements has answered, so it is watched for from now.
+    const item = { text: asRead(message), seen: false, lost: !listening, timer: null };
+    expected.push(item);
     try {
       const r = await fetchImpl("https://api.streamelements.com/kappa/v2/bot/" + encodeURIComponent(channelId) + "/say", { method: "POST", headers: headers(), body: JSON.stringify({ message }), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       problem = r.status === 200 ? "" : "StreamElements did not post a reply (" + r.status + ").";
-    } catch (e) { problem = "StreamElements could not be reached: " + e.message; }
+      // StreamElements accepting a message does not prove chat showed it, so this is what to compare chat against.
+      if (!problem) { log("StreamElements accepted: " + message); watchFor(item, message); }
+      else dropExpected(item);
+    } catch (e) { problem = "StreamElements could not be reached: " + e.message; dropExpected(item); }
     if (problem) log(problem);
     lastSent = now();
     sending = false;
@@ -371,16 +421,24 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     Array.from(told.keys()).forEach((key) => { if (about(key.split(":")[0])) told.delete(key); });
   }
 
-  return { check, add, withdraw, newRule, congratulate, confirm, followDateSet, problem: () => problem, ready: () => !!channelId, forget() { waiting.length = 0; urgent.length = 0; told.clear(); }, stop() { timers.clearTimeout(timer); timer = null; waiting.length = 0; urgent.length = 0; } };
+  // Clearing the wheel drops what is waiting to be said about it, but not a winner who has already been shown.
+  function forget() {
+    waiting.length = 0; told.clear();
+    for (let i = urgent.length - 1; i >= 0; i--) if (!urgent[i].winner) urgent.splice(i, 1);
+  }
+  function stop() { timers.clearTimeout(timer); timer = null; waiting.length = 0; urgent.length = 0; expected.slice().forEach(dropExpected); }
+
+  return { check, add, withdraw, newRule, sayNow, congratulate, confirm, followDateSet, heard, hearing, unseen: () => unseen, problem: () => problem, ready: () => !!channelId, forget, stop };
 }
 
 // ---- the giveaway ----
 function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now, random }) {
   const data = readJson(file, null) || { open: cfg.startOpen, people: {}, draws: [], drawId: 0, notice: null, noticeId: 0 };
+  data.owed = data.owed || [];
   data.batches = data.batches || {};
   data.batchId = data.batchId || 0;
-  const busy = new Set(), seen = [], chatters = new Map(), togetherTimers = [];
-  let showingUntil = 0, announcements = [];
+  const busy = new Set(), seen = [], chatters = new Map(), togetherTimers = [], owing = new Map();
+  let showingUntil = 0;
   let broadcasterId = "", pausedUntil = 0, wake = null, lookupProblem = "", stopped = false;
   // A date set from chat is saved with the list and wins over the settings file. An empty one means no date.
   const followDay = () => (typeof data.followedBy === "string" ? data.followedBy : cfg.followedBy);
@@ -638,15 +696,48 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   const slice = (p) => ({ id: p.userId, name: p.name, color: p.color, weight: p.weight });
 
   const stillShowing = () => now() < showingUntil;
-  const dropAnnouncements = () => { announcements.forEach((t) => timers.clearTimeout(t)); announcements = []; };
-
-  // Each winner is congratulated a few seconds after the overlay shows them, and not when they are picked,
-  // which is before the wheel has moved.
+  // Each winner is owed a message a few seconds after the overlay shows them, and not when they are picked, which is
+  // before the wheel has moved. What is owed is saved with the list, so that a restart does not lose it.
+  const settle = (owed) => {
+    timers.clearTimeout(owing.get(owed.key)); owing.delete(owed.key);
+    const i = data.owed.indexOf(owed);
+    if (i !== -1) { data.owed.splice(i, 1); save(); }
+  };
+  function arm(owed, wait) {
+    timers.clearTimeout(owing.get(owed.key));
+    owing.set(owed.key, timers.setTimeout(() => pay(owed), wait === undefined ? Math.max(0, owed.at - now()) : wait));
+  }
+  function pay(owed) {
+    if (data.owed.indexOf(owed) === -1) return;
+    if (now() > owed.at + OWED_FOR_MS) { log("Not congratulating " + owed.name + ", because it is too long after their draw."); settle(owed); return; }
+    if (!replies.congratulate(owed.name, () => settle(owed))) arm(owed, OWED_RETRY_MS);
+  }
+  // Clearing the wheel before a winner has been shown cancels their message. Once they have been seen, it is still sent.
+  function cancelUnshown() {
+    data.owed.slice().forEach((owed) => {
+      if (now() >= owed.shownAt) return;
+      log("Not congratulating " + owed.name + ", because the wheel was cleared before it showed them.");
+      settle(owed);
+    });
+  }
   function announce(winners) {
     const each = cfg.spinMs + cfg.cardMs;
     showingUntil = now() + OVERLAY_LAG_MS + winners.length * each;
-    dropAnnouncements();
-    announcements = winners.map((p, i) => timers.setTimeout(() => replies.congratulate(p.login), OVERLAY_LAG_MS + i * each + cfg.spinMs + cfg.winnerAfterMs));
+    if (!cfg.seToken || !cfg.messages.winner) return;
+    winners.forEach((p, i) => {
+      const shownAt = now() + OVERLAY_LAG_MS + i * each + cfg.spinMs;
+      const owed = { key: data.drawId + "." + i + "." + now(), name: p.login, shownAt, at: shownAt + cfg.winnerAfterMs };
+      data.owed.push(owed);
+      arm(owed);
+    });
+  }
+  data.owed.forEach((owed) => arm(owed));
+
+  // Chat was out of reach, so someone may have typed a join word that nothing heard.
+  let askedAgain = -Infinity;
+  function missed() {
+    if (!data.open || !cfg.messages.missed || now() - askedAgain < MISSED_AGAIN_MS) return;
+    if (replies.sayNow(cfg.messages.missed.replace(/\{join\}/g, cfg.joinWords[0]))) askedAgain = now();
   }
 
   function draw(count) {
@@ -669,6 +760,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     }
     data.draws.push({ id: ++data.drawId, at: now(), rounds, removed: removed.map((p) => p.userId) });
     if (data.draws.length > DRAWS_KEPT) data.draws.shift();
+    log("Draw " + data.drawId + ": " + winners.map((p) => p.name).join(", "));
     announce(winners);
     return true;
   }
@@ -757,7 +849,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     replies.confirm(ruleSentence());
   }
 
-  function empty() { data.people = {}; data.batches = {}; replies.forget(); dropAnnouncements(); }
+  function empty() { data.people = {}; data.batches = {}; replies.forget(); cancelUnshown(); }
 
   function addByHand(arg) {
     const names = arg.split(",").map((n) => n.trim().replace(/^@/, "")).filter(Boolean);
@@ -850,18 +942,20 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       now: now(), open: data.open, join: cfg.joinWords[0], checking: checking().length,
       entries: entered().map(slice),
       draw: last && { id: last.id, at: last.at, rounds: last.rounds },
+      // So that the overlay can say when its own lengths differ from the ones the service times things by.
+      timings: { spin: cfg.spinMs, card: cfg.cardMs },
       replay: replay ? { id: data.replay.id, at: data.replay.at, winner: replay.rounds[replay.rounds.length - 1] } : null,
       notice: data.notice
     };
   }
 
   return {
-    message, publicState, connect,
+    message, publicState, connect, missed,
     counts: () => ({ entries: entered().length, checking: checking().length, turnedAway: people().filter((p) => p.status === "out").length }),
     problem: () => (broadcasterId ? lookupProblem : lookupProblem || "Not yet connected to Twitch."),
     setProblem: (text) => { lookupProblem = text; },
     connected: () => !!broadcasterId,
-    stop() { stopped = true; timers.clearTimeout(wake); togetherTimers.forEach((t) => timers.clearTimeout(t)); dropAnnouncements(); }
+    stop() { stopped = true; timers.clearTimeout(wake); owing.forEach((t) => timers.clearTimeout(t)); owing.clear(); togetherTimers.forEach((t) => timers.clearTimeout(t)); }
   };
 }
 
@@ -875,10 +969,28 @@ function createService(options) {
   const replies = createReplies({ cfg, fetchImpl, log, timers, now });
   const giveaway = createGiveaway({ cfg, auth, replies, file: path.join(dir, "wheel-state.json"), fetchImpl, log, timers, now, random });
   let chatUp = false, chatProblem = "Not yet connected to chat.", connecting = null, naming = null, hourly = null, stopped = false, tries = 0;
+  // When chat was last heard from, kept so that a restart knows how long it was away. A clean stop writes the exact
+  // moment. After a power cut it is at most one beat old.
+  const aliveFile = path.join(dir, "wheel-alive.json");
+  let lostAt = null, beat = null;
+  try { const kept = readJson(aliveFile, null); if (kept && Number.isFinite(kept.at)) lostAt = kept.at; } catch (e) { /* without it, a restart simply asks nothing */ }
+  const stillHere = () => { try { writeJson(aliveFile, { at: now() }); } catch (e) { log("Could not note that chat is connected: " + e.message); } };
+  const keepBeating = () => { timers.clearTimeout(beat); beat = timers.setTimeout(() => { if (chatUp) stillHere(); keepBeating(); }, ALIVE_EVERY_MS); };
+  function chatStatus(up, why, since) {
+    if (up !== chatUp || why !== chatProblem) log(up ? "Listening to #" + cfg.channel : why);
+    const was = chatUp;
+    chatUp = up; chatProblem = why;
+    replies.hearing(up);
+    if (up && !was) {
+      if (lostAt !== null && now() - lostAt >= MISSED_AFTER_MS) giveaway.missed();
+      lostAt = null;
+      stillHere();
+    } else if (!up && was) lostAt = since === undefined ? now() : since;
+  }
   const chat = createChat({
-    channel: () => cfg.channel, auth, connect: options.connect || twitchSocket, log, timers,
-    onMessage: giveaway.message,
-    onStatus: (up, why) => { if (up !== chatUp || why !== chatProblem) log(up ? "Listening to #" + cfg.channel : why); chatUp = up; chatProblem = why; }
+    channel: () => cfg.channel, auth, connect: options.connect || twitchSocket, log, timers, now,
+    onMessage: (m) => { replies.heard(m.text); giveaway.message(m); },
+    onStatus: chatStatus
   });
 
   // The token says which channel it belongs to. The answer is kept, so that entries are still collected after a restart
@@ -917,6 +1029,7 @@ function createService(options) {
     if (replies.problem()) log(replies.problem());
     await chat.start();
     everyHour();
+    keepBeating();
   }
 
   async function reach() {
@@ -944,7 +1057,7 @@ function createService(options) {
     if (req.method !== "GET") return send(405, { error: "This service only reads." });
     if (where === "/state") return send(200, giveaway.publicState());
     if (where === "/health") {
-      const problems = (cfg.channel ? [giveaway.problem(), chatUp ? "" : chatProblem, replies.problem()] : [channelProblem || "The channel isn't known yet."]).filter(Boolean);
+      const problems = (cfg.channel ? [giveaway.problem(), chatUp ? "" : chatProblem, replies.problem(), replies.unseen()] : [channelProblem || "The channel isn't known yet."]).filter(Boolean);
       return send(200, Object.assign({ ok: !problems.length, channel: cfg.channel, chat: chatUp, replies: replies.ready(), problems }, giveaway.counts()));
     }
     send(404, { error: "Nothing here." });
@@ -953,7 +1066,7 @@ function createService(options) {
   return {
     server, giveaway, replies, auth,
     start: begin,
-    stop() { stopped = true; timers.clearTimeout(naming); timers.clearTimeout(connecting); timers.clearTimeout(hourly); chat.stop(); replies.stop(); giveaway.stop(); server.close(); }
+    stop() { if (chatUp && !stopped) stillHere(); stopped = true; timers.clearTimeout(beat); timers.clearTimeout(naming); timers.clearTimeout(connecting); timers.clearTimeout(hourly); chat.stop(); replies.stop(); giveaway.stop(); server.close(); }
   };
 }
 

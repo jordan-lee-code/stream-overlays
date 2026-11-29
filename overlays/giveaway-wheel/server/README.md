@@ -169,9 +169,10 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 | `WHEEL_SAY_FOLLOW_DATE`, `WHEEL_SAY_FOLLOW_OFF` | What the bot says when `!spin follows` sets or removes the date. `{date}` is the new date. Set one to nothing to say nothing. |
 | `WHEEL_CONFIRM` | `1` (the default) has the bot [answer commands](../README.md#what-the-bot-says-back) from the broadcaster and moderators. `0` turns those answers off. Replies to people turned away, and to winners, carry on. |
 | `WHEEL_SAY_ENTERED` | What the bot says to people who get in with a join word. `{names}` is who got in. Set it to nothing to say nothing. |
+| `WHEEL_SAY_MISSED` | What the bot says after chat has been out of reach with entries open. `{join}` is the join word. Set it to nothing to say nothing. |
 | `WHEEL_SAY_WINNER` | What the bot says to a winner. `{names}` is the winner. Set it to nothing to say nothing. |
 | `WHEEL_SAY_WINNER_AFTER` | How many seconds after the wheel shows a winner to say it. 3 unless you change it. |
-| `WHEEL_SPIN_SECONDS`, `WHEEL_CARD_SECONDS` | **Must match Spin length and Winner reveal length in the widget's settings**, in seconds. Both are 6 unless you change them. The service cannot see the overlay, and times the message and the next draw by these. |
+| `WHEEL_SPIN_SECONDS`, `WHEEL_CARD_SECONDS` | **Must match Spin length and Winner reveal length in the widget's settings**, in seconds, where the widget's are in milliseconds. Both are 6 unless you change them. The service cannot see the overlay, and times the message and the next draw by these. The wheel shows a warning if they differ. |
 | `WHEEL_PATH` | The path this service sits under on a shared address, such as `/yourchannel/giveaway-wheel`. Empty means none. |
 | `WHEEL_PORT`, `WHEEL_HOST` | `8098` and `127.0.0.1`, so only this machine, and a tunnel on it, can connect. |
 | `WHEEL_DATA` | The folder for the list and the sign-in, which is the service's own folder unless you change it. |
@@ -180,6 +181,8 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 
 - `wheel-state.json` holds the list, including who was turned away and why, and the recent draws. Back it up if the giveaway matters. `!spin wipe` removes the names from it, but not from copies you have made.
 - `twitch-token.json` is your Twitch sign-in. Keep it private.
+- `wheel-alive.json` notes when chat was last connected, so that a restart knows how long it was away.
+- The log (`journalctl -u wheel-server`) shows each draw and each message StreamElements accepted, with viewers' names. A message can say why someone was turned away.
 - `/state` is open to anyone with the address. It shows the names on the wheel, how many are being checked and the recent draw, and never why anyone was turned away, a follow date or a token.
 - `/health` is open too, and shows the channel, counts and any problem.
 - Neither address can change anything. Only chat can.
@@ -192,6 +195,7 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 | "Replies are off: the StreamElements token belongs to..." | The token is from another channel than `WHEEL_CHANNEL`. Use the giveaway channel's own. |
 | "The channel isn't known yet" | The token was refused, isn't a Twitch channel's, or StreamElements couldn't be reached. The service keeps trying. Fix the token, then restart. |
 | `/health` shows the wrong channel | The token is for another account. Replace it with the giveaway channel's own, then restart and type `!spin wipe`. |
+| "A bot message that StreamElements accepted wasn't seen in chat" | `journalctl -u wheel-server \| grep "Not seen"` shows which. Check that the StreamElements bot isn't muted, timed out or being held by chat's filters. If you can see the message in chat, that is a fault in this check, so please report it. It clears when the next message is seen. |
 | "StreamElements did not post a reply" | Check the StreamElements bot is in the channel's chat, and that the token is current. |
 | "Twitch would not renew the sign-in" | Run step 5 again, then restart the service. |
 | The wheel says it can't reach the service | Open the public `/health` address, then check `systemctl status wheel-server cloudflared`. |

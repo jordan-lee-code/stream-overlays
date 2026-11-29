@@ -186,6 +186,47 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   await load(); await load(); asked.length = 0; await wait(10000);
   ok(asked.length <= 5, "loading again does not leave a second reader running (" + asked.length + ")");
 
+  console.log("\n[how long a message stays]");
+  {
+    const toast = () => el("entry-toast");
+    const shownFor = async (text) => {
+      await load(fresh({ notice: { id: 1, text: "old" } }));
+      await next({ notice: { id: 2, text } });
+      let waited = 0;
+      for (let i = 0; i < 100 && !toast().hidden; i++) { await wait(100); waited += 100; }
+      return waited;
+    };
+    const short = await shownFor("Entries are closed"), long = await shownFor("Followed on or before 28 September 2026"), endless = await shownFor("x".repeat(300));
+    ok(long > short + 1000, "a longer message stays longer (" + short + " and " + long + " ms)");
+    ok(endless <= 7000 && endless > long, "though never for ever (" + endless + " ms)");
+    await load(fresh({ notice: { id: 1, text: "old" } }));
+    toasts.length = 0;
+    await next({ entries: [who("a")] });
+    await next({ entries: [who("a")].concat(["b", "c", "d", "e", "f"].map((n) => who(n))), notice: { id: 2, text: "Followed on or before 1 November 2026" } });
+    await next({ entries: [who("a")].concat(["b", "c", "d", "e", "f", "g", "h", "i", "j", "k"].map((n) => who(n))), notice: { id: 2, text: "Followed on or before 1 November 2026" } });
+    await wait(30000);
+    ok(toasts.indexOf("Followed on or before 1 November 2026") !== -1, "a rush of people joining does not push the service's message out of the line (" + toasts.join(" | ") + ")");
+  }
+
+  console.log("\n[spin timings that differ from the service's]");
+  {
+    const pill = () => (el("service-problem").hidden ? "" : el("service-problem").textContent);
+    const mine = { spinDuration: 6000, winnerDisplayDuration: 6000 };
+    await load(fresh(), mine); await next({});
+    ok(pill() === "", "a service that does not say its timings raises nothing");
+    await next({ timings: { spin: 6000, card: 6000 } });
+    ok(pill() === "", "nor do matching ones");
+    await next({ timings: { spin: 6200, card: 6000 } });
+    ok(pill() === "", "or a difference too small to matter");
+    await next({ timings: { spin: 9000, card: 4500 } });
+    ok(pill() === "Timing mismatch: set spin to 9000 ms and reveal to 4500 ms", "a difference says what to set (" + pill() + ")");
+    await load(fresh({ timings: { spin: 6000, card: 6000 } }), { spinDuration: 6000, winnerDisplayDuration: 10000 }); await next({ timings: { spin: 6000, card: 6000 } });
+    ok(/reveal to 6000 ms/.test(pill()), "for either length");
+    down = true; await wait(9000);
+    ok(pill() === "Can't reach the giveaway service", "not being able to reach the service is said first");
+    down = false; await next({ timings: { spin: 6000, card: 6000 } });
+  }
+
   console.log("\n[long names on the wheel]");
   {
     // every name drawn, with the size of the font it was drawn in
