@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On a pale Custom design, Chat Poll, Two Truths and a Lie, Rage Bar and Sub Goals no longer leave some writing white and hard to read. Their dev pages now colour those parts from the design's main colours. The widgets themselves have not changed: **to update one already in StreamElements, set it up on its dev page and bring its settings across.**
 - Every dev page can now keep several designs as profiles, saved as files in a folder on your computer, and switch between them. The chosen look follows you from one overlay to the next. It saves into the folder in Chromium, Chrome and Edge; in other browsers, such as Firefox, the files are loaded and downloaded by hand. No profile names are part of the pages. Nothing in the widgets changes, so there is nothing to copy into StreamElements.
 - The knob at the top of both wheels' pointer is no longer clipped. Both wheels also have a new **Outer padding** setting, which adds space round the whole wheel inside its box. It is 0 to begin with, and the wheel gets a little smaller as you add it. **To update:** copy all the widget files again.
 - The Giveaway Wheel has a new `!spin wipe` for a complete reset. `!spin clear` works as before: it empties the wheel and keeps the history of recent draws, which holds the names that were on it. Wipe removes that history too, so nothing from before is left in the saved list or on the service's public address. **It can't be undone.** **To update:** copy the new `wheel-server.js` to your server and restart it.
