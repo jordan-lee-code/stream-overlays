@@ -53,6 +53,21 @@
     var hex = m[0].charAt(0) === "#";
     return "rgb(" + (hex ? parseInt(m[1], 16) : +m[1]) + ", " + (hex ? parseInt(m[2], 16) : +m[2]) + ", " + (hex ? parseInt(m[3], 16) : +m[3]) + ")";
   }
+  // Shrinks a line of words until it fits the width it has, through --line-fit on the line itself. The stylesheet
+  // gives such a line one row of a fixed height, so long words get smaller and nothing around them moves.
+  function fitLine(node) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty("--line-fit", "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    }
+  }
   // Shrinks a card until it fits the box it has been given, and never enlarges it. The text already scales with
   // the box's width, so this is for a box that is short for its width, where the card would run off the bottom.
   // CSS zoom keeps the card full width and scales its text, padding and corners together. The height does not
@@ -1514,6 +1529,8 @@
   /* The widest the layout is designed to be, in the card's own text size. A narrower box gets smaller text. */
   var DESIGN_EM = 17;
   var SMALLEST_TEXT = 0.35;
+  // The heading, timer, foot and frame are sized as for a card with this many rows, however many there are.
+  var REFERENCE_ROWS = 3;
 
   function paddingOf(node) {
     if (typeof window === "undefined" || typeof window.getComputedStyle !== "function") {
@@ -1528,6 +1545,11 @@
     } catch (e) {
       return { x: 0, y: 0 };
     }
+  }
+
+  function gapOf(node) {
+    if (!node || typeof window === "undefined" || typeof window.getComputedStyle !== "function") return 0;
+    return parseFloat(window.getComputedStyle(node).rowGap) || 0;
   }
 
   function fontPxOf(node) {
@@ -1572,6 +1594,7 @@
     setClass(el.card, "answers", !!(poll && poll.answers));
     el.card.style.removeProperty("--em");
     el.card.style.setProperty("--fit", "1");
+    el.card.style.setProperty("--head-ratio", "1");
 
     var pad = paddingOf(el.app);
     var hasW = el.app.clientWidth - pad.x;
@@ -1581,17 +1604,32 @@
     var basePx = fontPxOf(el.card);
     if (basePx) el.card.style.setProperty("--em", basePx + "px");
     var needsH = el.card.offsetHeight;
+    var rows = found(".vote-option");
+    var listH = rows.length && el.options ? el.options.offsetHeight : 0;
+    var rowGap = rows.length ? gapOf(el.options) : 0;
+    var rowH = rows.length ? (listH - (rows.length - 1) * rowGap) / rows.length : 0;
+    var changing = listH;
     el.card.classList.remove("measuring");
 
     // The headless tests have no layout and report zeroes.
     if (!hasW || !hasH || !needsH) return;
 
     var wantsW = basePx ? basePx * DESIGN_EM : el.card.offsetWidth;
+    // The rows share what the rest of the card leaves them. The rest is sized from the box alone, as for a card of
+    // REFERENCE_ROWS rows, so a new poll or the result does not move the heading, the timer or the foot.
+    var usual = rowH ? needsH - changing + REFERENCE_ROWS * rowH + (REFERENCE_ROWS - 1) * rowGap : needsH;
     // The Text size setting can only make text smaller than the largest that fits.
-    var fit = Math.min(hasW / wantsW, hasH / needsH) * 0.98 * Math.min(1, cfg.scale);
+    var most = 0.98 * Math.min(1, cfg.scale);
+    var headFit = Math.min(hasW / wantsW, hasH / usual) * most;
+    var fit = headFit;
+    if (changing > 0 && needsH > usual) {
+      fit = Math.min(headFit, Math.max(headFit * 0.3, (hasH * most - (needsH - changing) * headFit) / changing));
+    }
     var passes = 0;
     var apply = function () {
-      el.card.style.setProperty("--fit", String(Math.floor(fit * 1000) / 1000));
+      var rounded = Math.floor(fit * 1000) / 1000;
+      el.card.style.setProperty("--fit", String(rounded));
+      el.card.style.setProperty("--head-ratio", String(rounded > 0 ? Math.round(headFit / rounded * 1000) / 1000 : 1));
       var px = fontPxOf(el.card);
       if (px) el.card.style.setProperty("--em", px + "px");
     };

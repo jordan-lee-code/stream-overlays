@@ -49,7 +49,7 @@
   align-items: center;
   justify-content: center;
   gap: calc(var(--sc-gap, 1.6) * var(--u));
-  padding: max(calc(3 * var(--u)), max(0px, calc((var(--w-radius) - 24px) * 0.36)));
+  padding: max(calc(3 * var(--u)), max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36)));
   font-family: var(--w-font);
   font-weight: var(--w-weight);
   color: var(--w-text);
@@ -63,16 +63,21 @@
 }
 
 .sc-title {
-  max-width: 100%;
-  font-size: calc(var(--sc-title, 5.5) * var(--u));
+  --sc-title-size: calc(var(--sc-title, 5.5) * var(--u));
+  width: 100%;
+  font-size: calc(var(--sc-title-size) * var(--line-fit, 1));
+  height: calc(var(--sc-title-size) * 1.2);
+  line-height: calc(var(--sc-title-size) * 1.2);
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--w-accent);
-  overflow-wrap: anywhere;
 }
 .sc-title.pop { animation: sc-pop 0.45s ease; }
 /* When the stream starts the headline is the whole point, so it takes the clock's place. */
-#sc-app.live .sc-title { font-size: calc(var(--sc-clock, 17) * var(--u)); letter-spacing: 0.04em; animation: sc-pop 0.7s ease; }
+#sc-app.live .sc-title { --sc-title-size: calc(var(--sc-clock, 17) * var(--u)); letter-spacing: 0.04em; animation: sc-pop 0.7s ease; }
 
 .sc-clock {
   font-size: calc(var(--sc-clock, 17) * var(--u));
@@ -105,12 +110,18 @@
   letter-spacing: 0.08em;
   opacity: 0.9;
 }
+/* One row of a set height, like the headline, so that the lines can take turns without moving anything above them. */
 .sc-msg {
-  max-width: calc(80 * var(--u));
-  font-size: calc(var(--sc-msg, 2.6) * var(--u));
+  width: calc(80 * var(--u));
+  max-width: 100%;
+  font-size: calc(var(--sc-msg, 2.6) * var(--u) * var(--line-fit, 1));
+  height: calc(var(--sc-msg, 2.6) * var(--u) * 1.3);
+  line-height: calc(var(--sc-msg, 2.6) * var(--u) * 1.3);
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
   font-weight: 700;
   opacity: 0.92;
-  overflow-wrap: anywhere;
 }
 .sc-msg.swap { animation: sc-swap 0.7s ease; }
 
@@ -143,6 +154,10 @@
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
 }
+
+/* A line that comes and goes while live keeps its place while it is away, so nothing else on the card moves. */
+#sc-root .keep[hidden] { display: block !important; visibility: hidden; }
+#sc-root .keep:empty::before { content: "\00a0"; }
 
 /* ---- decorations, shared by every overlay in this set ---- */
 /* The shapes widget.js draws behind a panel's words. Each takes its position, size, colour and timing from custom properties. */

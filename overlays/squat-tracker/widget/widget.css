@@ -90,7 +90,9 @@
   text-shadow: var(--text-shadow);
   transform: rotate(var(--tilt));
   line-height: 1;
-  max-width: 100%;
+  /* One shape, set by the box. A longer number or label is made smaller inside it, so it never changes size on stream. */
+  width: min(100%, 130cqmin);
+  flex: none;
 }
 
 .squat-sticker::after {
@@ -110,14 +112,27 @@
    readable whether the sticker is tucked in a corner or blown up large. */
 .squat-count {
   font-weight: var(--count-w);
-  font-size: max(14px, calc(44cqmin * var(--count-scale)));
+  --count-size: max(14px, calc(44cqmin * var(--count-scale)));
+  font-size: calc(var(--count-size) * var(--count-fit, 1));
+  /* The line keeps its full height while the figures in it shrink. */
+  height: var(--count-size);
+  line-height: var(--count-size);
+  width: 100%;
+  white-space: nowrap;
+  text-align: center;
   color: var(--c-count);
   letter-spacing: 0.01em;
 }
 
 .squat-label {
   font-weight: var(--label-w);
-  font-size: max(7px, calc(11cqmin * var(--label-scale)));
+  --label-size: max(7px, calc(11cqmin * var(--label-scale)));
+  font-size: calc(var(--label-size) * var(--label-fit, 1));
+  height: calc(var(--label-size) * 1.25);
+  line-height: calc(var(--label-size) * 1.25);
+  width: 100%;
+  white-space: nowrap;
+  text-align: center;
   color: var(--c-label);
   opacity: var(--label-opacity);
   letter-spacing: var(--label-spacing);

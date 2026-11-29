@@ -100,17 +100,19 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--gap) * 1em);
+  /* The heading's own em. Everything round the rows is measured in it, so it stays put when there are more rows. */
+  --hem: calc(1em * var(--head-ratio, 1));
+  gap: calc(var(--gap) * var(--hem));
   /* The least room round the content that keeps its corners inside the card's rounded ones. */
-  --w-inset: max(0em, calc((var(--radius) - 0.8) * 0.36em));
-  padding: max(calc(var(--pad-v) * 1em), var(--w-inset)) max(calc(var(--pad-h) * 1em), var(--w-inset)) max(calc(var(--pad-v) * 0.8em), var(--w-inset));
+  --w-inset: max(0em, calc((var(--radius) - 0.8) * var(--hem) * 0.36));
+  padding: max(calc(var(--pad-v) * var(--hem)), var(--w-inset)) max(calc(var(--pad-h) * var(--hem)), var(--w-inset)) max(calc(var(--pad-v) * 0.8 * var(--hem)), var(--w-inset));
   background: var(--bg);
   background-image: var(--bg-img, none);
-  border: calc(var(--border-w) * 1em) solid var(--c-border);
-  border-radius: calc(var(--radius) * 1em);
+  border: calc(var(--border-w) * var(--hem)) solid var(--c-border);
+  border-radius: calc(var(--radius) * var(--hem));
   /* The frame is an inset outline, so it takes no room and does not upset the fit. */
-  outline: calc(var(--frame-w, 0) * 1em) solid var(--c-border);
-  outline-offset: calc(var(--frame-w, 0) * -1em);
+  outline: calc(var(--frame-w, 0) * var(--hem)) solid var(--c-border);
+  outline-offset: calc(var(--frame-w, 0) * -1 * var(--hem));
   box-shadow: var(--shadow);
   text-shadow: var(--text-shadow);
   /* No fill after the end, or the animation would hold the card solid and it could not fade out. */
@@ -154,7 +156,8 @@
 /* ---- Head: the question, and the countdown as a tilted sticker pill ---- */
 .vote-head {
   flex: none;
-  height: calc(var(--em, 1em) * 2);
+  height: calc(var(--em, 1em) * 2 * var(--head-ratio, 1));
+  font-size: calc(1em * var(--head-ratio, 1));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -217,7 +220,7 @@
   overflow: hidden;
   line-height: 1.2;
   min-height: calc(1.2em + 0.3em);
-  font-size: calc(var(--eyebrow-scale) * 1em);
+  font-size: calc(var(--eyebrow-scale) * var(--head-ratio, 1) * 1em);
   font-weight: var(--eyebrow-w);
   letter-spacing: var(--eyebrow-spacing);
   text-transform: var(--eyebrow-case);
@@ -344,12 +347,12 @@
 /* ---- Foot ---- */
 .vote-foot {
   flex: none;
-  height: calc(var(--em, 1em) * 1.1);
+  height: calc(var(--em, 1em) * 1.1 * var(--head-ratio, 1));
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.6em;
-  font-size: calc(var(--foot-scale) * 1em);
+  font-size: calc(var(--foot-scale) * var(--head-ratio, 1) * 1em);
   font-weight: var(--foot-w);
   color: var(--c-foot);
   opacity: var(--foot-opacity);

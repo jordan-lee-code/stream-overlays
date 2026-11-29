@@ -101,6 +101,9 @@
   min-width: 0;
 }
 
+/* Filling the box: the margin round the card stays, for its tilt and shadow. */
+#rage-app.fill .rage-card { height: 100%; }
+
 /* The little circle "tail" behind the card. */
 .rage-card::after {
   content: "";

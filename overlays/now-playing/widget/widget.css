@@ -40,7 +40,7 @@
   gap: 0.9em;
   width: 100%;
   height: var(--np-card-h, auto);
-  padding: calc(var(--w-pad) * 1em) max(calc(var(--w-pad) * 1em), max(0px, calc((var(--w-radius) - 24px) * 0.36)));
+  padding: calc(var(--w-pad) * 1em) max(calc(var(--w-pad) * 1em), max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36)));
   font-family: var(--w-font);
   font-size: var(--np-size, 4.2cqw);
   color: var(--w-text);
@@ -52,6 +52,9 @@
   line-height: 1.2;
   transition: opacity 0.4s ease, transform 0.4s ease;
 }
+/* Filling the box: the card is as tall as the box, and can still be taller than it, so that Shrink to fit can tell. */
+#np-root.fill { flex-direction: column; align-items: stretch; }
+#np-root.fill #np-app { flex: 1 1 auto; }
 /* Nothing to show, or switched off: the card fades away and leaves the box empty. */
 .np-card.gone { opacity: 0; transform: translateY(0.4em); pointer-events: none; }
 .np-card.pop { animation: np-pop 0.5s ease; }

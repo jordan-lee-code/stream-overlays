@@ -77,6 +77,21 @@
     var hex = m[0].charAt(0) === "#";
     return "rgb(" + (hex ? parseInt(m[1], 16) : +m[1]) + ", " + (hex ? parseInt(m[2], 16) : +m[2]) + ", " + (hex ? parseInt(m[3], 16) : +m[3]) + ")";
   }
+  // Shrinks a line of words until it fits the width it has, through --line-fit on the line itself. The stylesheet
+  // gives such a line one row of a fixed height, so long words get smaller and nothing around them moves.
+  function fitLine(node) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty("--line-fit", "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    }
+  }
   // Shrinks a card until it fits the box it has been given, and never enlarges it. The text already scales with
   // the box's width, so this is for a box that is short for its width, where the card would run off the bottom.
   // CSS zoom keeps the card full width and scales its text, padding and corners together. The height does not
@@ -232,7 +247,8 @@
     s.setProperty("--w-bgimg", t.bgimg || "none");
     s.setProperty("--w-edge", t.flag ? "inset 0 0 0 1px rgba(20, 16, 38, 0.38)" : "none");
     s.setProperty("--w-font", '"' + t.font + '", Georgia, serif');
-    s.setProperty("--w-radius", c.radius + "px");
+    // The radius is the size it has in a box 420 wide, and grows and shrinks with the box, as the text and the frame do.
+    s.setProperty("--w-radius", "calc(" + c.radius + " * 100cqw / 420)");
     s.setProperty("--w-pad", c.pad);
     s.setProperty("--w-weight", c.weight);
     // The outer frame: a border round the widget in the accent colour, as thick as the Outline setting says, or, left at 0,
@@ -391,6 +407,7 @@
   var ASPECTS = { "16:9": 16 / 9, "4:3": 4 / 3, "3:2": 3 / 2, "1:1": 1, "9:16": 9 / 16 };
   var HOLD_MS = 3000;               // how long the cover waits for the saved state and the fonts before it stops waiting
   var el = {};
+  var lineListening = false;
   var cfg = {};
   var state = blankState();
   var loaded = false;
@@ -515,8 +532,11 @@
     if (key === shown) return;
     shown = key;
     el.icon.textContent = v.icon; el.icon.hidden = !v.icon;
+    if (el.icon.classList) el.icon.classList.toggle("keep", !!(cfg.icon.brb || cfg.icon.away || cfg.icon.cover || cfg.icon.off));
     el.text.textContent = v.text;
     el.sub.textContent = v.sub; el.sub.hidden = !v.sub;
+    fitLine(el.text);
+    if (el.sub.classList) el.sub.classList.toggle("keep", !!(true));
   }
 
   // ---------------------------------------------------------------------------
@@ -626,7 +646,7 @@
     var s = el.root.style;
     s.setProperty("--cam-solid", solid(t.panel));
     s.setProperty("--cam-cover", cfg.coverSize);
-    s.setProperty("--cam-radius", cfg.circle ? "50%" : cfg.radius + "px");
+    s.setProperty("--cam-radius", cfg.circle ? "50%" : "calc(" + cfg.radius + " * 100cqw / 420)");
     s.setProperty("--cam-size", cfg.textSize + "cqw");
     s.setProperty("--cam-title", cfg.titleScale);
     s.setProperty("--cam-gap", cfg.rowGap + "em");
@@ -658,6 +678,13 @@
     if (waitTimer) clearTimeout(waitTimer);
     cfg = readConfig((obj && obj.detail && obj.detail.fieldData) || {});
     bind();
+    if (!lineListening) {
+      lineListening = true;
+      var refit = function () { fitLine(el.text); };
+      if (window.addEventListener) window.addEventListener("resize", refit);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", refit);
+    }
     if (!el.cover || !el.win || !el.app) return;
     lines = cfg.lines; at = 0;
     applyLook();

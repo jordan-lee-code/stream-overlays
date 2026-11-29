@@ -65,6 +65,21 @@
     var hex = m[0].charAt(0) === "#";
     return "rgb(" + (hex ? parseInt(m[1], 16) : +m[1]) + ", " + (hex ? parseInt(m[2], 16) : +m[2]) + ", " + (hex ? parseInt(m[3], 16) : +m[3]) + ")";
   }
+  // Shrinks a line of words until it fits the width it has, through --line-fit on the line itself. The stylesheet
+  // gives such a line one row of a fixed height, so long words get smaller and nothing around them moves.
+  function fitLine(node) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty("--line-fit", "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    }
+  }
   // Shrinks a card until it fits the box it has been given, and never enlarges it. The text already scales with
   // the box's width, so this is for a box that is short for its width, where the card would run off the bottom.
   // CSS zoom keeps the card full width and scales its text, padding and corners together. The height does not
@@ -551,6 +566,27 @@
       el.label.textContent = has ? cfg.label : "";
     }
     if (el.lock) el.lock.hidden = !(locked && cfg.showLock);
+    fitWords();
+  }
+
+  var fitListening = false;
+  // The sticker keeps its size, so what is on it shrinks until it fits across.
+  function fitWords() {
+    shrinkToFit(el.count, "--count-fit");
+    shrinkToFit(el.label, "--label-fit");
+  }
+  function shrinkToFit(node, property) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty(property, "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty(property, size.toFixed(3));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty(property, size.toFixed(3));
+    }
   }
   function pop() {
     if (!el.sticker) return;
@@ -669,6 +705,14 @@
     el.sticker = document.getElementById("squat-sticker");
     el.count = document.getElementById("squat-count");
     el.label = document.getElementById("squat-label");
+    if (!fitListening && typeof window.addEventListener === "function") {
+      fitListening = true;
+      window.addEventListener("resize", fitWords);
+      if (typeof document !== "undefined" && document.fonts) {
+        if (document.fonts.ready) document.fonts.ready.then(fitWords);
+        if (document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", fitWords);
+      }
+    }
     el.lock = document.getElementById("squat-lock");
     el.float = document.getElementById("squat-float");
 

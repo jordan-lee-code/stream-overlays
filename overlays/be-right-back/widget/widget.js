@@ -77,6 +77,21 @@
     var hex = m[0].charAt(0) === "#";
     return "rgb(" + (hex ? parseInt(m[1], 16) : +m[1]) + ", " + (hex ? parseInt(m[2], 16) : +m[2]) + ", " + (hex ? parseInt(m[3], 16) : +m[3]) + ")";
   }
+  // Shrinks a line of words until it fits the width it has, through --line-fit on the line itself. The stylesheet
+  // gives such a line one row of a fixed height, so long words get smaller and nothing around them moves.
+  function fitLine(node) {
+    if (!node || !node.style || !node.style.setProperty) return;
+    node.style.setProperty("--line-fit", "1");
+    var have = node.clientWidth, want = node.scrollWidth;
+    // A DOM with no layout reports nothing, and nothing is changed.
+    if (!(have > 0) || !(want > have)) return;
+    var size = have / want;
+    node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    for (var i = 0; i < 8 && node.scrollWidth > node.clientWidth; i++) {
+      size *= 0.95;
+      node.style.setProperty("--line-fit", String(Math.floor(size * 1000) / 1000));
+    }
+  }
   // Shrinks a card until it fits the box it has been given, and never enlarges it. The text already scales with
   // the box's width, so this is for a box that is short for its width, where the card would run off the bottom.
   // CSS zoom keeps the card full width and scales its text, padding and corners together. The height does not
@@ -232,7 +247,8 @@
     s.setProperty("--w-bgimg", t.bgimg || "none");
     s.setProperty("--w-edge", t.flag ? "inset 0 0 0 1px rgba(20, 16, 38, 0.38)" : "none");
     s.setProperty("--w-font", '"' + t.font + '", Georgia, serif');
-    s.setProperty("--w-radius", c.radius + "px");
+    // The radius is the size it has in a box 420 wide, and grows and shrinks with the box, as the text and the frame do.
+    s.setProperty("--w-radius", "calc(" + c.radius + " * 100cqw / 420)");
     s.setProperty("--w-pad", c.pad);
     s.setProperty("--w-weight", c.weight);
     // The outer frame: a border round the widget in the accent colour, as thick as the Outline setting says, or, left at 0,
@@ -388,6 +404,7 @@
   var MAX_MS = 48 * 3600000;
   var MAX_MESSAGE = 140;
   var el = {};
+  var lineListening = false;
   var cfg = {};
   var state = blankState();
   var loaded = false;
@@ -578,6 +595,8 @@
     return s;
   }
   function setText(node, s) { if (node.textContent !== s) node.textContent = s; }
+  // While the card is up, a line whose setting is on keeps its place even when it has nothing to show.
+  function keep(node, on) { if (node.classList) node.classList.toggle("keep", !!on); }
 
   function render() {
     if (!el.app) return;
@@ -589,8 +608,6 @@
     el.app.classList.toggle("late", p === "late");
     var title = p === "late" ? cfg.lateTitle : state.message || (state.meeting ? cfg.meetingTitle : cfg.title);
     setText(el.title, title);
-    // The card does not shrink to fit, so a long headline gets smaller letters to leave room for the clock under it.
-    el.app.style.setProperty("--br-title-fit", Math.round(Math.min(1, Math.sqrt(45 / Math.max(1, title.length))) * 1000) / 1000);
     el.title.hidden = !cfg.showTitle || !title;
     var timed = (state.asked && state.until > 0) || (cfg.showClock && (!state.meeting || cfg.meetingClock));
     var label = !timed ? "" : p === "count" ? cfg.countLabel : p === "away" ? cfg.awayLabel : "";
@@ -604,11 +621,18 @@
     el.fill.style.width = (total > 0 ? Math.round(clamp(1 - left / total, 0, 1) * 1000) / 10 : 100) + "%";
     el.at.hidden = !timed || p !== "count" || !cfg.showReturn;
     if (p === "count") setText(el.at, (cfg.returnPrefix ? cfg.returnPrefix + " " : "") + timeOfDay(state.until));
+    fitLine(el.title);
     var line = cfg.messages.length ? cfg.messages[msgIndex % cfg.messages.length] : "";
     el.msg.hidden = !line;
+    keep(el.label, cfg.showClock && (cfg.countLabel || cfg.awayLabel));
+    keep(el.clock, cfg.showClock);
+    keep(el.bar, cfg.showClock && cfg.showBar);
+    keep(el.at, cfg.showClock && cfg.showReturn);
+    keep(el.msg, cfg.messages.length);
     if (el.msg.textContent !== line) {
       el.msg.textContent = line;
       el.msg.classList.remove("swap"); void el.msg.offsetWidth; el.msg.classList.add("swap");
+      fitLine(el.msg);
     }
   }
   function rotate() {
@@ -644,6 +668,13 @@
   window.addEventListener("onWidgetLoad", function (obj) {
     cfg = readConfig((obj && obj.detail && obj.detail.fieldData) || {});
     bind();
+    if (!lineListening) {
+      lineListening = true;
+      var refit = function () { fitLine(el.title); fitLine(el.msg); };
+      if (window.addEventListener) window.addEventListener("resize", refit);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", refit);
+    }
     if (!el.app) return;
     applyLook();
     storeLoad(STORE_KEY, function (saved) {

@@ -917,7 +917,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   const app = elements["incentive-app"].style;
   ok(app["--panel"] === "rgba(0, 0, 0, 0.55)", "default is soft black (" + app["--panel"] + ")");
   ok(app["--text"] === "#FFFFFF" && app["--accent"] === "#FFFFFF", "white text and bars");
-  ok(app["--radius"] === "24px", "rounded corners (" + app["--radius"] + ")");
+  ok(app["--radius"] === "calc(24 * 100cqw / 420)", "rounded corners (" + app["--radius"] + ")");
   ok(app["--size"] === "6.452cqw", "text size 40 is 6.452% of the box width, so it scales with the box (" + app["--size"] + ")");
   load({ textSize: 56 }); await wait(5);
   ok(app["--size"] === "9.032cqw", "text size is configurable (" + app["--size"] + ")");
@@ -927,7 +927,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(app["--font"].indexOf("BioRhyme") !== -1, "BioRhyme is the font (" + app["--font"] + ")");
   ok(/family=BioRhyme:wght@200\.\.800/.test(elements["incentive-font-link"].href || ""), "its whole weight range is requested, so any boldness is real");
   load({ themePreset: "custom",colorPanel: "#336699", panelOpacity: 0.3, radius: 10 }); await wait(5);
-  ok(app["--panel"] === "rgba(51, 102, 153, 0.3)" && app["--radius"] === "10px", "panel colour, opacity and radius are configurable (" + app["--panel"] + ")");
+  ok(app["--panel"] === "rgba(51, 102, 153, 0.3)" && app["--radius"] === "calc(10 * 100cqw / 420)", "panel colour, opacity and radius are configurable (" + app["--panel"] + ")");
   load({ themePreset: "pastelpink", panelOpacity: 0.3 }); await wait(5);
   ok(!/, 0\.3\)$/.test(app["--panel"]), "a preset keeps its own opacity unless the box is ticked");
   load({ themePreset: "pastelpink", usePanelOpacity: true, panelOpacity: 0.3 }); await wait(5);

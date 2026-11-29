@@ -1218,6 +1218,12 @@
     "value": "Play lock sound",
     "group": "Manual controls"
   },
+  "fillBox": {
+    "type": "checkbox",
+    "label": "Fill the height of the box: the card is always as tall as the box you draw, less a small margin, with the bar in the middle of it (untick for a card as tall as its content)",
+    "value": true,
+    "group": "Look"
+  },
   "btnSoundBreak": {
     "type": "button",
     "label": "Test the lock-broken sound",

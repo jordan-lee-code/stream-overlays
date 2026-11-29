@@ -21,6 +21,15 @@
 #subathon-root * { box-sizing: border-box; }
 #subathon-root [hidden] { display: none !important; }
 
+/* A line that comes and goes while live keeps its place while it is away, so the panels never move. */
+#subathon-root .subathon-status.reserved,
+#subathon-root .subathon-feed.reserved { min-height: 1.3em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The time added line is a pill, with padding of its own, so its height is set outright to be the same empty or full. */
+#subathon-root .subathon-feed.reserved { height: calc(1.3em + 0.3em); min-height: 0; }
+#subathon-root .subathon-status.reserved { height: 1.3em; }
+#subathon-root .subathon-status.reserved[hidden],
+#subathon-root .subathon-feed.reserved[hidden] { display: block !important; visibility: hidden; }
+
 /* The Animate field: when it is off, nothing moves or eases. */
 #subathon-root.no-motion #subathon-app *,
 #subathon-root.no-motion #subathon-app {
@@ -45,7 +54,7 @@
 
   flex: 0 0 auto;
   width: 100%;
-  --sa-inset: max(0px, calc((var(--sa-radius) - 24px) * 0.36));   /* the least room at the sides that keeps the clock's words inside the panel's rounded corners, sideways only because they are centred */
+  --sa-inset: max(0px, calc((var(--sa-radius) - 5.714cqw) * 0.36));   /* the least room at the sides that keeps the clock's words inside the panel's rounded corners, sideways only because they are centred */
   padding: calc(var(--sa-pad) * 1em) max(3cqw, var(--sa-inset));
   text-align: center;
   font-family: var(--sa-font);
@@ -74,6 +83,9 @@
 .subathon-clock {
   font-weight: var(--sa-weight);
   white-space: nowrap;
+  /* The same height however long the time is, so that nothing under it moves when the figures get smaller. */
+  height: calc(var(--sa-clock-size) * 1.15);
+  line-height: calc(var(--sa-clock-size) * 1.15);
   transition: color 0.4s ease;
 }
 #subathon-app.warn .subathon-clock { color: var(--sa-alarm); }

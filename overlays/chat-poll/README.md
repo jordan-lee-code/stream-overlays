@@ -15,7 +15,7 @@ It was built for rounds like Two Truths and a Lie, but it suits any quick vote. 
 - Declares a result: when the clock runs out or the poll is ended early. A tie is shown as a tie, or broken at random if you prefer.
 - Rolling back: restart, extend, cancel and a multi-step undo, so a mistimed poll is a quick fix.
 - Survives a refresh: the clock is stored as a wall-clock time, so a reloaded browser source returns with the same votes and the right time left.
-- Sizes itself to the poll: the card grows to fit the longest option and shrinks only when the box runs out of room, so nothing is cut off mid-word.
+- Stays one size: the card always fills its box, so nothing on stream moves when the words or counts change. Text too long for its space is made smaller.
 - A shared look: the default is a see-through black card with white text in BioRhyme, the same as the other overlays in this set.
 - Customisable: more than 100 settings cover the shape, spacing, text, colours and fonts of every part of the card, the wording, sounds and animation.
 - Sounds: optional sounds when a poll opens, when a vote is counted, for each of the last seconds, and when the result is declared.
@@ -78,7 +78,7 @@ Choose **Custom** to use the colour pickers and font instead. They are ignored w
 1. In StreamElements, edit your overlay and add **+ Add Widget, Static/Custom, Custom Widget**.
 2. Select the widget, open **Settings, Open Editor**, and paste each file from `widget/` into the matching tab: `widget.html` into HTML, `widget.css` into CSS, `widget.js` into JS, and `fields.json` into Fields.
 3. Click **Done**. The settings are grouped into Commands, Poll rules, Copy, Card, Text, Look, Custom colours, Animation, Sounds and Manual controls.
-4. Size the widget box to however much of the screen you want the poll to have. The card sits against the left edge and grows to the largest size that fits the box, so a box twice as big gives a card twice as big, and it renders at full resolution at any size, so shrinking later in OBS keeps it sharp. A full 1920 by 1080 box makes a large card, and a small box a small one.
+4. Size the widget box to however large you want the poll. **The card always fills the box and stays that size**, from a poll opening to its result, and it renders at full resolution at any size.
 
 If you would rather import, `npm run build` writes `dist/chat-voting.overlay.json`. StreamElements does not document its overlay import format, so pasting the files in (above) is the reliable route.
 
@@ -131,7 +131,7 @@ Every setting has a plain label in StreamElements, grouped as follows.
 | Commands | The command words and who may use them. |
 | Poll rules | The default duration, changing your vote, exact or loose matching, live or blind results, tie handling, the undo grace window, how long a result stays on screen and how many seconds from the end the timer pulses. |
 | Copy | The heading, the result and tie labels, the hint line, the words for vote and votes, and a troubleshooting overlay. |
-| Card | **Grow to fill the box**, **Size of everything** (used when growing is unticked), corner roundness, padding, spacing, an outer frame, an outline, shadows, the tail and tilt of the timer and result label, and the size of each option's bar. |
+| Card | **Text size**, corner roundness, padding, spacing, an outer frame, an outline, shadows, the tail and tilt of the timer and result label, and the size of each option's bar. |
 | Text | The size and boldness of the heading, countdown, result label, options, letter chips, counts and footer, an own font for the heading, and the opacity of counts, footer and options that did not win. |
 | Look and Custom colours | One of the twenty-three shared style presets (Soft black by default) or Custom colours and font, with a colour for every part and each of the eight options, and an opacity for the panel. A checkbox in Custom colours also lets the Panel opacity apply to any preset, not only Custom. |
 | Decorations | The shape, where they go, how many, how big, how solid (the Decoration opacity, which is its own setting and not the panel's, and 1 is fully solid), their colour, and how they move. |
@@ -145,7 +145,7 @@ The **decorations** are small shapes drawn behind the words: sparkles, hearts, s
 
 The full list, with defaults, is in [`widget/fields.json`](widget/fields.json). The colour and font pickers apply only when the style preset is **Custom**.
 
-**Size of everything** is a ceiling, not a fixed size. The card can never be wider than the widget box, so a generous setting with a wordy poll is brought down to whatever fits, down to half the card's natural size. A short poll gets the full size you asked for.
+**Text size** can only make the text smaller than the largest that fits. The size of the card is the size of the widget box.
 
 ### Troubleshooting overlay
 
@@ -219,7 +219,7 @@ docs/     screenshots used in this README
 ## Compatibility and limitations
 
 - Votes are counted per chat username. Someone determined to vote twice from a second account can, and no overlay widget can see enough to stop that, so it suits a game round among friends better than a decision that matters.
-- Option text is never trimmed. The card grows wider to fit the longest option, and if it runs out of room the whole card is made smaller so that no statement is cut in half.
+- The card never changes size to suit its words. Each part keeps its place, even while empty, and long text is made smaller to fit its own space. Extremely long options in a small box can become small or be trimmed, so give the poll a bigger box if so.
 - Eight options is the cap, because the letters run A to H.
 - The poll and its undo history are saved to the StreamElements widget store, so a browser-source refresh mid-poll loses nothing. The saved payload grows with the number of voters (roughly 26 KB for two thousand), which has not been tested against a real store at much larger sizes.
 - Built for Twitch.

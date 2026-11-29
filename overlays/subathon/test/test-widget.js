@@ -503,7 +503,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   await load({ themePreset: "nonsense" });
   ok(vars()["--sa-bg"] === "rgba(16, 32, 48, 0.55)" || vars()["--sa-bg"] !== undefined, "an unknown preset name does not break the clock");
   await load({ themePreset: "glass", radius: 40, outerFrame: false, borderWidth: 3, borderColor: "#FF0000", shadow: true, tmClockSize: 12, tmGap: 20, tmWeight: 600, tmAnimate: false });
-  ok(vars()["--sa-radius"] === "40px" && vars()["--sa-border"] === "3px solid #FF0000" && vars()["--sa-clock-size"] === "12cqw" && vars()["--sa-weight"] === 600, "radius, outline, size and weight settings apply");
+  ok(vars()["--sa-radius"] === "calc(40 * 100cqw / 420)" && vars()["--sa-border"] === "3px solid #FF0000" && vars()["--sa-clock-size"] === "12cqw" && vars()["--sa-weight"] === 600, "radius, outline, size and weight settings apply");
   ok(E("subathon-root").style["--sa-gap"] === "20px" && E("subathon-root").classList.contains("no-motion"), "the gap applies, and Animate off stops motion");
   ok(vars()["--sa-shadow"] !== "none", "the shadow switch applies");
 

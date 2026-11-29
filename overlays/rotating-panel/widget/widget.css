@@ -35,7 +35,7 @@
   --w-track: #444444;
   --w-font: "BioRhyme", Georgia, serif;
   --w-radius: 24px;
-  --w-inset: max(0px, calc((var(--w-radius) - 24px) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
+  --w-inset: max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
   --w-pad: 0.5;
   --w-weight: 800;
   --w-border: 0 solid #FFFFFF;

@@ -14,6 +14,7 @@
   --font: "BioRhyme", "Georgia", serif;
   --size: 6.452cqw;
   --fit-h: 1;
+  --head-ratio: 1;
   --lh: 1.25;
   --pad-v: 0.55em;
   --pad-h: 0.7em;
@@ -83,8 +84,9 @@
   min-width: 0;
   overflow: hidden;
   /* The least room round the content that keeps its corners inside the card's rounded ones. */
-  --w-inset: max(0px, calc((var(--radius) - 24px) * 0.36));
-  padding: max(var(--pad-v), var(--w-inset)) max(var(--pad-h), var(--w-inset));
+  --w-inset: max(0px, calc((var(--radius) - 5.714cqw) * 0.36));
+  /* The padding is in the heading's em, so that the heading stays put whatever the list is shrunk to. */
+  padding: max(calc(var(--pad-v) * var(--head-ratio, 1)), var(--w-inset)) max(calc(var(--pad-h) * var(--head-ratio, 1)), var(--w-inset));
   background: var(--panel);
   background-image: var(--panel-img, none);
   border: var(--border-w) solid var(--border-c);
@@ -108,7 +110,9 @@
   100% { transform: scale(1); }
 }
 
+/* The heading keeps one size for the box: --head-ratio makes up what the list below it has been shrunk by. */
 .incentive-header {
+  font-size: calc(1em * var(--head-ratio, 1));
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -150,6 +154,10 @@
   color: var(--c-total);
   font-family: var(--total-font);
 }
+
+/* The hidden copy of the panel that fitting measures. */
+.incentive-panel.measuring { position: absolute; left: 0; right: 0; height: auto !important; visibility: hidden; }
+.incentive-panel.measuring, .incentive-panel.measuring * { transition: none !important; animation: none !important; }
 
 .incentive-list { list-style: none; margin: 0; padding: 0; }
 
@@ -323,8 +331,11 @@
 
 .incentive-panel { position: relative; }
 
-/* The Fill the height of the box field: the panel is as tall as the box, with its content in the middle. */
-#incentive-app.fill .incentive-panel { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+/* The Fill the height of the box field: the panel is as tall as the box. Its goals start at the top, so the heading stays
+   where it is as goals are added and taken away. */
+#incentive-app.fill .incentive-panel { height: 100%; display: flex; flex-direction: column; justify-content: flex-start; }
+/* The spare room goes under the goals, so the strips beneath them stay at the foot of the panel. */
+#incentive-app.fill #incentive-list { margin-bottom: auto; }
 
 /* The outer frame in a pride preset: the flag's stripes, as a ring over the panel's edge that follows its corners. A preset with no flag has no ring, and its frame is the outline. */
 .incentive-panel::after {
