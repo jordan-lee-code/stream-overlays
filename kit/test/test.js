@@ -359,18 +359,40 @@ asection("the website");
       });
       assert.deepStrictEqual(D.partsFor(n, { themePreset: "neon" }, own), own, n + " puts its own colours back");
       // writing, against what is behind it
-      const behind = { colorPill: "colorPillBg", colorEyebrow: "colorEyebrowBg", colorWin: "colorWinBg", colorFloat: "colorFloatBg" };
+      const behind = { colorPill: "colorPillBg", colorEyebrow: "colorEyebrowBg", colorWin: "colorWinBg", colorFloat: "colorFloatBg", colorToast: "colorToastBg", colorCard: "colorCardBg" };
       Object.keys(D.PARTS[n]).forEach(k => {
         if (behind[k]) assert.ok(ratio(set[k], set[behind[k]]) >= 4.5, n + " " + k + " on " + behind[k]);
         else if (/^color(Label|Count|Foot|Timer|Readout|Note|Total|Waiting|Done|Thanks)$/.test(k)) assert.ok(ratio(set[k], look.colorPanel) >= 4.5, n + " " + k + " on the panel");
         else if (k === "colorTitle") assert.ok(ratio(set[k], look.colorPanel) >= 3.5, n + " heading on the panel");
       });
     });
+    // no overlay has a colour setting that a profile can't reach. The camera's frame colour is the one exception, since it is
+    // only used once you ask to pick the frame's colour yourself.
+    fs.readdirSync(path.join(__dirname, "../../overlays")).forEach(n => {
+      const fields = fieldsOf(n), listed = D.PARTS[n] || {};
+      const missed = Object.keys(fields).filter(k => fields[k].type === "colorpicker" && !D.isDesign(k) && !(k in listed) && !(n === "camera" && k === "colorFrame"));
+      assert.deepStrictEqual(missed, [], n + " has colours that a profile leaves behind");
+    });
+    const sub = D.partsFor("subathon", look, {});
+    assert.ok(ratio(sub.tmText, look.colorPanel) >= 4.5 && ratio(sub.tmText, sub.tmTrack) >= 4.5, "the subathon clock and its chip");
+    [sub.tmAccent, sub.tmWarnColour].forEach(c => assert.ok(ratio(c, look.colorPanel) >= 3.5, c + " on the panel"));
+    // on a wheel, names read on every slice, in whichever of the two label colours the widget picks for it
+    ["spin-wheel", "giveaway-wheel"].forEach(n => {
+      const set = D.partsFor(n, look, {});
+      const slices = ["A", "B", "C", "D", "E", "F"].map(k => set["colorSeg" + k]);
+      slices.forEach((slice, i) => {
+        const c = K.rgb(slice.slice(1)), light = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255 > 0.6;
+        assert.ok(ratio(set[light ? "colorLabelDark" : "colorLabelLight"], slice) >= 4.5, n + " a name on slice " + i);
+        assert.notStrictEqual(slice, slices[(i + 1) % 6], n + " two slices alike side by side at " + i);
+      });
+    });
+    const spin = D.partsFor("spin-wheel", look, {});
+    ["colorPillBg", "colorCardBg"].forEach(k => assert.ok(ratio(spin.colorSpent, spin[k]) >= 4.5, "spent lifelines on " + k));
     // the Rage Bar has no warning colour of its own, and its alarm card still takes the design's
     const taken = D.choose(look, fieldsOf("rage-bar")).values;
     assert.ok(!("cWarn" in taken));
     assert.strictEqual(D.partsFor("rage-bar", D.coloursFor({ themePreset: "glass" }, look, taken), {}).colorAlarm, "#8E2323");
-    assert.deepStrictEqual(D.partsFor("spin-wheel", look, {}), {}, "an overlay that is not listed is left alone");
+    assert.deepStrictEqual(D.partsFor("counter", look, {}), {}, "an overlay that is not listed is left alone");
     assert.deepStrictEqual(D.partsFor("__proto__", look, {}), {});
     assert.deepStrictEqual(["/overlays/chat-poll/dev/", "/site/rage-bar/dev/index.html", "/dev/", ""].map(D.overlayOf), ["chat-poll", "rage-bar", "", ""]);
   });

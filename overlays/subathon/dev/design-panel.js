@@ -154,7 +154,42 @@
       colorSegA: "cText", colorSegB: "cText", colorSegC: "cText", colorSegD: "cText", colorSegE: "cText", colorSegF: "cText", colorSegG: "cText", colorSegH: "cText"
     };
   }
+  // A wheel's pills, toast and winner card are its panels, as in its own presets. A name on a slice is drawn in the
+  // darker or the lighter of two colours, picked by how bright the slice is, so those take whichever of the design's
+  // colours is darkest and lightest.
+  function wheelParts(more) {
+    var map = {
+      colorSegA: "cAccent", colorSegB: "colorPanel", colorSegC: "cTrack", colorSegD: "cText", colorSegE: "colorPanel", colorSegF: "cTrack",
+      colorLabelDark: "darkest", colorLabelLight: "lightest", colorDivider: "cTrack", colorPointer: "cText", colorHub: "colorPanel", colorHubRing: "cText",
+      colorPillBg: "colorPanel", colorPill: "cText", colorToastBg: "colorPanel", colorToast: "cText", colorCardBg: "colorPanel", colorCard: "cText",
+      colorEyebrowBg: "cText", colorEyebrow: "colorPanel", colorBorder: "cAccent", colorIdle: "cText"
+    };
+    Object.keys(more || {}).forEach(function (k) { map[k] = more[k]; });
+    return map;
+  }
+  function brightness(hex) {
+    var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex));
+    return m ? 0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16) : null;
+  }
+  function endOf(look, lightest) {
+    var found;
+    ["cText", "colorPanel", "cTrack"].forEach(function (k) {
+      var b = brightness(look[k]);
+      if (b !== null && (found === undefined || (lightest ? b > brightness(found) : b < brightness(found)))) found = look[k];
+    });
+    return found;
+  }
+
+  var SUB_GOALS = { colorTitle: "cAccent", colorTotal: "cText", colorWaiting: "cText", colorDone: "cText", colorGlow: "cAccent", colorThanks: "cText" };
+  function subathonParts() {
+    var map = { tmText: "cText", tmAccent: "cAccent", tmTrack: "cTrack", tmWarnColour: "cWarn" };
+    Object.keys(SUB_GOALS).forEach(function (k) { map[k] = SUB_GOALS[k]; });
+    return map;
+  }
+
   var PARTS = {
+    "spin-wheel": wheelParts({ colorSpent: "cWarn", colorGoal: "cText", colorGoalTrack: "cTrack", colorGoalFrom: "cAccent", colorGoalTo: "cText" }),
+    "giveaway-wheel": wheelParts(),
     "chat-poll": pollParts(),
     "spot-the-lie": pollParts(),
     "rage-bar": {
@@ -162,7 +197,9 @@
       colorFillFrom: "cAccent", colorFillTo: "cText", colorLock: "cText", colorLockHole: "colorPanel", colorFloat: "colorPanel", colorFloatBg: "cText",
       colorAlarm: "cWarn", colorAlert: "colorPanel", colorAlertFill: "colorPanel"
     },
-    "sub-goals": { colorTitle: "cAccent", colorTotal: "cText", colorWaiting: "cText", colorDone: "cText", colorGlow: "cAccent", colorThanks: "cText" }
+    "sub-goals": SUB_GOALS,
+    "subathon": subathonParts(),
+    "squat-tracker": { colorCount: "cText", colorLabel: "cText", colorBorder: "cAccent", colorLock: "cText", colorFloat: "colorPanel", colorFloatBg: "cText" }
   };
 
   function overlayOf(path) { var m = /\/([a-z0-9-]+)\/dev\/(?:index\.html)?$/.exec(String(path || "")); return m ? m[1] : ""; }
@@ -172,7 +209,8 @@
   function partsFor(overlay, look, own) {
     var map = Object.prototype.hasOwnProperty.call(PARTS, overlay) ? PARTS[overlay] : {}, out = {};
     Object.keys(map).forEach(function (part) {
-      var from = look && look.themePreset === "custom" ? look[map[part]] : undefined;
+      var from, source = map[part];
+      if (look && look.themePreset === "custom") from = source === "darkest" || source === "lightest" ? endOf(look, source === "lightest") : look[source];
       if (from !== undefined && from !== "") out[part] = from;
       else if (own && own[part] !== undefined) out[part] = own[part];
     });
