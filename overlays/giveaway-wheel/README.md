@@ -61,12 +61,17 @@ The service reads these, so they work whether or not the overlay is open. The wo
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `!enter` or `!join` | anyone | Joins the giveaway, while entries are open. |
+| `!enter` or `!join` | anyone | Joins the giveaway, while entries are open. The bot confirms it if replies are on. |
 | `!enter @Alice` | broadcaster, mods | Enters someone else, who still has to qualify. Several names can follow, each with an `@`. |
 | `!spin` | broadcaster, mods | Draws a winner. |
 | `!spin 3` | broadcaster, mods | Draws several different winners in turn. |
 | `!spin open` | broadcaster, mods | Opens entries, and lets earlier winners join again. |
 | `!spin close` | broadcaster, mods | Closes entries. People already waiting are still checked. |
+| `!spin who followers` | broadcaster, mods | Changes who can enter to `followers`, `subscribers` or `anyone`, and checks everyone on the wheel again. |
+| `!spin who` | broadcaster, mods | Shows who can enter on the wheel. |
+| `!spin follows 20261128` | broadcaster, mods | Needs a follow on or before that day, and checks everyone on the wheel again. The bot confirms the date. `2026-11-28` works too. |
+| `!spin follows off` | broadcaster, mods | Removes the follow date. Your rule for who may enter still applies. |
+| `!spin follows` | broadcaster, mods | Shows the follow date on the wheel. |
 | `!spin clear` | broadcaster, mods | Starts a new giveaway with an empty list. Keeps the history of recent draws. |
 | `!spin wipe` | broadcaster, mods | Resets completely: the list and the history of draws. It can't be undone. |
 | `!spin remove Alice` | broadcaster, mods | Removes one person. |
@@ -74,9 +79,34 @@ The service reads these, so they work whether or not the overlay is open. The wo
 | `!spin reroll` | broadcaster, mods | Puts the last winner back and draws again. |
 | `!spin winner` | broadcaster, mods | Shows the most recent winner again. |
 
+## Changing the rules from chat
+
+`!spin who` and `!spin follows` change the rules without touching the service. A message on the wheel confirms each change, and [the bot answers in chat](#what-the-bot-says-back) if replies are on. Each time you type `!spin open` you are reminded of a follow date, and of who can enter if you have set that from chat.
+
+- **Who can enter:** `followers` lets followers in, and subscribers get straight in. `subscribers` lets only subscribers in, going by their latest chat badge. `anyone` asks for neither.
+- **The follow date** applies on top, to subscribers, VIPs and moderators too. With `anyone`, setting one means people have to follow to enter. The day ends at midnight on the clock of the computer running the service.
+- **Everyone on the wheel is held to a new rule.** Where Twitch has to be asked about someone, they stay on the wheel while they're checked, the **Checking** pill counts them, and nothing can be drawn until it's done. Anyone who doesn't qualify comes off, and your bot tells them why if replies are on.
+- The broadcaster and people added with `!spin add` stay. Earlier winners stay winners, and one who would be put back by `!spin reroll` is held to the new rule first. If that needs a check, type it again once the check is done.
+- Anyone turned away before the change has to type `!enter` again.
+- **A rule stays until you change it**, through restarts, `!spin clear` and `!spin wipe`. It wins over the settings file, even after `!spin follows off`.
+
+## What the bot says back
+
+With replies on, **anyone who gets in with `!enter` or `!join` is told they're in.** Someone who has to be checked hears once they've passed, and when many join together each message names several of them. To turn this off, set `WHEEL_SAY_ENTERED` to nothing on the service.
+
+The bot also answers what you and your moderators type, so you know it worked even with the overlay closed.
+
+- **Opening and closing:** `!spin open` says how to join and who can enter, and `!spin close` says how many are on the wheel.
+- **Rules:** changing or asking with `!spin who` and `!spin follows` gets the rule in force.
+- **Changing the list:** `!spin add`, `!spin remove`, `!spin clear` and `!spin wipe` say what they did.
+- **Entering someone:** `!enter @name` says whether they're on the wheel or why not. Several names get one reply between them, once they've been checked. If a check is slow, the bot answers for the others after about 10 seconds and follows up.
+- **When nothing happens:** a spin or re-roll that can't be done says why, as does a rule or date that isn't understood.
+
+`!enter` while entries are closed, or from someone already on the wheel, gets no reply, so repeating it can't fill chat. Anyone turned away is told why, and winners are congratulated. To stop the bot answering commands, set `WHEEL_CONFIRM=0` on the service.
+
 ## Settings
 
-**Who may enter, the odds and the bot's wording are settings on the service**, listed in [the hosting guide](server/README.md#settings). The widget's own settings cover the service address, how it looks, its wording, animation and sounds.
+**The service only needs your StreamElements token.** Who may enter and the follow date are changed from chat, and the odds and the bot's wording have defaults you can change on the service, listed in [the hosting guide](server/README.md#settings). The widget's own settings cover the service address, how it looks, its wording, animation and sounds.
 
 ## Local development
 
@@ -93,7 +123,7 @@ The tests drive the widget with a pretend service, and the service with a preten
 ## Compatibility and limitations
 
 - Twitch only, one channel to each running copy of the service.
-- **The service has taken a real entry from Twitch chat and drawn it, but not yet a whole giveaway with several people, and its replies have never been sent through the real StreamElements.** Treat your first giveaway as a trial and try it with a friend first. StreamElements lists the address the bot posts through in its API file, and says little more about it.
+- **The service has taken a real entry from Twitch chat and drawn it, and a reply from its bot has reached real chat through StreamElements. Not every command and reply has been tried there, and nor has a whole busy giveaway.** Treat your first giveaway as a trial and try it with a friend first. StreamElements lists the address the bot posts through in its API file, and says little more about it.
 - Chat sent while the service is offline is not read later.
 - People are checked once, when they join. Someone who unfollows afterwards stays on the list.
 - The widget has no spin or clear buttons, because it can't change anything on the service. Use chat.

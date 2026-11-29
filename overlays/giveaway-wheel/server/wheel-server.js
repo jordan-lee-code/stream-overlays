@@ -29,6 +29,7 @@ const REPLY_AGAIN_MS = 600000;     // nobody is told the same thing twice within
 const REPLY_GAP_MS = 2000;         // between the bot's messages
 const REPLY_GATHER_MS = 1500;      // people turned away together share a message
 const REPLY_LENGTH = 450;
+const TOGETHER_WAIT_MS = 10000;    // several people entered at once are answered together, but not held longer than this
 const REQUEST_TIMEOUT_MS = 15000;
 const VALIDATE_MS = 3600000;       // Twitch asks for a sign-in to be checked every hour
 const QUIET_MS = 360000;           // Twitch pings every five minutes or so
@@ -39,13 +40,20 @@ const REMEMBERED = 500;
 const CHATTERS_KEPT = 5000;
 
 const MESSAGES = {
+  entered: "{names} you're in the giveaway, good luck!",
   notFollowing: "{names} sorry, you need to be following to enter this giveaway.",
   tooLate: "{names} sorry, you need to have followed on or before {date} to enter this giveaway.",
   notSubscriber: "{names} sorry, this giveaway is for subscribers.",
-  winner: "Congratulations {names}, you won the giveaway! \ud83c\udf89"
+  winner: "Congratulations {names}, you won the giveaway! \ud83c\udf89",
+  followDate: "To enter the giveaway you now need to have followed on or before {date}.",
+  followOff: "The giveaway no longer has a follow date."
 };
 
-function readConfig(env) {
+const WHO = ["anyone", "followers", "subscribers"];
+const isLogin = (name) => /^[a-z0-9_]{1,25}$/.test(name);
+
+// `signIn` is the saved Twitch sign-in, which remembers the Client ID it was made with.
+function readConfig(env, signIn) {
   const text = (k, d) => String(env[k] === undefined ? d : env[k]).trim();
   const flag = (k, d) => /^(1|true|yes|on)$/i.test(text(k, d ? "1" : "0"));
   const whole = (k, d, min) => { const n = Math.floor(Number(text(k, d))); return Number.isFinite(n) && n >= min ? n : d; };
@@ -53,7 +61,7 @@ function readConfig(env) {
   const words = (k, d) => (text(k, d) || d).toLowerCase().split(/[\s,]+/).filter(Boolean);
   const cfg = {
     channel: text("WHEEL_CHANNEL", "").replace(/^[@#]/, "").toLowerCase(),
-    clientId: text("WHEEL_TWITCH_CLIENT_ID", ""),
+    clientId: text("WHEEL_TWITCH_CLIENT_ID", "") || String((signIn && signIn.clientId) || ""),
     basePath: tidyPath(text("WHEEL_PATH", "")),
     seToken: text("WHEEL_SE_TOKEN", ""),
     who: text("WHEEL_WHO", "followers").toLowerCase(),
@@ -61,6 +69,7 @@ function readConfig(env) {
     command: text("WHEEL_COMMAND", "!spin").toLowerCase() || "!spin",
     joinWords: words("WHEEL_JOIN_WORDS", "!enter, !join"),
     whoCanSpin: text("WHEEL_WHO_CAN_SPIN", "mods").toLowerCase(),
+    confirm: flag("WHEEL_CONFIRM", true),
     removeWinner: flag("WHEEL_REMOVE_WINNER", true),
     subWeight: whole("WHEEL_SUB_WEIGHT", 1, 1),
     vipWeight: whole("WHEEL_VIP_WEIGHT", 1, 1),
@@ -74,14 +83,17 @@ function readConfig(env) {
       notFollowing: text("WHEEL_SAY_NOT_FOLLOWING", MESSAGES.notFollowing),
       tooLate: text("WHEEL_SAY_TOO_LATE", MESSAGES.tooLate),
       notSubscriber: text("WHEEL_SAY_NOT_SUBSCRIBER", MESSAGES.notSubscriber),
-      winner: text("WHEEL_SAY_WINNER", MESSAGES.winner)
+      winner: text("WHEEL_SAY_WINNER", MESSAGES.winner),
+      entered: text("WHEEL_SAY_ENTERED", MESSAGES.entered),
+      followDate: text("WHEEL_SAY_FOLLOW_DATE", MESSAGES.followDate),
+      followOff: text("WHEEL_SAY_FOLLOW_OFF", MESSAGES.followOff)
     }
   };
   // A rule that cannot be understood stops the service, because guessing could let the wrong people in.
   const problems = [];
-  if (!/^[a-z0-9_]{1,25}$/.test(cfg.channel)) problems.push("Set WHEEL_CHANNEL to the Twitch channel's login name.");
-  if (!cfg.clientId) problems.push("Set WHEEL_TWITCH_CLIENT_ID to your Twitch app's Client ID.");
-  if (["anyone", "followers", "subscribers"].indexOf(cfg.who) === -1) problems.push("WHEEL_WHO has to be anyone, followers or subscribers.");
+  if (cfg.channel ? !isLogin(cfg.channel) : !cfg.seToken) problems.push("Set WHEEL_SE_TOKEN to the channel's StreamElements JWT token, which also says which channel this is. Without replies, set WHEEL_CHANNEL to its Twitch login name instead.");
+  if (!cfg.clientId) problems.push("Sign in to Twitch with: node wheel-server.js login your-client-id");
+  if (WHO.indexOf(cfg.who) === -1) problems.push("WHEEL_WHO has to be anyone, followers or subscribers.");
   if (cfg.followedBy && deadline(cfg.followedBy) === null) problems.push("WHEEL_FOLLOWED_BY has to be a real day written as YYYY-MM-DD.");
   return { cfg, problems };
 }
@@ -140,7 +152,7 @@ function createAuth({ clientId, file, fetchImpl }) {
       if (!saved || !saved.refresh) throw new Error("Not signed in to Twitch. Run: node wheel-server.js login");
       const r = await postForm(fetchImpl, "https://id.twitch.tv/oauth2/token", { client_id: clientId, grant_type: "refresh_token", refresh_token: saved.refresh });
       if (r.status !== 200) throw new Error("Twitch would not renew the sign-in (" + r.status + " " + (r.body.message || "") + "). Run: node wheel-server.js login");
-      saved = { access: r.body.access_token, refresh: r.body.refresh_token };
+      saved = { access: r.body.access_token, refresh: r.body.refresh_token, clientId };
       writeJson(file, saved);
       return saved.access;
     })().finally(() => { renewing = null; });
@@ -167,7 +179,7 @@ async function login({ clientId, file, fetchImpl, say, sleep }) {
   for (let waited = 0; waited < start.body.expires_in; waited += Math.max(5, start.body.interval || 5)) {
     await sleep(Math.max(5, start.body.interval || 5) * 1000);
     const r = await postForm(fetchImpl, "https://id.twitch.tv/oauth2/token", { client_id: clientId, scopes: SCOPES.join(" "), device_code: start.body.device_code, grant_type: "urn:ietf:params:oauth:grant-type:device_code" });
-    if (r.status === 200) { writeJson(file, { access: r.body.access_token, refresh: r.body.refresh_token }); say("Signed in. The sign-in is saved in " + file); return; }
+    if (r.status === 200) { writeJson(file, { access: r.body.access_token, refresh: r.body.refresh_token, clientId }); say("Signed in. The sign-in is saved in " + file); return; }
     if (r.body.message !== "authorization_pending") throw new Error("The sign-in failed (" + r.status + " " + (r.body.message || "") + ").");
   }
   throw new Error("The code ran out before it was approved. Run the login again.");
@@ -225,7 +237,7 @@ function createChat({ channel, auth, connect, onMessage, onStatus, log, timers }
       send("CAP REQ :twitch.tv/tags twitch.tv/commands");
       send("PASS oauth:" + auth.token());
       send("NICK " + who.login);
-      send("JOIN #" + channel);
+      send("JOIN #" + channel());
       alive();
     });
     s.on("data", (chunk) => {
@@ -240,7 +252,7 @@ function createChat({ channel, auth, connect, onMessage, onStatus, log, timers }
         else if (line.command === "NOTICE" && /authentication failed/i.test(line.text)) { onStatus(false, "Twitch chat refused the sign-in."); auth.renew().catch((e) => log(e.message)); drop(s); }
         else if (line.command === "NOTICE" && /^msg_(channel_suspended|banned)$/.test(line.tags["msg-id"] || "")) onStatus(false, line.text);
         else if (line.command === "ROOMSTATE" || line.command === "366") { attempts = 0; onStatus(true, ""); }
-        else if (line.command === "PRIVMSG" && line.params[0] === "#" + channel) {
+        else if (line.command === "PRIVMSG" && line.params[0] === "#" + channel()) {
           try { onMessage(chatMessage(line)); } catch (e) { log("A chat message could not be handled: " + e.message); }
         }
       });
@@ -290,19 +302,20 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     } catch (e) { problem = e.message; }
   }
 
-  function add(reason, user) {
+  function add(reason, user, day) {
     const key = reason + ":" + user.userId;
-    if (!cfg.messages[reason] || (told.has(key) && now() - told.get(key) < REPLY_AGAIN_MS)) return;
-    told.set(key, now());
+    // Getting in is news each time, so only refusals are held back from being said again.
+    if (!cfg.messages[reason] || (reason !== "entered" && told.has(key) && now() - told.get(key) < REPLY_AGAIN_MS)) return;
+    if (reason !== "entered") told.set(key, now());
     if (told.size > 5000) told.delete(told.keys().next().value);
     if (waiting.length >= 200) waiting.shift();
-    waiting.push({ reason, name: user.name });
+    waiting.push({ reason, name: user.name, userId: user.userId, day });
     schedule();
   }
 
   function compose() {
-    const reason = waiting[0].reason, names = [];
-    const fill = (list) => cfg.messages[reason].replace(/\{names?\}/g, list.map((n) => "@" + n).join(" ")).replace(/\{date\}/g, dayInWords(cfg.followedBy));
+    const { reason, day } = waiting[0], names = [];
+    const fill = (list) => cfg.messages[reason].replace(/\{names?\}/g, list.map((n) => "@" + n).join(" ")).replace(/\{date\}/g, dayInWords(day));
     for (let i = 0; i < waiting.length;) {
       if (waiting[i].reason !== reason) { i++; continue; }
       if (names.length && fill(names.concat(waiting[i].name)).length > REPLY_LENGTH) break;
@@ -311,13 +324,19 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     return fill(names).slice(0, 500);
   }
 
-  // A congratulation is only worth saying at its moment, so if the bot cannot speak now it is not saved for later.
-  function congratulate(name) {
-    if (!cfg.messages.winner || !channelId) return;
-    urgent.push(cfg.messages.winner.replace(/\{names?\}/g, "@" + name).slice(0, 500));
+  // Some things are only worth saying at their moment, so they go ahead of other replies, and if the bot cannot speak
+  // now they are not saved for later.
+  // A command typed over and over while the bot catches up is only answered once.
+  function sayNow(message, first) {
+    if (!message || !channelId || urgent.indexOf(message.slice(0, 500)) !== -1) return;
+    urgent[first ? "unshift" : "push"](message.slice(0, 500));
     timers.clearTimeout(timer); timer = null;
     schedule();
   }
+  const congratulate = (name) => sayNow(cfg.messages.winner.replace(/\{names?\}/g, "@" + name), true);
+  // Answers to what the broadcaster or a moderator typed. Viewers joining get none, so that a busy giveaway can't fill chat.
+  const confirm = (message) => { if (cfg.confirm) sayNow(message); };
+  const followDateSet = (day) => confirm(day ? cfg.messages.followDate.replace(/\{date\}/g, dayInWords(day)) : cfg.messages.followOff);
 
   function schedule() {
     if (timer || sending || !channelId || !(urgent.length || waiting.length)) return;
@@ -340,45 +359,79 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     schedule();
   }
 
-  return { check, add, congratulate, problem: () => problem, ready: () => !!channelId, forget() { waiting.length = 0; urgent.length = 0; told.clear(); }, stop() { timers.clearTimeout(timer); timer = null; waiting.length = 0; urgent.length = 0; } };
+  // Someone taken off before the bot got round to it is not then told they're in.
+  function withdraw(user) {
+    for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].reason === "entered" && waiting[i].userId === user.userId) waiting.splice(i, 1);
+  }
+
+  // Answers about who may enter belong to the rule they were judged against. Ones not yet said are dropped, and anyone may be told again.
+  function newRule() {
+    const about = (reason) => reason === "tooLate" || reason === "notFollowing" || reason === "notSubscriber";
+    for (let i = waiting.length - 1; i >= 0; i--) if (about(waiting[i].reason)) waiting.splice(i, 1);
+    Array.from(told.keys()).forEach((key) => { if (about(key.split(":")[0])) told.delete(key); });
+  }
+
+  return { check, add, withdraw, newRule, congratulate, confirm, followDateSet, problem: () => problem, ready: () => !!channelId, forget() { waiting.length = 0; urgent.length = 0; told.clear(); }, stop() { timers.clearTimeout(timer); timer = null; waiting.length = 0; urgent.length = 0; } };
 }
 
 // ---- the giveaway ----
 function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now, random }) {
   const data = readJson(file, null) || { open: cfg.startOpen, people: {}, draws: [], drawId: 0, notice: null, noticeId: 0 };
-  const busy = new Set(), seen = [], chatters = new Map();
+  data.batches = data.batches || {};
+  data.batchId = data.batchId || 0;
+  const busy = new Set(), seen = [], chatters = new Map(), togetherTimers = [];
   let showingUntil = 0, announcements = [];
   let broadcasterId = "", pausedUntil = 0, wake = null, lookupProblem = "", stopped = false;
-  const lastDay = cfg.followedBy ? deadline(cfg.followedBy) : Infinity;
+  // A date set from chat is saved with the list and wins over the settings file. An empty one means no date.
+  const followDay = () => (typeof data.followedBy === "string" ? data.followedBy : cfg.followedBy);
+  const who = () => (WHO.indexOf(data.who) !== -1 ? data.who : cfg.who);
 
   const save = () => writeJson(file, data);
   const people = () => Object.keys(data.people).map((k) => data.people[k]);
   const entered = () => people().filter((p) => p.status === "in").sort((a, b) => a.order - b.order);
-  const checking = () => people().filter((p) => p.status === "checking").sort((a, b) => a.order - b.order);
+  // Someone being checked again after the follow date changed stays on the wheel until Twitch answers.
+  const pending = (p) => p.status === "checking" || (p.status === "in" && !!p.recheck);
+  const checking = () => people().filter(pending).sort((a, b) => a.order - b.order);
   let order = people().reduce((n, p) => Math.max(n, p.order || 0), 0);
   const notice = (text) => { data.notice = { id: ++data.noticeId, text, at: now() }; };
+  // For answers that belong on the wheel and in chat alike.
+  const answer = (text) => { notice(text); replies.confirm(text + (/[.!?]$/.test(text) ? "" : ".")); };
 
-  const needsLookup = (p) => !p.broadcaster && (cfg.followedBy ? true : cfg.who === "followers" && !p.sub);
+  const needsLookup = (p) => !p.broadcaster && (followDay() ? true : who() === "followers" && !p.sub);
 
   function accept(p) {
-    if (cfg.maxEntries && entered().length >= cfg.maxEntries) { delete data.people[p.userId]; return; }
-    p.status = "in"; delete p.reason; delete p.tries; delete p.retryAt;
+    if (cfg.maxEntries && entered().length >= cfg.maxEntries) {
+      if (together(p)) report(p.batch, "full", p.name);
+      else if (p.behalf) replies.confirm("The wheel is full, so " + p.name + " wasn't added.");
+      delete data.people[p.userId];
+      return;
+    }
+    if (together(p)) { report(p.batch, "in", p.name); delete p.behalf; delete p.batch; }
+    else if (p.behalf) { replies.confirm(p.name + " is on the wheel."); delete p.behalf; }
+    if (p.asked) { replies.add("entered", p); delete p.asked; }
+    p.status = "in"; delete p.reason; delete p.tries; delete p.retryAt; delete p.recheck;
     p.weight = Math.max(1, p.sub ? cfg.subWeight : 1, p.vip ? cfg.vipWeight : 1);
   }
   function reject(p, reason) {
-    p.status = "out"; p.reason = reason; p.checkedAt = now(); delete p.tries; delete p.retryAt;
+    p.status = "out"; p.reason = reason; p.checkedAt = now(); delete p.tries; delete p.retryAt; delete p.recheck; delete p.asked;
+    replies.withdraw(p);
     // Badges only arrive with someone's own messages. Where a subscription could have let in someone
     // the service has never heard from, they are not told they don't qualify, because it can't know.
-    const unsure = p.unseen && (reason === "notSubscriber" || (reason === "notFollowing" && !cfg.followedBy));
+    const unsure = p.unseen && (reason === "notSubscriber" || (reason === "notFollowing" && !followDay()));
     // The reason stays off the overlay: whoever entered them only needs to know it didn't happen.
-    if (p.behalf) notice(p.name + " wasn't added" + (unsure ? ". If they subscribe, ask them to chat and try again" : ""));
-    if (!unsure) replies.add(reason, p);
+    if (p.behalf) {
+      const text = p.name + " wasn't added" + (unsure ? ". If they subscribe, ask them to chat and try again" : "");
+      // Anyone else turned away is told why in their own reply, which says enough.
+      if (unsure && !together(p)) answer(text); else notice(text);
+    }
+    if (together(p)) { report(p.batch, unsure ? "unsure" : reason, p.name); delete p.batch; }
+    else if (!unsure) replies.add(reason, p, followDay());
   }
 
   const record = (who, extra) => Object.assign({ userId: who.userId, login: who.login, name: who.name, color: who.color, sub: who.sub, vip: who.vip, broadcaster: who.broadcaster, status: "checking", order: ++order, at: now() }, extra);
 
   function decide(p) {
-    if (cfg.who === "subscribers" && !(p.sub || p.broadcaster)) reject(p, "notSubscriber");
+    if (who() === "subscribers" && !(p.sub || p.broadcaster)) reject(p, "notSubscriber");
     else if (!needsLookup(p)) accept(p);
   }
 
@@ -387,7 +440,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     const was = data.people[m.userId];
     if (was && !canAsk(was)) return;
     if (was && was.status === "out" && now() - was.checkedAt < RECHECK_MS) return;
-    decide(data.people[m.userId] = record(m));
+    decide(data.people[m.userId] = record(m, { asked: true }));
     save();
     pump();
   }
@@ -395,23 +448,81 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   // Someone turned away can ask again, and so can a winner once entries have been opened again since they won.
   const canAsk = (p) => p.status === "out" || (p.status === "won" && !!p.released);
 
-  const already = (p) => notice(p.name + (p.status === "won" ? " has already won" : p.status === "in" ? " is already on the wheel" : " is already being checked"));
+  const already = (p, batch) => {
+    const kind = p.status === "won" ? "won" : p.status === "in" ? "on" : "busy";
+    const text = p.name + (kind === "won" ? " has already won" : kind === "on" ? " is already on the wheel" : " is already being checked");
+    if (data.batches[batch]) { notice(text); report(batch, kind, p.name); }
+    else answer(text);
+  };
+
+  // Several names after one join word get one answer between them. Checks finish at different times, so it waits until
+  // nobody from that command is still being checked.
+  const report = (batch, kind, name) => data.batches[batch].push({ kind, name });
+  const together = (p) => !!data.batches[p.batch];
+
+  function summary(results, still) {
+    const names = (kind) => results.filter((r) => r.kind === kind).map((r) => r.name);
+    const at = (list) => list.map((n) => "@" + n).join(" ");
+    const say = (kind, words) => { const list = names(kind); return list.length ? words(list, list.length > 1) : ""; };
+    return [
+      say("in", (l, many) => at(l) + (many ? " are" : " is") + " on the wheel."),
+      say("on", (l, many) => "Already on the wheel: " + l.join(", ") + "."),
+      say("won", (l) => "Already won: " + l.join(", ") + "."),
+      say("notFollowing", (l) => "Not following: " + at(l) + "."),
+      say("tooLate", (l) => "Followed after " + dayInWords(followDay()) + ": " + at(l) + "."),
+      say("notSubscriber", (l) => "Not subscribed: " + at(l) + "."),
+      say("unsure", (l) => "Ask these to chat and try again if they subscribe: " + l.join(", ") + "."),
+      say("unknown", (l) => "No Twitch account called " + l.join(", ") + "."),
+      say("full", (l) => "The wheel is full, so these weren't added: " + l.join(", ") + "."),
+      say("busy", (l) => "Already being checked: " + l.join(", ") + "."),
+      still.length ? "Still checking: " + still.join(", ") + "." : ""
+    ].filter(Boolean);
+  }
+
+  // Longer than one chat message only with a great many names, and then it is split between sentences.
+  function sayTogether(sentences) {
+    let message = "";
+    sentences.forEach((s) => {
+      if (message && (message + " " + s).length > REPLY_LENGTH) { replies.confirm(message); message = ""; }
+      message += (message ? " " : "") + s;
+    });
+    if (message) replies.confirm(message);
+  }
+
+  function answerTogether(batch, waitedEnough) {
+    const results = data.batches[batch];
+    if (!results) return;
+    const left = people().filter((p) => p.batch === batch && pending(p)).map((p) => p.name);
+    if (left.length && !waitedEnough) return;
+    sayTogether(summary(results.splice(0), left));
+    if (!left.length) delete data.batches[batch];
+    save();
+  }
+  const answerFinished = () => Object.keys(data.batches).forEach((id) => answerTogether(Number(id)));
 
   // The broadcaster or a moderator entering someone else. They have to qualify like anyone.
   function enterFor(logins) {
-    if (!data.open) { notice("Entries are closed"); save(); return; }
+    if (!data.open) { answer("Entries are closed"); save(); return; }
+    // With the bot's answers off, each person turned away is still told why in the usual way.
+    const batch = logins.length > 1 && cfg.confirm ? ++data.batchId : 0;
+    if (batch) data.batches[batch] = [];
     logins.forEach((login) => {
       const known = chatters.get(login);
       const was = byName(login);
-      if (was && !canAsk(was)) return already(was);
+      if (was && !canAsk(was)) return already(was, batch);
+      const extra = batch ? { behalf: true, batch } : { behalf: true };
       if (known) {
-        decide(data.people[known.userId] = record(known, { behalf: true }));
+        decide(data.people[known.userId] = record(known, extra));
         return;
       }
       // Not heard from yet, so Twitch has to be asked who they are. They wait on the list meanwhile, which holds the draw.
       const id = "login:" + login;
-      data.people[id] = record({ userId: id, login, name: login, color: "", sub: false, vip: false, broadcaster: login === cfg.channel }, { behalf: true, unseen: true, unresolved: true });
+      data.people[id] = record({ userId: id, login, name: login, color: "", sub: false, vip: false, broadcaster: login === cfg.channel }, Object.assign({ unseen: true, unresolved: true }, extra));
     });
+    if (batch) {
+      answerTogether(batch);
+      if (data.batches[batch]) togetherTimers.push(timers.setTimeout(() => answerTogether(batch, true), TOGETHER_WAIT_MS));
+    }
     save();
     pump();
   }
@@ -441,9 +552,14 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     const user = (await helix("users?" + new URLSearchParams({ login: p.login }))).data[0];
     if (!still()) return false;
     delete data.people[p.userId];
-    if (!user) { notice("There's no Twitch account called " + p.login); return false; }
+    if (!user) {
+      const text = "There's no Twitch account called " + p.login;
+      if (together(p)) { notice(text); report(p.batch, "unknown", p.login); }
+      else answer(text);
+      return false;
+    }
     const was = data.people[user.id];
-    if (was && !canAsk(was)) { already(was); return false; }
+    if (was && !canAsk(was)) { already(was, p.batch); return false; }
     p.userId = user.id; p.name = user.display_name || p.login;
     delete p.unresolved;
     data.people[p.userId] = p;
@@ -454,15 +570,21 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   async function check(p) {
     const key = p.userId;
     busy.add(key);
-    const still = () => data.people[p.userId] === p && p.status === "checking";
+    const still = () => data.people[p.userId] === p && pending(p);
     try {
       if (p.unresolved && !(await resolve(p, still))) return;
       const since = await lookup(p);
       lookupProblem = "";
       if (!still()) return;
+      const day = followDay();
       if (since === null) reject(p, "notFollowing");
-      else if (!(since < lastDay)) reject(p, "tooLate");
-      else { p.followedAt = since; accept(p); }
+      else if (day && !(since < deadline(day))) reject(p, "tooLate");
+      else {
+        p.followedAt = since;
+        // Someone checked again already has their place, so the limit on entries is not applied to them twice.
+        if (p.status === "in") { delete p.recheck; delete p.tries; delete p.retryAt; }
+        else accept(p);
+      }
     } catch (e) {
       // No answer is not a "no". They stay on the list as waiting, and are asked about again.
       lookupProblem = e.message;
@@ -471,7 +593,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       if (!e.paused) { p.tries = (p.tries || 0) + 1; p.retryAt = now() + RETRY_MS[Math.min(p.tries, RETRY_MS.length) - 1]; }
     } finally {
       busy.delete(key);
-      if (!stopped) { save(); pump(); }
+      if (!stopped) { answerFinished(); save(); pump(); }
     }
   }
 
@@ -529,11 +651,11 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
 
   function draw(count) {
     // The overlay cannot show a second draw while the first is on screen, so one is not made.
-    if (stillShowing()) { notice("Still showing the last draw, try again in a moment"); return false; }
+    if (stillShowing()) { answer("Still showing the last draw, try again in a moment"); return false; }
     const waiting = checking().length;
-    if (waiting) { notice("Can't spin yet, still checking " + waiting); return false; }
+    if (waiting) { answer("Can't spin yet, still checking " + waiting); return false; }
     let pool = entered();
-    if (!pool.length) { notice("There is nobody on the wheel yet"); return false; }
+    if (!pool.length) { answer("There is nobody on the wheel yet"); return false; }
     const total = Math.min(Math.max(1, count), pool.length), rounds = [], removed = [], winners = [];
     for (let i = 0; i < total; i++) {
       const winner = pick(pool);
@@ -552,13 +674,17 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   }
 
   function reroll() {
-    if (stillShowing()) { notice("Still showing the last draw, try again in a moment"); return; }
+    if (stillShowing()) { answer("Still showing the last draw, try again in a moment"); return; }
     const waiting = checking().length;
-    if (waiting) { notice("Can't spin yet, still checking " + waiting); return; }
+    if (waiting) { answer("Can't spin yet, still checking " + waiting); return; }
     const last = data.draws[data.draws.length - 1];
-    if (!last) return;
+    if (!last) { answer("There has been no draw yet"); return; }
     const winner = data.people[last.rounds[last.rounds.length - 1].winner];
-    if (winner && winner.status === "won") winner.status = "in";
+    if (winner && winner.status === "won") {
+      winner.status = "in";
+      if (winner.stale) holdToRules(winner, true);
+      delete winner.stale;
+    }
     draw(1);
   }
 
@@ -567,7 +693,88 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     return people().find((p) => p.login === key || p.name.toLowerCase() === key);
   }
 
-  function empty() { data.people = {}; replies.forget(); dropAnnouncements(); }
+  const followRule = () => (followDay() ? "Followed on or before " + dayInWords(followDay()) : "No follow date is set");
+  function whoRule() {
+    const since = followDay() ? "followed on or before " + dayInWords(followDay()) : "";
+    if (who() === "subscribers") return since ? "Subscribers who " + since : "Only subscribers can enter";
+    if (since) return followRule();
+    return who() === "followers" ? "Followers and subscribers can enter" : "Anyone can enter";
+  }
+
+  function ruleSentence() {
+    const since = followDay() ? "followed on or before " + dayInWords(followDay()) : "";
+    if (who() === "subscribers") return since ? "Only subscribers who " + since + " can enter." : "Only subscribers can enter.";
+    if (since) return "To enter, you need to have " + since + ".";
+    return who() === "followers" ? "Followers and subscribers can enter." : "Anyone can enter.";
+  }
+
+  // Everyone is held to the new rules, apart from winners and people added by hand. A winner is only checked if a re-roll
+  // puts them back. `stricter` is whether someone who got in before might not now.
+  function holdToRules(p, stricter) {
+    if (p.byHand || p.userId.startsWith("added:")) return;
+    // Their badges may be newer than the ones they joined with.
+    const latest = chatters.get(p.login);
+    if (latest) { p.sub = latest.sub; p.vip = latest.vip; delete p.unseen; }
+    if (p.status === "checking") { if (!p.unresolved) decide(p); return; }
+    // Their turn to be turned away is their own, even if a moderator entered them, so it does not cover the confirmation.
+    delete p.behalf;
+    if (who() === "subscribers" && !(p.sub || p.broadcaster)) reject(p, "notSubscriber");
+    else if ((stricter || p.recheck) && needsLookup(p)) p.recheck = true;
+    else delete p.recheck;
+  }
+
+  function changeRules(change, stricter) {
+    change();
+    replies.newRule();
+    people().forEach((p) => {
+      delete p.tries; delete p.retryAt;
+      if (p.status === "out") p.checkedAt = 0;
+      else if (p.status === "won") { if (stricter) p.stale = true; }
+      else holdToRules(p, stricter);
+    });
+  }
+
+  function follows(arg) {
+    const typed = arg.trim().toLowerCase();
+    if (!typed) { notice(followRule()); replies.confirm(followDay() ? "The follow date is " + dayInWords(followDay()) + "." : "There's no follow date."); return; }
+    const m = /^(\d{4})(\d{2})(\d{2})$/.exec(typed) || /^(\d{4})-(\d{2})-(\d{2})$/.exec(typed);
+    const day = typed === "off" ? "" : m ? m[1] + "-" + m[2] + "-" + m[3] : null;
+    if (day === null || (day && deadline(day) === null)) { answer("That isn't a date. Try " + cfg.command + " follows 20261128, or off"); return; }
+    if (day !== followDay()) changeRules(() => { data.followedBy = day; }, !!day);
+    notice(day ? followRule() : "Follow date removed");
+    replies.followDateSet(day);
+  }
+
+  function setWho(arg) {
+    const typed = arg.trim().toLowerCase();
+    if (!typed) { notice(whoRule()); replies.confirm(ruleSentence()); return; }
+    if (WHO.indexOf(typed) === -1) { answer("Try " + cfg.command + " who followers, subscribers or anyone"); return; }
+    const was = who();
+    if (typed !== was) changeRules(() => { data.who = typed; }, typed === "subscribers" || (typed === "followers" && was === "anyone"));
+    // Kept even when nothing changes, so that chat's choice stays if the settings file is edited later.
+    data.who = typed;
+    notice(whoRule());
+    replies.confirm(ruleSentence());
+  }
+
+  function empty() { data.people = {}; data.batches = {}; replies.forget(); dropAnnouncements(); }
+
+  function addByHand(arg) {
+    const names = arg.split(",").map((n) => n.trim().replace(/^@/, "")).filter(Boolean);
+    const added = [];
+    names.forEach((name) => {
+      let p = byName(name);
+      if (p) {
+        p.byHand = true; delete p.recheck; delete p.stale; delete p.behalf; delete p.asked; delete p.batch;
+        if (p.status !== "in") accept(p);
+      } else {
+        const id = "added:" + name.toLowerCase();
+        accept(p = data.people[id] = { userId: id, login: name.toLowerCase(), name, color: "", order: ++order, at: now() });
+      }
+      if (data.people[p.userId] === p) added.push(p.name);
+    });
+    if (names.length) replies.confirm(added.length ? "Added " + added.join(", ") + " to the wheel." + (added.length < names.length ? " The wheel is full, so the rest weren't added." : "") : "The wheel is full, so nobody was added.");
+  }
 
   function manage(verb, arg) {
     if (/^\d*$/.test(verb) && !arg) draw(Number(verb) || 1);
@@ -575,21 +782,38 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       data.open = true;
       // Opening entries lets earlier winners ask to join again. They are not put back by it.
       people().forEach((p) => { if (p.status === "won") p.released = true; });
+      // A rule can be left over from the last giveaway, so one set from chat, or a date, is shown as each one opens.
+      if (data.who || followDay()) notice(data.who ? whoRule() : followRule());
+      replies.confirm("Giveaway entries are open, type " + cfg.joinWords[0] + " to join. " + ruleSentence());
     }
-    else if (verb === "close") data.open = false;
-    else if (verb === "clear") empty();
+    else if (verb === "follows") follows(arg);
+    else if (verb === "who") setWho(arg);
+    else if (verb === "close") {
+      data.open = false;
+      const waiting = people().filter((p) => p.status === "checking").length;
+      replies.confirm("Giveaway entries are closed, with " + entered().length + " on the wheel" + (waiting ? " and " + waiting + " still being checked" : "") + ".");
+    }
+    else if (verb === "clear") { empty(); replies.confirm("The wheel has been cleared. Entries are " + (data.open ? "open." : "closed.")); }
     // Clear, and the past goes too. The numbering carries on, so that an open overlay still shows what comes next.
     // Only the bare word does it, since there is no undoing it.
-    else if (verb === "wipe" && !arg) { empty(); data.draws = []; delete data.replay; data.notice = null; chatters.clear(); }
-    else if (verb === "remove" && arg) { const p = byName(arg); if (p) delete data.people[p.userId]; }
-    else if (verb === "add") arg.split(",").map((n) => n.trim().replace(/^@/, "")).filter(Boolean).forEach((name) => {
-      if (byName(name)) { const p = byName(name); if (p.status !== "in") accept(p); return; }
-      const id = "added:" + name.toLowerCase();
-      accept(data.people[id] = { userId: id, login: name.toLowerCase(), name, color: "", order: ++order, at: now() });
-    });
+    else if (verb === "wipe" && !arg) { empty(); data.draws = []; delete data.replay; data.notice = null; chatters.clear(); replies.confirm("The giveaway has been reset, and its draw history removed."); }
+    // Names are said without an @, so that nobody is pinged about being taken off. A reply never begins with what was
+    // typed, because the bot is a moderator and a message starting with a command would be obeyed.
+    else if (verb === "remove" && arg) {
+      const p = byName(arg);
+      if (p) { delete data.people[p.userId]; replies.withdraw(p); }
+      replies.confirm(p ? "Removed " + p.name + " from the giveaway." : "Nobody called " + arg.replace(/^@/, "") + " is in the giveaway.");
+    }
+    else if (verb === "add") addByHand(arg);
     else if (verb === "reroll") reroll();
-    else if (verb === "winner") { const last = data.draws[data.draws.length - 1]; if (last) data.replay = { id: ((data.replay && data.replay.id) || 0) + 1, draw: last.id, at: now() }; }
+    else if (verb === "winner") {
+      const last = data.draws[data.draws.length - 1];
+      if (last) data.replay = { id: ((data.replay && data.replay.id) || 0) + 1, draw: last.id, at: now() };
+      else answer("There has been no draw yet");
+    }
     else return;
+    // A rule change, or taking someone off, can be the last thing a shared answer was waiting for.
+    answerFinished();
     save();
     pump();
   }
@@ -637,7 +861,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     problem: () => (broadcasterId ? lookupProblem : lookupProblem || "Not yet connected to Twitch."),
     setProblem: (text) => { lookupProblem = text; },
     connected: () => !!broadcasterId,
-    stop() { stopped = true; timers.clearTimeout(wake); dropAnnouncements(); }
+    stop() { stopped = true; timers.clearTimeout(wake); togetherTimers.forEach((t) => timers.clearTimeout(t)); dropAnnouncements(); }
   };
 }
 
@@ -650,12 +874,50 @@ function createService(options) {
   const auth = createAuth({ clientId: cfg.clientId, file: path.join(dir, "twitch-token.json"), fetchImpl });
   const replies = createReplies({ cfg, fetchImpl, log, timers, now });
   const giveaway = createGiveaway({ cfg, auth, replies, file: path.join(dir, "wheel-state.json"), fetchImpl, log, timers, now, random });
-  let chatUp = false, chatProblem = "Not yet connected to chat.", connecting = null, hourly = null, stopped = false, tries = 0;
+  let chatUp = false, chatProblem = "Not yet connected to chat.", connecting = null, naming = null, hourly = null, stopped = false, tries = 0;
   const chat = createChat({
-    channel: cfg.channel, auth, connect: options.connect || twitchSocket, log, timers,
+    channel: () => cfg.channel, auth, connect: options.connect || twitchSocket, log, timers,
     onMessage: giveaway.message,
     onStatus: (up, why) => { if (up !== chatUp || why !== chatProblem) log(up ? "Listening to #" + cfg.channel : why); chatUp = up; chatProblem = why; }
   });
+
+  // The token says which channel it belongs to. The answer is kept, so that entries are still collected after a restart
+  // while StreamElements can't be reached. It is only trusted for the same token.
+  let channelProblem = "", unnamed = 0;
+  async function findChannel() {
+    if (cfg.channel) return true;
+    const file = path.join(dir, "wheel-channel.json"), mark = crypto.createHash("sha256").update(cfg.seToken).digest("hex");
+    try {
+      const r = await fetchImpl("https://api.streamelements.com/kappa/v2/channels/me", { headers: { Authorization: "Bearer " + cfg.seToken, Accept: "application/json; charset=utf-8" }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      if (r.status !== 200) throw new Error("StreamElements refused the token (" + r.status + ").");
+      const me = await r.json();
+      const name = String(me.username || "").toLowerCase();
+      if ((me.provider && me.provider !== "twitch") || !isLogin(name)) throw new Error("The StreamElements token does not belong to a Twitch channel.");
+      cfg.channel = name;
+      writeJson(file, { channel: name, token: mark });
+    } catch (e) {
+      let kept = null;
+      try { kept = readJson(file, null); } catch (broken) { /* it is only a copy, and is written again once StreamElements answers */ }
+      if (!kept || kept.token !== mark || !isLogin(kept.channel)) { channelProblem = "The channel isn't known yet. " + e.message; return false; }
+      cfg.channel = kept.channel;
+    }
+    channelProblem = "";
+    return true;
+  }
+  async function begin() {
+    if (stopped) return;
+    if (!(await findChannel())) {
+      log(channelProblem);
+      naming = timers.setTimeout(begin, RETRY_MS[Math.min(unnamed++, RETRY_MS.length - 1)]);
+      return;
+    }
+    if (stopped) return;
+    log("This is the giveaway for #" + cfg.channel + ".");
+    await Promise.all([reach(), replies.check()]);
+    if (replies.problem()) log(replies.problem());
+    await chat.start();
+    everyHour();
+  }
 
   async function reach() {
     if (stopped || giveaway.connected()) return;
@@ -682,7 +944,7 @@ function createService(options) {
     if (req.method !== "GET") return send(405, { error: "This service only reads." });
     if (where === "/state") return send(200, giveaway.publicState());
     if (where === "/health") {
-      const problems = [giveaway.problem(), chatUp ? "" : chatProblem, replies.problem()].filter(Boolean);
+      const problems = (cfg.channel ? [giveaway.problem(), chatUp ? "" : chatProblem, replies.problem()] : [channelProblem || "The channel isn't known yet."]).filter(Boolean);
       return send(200, Object.assign({ ok: !problems.length, channel: cfg.channel, chat: chatUp, replies: replies.ready(), problems }, giveaway.counts()));
     }
     send(404, { error: "Nothing here." });
@@ -690,13 +952,8 @@ function createService(options) {
 
   return {
     server, giveaway, replies, auth,
-    async start() {
-      await Promise.all([reach(), replies.check()]);
-      if (replies.problem()) log(replies.problem());
-      await chat.start();
-      everyHour();
-    },
-    stop() { stopped = true; timers.clearTimeout(connecting); timers.clearTimeout(hourly); chat.stop(); replies.stop(); giveaway.stop(); server.close(); }
+    start: begin,
+    stop() { stopped = true; timers.clearTimeout(naming); timers.clearTimeout(connecting); timers.clearTimeout(hourly); chat.stop(); replies.stop(); giveaway.stop(); server.close(); }
   };
 }
 
@@ -704,17 +961,21 @@ module.exports = { createService, createAuth, login, readConfig, parseLine, chat
 
 if (require.main === module) {
   const dir = process.env.WHEEL_DATA || __dirname;
-  const { cfg, problems } = readConfig(process.env);
+  const signInFile = path.join(dir, "twitch-token.json");
+  let signIn = null;
+  try { signIn = readJson(signInFile, null); } catch (e) { /* signing in again replaces a damaged one */ }
+  const { cfg, problems } = readConfig(process.env, signIn);
   if (process.argv[2] === "login") {
-    if (!cfg.clientId) { console.error("Set WHEEL_TWITCH_CLIENT_ID to your Twitch app's Client ID."); process.exit(1); }
-    login({ clientId: cfg.clientId, file: path.join(dir, "twitch-token.json"), fetchImpl: fetch, say: (t) => console.log(t), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) })
+    const clientId = String(process.argv[3] || cfg.clientId).trim();
+    if (!clientId) { console.error("Add your Twitch app's Client ID: node wheel-server.js login your-client-id"); process.exit(1); }
+    login({ clientId, file: path.join(dir, "twitch-token.json"), fetchImpl: fetch, say: (t) => console.log(t), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) })
       .catch((e) => { console.error(e.message); process.exit(1); });
   } else {
     if (problems.length) { problems.forEach((p) => console.error(p)); process.exit(1); }
     const service = createService({ cfg, dir });
     const port = process.env.WHEEL_PORT === undefined ? 8098 : Number(process.env.WHEEL_PORT);
     // Only this machine by default: a tunnel or a reverse proxy running here is what lets the internet in.
-    service.server.listen(port, process.env.WHEEL_HOST || "127.0.0.1", () => { console.log("Giveaway Wheel service for #" + cfg.channel + " on port " + service.server.address().port); service.start(); });
+    service.server.listen(port, process.env.WHEEL_HOST || "127.0.0.1", () => { console.log("Giveaway Wheel service on port " + service.server.address().port); service.start(); });
     ["SIGINT", "SIGTERM"].forEach((s) => process.on(s, () => { service.stop(); process.exit(0); }));
   }
 }
