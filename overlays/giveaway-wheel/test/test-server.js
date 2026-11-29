@@ -255,6 +255,82 @@ function world(env, opts) {
   ok(w.state().draw.id === 1 && w.names() === "a,b", "and winners can be left on");
   w.service.stop();
 
+  console.log("\n[winners joining again]");
+  {
+    w = await world().go();
+    const ann = () => w.chat("user1", "!enter");
+    await w.boss("!spin open"); await ann(); await w.boss("!spin"); await w.clock.advance(15000);
+    await ann();
+    ok(w.names() === "", "a winner can't walk straight back on");
+    await w.boss("!spin open");
+    ok(w.names() === "", "opening entries does not put them back by itself");
+    const looked = w.lookups.length;
+    await ann(); await w.clock.advance(100);
+    ok(w.names() === "user1" && w.lookups.length === looked + 1, "after !spin open they can join again, and are checked again");
+    await w.boss("!spin"); await w.clock.advance(15000); await ann();
+    ok(w.names() === "", "winning again blocks them again until entries are opened again");
+    await w.boss("!spin open"); delete w.followers[1]; await ann(); await w.clock.advance(100);
+    ok(w.names() === "", "a winner who has since unfollowed does not get back in");
+    w.followers[1] = day(2025, 3, 1); await w.clock.advance(40000);
+    await w.chat("moddy", "!enter @user1", { moderator: true, id: "500" }); await w.clock.advance(100);
+    ok(w.names() === "user1", "and a moderator can enter a released winner who qualifies");
+    await w.boss("!spin"); await w.clock.advance(15000); await w.boss("!spin close"); await w.boss("!spin open"); await w.boss("!spin reroll");
+    ok(w.state().draw.rounds[0].pool.length === 1, "a re-roll after reopening still puts the last winner back");
+    w.service.stop();
+    w = await world().go();
+    await ann(); await w.boss("!spin"); await w.clock.advance(15000); await w.boss("!spin open");
+    w.service.stop();
+    const again = world({}, { dir: w.dir }); await again.go();
+    await again.chat("user1", "!enter"); await again.clock.advance(100);
+    ok(again.names() === "user1", "being let back in is kept through a restart");
+    again.service.stop();
+  }
+
+  console.log("\n[clearing and wiping]");
+  {
+    const saved = () => fs.readFileSync(path.join(w.dir, "wheel-state.json"), "utf8");
+    const busy = async () => {
+      w = await world().go();
+      await w.chat("user1", "!enter", { name: "OldWinner" }); await w.boss("!spin"); await w.clock.advance(15000);
+      await w.chat("user2", "!enter", { name: "OldEntrant" }); await w.chat("user9", "!enter", { name: "OldStranger" }); await w.clock.advance(100);
+      await w.boss("!spin winner"); await w.chat("moddy", "!enter @user2", { moderator: true, id: "500" });
+    };
+    await busy();
+    await w.boss("!spin clear");
+    ok(w.names() === "" && w.state().draw && /OldWinner/.test(JSON.stringify(w.state())), "!spin clear empties the wheel and keeps the history of draws");
+    await w.clock.advance(1000); await w.boss("!spin winner");
+    ok(w.state().replay.winner.winner === "1", "so the last winner can still be shown");
+    w.service.stop();
+
+    await busy();
+    const before = w.state();
+    await w.chat("fan", "!spin wipe"); await w.boss("!spin wipe everything");
+    ok(w.state().draw && w.names() !== "", "a viewer can't wipe, and nor can the word with anything after it");
+    await w.boss("!spin wipe");
+    const after = w.state();
+    ok(!after.entries.length && !after.checking && after.draw === null && after.replay === null && after.notice === null, "!spin wipe leaves nothing on the wheel, and no draw, replay or message");
+    ok(!/Old(Winner|Entrant|Stranger)|user\d/i.test(JSON.stringify(after) + saved()), "no name is left in what the overlay can read or in the saved list (" + saved() + ")");
+    ok(after.open === before.open, "it leaves entries open or closed as they were");
+    await w.boss("!spin winner"); await w.boss("!spin reroll");
+    ok(!w.state().draw && !w.state().replay, "there is no earlier winner to show or re-roll");
+    await w.chat("user1", "!enter", { name: "NewName" }); await w.clock.advance(100);
+    ok(w.names() === "NewName", "an earlier winner can join again");
+    await w.boss("!spin");
+    ok(w.state().draw.id > before.draw.id, "the next draw is numbered on, so an open overlay shows it");
+    await w.clock.advance(60000);
+    w.service.stop();
+
+    await busy(); await w.boss("!spin wipe");
+    const said = w.said.length;
+    await w.clock.advance(60000);
+    ok(w.said.length === said, "messages waiting to be sent are dropped");
+    w.service.stop();
+    await busy(); await w.chat("subpal", "hi", { subscriber: true, id: "77" }); await w.boss("!spin wipe");
+    await w.chat("moddy", "!enter @subpal", { moderator: true, id: "500" }); await w.clock.advance(200);
+    ok(w.names() === "", "and what the service had heard from chatters is forgotten too");
+    w.service.stop();
+  }
+
   console.log("\n[congratulating the winner]");
   {
     const won = () => w.said.filter((m) => /Congratulations/.test(m));

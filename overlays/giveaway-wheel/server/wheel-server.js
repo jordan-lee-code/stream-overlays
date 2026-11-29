@@ -385,11 +385,15 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   function join(m) {
     if (!data.open || !m.userId) return;
     const was = data.people[m.userId];
-    if (was && (was.status !== "out" || now() - was.checkedAt < RECHECK_MS)) return;
+    if (was && !canAsk(was)) return;
+    if (was && was.status === "out" && now() - was.checkedAt < RECHECK_MS) return;
     decide(data.people[m.userId] = record(m));
     save();
     pump();
   }
+
+  // Someone turned away can ask again, and so can a winner once entries have been opened again since they won.
+  const canAsk = (p) => p.status === "out" || (p.status === "won" && !!p.released);
 
   const already = (p) => notice(p.name + (p.status === "won" ? " has already won" : p.status === "in" ? " is already on the wheel" : " is already being checked"));
 
@@ -399,7 +403,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     logins.forEach((login) => {
       const known = chatters.get(login);
       const was = byName(login);
-      if (was && was.status !== "out") return already(was);
+      if (was && !canAsk(was)) return already(was);
       if (known) {
         decide(data.people[known.userId] = record(known, { behalf: true }));
         return;
@@ -439,7 +443,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     delete data.people[p.userId];
     if (!user) { notice("There's no Twitch account called " + p.login); return false; }
     const was = data.people[user.id];
-    if (was && was.status !== "out") { already(was); return false; }
+    if (was && !canAsk(was)) { already(was); return false; }
     p.userId = user.id; p.name = user.display_name || p.login;
     delete p.unresolved;
     data.people[p.userId] = p;
@@ -538,7 +542,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       // Several winners are always different people.
       if (cfg.removeWinner || total > 1) {
         pool = pool.filter((p) => p !== winner);
-        if (cfg.removeWinner) { removed.push(winner); winner.status = "won"; }
+        if (cfg.removeWinner) { removed.push(winner); winner.status = "won"; delete winner.released; }
       }
     }
     data.draws.push({ id: ++data.drawId, at: now(), rounds, removed: removed.map((p) => p.userId) });
@@ -563,11 +567,20 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     return people().find((p) => p.login === key || p.name.toLowerCase() === key);
   }
 
+  function empty() { data.people = {}; replies.forget(); dropAnnouncements(); }
+
   function manage(verb, arg) {
     if (/^\d*$/.test(verb) && !arg) draw(Number(verb) || 1);
-    else if (verb === "open") data.open = true;
+    else if (verb === "open") {
+      data.open = true;
+      // Opening entries lets earlier winners ask to join again. They are not put back by it.
+      people().forEach((p) => { if (p.status === "won") p.released = true; });
+    }
     else if (verb === "close") data.open = false;
-    else if (verb === "clear") { data.people = {}; replies.forget(); dropAnnouncements(); }
+    else if (verb === "clear") empty();
+    // Clear, and the past goes too. The numbering carries on, so that an open overlay still shows what comes next.
+    // Only the bare word does it, since there is no undoing it.
+    else if (verb === "wipe" && !arg) { empty(); data.draws = []; delete data.replay; data.notice = null; chatters.clear(); }
     else if (verb === "remove" && arg) { const p = byName(arg); if (p) delete data.people[p.userId]; }
     else if (verb === "add") arg.split(",").map((n) => n.trim().replace(/^@/, "")).filter(Boolean).forEach((name) => {
       if (byName(name)) { const p = byName(name); if (p.status !== "in") accept(p); return; }

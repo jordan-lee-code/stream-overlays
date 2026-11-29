@@ -9,7 +9,7 @@ You will need:
 - a Twitch account that is the channel's own or one of its moderators, with two-factor authentication on;
 - for the bot's replies, **the channel's own StreamElements token**. If you moderate someone else's channel, only theirs will do. Without it the giveaway still works, and nobody gets a reply.
 
-The service has automated tests against pretend versions of Twitch and StreamElements. On a Raspberry Pi it has signed in to the real Twitch, joined a channel's chat and been allowed to see its followers. **It has not yet handled a real entry or draw, the bot's replies have never been sent through StreamElements, and these steps have not been followed from start to finish on a fresh machine.** If something does not match what you see, trust the tool's own documentation, and try everything with a friend before a real giveaway.
+The service has automated tests against pretend versions of Twitch and StreamElements. On a Raspberry Pi it has signed in to the real Twitch, joined a channel's chat, been allowed to see its followers, and taken a real entry and drawn it. **The bot's replies have never been sent through StreamElements, and these steps have not been followed from start to finish on a fresh machine.** If something does not match what you see, trust the tool's own documentation, and try everything with a friend before a real giveaway.
 
 ## 1. Copy the files across
 
@@ -158,7 +158,7 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 | `WHEEL_WHO` | `followers` (the default, where subscribers get straight in), `subscribers` or `anyone`. |
 | `WHEEL_FOLLOWED_BY` | Optional, as `YYYY-MM-DD`. Everyone, subscribers, VIPs and moderators included, must have followed by the end of that day, on this computer's clock. The broadcaster is never checked. |
 | `WHEEL_START_OPEN` | `1` opens entries the first time the service runs. After that it remembers. |
-| `WHEEL_REMOVE_WINNER` | `1` (the default) takes a winner off the list. They cannot rejoin until `!spin clear`. |
+| `WHEEL_REMOVE_WINNER` | `1` (the default) takes a winner off the list. They can join again after the next `!spin open` or `!spin clear`. |
 | `WHEEL_SUB_WEIGHT`, `WHEEL_VIP_WEIGHT` | Slots for subscribers and VIPs, 1 unless you change them. |
 | `WHEEL_MAX_ENTRIES` | The most entries, or 0 for no limit. |
 | `WHEEL_WHO_CAN_SPIN` | `mods` (the default) or `broadcaster`. |
@@ -173,7 +173,7 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 
 ## What it keeps, and what others can see
 
-- `wheel-state.json` holds the list, including who was turned away and why. Back it up if the giveaway matters.
+- `wheel-state.json` holds the list, including who was turned away and why, and the recent draws. Back it up if the giveaway matters. `!spin wipe` removes the names from it, but not from copies you have made.
 - `twitch-token.json` is your Twitch sign-in. Keep it private.
 - `/state` is open to anyone with the address. It shows the names on the wheel, how many are being checked and the recent draw, and never why anyone was turned away, a follow date or a token.
 - `/health` is open too, and shows the channel, counts and any problem.

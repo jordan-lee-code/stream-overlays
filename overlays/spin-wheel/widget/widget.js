@@ -368,6 +368,7 @@
       threshold: Math.max(1, num(f.threshold, 10)),
       showGoalBar: bool(f.showGoalBar, true),
       wheelShape: str(f.wheelShape, "semicircle"),
+      wheelPadding: clamp(num(f.wheelPadding, 0), 0, 200),
       themePreset: str(f.themePreset, "glass"),
       fontFamily: str(f.fontFamily, BASE.font),
       panelOpacity: clamp(num(f.panelOpacity, 0.55), 0, 1),
@@ -528,6 +529,8 @@
   // canvas would keep the fallback font it was first drawn in.
   function onFontsReady() {
     drawWheel();
+    // A web font changes how tall the pills are. The fit doesn't wait to be told of that by the resize watcher.
+    fitWheel();
     if (el.winnerOverlay && !el.winnerOverlay.hidden) {
       fitEyebrow();
       if (el.winnerOverlay.classList.contains("is-question")) fitQuestion();
@@ -614,6 +617,7 @@
     document.body.style.background = "transparent";
     loadFont(t.font);
     el.app._theme = t;
+    if (el.frame && el.frame.style) el.frame.style.setProperty("--outer", cfg.wheelPadding + "px");
     applyDecor(cfg.decor, el.deco, t.flag || [t.accent], L.animate, t.text);
     placeOnWheel(el.deco, cfg.wheelShape === "semicircle");
     fitWheel();
@@ -890,6 +894,7 @@
     var n = pendingChecks();
     el.followChecks.hidden = !n;
     el.followChecks.textContent = tpl(cfg.words.checking, { n: n });
+    fitWheel();
   }
   function drawHeld() {
     var n = pendingChecks();
@@ -1116,6 +1121,7 @@
       watcher.observe(el.frame);
     }
     window.addEventListener("resize", fitWheel);
+    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(fitWheel);
   }
 
   function setupCanvas() {
@@ -1183,11 +1189,11 @@
       ctx.stroke();
     }
 
-    // labels: sized to the slice and truncated to the real width between the rim
-    // and the hub, measured in the actual font so no font can overspill.
+    // labels: sized to the slice, then made smaller if that is what it takes for the whole name to fit between
+    // the rim and the hub. Measured in the actual font, so no font can overspill.
     var labelR = R * 0.62;
     var themeFont = (el.app._theme || resolvedTheme()).font;
-    var maxTextW = (R - 18) - R * 0.20; // rim padding in, minus a gap for the hub
+    var maxTextW = (R - 18) - R * 0.17; // rim padding in, minus a gap for the hub
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     segments.forEach(function (seg) {
@@ -1200,10 +1206,26 @@
       ctx.rotate(canvasAngle(seg.mid));
       var tp = (el.app._theme || resolvedTheme()).parts;
       ctx.fillStyle = luminance(seg.color) > 0.6 ? tp.labelDark : tp.labelLight;
-      ctx.font = cfg.look.labelWeight + " " + fontSize + "px '" + themeFont + "', sans-serif";
-      ctx.fillText(ellipsize(String(seg.label), maxTextW), R - 18, 0);
+      var name = String(seg.label);
+      ctx.fillText(ellipsize(name, fitLabel(name, fontSize, themeFont, maxTextW)), R - 18, 0);
       ctx.restore();
     });
+  }
+
+  // Sets the canvas font at the largest size, no bigger than asked, at which the whole name fits. Below the
+  // smallest size it could not be read, so there it stops, and only then is a name cut short. Returns the width.
+  var LABEL_MIN = 11;
+  function fitLabel(text, size, family, maxW) {
+    var set = function (px) { ctx.font = cfg.look.labelWeight + " " + px + "px '" + family + "', sans-serif"; };
+    set(size);
+    var wide = ctx.measureText(text).width;
+    if (wide > maxW && size > LABEL_MIN) {
+      size = Math.max(LABEL_MIN, Math.floor(size * maxW / wide));
+      set(size);
+      // Text does not grow quite evenly with its size, so the last step or two are measured.
+      while (size > LABEL_MIN && ctx.measureText(text).width > maxW) set(--size);
+    }
+    return maxW;
   }
 
   // Trim text to fit maxW in the ctx's current font, adding an ellipsis.
@@ -1705,6 +1727,7 @@
     if (active) {
       el.entryTimer.textContent = cfg.words.timerPrefix + Math.ceil((state.openUntil - nowMs()) / 1000) + cfg.words.timerSuffix;
     }
+    fitWheel();
   }
   function nowMs() { return (typeof Date !== "undefined" && Date.now) ? Date.now() : 0; }
 
@@ -1784,6 +1807,7 @@
       : state.mode === "forfeits" ? W.forfeits : W.entries;
     el.entryCount.textContent = count + " " + (count === 1 ? noun : nounP);
     el.openBadge.textContent = state.open ? W.open : W.closed;
+    fitWheel();
   }
 
   function refresh() {
@@ -1800,6 +1824,7 @@
         ? tpl(cfg.words.idleForfeits, { cmd: cfg.cmd + " forfeit add" })
         : tpl(cfg.idleMessage, { cmd: cfg.enterWords[0] });
     }
+    fitWheel();
   }
 
   function pulse(node) {

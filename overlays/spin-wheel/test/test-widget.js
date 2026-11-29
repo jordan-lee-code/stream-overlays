@@ -18,10 +18,12 @@ const performance = { now() { const v = clock; clock += 1000; return v; } };
 const ctxLog = [];
 function ctxStub() {
   const noop = () => {};
+  let font = "";
+  const wide = (t) => String(t).length * 0.6 * parseFloat((/([\d.]+)px/.exec(font) || [0, 10])[1]);   // like real text, wider as it grows
   return new Proxy({}, {
-    get: (_, p) => p === "measureText" ? (t) => ({ width: String(t).length * 8 })
+    get: (_, p) => p === "measureText" ? (t) => ({ width: wide(t) })
       : p === "fillText" ? (t) => { ctxLog.push(["fillText", t]); } : noop,
-    set: (_, p, v) => { ctxLog.push([p, v]); return true; }
+    set: (_, p, v) => { if (p === "font") font = v; ctxLog.push([p, v]); return true; }
   });
 }
 function makeEl(id) {
@@ -654,6 +656,27 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(lives() === full, "!spin lives reset restores them");
   }
 
+  console.log("\n[long names on the wheel]");
+  {
+    // every name drawn, with the size of the font it was drawn in
+    const drawn = () => { let font = ""; const out = {}; ctxLog.forEach(([k, v]) => { if (k === "font") font = v; if (k === "fillText") out[v] = parseFloat(/([\d.]+)px/.exec(font)[1]); }); return out; };
+    const show = async (names, ov) => { load(ov); await wait(5); ctxLog.length = 0; names.forEach(n => chat("!enter", { nick: n })); return drawn(); };
+    const ROOM = 304 - 18 - 304 * 0.17, fits = (name, px) => name.length * 0.6 * px <= ROOM;
+    let d = await show(["Ann", "JourneyingJordan"]);
+    ok(d.Ann === 30, "a short name keeps its usual size (" + d.Ann + ")");
+    ok(d.JourneyingJordan < 30 && fits("JourneyingJordan", d.JourneyingJordan), "a long one is made smaller and shown whole (" + JSON.stringify(d) + ")");
+    ok(!fits("JourneyingJordan", d.JourneyingJordan + 1), "and no smaller than it needs to be");
+    const longest = "abcdefghijklmnopqrstuvwxy";
+    d = await show(["Ann", longest]);
+    ok(d[longest] >= 11 && fits(longest, d[longest]), "even the longest Twitch name, 25 letters, is shown whole (" + d[longest] + ")");
+    const huge = new Array(61).join("m");
+    d = await show(["Ann", huge]);
+    const cut = Object.keys(d).filter(k => k.indexOf("m") === 0)[0];
+    ok(d[cut] === 11 && /\u2026$/.test(cut) && fits(cut, 11), "only a name that would be too small to read is cut short, at the smallest size (" + cut.length + " letters at " + d[cut] + ")");
+    d = await show(["Ann", "JourneyingJordan"], { labelScale: 2 });
+    ok(fits("JourneyingJordan", d.JourneyingJordan), "a bigger name size setting still never cuts a name that could fit");
+  }
+
   console.log("\n[fitting the box]");
   {
     const box = elements["wheel-app"], frame = elements["wheel-frame"];
@@ -668,6 +691,18 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(elements["wheel-canvas"].width === 1240, "drawn with more pixels so it stays sharp (" + elements["wheel-canvas"].width + ")");
     Object.assign(box, { clientWidth: 326, clientHeight: 800 }); load(); await wait(5);
     ok(elements["wheel-canvas"].width === 620, "and fewer again when it shrinks");
+    const outer = () => frame.style["--outer"];
+    load(); await wait(5);
+    ok(outer() === "0px", "there is no extra outer padding unless asked for (" + outer() + ")");
+    load({ wheelPadding: 40 }); await wait(5);
+    ok(outer() === "40px", "the Outer padding setting puts space round the whole wheel (" + outer() + ")");
+    load({ wheelPadding: 5000 }); await wait(5);
+    ok(outer() === "200px", "up to a limit");
+    load(); await wait(5);
+    Object.assign(box, { clientWidth: 1304, clientHeight: 400 }); load(); await wait(5);
+    frame.offsetHeight = 500; chat("!enter", { nick: "Taller" }); await wait(5);
+    ok(scale() === 0.8, "when what is in it grows taller, it refits without waiting to be told of the new size (" + scale() + ")");
+    frame.offsetHeight = 400;
     ["clientWidth", "clientHeight"].forEach(k => delete box[k]); ["offsetWidth", "offsetHeight"].forEach(k => { frame[k] = 0; });
   }
 

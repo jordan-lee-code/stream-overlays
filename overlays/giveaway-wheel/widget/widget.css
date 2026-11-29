@@ -92,11 +92,13 @@
   --d: 620px;
   --u: 1px;
   --room: 16px;
+  --headroom: 32px;     /* the pointer's knob stands 25 pixels above the wheel, and its shadow a little further */
+  --outer: 0px;         /* the Outer padding setting */
   position: absolute;
   top: 50%;
   left: 50%;
-  width: calc(var(--d) + 2 * var(--room));
-  padding: var(--room);
+  width: calc(var(--d) + 2 * var(--room) + 2 * var(--outer));
+  padding: calc(var(--headroom) + var(--outer)) calc(var(--room) + var(--outer)) calc(var(--room) + var(--outer));
   container-type: inline-size;
   display: flex;
   flex-direction: column;
