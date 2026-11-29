@@ -14,10 +14,12 @@ const performance = { now() { const v = clock; clock += 1000; return v; } };
 const ctxLog = [];
 function ctxStub() {
   const noop = () => {};
+  let font = "";
+  const wide = (t) => String(t).length * 0.6 * parseFloat((/([\d.]+)px/.exec(font) || [0, 10])[1]);   // like real text, wider as it grows
   return new Proxy({}, {
-    get: (_, p) => p === "measureText" ? (t) => ({ width: String(t).length * 8 })
+    get: (_, p) => p === "measureText" ? (t) => ({ width: wide(t) })
       : p === "fillText" ? (t) => { ctxLog.push(["fillText", t]); } : noop,
-    set: (_, p, v) => { ctxLog.push([p, v]); return true; }
+    set: (_, p, v) => { if (p === "font") font = v; ctxLog.push([p, v]); return true; }
   });
 }
 function makeEl(id) {
@@ -183,6 +185,27 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(asked.length === 0 && el("service-problem").textContent === "Add your service address in the settings", "with no address it asks nothing and says what to do");
   await load(); await load(); asked.length = 0; await wait(10000);
   ok(asked.length <= 5, "loading again does not leave a second reader running (" + asked.length + ")");
+
+  console.log("\n[long names on the wheel]");
+  {
+    // every name drawn, with the size of the font it was drawn in
+    const drawn = () => { let font = ""; const out = {}; ctxLog.forEach(([k, v]) => { if (k === "font") font = v; if (k === "fillText") out[v] = parseFloat(/([\d.]+)px/.exec(font)[1]); }); return out; };
+    const show = async (names, ov) => { ctxLog.length = 0; await load(fresh({ entries: names.map(n => who(n)) }), ov); return drawn(); };
+    const ROOM = 304 - 18 - 304 * 0.17, fits = (name, px) => name.length * 0.6 * px <= ROOM;
+    let d = await show(["Ann", "JourneyingJordan"]);
+    ok(d.Ann === 30, "a short name keeps its usual size (" + d.Ann + ")");
+    ok(d.JourneyingJordan < 30 && fits("JourneyingJordan", d.JourneyingJordan), "a long one is made smaller and shown whole (" + JSON.stringify(d) + ")");
+    ok(!fits("JourneyingJordan", d.JourneyingJordan + 1), "and no smaller than it needs to be");
+    const longest = "abcdefghijklmnopqrstuvwxy";
+    d = await show(["Ann", longest]);
+    ok(d[longest] >= 11 && fits(longest, d[longest]), "even the longest Twitch name, 25 letters, is shown whole (" + d[longest] + ")");
+    const huge = new Array(61).join("m");
+    d = await show(["Ann", huge]);
+    const cut = Object.keys(d).filter(k => k.indexOf("m") === 0)[0];
+    ok(d[cut] === 11 && /\u2026$/.test(cut) && fits(cut, 11), "only a name that would be too small to read is cut short, at the smallest size (" + cut.length + " letters at " + d[cut] + ")");
+    d = await show(["Ann", "JourneyingJordan"], { labelScale: 2 });
+    ok(fits("JourneyingJordan", d.JourneyingJordan), "a bigger name size setting still never cuts a name that could fit");
+  }
 
   console.log("\n[fitting the box]");
   {

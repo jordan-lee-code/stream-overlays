@@ -28,7 +28,7 @@ It started as a raffle and grew into a wheel that also runs forfeit spins, weigh
 
 ## Screenshots
 
-**Forfeits mode.** A wheel of forfeits built live with `!spin forfeit add`, shown here as a full circle. Long labels are shortened on the wheel and shown in full in the reveal.
+**Forfeits mode.** A wheel of forfeits built live with `!spin forfeit add`, shown here as a full circle. Long labels are made smaller to fit, shortened only if they still do not, and shown in full in the reveal.
 
 <p><img src="docs/forfeits.png" alt="A full circle wheel with six forfeits in shades of white and grey" width="420"></p>
 
