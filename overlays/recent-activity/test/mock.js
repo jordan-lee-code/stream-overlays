@@ -248,6 +248,9 @@ module.exports = function createEnv(root) {
         if (!items().every(i => i.className === "w-di " + kind)) env.ok(false, kind + " is not drawn");
       }
       env.ok(true, "sparkles, hearts, stars, flowers, moons, snowflakes, bubbles, butterflies, clouds, leaves, paw prints, music notes and bows are all shapes");
+      await env.load({ decoration: "snowfall", decorationCount: 24, decorationPlacement: "border" });
+      env.ok(items().length === 96 && items().every(i => i.className === "w-di snowfall") && layer().className === "w-deco twinkle", "falling snow draws four flakes for each one asked for, kept inside the panel");
+      env.ok(items().every(i => parseFloat(i.style["--d"]) >= 13 && parseFloat(i.style["--d"]) <= 26 && parseFloat(i.style["--dl"]) <= 0), "each falls at its own gentle speed, already part of the way down");
       await env.load({ decoration: "confetti" }); env.ok(!layer(), "a shape that does not exist is none");
       await env.load({ decoration: "stars", decorationMotion: "twinkle" }); env.ok(layer().className === "w-deco twinkle", "they twinkle by default");
       await env.load({ decoration: "stars", decorationMotion: "drift" }); env.ok(layer().className === "w-deco drift", "or drift upwards");

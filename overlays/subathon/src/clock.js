@@ -821,7 +821,7 @@
   // ---- decorations, shared by every overlay in this set ----
   // Small shapes (sparkles, hearts, stars and so on) drawn behind a panel's words, in the accent colour, or in a pride preset's
   // flag colours. They are placed by a fixed recipe and not at random, so they sit in the same places every time the widget loads.
-  var DECOR_KINDS = { sparkles: 1, hearts: 1, stars: 1, flowers: 1, moons: 1, snowflakes: 1, bubbles: 1, butterflies: 1, clouds: 1, leaves: 1, paws: 1, notes: 1, bows: 1, mixed: 1 };
+  var DECOR_KINDS = { sparkles: 1, hearts: 1, stars: 1, flowers: 1, moons: 1, snowflakes: 1, snowfall: 1, bubbles: 1, butterflies: 1, clouds: 1, leaves: 1, paws: 1, notes: 1, bows: 1, mixed: 1 };
   var DECOR_MOTION = { twinkle: 1, drift: 1, still: 1 };
   var DECOR_PLACE = { scatter: 1, edges: 1, corners: 1, offset: 1, border: 1 };
   var DECOR_COLOR = { accent: 1, text: 1, mixed: 1, custom: 1 };
@@ -850,7 +850,8 @@
     // Behind the words but above the panel's own background: the panel becomes its own stacking context.
     if (host.style) host.style.isolation = "isolate";
     var layer = document.createElement("div");
-    layer.className = "w-deco " + d.motion + (animate ? "" : " still") + (d.place === "border" ? " outside" : "");
+    var snow = d.kind === "snowfall";
+    layer.className = "w-deco " + d.motion + (animate ? "" : " still") + (d.place === "border" && !snow ? " outside" : "");
     layer.setAttribute("aria-hidden", "true");
     if (layer.style) { layer.style.setProperty("--w-deco-size", d.size); layer.style.setProperty("--w-deco-opacity", d.opacity); }
     var mix = ["sparkles", "hearts", "stars"], pal = colors && colors.length ? colors : ["currentColor"];
@@ -858,7 +859,8 @@
     if (d.color === "text" && text) pal = [text];
     else if (d.color === "custom") pal = [d.tint];
     else if (d.color === "mixed" && text) pal = pal.concat([text]);
-    for (var n = 0; n < d.count; n++) {
+    // Snow takes several flakes to look like snow, so it draws four for each one asked for.
+    for (var n = 0; n < d.count * (snow ? 4 : 1); n++) {
       var item = document.createElement("span");
       var frac = function (v) { return v - Math.floor(v); };
       var dur = d.motion === "drift" ? 7 + (n % 4) * 2 : 2.4 + (n % 5) * 0.7;
@@ -886,11 +888,22 @@
         var ring = Math.floor(n / 4), cx = n % 4 < 2 ? 3 + ring * 9 : 88 - ring * 9, cy = n % 4 === 0 || n % 4 === 3 ? 4 + ring * 9 : 84 - ring * 9;
         x = cx; y = cy; s = 1.25 - Math.min(ring, 3) * 0.2;
       }
+      if (snow) {
+        // Falling snow covers the whole panel, wherever the other shapes are set to go. Most flakes are small, and each
+        // starts part of the way down, so the panel is already full of them when it appears.
+        var fallen = frac(0.31 + n * 0.754878);
+        x = frac(0.12 + n * 0.618034) * 98 + 1;
+        y = fallen * 100;
+        s = 0.6 + Math.pow(frac(n * 0.414214 + 0.2), 1.6) * 1.6;
+        dur = 13 + frac(n * 0.732051 + 0.5) * 13;
+        item.style.setProperty("--a", (0.6 + frac(n * 0.236068 + 0.1) * 0.5).toFixed(2));
+        item.style.setProperty("--sway", ((frac(n * 0.302776 + 0.7) - 0.5) * 4).toFixed(2) + "cqw");
+      }
       item.style.setProperty("--x", x.toFixed(1) + "%");
       item.style.setProperty("--y", y.toFixed(1) + "%");
       item.style.setProperty("--s", s.toFixed(2));
       item.style.setProperty("--d", dur.toFixed(1) + "s");
-      item.style.setProperty("--dl", "-" + ((n * 1.37) % dur).toFixed(2) + "s");
+      item.style.setProperty("--dl", "-" + (snow ? fallen * dur : (n * 1.37) % dur).toFixed(2) + "s");
       item.style.setProperty("--c", pal[n % pal.length]);
       layer.appendChild(item);
     }
