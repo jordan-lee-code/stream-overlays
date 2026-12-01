@@ -67,6 +67,7 @@ The service reads these, so they work whether or not the overlay is open. The wo
 | `!spin 3` | broadcaster, mods | Draws several different winners in turn. |
 | `!spin open` | broadcaster, mods | Opens entries, and lets earlier winners join again. |
 | `!spin close` | broadcaster, mods | Closes entries. People already waiting are still checked. |
+| `!spin entries` | broadcaster, mods | Lists everyone on the wheel in chat, without an `@`. A long list takes several messages. |
 | `!spin who followers` | broadcaster, mods | Changes who can enter to `followers`, `subscribers` or `anyone`, and checks everyone on the wheel again. |
 | `!spin who` | broadcaster, mods | Shows who can enter on the wheel. |
 | `!spin follows 20261128` | broadcaster, mods | Needs a follow on or before that day, and checks everyone on the wheel again. The bot confirms the date. `2026-11-28` works too. |
@@ -103,6 +104,7 @@ With replies on, **anyone who gets in with `!enter` or `!join` is told they're i
 The bot also answers what you and your moderators type, so you know it worked even with the overlay closed.
 
 - **Opening and closing:** `!spin open` says how to join and who can enter, and `!spin close` says how many are on the wheel.
+- **Who's on the wheel:** `!spin entries` gives the number and everyone's name, without an `@`, so nobody is pinged by it. Anyone still being checked is counted but not named. A long list is split into several messages, a couple of seconds apart.
 - **Rules:** changing or asking with `!spin who` and `!spin follows` gets the rule in force.
 - **Changing the list:** `!spin add`, `!spin remove`, `!spin clear` and `!spin wipe` say what they did.
 - **Entering someone:** `!enter @name` says whether they're on the wheel or why not. Several names get one reply between them, once they've been checked. If a check is slow, the bot answers for the others after about 10 seconds and follows up.
