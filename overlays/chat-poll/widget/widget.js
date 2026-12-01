@@ -38,8 +38,14 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
-  function panelBlend(hex, opacity) {
-    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  function panelBlend(hex, opacity, sways) {
+    return hex ? "linear-gradient(" + (sways ? "var(--pg-angle, 128deg)" : "to bottom right") + ", " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
+  // The angle is moved on the page's own element, which every panel inherits it from, so that it never takes the place of a
+  // panel's other animations.
+  function swayPanels(image) {
+    var page = typeof document !== "undefined" ? document.documentElement : null;
+    if (page && page.classList) page.classList.toggle("pg-sway", String(image || "").indexOf("--pg-angle") !== -1);
   }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
@@ -349,6 +355,7 @@
       colors: {
         bg: str(f.colorPanel, "#000000"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
+        sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
         text: str(f.cText, "#FFFFFF"),
         accent: str(f.cAccent, "#FFFFFF")
       },
@@ -441,7 +448,7 @@
     var p = PRESETS[cfg.themePreset] || BASE;
     if (cfg.themePreset === "custom") {
       return {
-        bgimg: panelBlend(cfg.colors.blend, cfg.panelOpacity),
+        bgimg: panelBlend(cfg.colors.blend, cfg.panelOpacity, cfg.colors.sway),
         bg: rgba(cfg.colors.bg, cfg.panelOpacity), text: cfg.colors.text, accent: cfg.colors.accent,
         onAccent: cfg.custom.onAccent, row: rgba(cfg.custom.row, cfg.look.rowOpacity),
         track: rgba(cfg.custom.track, cfg.look.trackOpacity), segs: cfg.custom.segs, font: cfg.fontFamily
@@ -469,6 +476,7 @@
     if (!root) return;
     root.style.setProperty("--bg", t.bg);
     root.style.setProperty("--bg-img", t.bgimg || "none");
+    swayPanels(t.bgimg);
     // A pale stripe, such as the white of a flag, keeps its edge on a pale card.
     root.style.setProperty("--edge", t.bgimg && cfg.themePreset !== "custom" ? "inset 0 0 0 1px rgba(20, 16, 38, 0.38)" : "none");
     root.style.setProperty("--text", t.text);

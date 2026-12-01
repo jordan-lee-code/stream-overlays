@@ -39,8 +39,14 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
-  function panelBlend(hex, opacity) {
-    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  function panelBlend(hex, opacity, sways) {
+    return hex ? "linear-gradient(" + (sways ? "var(--pg-angle, 128deg)" : "to bottom right") + ", " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
+  // The angle is moved on the page's own element, which every panel inherits it from, so that it never takes the place of a
+  // panel's other animations.
+  function swayPanels(image) {
+    var page = typeof document !== "undefined" ? document.documentElement : null;
+    if (page && page.classList) page.classList.toggle("pg-sway", String(image || "").indexOf("--pg-angle") !== -1);
   }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
@@ -596,7 +602,7 @@
     if (p) return p;
     return {
       panel: rgba(cfg.colorPanel, cfg.panelOpacity), text: cfg.cText, accent: cfg.cAccent,
-      track: cfg.cTrack, alarm: cfg.cWarn, font: cfg.fontFamily, bgimg: panelBlend(cfg.panelGradient, cfg.panelOpacity)
+      track: cfg.cTrack, alarm: cfg.cWarn, font: cfg.fontFamily, bgimg: panelBlend(cfg.panelGradient, cfg.panelOpacity, cfg.panelSway)
     };
   }
   function loadFont(name) {
@@ -614,6 +620,7 @@
     var s = el.app.style;
     s.setProperty("--sa-bg", theme.panel);
     s.setProperty("--sa-bgimg", theme.bgimg || "none");
+    swayPanels(theme.bgimg);
     s.setProperty("--sa-text", theme.text);
     s.setProperty("--sa-accent", theme.accent);
     s.setProperty("--sa-track", theme.track);
@@ -773,6 +780,7 @@
       themePreset: str(f.themePreset, "glass"),
       colorPanel: str(f.colorPanel, "#000000"),
       panelGradient: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
+      panelSway: bool(f.panelGradientSway, false) && bool(f.animate, true),
       panelOpacity: num(f.panelOpacity, 0.55),
       usePanelOpacity: bool(f.usePanelOpacity, false),
       radius: Math.max(0, num(f.radius, 24)),

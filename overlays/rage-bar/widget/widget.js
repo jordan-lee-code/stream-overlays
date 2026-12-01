@@ -38,8 +38,14 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
-  function panelBlend(hex, opacity) {
-    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  function panelBlend(hex, opacity, sways) {
+    return hex ? "linear-gradient(" + (sways ? "var(--pg-angle, 128deg)" : "to bottom right") + ", " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
+  // The angle is moved on the page's own element, which every panel inherits it from, so that it never takes the place of a
+  // panel's other animations.
+  function swayPanels(image) {
+    var page = typeof document !== "undefined" ? document.documentElement : null;
+    if (page && page.classList) page.classList.toggle("pg-sway", String(image || "").indexOf("--pg-angle") !== -1);
   }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
@@ -431,6 +437,7 @@
       colors: {
         bg: str(f.colorPanel, "#000000"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
+        sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
         text: str(f.cText, "#FFFFFF"),
         accent: str(f.cAccent, "#FFFFFF"),
         fillFrom: str(f.colorFillFrom, "#D9D9D9"),
@@ -519,7 +526,7 @@
     if (cfg.themePreset === "custom") {
       var q = cfg.parts;
       return {
-        bgimg: panelBlend(cfg.colors.blend, cfg.panelOpacity),
+        bgimg: panelBlend(cfg.colors.blend, cfg.panelOpacity, cfg.colors.sway),
         bg: rgba(cfg.colors.bg, cfg.panelOpacity), text: cfg.colors.text, accent: cfg.colors.accent,
         fillFrom: cfg.colors.fillFrom, fillTo: cfg.colors.fillTo,
         alarm: cfg.colors.alarm, font: cfg.fontFamily,
@@ -564,6 +571,7 @@
     if (root.classList) root.classList[cfg.fillBox ? "add" : "remove"]("fill");
     root.style.setProperty("--bg", t.bg);
     root.style.setProperty("--bg-img", t.bgimg || "none");
+    swayPanels(t.bgimg);
     root.style.setProperty("--text", t.text);
     root.style.setProperty("--accent", t.accent);
     // A flag preset fills the bar with the stripes of its flag, outlined so a pale one keeps its edge.

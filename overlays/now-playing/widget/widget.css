@@ -208,4 +208,18 @@
   0% { transform: translate(0, -4%); }
   100% { transform: translate(var(--sway, 0cqw), 101%); }
 }
+/* A panel gradient set to sway: lightest towards the bottom right, then round through the bottom to the bottom left, and back.
+   The steps linger at each side and cross the bottom more quickly. */
+@property --pg-angle { syntax: "<angle>"; inherits: true; initial-value: 128deg; }
+:root.pg-sway { animation: pg-sway 5s linear infinite alternate; }
+@keyframes pg-sway {
+  0% { --pg-angle: 128deg; }
+  30% { --pg-angle: 140deg; }
+  40% { --pg-angle: 157deg; }
+  50% { --pg-angle: 189deg; }
+  60% { --pg-angle: 224deg; }
+  70% { --pg-angle: 242deg; }
+  80% { --pg-angle: 250deg; }
+  100% { --pg-angle: 254deg; }
+}
 /* ---- end of the decorations ---- */

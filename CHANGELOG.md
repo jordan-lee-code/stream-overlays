@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The panel gradient can now sway.** With the gradient on, tick **Slowly sway that gradient** and its light end swings from the bottom right, through the bottom, to the bottom left and back, about every ten seconds. It's off until you tick it, and holds still with **Animate** off. **To update:** copy all of an overlay's widget files again.
 - **There's a new Falling snow decoration** in every overlay. Soft dots of different sizes fall slowly across the whole panel, four for each one set in **How many**, so 24 gives the heaviest snow. It uses your decoration colour, size and opacity, ignores where the other shapes are placed, and holds still with **Animate** off or **Stay still**. **To update:** copy all of an overlay's widget files again.
 - **A Custom design's panels can now have a soft two-colour gradient**, in every overlay. Under Custom colours, tick **Blend a second colour softly into the panel** and pick the colour. It grows from the top left to the bottom right. It's off until you tick it, it travels with your profiles, and style presets are unchanged. **To update:** copy all of an overlay's widget files again.
 - The Giveaway Wheel has a new `!spin entries` command for the broadcaster and moderators. The bot lists everyone on the wheel without an `@`, over several messages if the list is long, and the wheel shows how many there are. It needs bot replies to be on to name anyone. **To update:** copy the new `wheel-server.js` to your server and restart it. The widget has not changed.

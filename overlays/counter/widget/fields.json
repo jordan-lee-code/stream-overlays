@@ -343,6 +343,12 @@
     "value": "#555577",
     "group": "Custom colours"
   },
+  "panelGradientSway": {
+    "type": "checkbox",
+    "label": "Slowly sway that gradient, from lightest at the bottom right to the bottom left and back (needs the blend ticked, and holds still with Animate off)",
+    "value": false,
+    "group": "Custom colours"
+  },
   "usePanelOpacity": {
     "type": "checkbox",
     "label": "Use the panel opacity below with the style preset too, not only with Custom",
