@@ -56,6 +56,18 @@
     "value": "Entries closed",
     "group": "Wording"
   },
+  "lockedLabel": {
+    "type": "text",
+    "label": "Badge text while the wheel is locked (empty shows none)",
+    "value": "Locked",
+    "group": "Wording"
+  },
+  "unlockedLabel": {
+    "type": "text",
+    "label": "Badge text while the wheel is unlocked (empty shows none)",
+    "value": "Unlocked",
+    "group": "Wording"
+  },
   "checkingText": {
     "type": "text",
     "label": "Pill shown while the service is checking people ({n} is how many)",

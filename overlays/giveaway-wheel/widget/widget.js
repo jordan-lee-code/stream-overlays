@@ -411,6 +411,7 @@
         modeGiveaway: str(f.modeGiveawayLabel, "Giveaway"),
         entry: str(f.entryWord, "entry"), entries: str(f.entriesWord, "entries"),
         open: str(f.openLabel, "Entries open"), closed: str(f.closedLabel, "Entries closed"),
+        locked: txt(f.lockedLabel, "Locked"), unlocked: txt(f.unlockedLabel, "Unlocked"),
         checking: str(f.checkingText, "Checking {n}"), offline: str(f.offlineText, "Can't reach the giveaway service"),
         timing: str(f.timingText, "Timing mismatch: set spin to {spin} ms and reveal to {card} ms"),
         noAddress: str(f.noAddressText, "Add your service address in the settings"),
@@ -1105,6 +1106,12 @@
   }
 
   function showPills() {
+    if (el.lockBadge) {
+      // An older service doesn't say whether it is locked, and guessing would be worse than saying nothing.
+      var lock = latest && typeof latest.locked === "boolean" ? (latest.locked ? cfg.words.locked : cfg.words.unlocked) : "";
+      el.lockBadge.hidden = !lock;
+      el.lockBadge.textContent = lock;
+    }
     if (el.checking) {
       var n = latest ? num(latest.checking, 0) : 0;
       el.checking.hidden = !(n > 0);
@@ -1329,6 +1336,7 @@
     el.modeBadge = document.getElementById("mode-badge");
     el.entryCount = document.getElementById("entry-count");
     el.openBadge = document.getElementById("open-badge");
+    el.lockBadge = document.getElementById("lock-badge");
     el.checking = document.getElementById("follow-checks");
     el.offline = document.getElementById("service-problem");
     el.winnerOverlay = document.getElementById("winner-overlay");

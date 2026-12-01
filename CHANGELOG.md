@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The Giveaway Wheel now has a permanent fourth badge under the wheel, beside the other three, saying **Locked** or **Unlocked**. You can change the words under **Wording**, or empty either one to hide it. It appears once the service says whether it's locked. **To update:** copy the new `wheel-server.js` to your server and restart it, then copy all the widget's files into StreamElements again.
+
 - The Giveaway Wheel can now be locked, so a `!spin` sent by mistake can't pick a winner before your giveaway is due. `!spin lock` refuses `!spin`, `!spin 3` and `!spin reroll`, and drops any spin waiting its turn, until you type `!spin unlock`. It stays locked through restarts, `!spin clear` and `!spin wipe`, and it doesn't stop those last two. **To update:** copy the new `wheel-server.js` to your server and restart it, then type `!spin lock`. The widget has not changed.
 - **The panel gradient can now sway.** With the gradient on, tick **Slowly sway that gradient** and its light end swings from the bottom right, through the bottom, to the bottom left and back, about every ten seconds. It's off until you tick it, and holds still with **Animate** off. **To update:** copy all of an overlay's widget files again.
 - **There's a new Falling snow decoration** in every overlay. Soft dots of different sizes fall slowly across the whole panel, four for each one set in **How many**, so 24 gives the heaviest snow. It uses your decoration colour, size and opacity, ignores where the other shapes are placed, and holds still with **Animate** off or **Stay still**. **To update:** copy all of an overlay's widget files again.

@@ -46,7 +46,7 @@ function makeEl(id) {
 }
 const ids = ["wheel-app", "wheel-frame", "wheel-deco", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
   "entry-count", "open-badge", "goal-wrap", "goal-text", "goal-fill", "winner-overlay",
-  "winner-eyebrow", "winner-name", "winner-sub", "follow-checks", "service-problem", "entry-toast",
+  "winner-eyebrow", "winner-name", "winner-sub", "follow-checks", "lock-badge", "service-problem", "entry-toast",
   "wheel-font-link"];
 const elements = {}; ids.forEach(id => elements[id] = makeEl(id));
 const document = { getElementById: id => elements[id] || null, createElement: () => makeEl("x"), head: makeEl("head"), body: makeEl("body") };
@@ -130,6 +130,11 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   await next({ entries: [who("ann")] });
   ok(count() === "1 entry", "and someone removed goes");
 
+  ok(el("lock-badge").hidden, "a service that says nothing about the lock gets no bubble for it");
+  await next({ locked: true });
+  ok(!el("lock-badge").hidden && el("lock-badge").textContent === "Locked", "a locked wheel says so on its badge");
+  await next({ locked: false });
+  ok(!el("lock-badge").hidden && el("lock-badge").textContent === "Unlocked", "and says when it is unlocked");
   await next({ checking: 3 });
   ok(!el("follow-checks").hidden && el("follow-checks").textContent === "Checking 3", "the people being checked are counted");
   toasts.length = 0; await next({ notice: { id: 4, text: "Can't spin yet, still checking 3" } }); await wait(4000);
