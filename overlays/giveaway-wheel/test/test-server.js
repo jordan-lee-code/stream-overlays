@@ -1067,6 +1067,47 @@ function world(env, opts) {
   let threw = false; try { world({}, { dir: w.dir }); } catch (e) { threw = true; }
   ok(threw, "a damaged list stops the service, and is not quietly replaced with an empty one");
 
+  console.log("\n[listing who is on the wheel]");
+  {
+    w = await world({ WHEEL_CONFIRM: "1" }).go();
+    const heard = async (ms) => { await w.clock.advance(ms || 60000); return w.said.splice(0); };
+    await w.boss("!spin entries");
+    ok((await heard()).join() === "Nobody is on the wheel yet.", "an empty wheel says so");
+    await w.boss("!spin add Ann, @Ben, !spin @clear"); await heard();
+    await w.boss("!spin entries");
+    const small = await heard();
+    ok(small.join(" / ") === "On the wheel (3): Ann, Ben, !spin clear", "everyone is named in order without an @, after fixed words (" + small.join(" / ") + ")");
+    ok(w.state().notice.text === "3 on the wheel", "the wheel shows how many");
+    await w.chat("viewer", "!spin entries");
+    ok((await heard()).length === 0, "a viewer cannot ask for the list");
+    await w.chat("moddy", "!spin entries", { moderator: true });
+    ok((await heard()).length === 1, "a moderator can");
+    const many = Array.from({ length: 80 }, (_, i) => "a_longer_name_" + (i + 10));
+    await w.boss("!spin clear");
+    for (let i = 0; i < many.length; i += 20) await w.boss("!spin add " + many.slice(i, i + 20).join(", "));
+    await heard();
+    await w.boss("!spin entries"); await w.boss("!spin entries");
+    const long = await heard();
+    const listed = long.map((m) => m.replace(/^(On the wheel \(80\)|Also on the wheel): /, "")).join(", ");
+    ok(long.length > 1 && long.every((m) => m.length <= 450) && long.slice(1).every((m) => m.startsWith("Also on the wheel: ")), "a long list is split into messages chat will take (" + long.length + ")");
+    ok(listed === many.join(", "), "with every name once, even when asked twice in a row");
+    await w.boss("!spin entries");
+    ok((await heard()).join() === long.join(), "and it can be asked for again once it has all been said");
+    let release; const held = new Promise((r) => { release = r; });
+    await w.boss("!spin clear"); await heard();
+    w.follow = async () => { await held; return null; };
+    await w.boss("!spin add Ann"); await w.chat("user1", "!enter"); await heard(3000);
+    await w.boss("!spin entries");
+    ok((await heard(3000)).join() === "On the wheel (1, plus 1 still being checked): Ann", "someone still being checked is counted but not named");
+    release();
+    w.service.stop();
+
+    w = await world({ WHEEL_SE_TOKEN: "" }).go();
+    await w.boss("!spin add Ann"); await w.boss("!spin entries"); await w.clock.advance(10000);
+    ok(w.said.length === 0 && w.state().notice.text === "1 on the wheel", "with replies off the wheel still shows the number");
+    w.service.stop();
+  }
+
   console.log("\n[addresses]");
   w = await world().go();
   await new Promise((r) => w.service.server.listen(0, "127.0.0.1", r));

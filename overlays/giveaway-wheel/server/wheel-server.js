@@ -352,6 +352,7 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     schedule();
     return true;
   }
+  const stillToSay = (text) => urgent.some((u) => u.text === text);
   const congratulate = (name, tried) => sayNow(cfg.messages.winner.replace(/\{names?\}/g, "@" + name), true, tried);
 
   // StreamElements accepting a message does not prove chat showed it, so each one is watched for in the chat the service
@@ -434,7 +435,7 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
   }
   function stop() { timers.clearTimeout(timer); timer = null; waiting.length = 0; urgent.length = 0; expected.slice().forEach(dropExpected); }
 
-  return { check, add, withdraw, newRule, sayNow, congratulate, confirm, followDateSet, heard, hearing, unseen: () => unseen, problem: () => problem, ready: () => !!channelId, forget, stop };
+  return { check, add, withdraw, newRule, sayNow, congratulate, confirm, followDateSet, heard, hearing, unseen: () => unseen, problem: () => problem, ready: () => !!channelId, forget, stop, stillToSay };
 }
 
 // ---- the giveaway ----
@@ -872,6 +873,24 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     replies.confirm(ruleSentence());
   }
 
+  // Names go without an @, so that nobody is pinged. A long list takes several messages, and each begins with fixed words,
+  // for the same reason as the answer to a removal.
+  function listEntries() {
+    const names = entered().map((p) => p.name.replace(/@/g, ""));
+    const waiting = checking().length, still = waiting ? waiting + " still being checked" : "";
+    notice(names.length + " on the wheel" + (still ? ", " + still : ""));
+    if (!names.length) { replies.confirm("Nobody is on the wheel yet" + (still ? ", with " + still : "") + "."); return; }
+    const messages = [];
+    let message = "On the wheel (" + names.length + (still ? ", plus " + still : "") + "): " + names[0];
+    names.slice(1).forEach((name) => {
+      if ((message + ", " + name).length > REPLY_LENGTH) { messages.push(message); message = "Also on the wheel: " + name; }
+      else message += ", " + name;
+    });
+    messages.push(message);
+    // Asking again while the list is still going out would repeat the part already said.
+    if (!replies.stillToSay(message)) messages.forEach((m) => replies.confirm(m));
+  }
+
   function empty() { data.people = {}; data.batches = {}; replies.forget(); cancelUnshown(); dropSpin(); }
 
   function addByHand(arg) {
@@ -901,6 +920,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       if (data.who || followDay()) notice(data.who ? whoRule() : followRule());
       replies.confirm("Giveaway entries are open, type " + cfg.joinWords[0] + " to join. " + ruleSentence());
     }
+    else if (verb === "entries" && !arg) listEntries();
     else if (verb === "follows") follows(arg);
     else if (verb === "who") setWho(arg);
     else if (verb === "close") {
