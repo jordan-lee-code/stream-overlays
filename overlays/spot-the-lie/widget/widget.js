@@ -26,6 +26,9 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
+  function panelBlend(hex, opacity) {
+    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
     var badges = (data && data.badges) || [];
@@ -363,6 +366,7 @@
       fontFamily: str(f.fontFamily, BASE.font),
       colors: {
         bg: str(f.colorPanel, "#000000"),
+        blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
         text: str(f.cText, "#FFFFFF"),
         accent: str(f.cAccent, "#FFFFFF")
       },
@@ -455,6 +459,7 @@
     var p = PRESETS[cfg.themePreset] || BASE;
     if (cfg.themePreset === "custom") {
       return {
+        bgimg: panelBlend(cfg.colors.blend, cfg.panelOpacity),
         bg: rgba(cfg.colors.bg, cfg.panelOpacity), text: cfg.colors.text, accent: cfg.colors.accent,
         onAccent: cfg.custom.onAccent, row: rgba(cfg.custom.row, cfg.look.rowOpacity),
         track: rgba(cfg.custom.track, cfg.look.trackOpacity), segs: cfg.custom.segs, font: cfg.fontFamily
@@ -483,7 +488,7 @@
     root.style.setProperty("--bg", t.bg);
     root.style.setProperty("--bg-img", t.bgimg || "none");
     // A pale stripe, such as the white of a flag, keeps its edge on a pale card.
-    root.style.setProperty("--edge", t.bgimg ? "inset 0 0 0 1px rgba(20, 16, 38, 0.38)" : "none");
+    root.style.setProperty("--edge", t.bgimg && cfg.themePreset !== "custom" ? "inset 0 0 0 1px rgba(20, 16, 38, 0.38)" : "none");
     root.style.setProperty("--text", t.text);
     root.style.setProperty("--accent", t.accent);
     root.style.setProperty("--font", '"' + t.font + '", "Baloo 2", "Segoe UI", sans-serif');

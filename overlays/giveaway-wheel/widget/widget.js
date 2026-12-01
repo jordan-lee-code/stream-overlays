@@ -28,6 +28,9 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
+  function panelBlend(hex, opacity) {
+    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
     var badges = (data && data.badges) || [];
@@ -344,6 +347,7 @@
       usePanelOpacity: bool(f.usePanelOpacity, false),
       colors: {
         bg: str(f.colorPanel, "#000000"),
+        blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
         text: str(f.cText, "#FFFFFF"),
         accent: str(f.cAccent, "#FFFFFF"),
         pointer: str(f.colorPointer, "#FFFFFF"),
@@ -445,6 +449,7 @@
     if (cfg.themePreset === "custom") {
       var c = cfg.colors, q = cfg.parts, a = cfg.panelOpacity;
       return {
+        bgimg: panelBlend(c.blend, a),
         bg: rgba(c.bg, a), text: c.text, accent: c.accent, pointer: c.pointer,
         segs: c.segs.slice(), font: cfg.fontFamily,
         parts: {
