@@ -764,7 +764,14 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     if (replies.sayNow(cfg.messages.missed.replace(/\{join\}/g, cfg.joinWords[0]))) askedAgain = now();
   }
 
+  // A locked wheel refuses at once, so that nothing is left waiting to run when it is unlocked.
+  function refusedAsLocked() {
+    if (data.locked) answer("The wheel is locked. Type " + cfg.command + " unlock first");
+    return !!data.locked;
+  }
+
   function draw(count) {
+    if (refusedAsLocked()) return false;
     // The overlay cannot show a second draw while the first is on screen, so it is made afterwards.
     if (stillShowing()) { holdSpin(() => draw(count)); return false; }
     const waiting = checking().length;
@@ -790,6 +797,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   }
 
   function reroll() {
+    if (refusedAsLocked()) return;
     if (stillShowing()) { holdSpin(reroll); return; }
     const waiting = checking().length;
     if (waiting) { answer("Can't spin yet, still checking " + waiting); return; }
@@ -910,6 +918,20 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     if (names.length) replies.confirm(added.length ? "Added " + added.join(", ") + " to the wheel." + (added.length < names.length ? " The wheel is full, so the rest weren't added." : "") : "The wheel is full, so nobody was added.");
   }
 
+  function lock() {
+    const dropped = waitingSpin ? " The spin that was waiting has been dropped." : "";
+    dropSpin();
+    data.locked = true;
+    notice("The wheel is locked");
+    replies.confirm("The wheel is locked, and nothing can be drawn until it's unlocked." + dropped);
+  }
+
+  function unlock() {
+    delete data.locked;
+    notice("The wheel is unlocked");
+    replies.confirm("The wheel is unlocked, and can be spun again.");
+  }
+
   function manage(verb, arg) {
     if (/^\d*$/.test(verb) && !arg) draw(Number(verb) || 1);
     else if (verb === "open") {
@@ -921,6 +943,8 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       replies.confirm("Giveaway entries are open, type " + cfg.joinWords[0] + " to join. " + ruleSentence());
     }
     else if (verb === "entries" && !arg) listEntries();
+    else if (verb === "lock" && !arg) lock();
+    else if (verb === "unlock" && !arg) unlock();
     else if (verb === "follows") follows(arg);
     else if (verb === "who") setWho(arg);
     else if (verb === "close") {

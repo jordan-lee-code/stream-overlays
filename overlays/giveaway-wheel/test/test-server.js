@@ -1108,6 +1108,47 @@ function world(env, opts) {
     w.service.stop();
   }
 
+  console.log("\n[locking the wheel]");
+  {
+    w = await world({ WHEEL_CONFIRM: "1" }).go();
+    const heard = async (ms) => { await w.clock.advance(ms || 60000); return w.said.splice(0); };
+    const drawn = () => (w.state().draw ? w.state().draw.id : 0);
+    await w.boss("!spin add Ann, Ben, Cat"); await heard();
+    await w.chat("viewer", "!spin lock"); await w.boss("!spin lock please");
+    ok((await heard()).length === 0, "a viewer cannot lock it, and extra words do not");
+    await w.boss("!spin lock");
+    ok((await heard()).join() === "The wheel is locked, and nothing can be drawn until it's unlocked.", "locking is confirmed");
+    ok(w.state().notice.text === "The wheel is locked", "and shown on the wheel");
+    for (const typed of ["!spin", "!spin 3", "!spin reroll"]) {
+      await w.boss(typed);
+      const said = await heard();
+      ok(drawn() === 0 && said.join() === "The wheel is locked. Type !spin unlock first.", typed + " draws nothing and says why (" + said.join(" / ") + ")");
+    }
+    await w.chat("moddy", "!spin", { moderator: true }); await heard();
+    ok(drawn() === 0, "nor does a moderator's spin");
+    await w.boss("!spin clear"); await w.boss("!spin add Ann, Ben, Cat"); await w.boss("!spin wipe"); await w.boss("!spin add Ann, Ben, Cat"); await heard();
+    await w.boss("!spin"); await heard();
+    ok(drawn() === 0, "clear and wipe leave it locked");
+    w.service.stop();
+    const again = await world({ WHEEL_CONFIRM: "1" }, { dir: w.dir }).go();
+    await again.boss("!spin"); await again.clock.advance(60000);
+    ok(!again.state().draw, "and so does a restart");
+    await again.boss("!spin unlock please"); await again.boss("!spin"); await again.clock.advance(60000);
+    ok(!again.state().draw, "extra words do not unlock it");
+    again.said.splice(0);
+    await again.boss("!spin unlock"); await again.clock.advance(60000);
+    ok(again.said.splice(0).join() === "The wheel is unlocked, and can be spun again." && again.state().notice.text === "The wheel is unlocked", "unlocking is confirmed");
+    ok(!again.state().draw, "and does not spin by itself");
+    await again.boss("!spin");
+    ok(again.state().draw.id === 1, "then a spin draws");
+    const first = again.state().draw.id;
+    await again.boss("!spin"); await again.boss("!spin lock"); await again.clock.advance(60000);
+    ok(again.state().draw.id === first && again.said.some((m) => /The spin that was waiting has been dropped\.$/.test(m)), "locking drops a spin that was waiting, and says so");
+    await again.boss("!spin unlock"); await again.clock.advance(60000);
+    ok(again.state().draw.id === first, "which does not come back on unlocking");
+    again.service.stop();
+  }
+
   console.log("\n[addresses]");
   w = await world().go();
   await new Promise((r) => w.service.server.listen(0, "127.0.0.1", r));

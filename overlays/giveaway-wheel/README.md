@@ -65,6 +65,8 @@ The service reads these, so they work whether or not the overlay is open. The wo
 | `!enter @Alice` | broadcaster, mods | Enters someone else, who still has to qualify. Several names can follow, each with an `@`. |
 | `!spin` | broadcaster, mods | Draws a winner. |
 | `!spin 3` | broadcaster, mods | Draws several different winners in turn. |
+| `!spin lock` | broadcaster, mods | Stops `!spin`, `!spin 3` and `!spin reroll` from drawing, until you unlock it. |
+| `!spin unlock` | broadcaster, mods | Lets the wheel be spun again. |
 | `!spin open` | broadcaster, mods | Opens entries, and lets earlier winners join again. |
 | `!spin close` | broadcaster, mods | Closes entries. People already waiting are still checked. |
 | `!spin entries` | broadcaster, mods | Lists everyone on the wheel in chat, without an `@`. A long list takes several messages. |
@@ -79,6 +81,15 @@ The service reads these, so they work whether or not the overlay is open. The wo
 | `!spin add Alice, Bob` | broadcaster, mods | Adds people by hand, without checking them. |
 | `!spin reroll` | broadcaster, mods | Puts the last winner back and draws again. |
 | `!spin winner` | broadcaster, mods | Shows the most recent winner again. |
+
+## Locking the wheel until the draw
+
+If your giveaway runs for a while, type `!spin lock` so that a `!spin` sent by mistake can't pick a winner early. **Type `!spin unlock` when you're ready to draw.**
+
+- While it's locked, `!spin`, `!spin 3` and `!spin reroll` are refused, and a message on the wheel and from your bot, if replies are on, says why. Your viewers can see the message on the wheel.
+- A spin already waiting its turn is dropped when you lock, and doesn't come back when you unlock.
+- Everything else still works, including entries, `!spin winner`, and `!spin clear` and `!spin wipe`. **The lock doesn't protect your list from those last two.**
+- **It stays locked** through restarts, `!spin clear` and `!spin wipe`, until you unlock it. It doesn't unlock by itself on your giveaway date.
 
 ## Changing the rules from chat
 
@@ -104,6 +115,7 @@ With replies on, **anyone who gets in with `!enter` or `!join` is told they're i
 The bot also answers what you and your moderators type, so you know it worked even with the overlay closed.
 
 - **Opening and closing:** `!spin open` says how to join and who can enter, and `!spin close` says how many are on the wheel.
+- **Locking:** `!spin lock` and `!spin unlock` say that the wheel is locked or unlocked.
 - **Who's on the wheel:** `!spin entries` gives the number and everyone's name, without an `@`, so nobody is pinged by it. Anyone still being checked is counted but not named. A long list is split into several messages, a couple of seconds apart.
 - **Rules:** changing or asking with `!spin who` and `!spin follows` gets the rule in force.
 - **Changing the list:** `!spin add`, `!spin remove`, `!spin clear` and `!spin wipe` say what they did.
