@@ -36,8 +36,14 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
-  function panelBlend(hex, opacity) {
-    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  function panelBlend(hex, opacity, sways) {
+    return hex ? "linear-gradient(" + (sways ? "var(--pg-angle, 128deg)" : "to bottom right") + ", " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
+  // The angle is moved on the page's own element, which every panel inherits it from, so that it never takes the place of a
+  // panel's other animations.
+  function swayPanels(image) {
+    var page = typeof document !== "undefined" ? document.documentElement : null;
+    if (page && page.classList) page.classList.toggle("pg-sway", String(image || "").indexOf("--pg-angle") !== -1);
   }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
@@ -231,6 +237,7 @@
       look: {
         panel: str(f.colorPanel, "#000000"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
+        sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
         opacity: clamp(num(f.panelOpacity, 0.55), 0, 1),
         usePanelOpacity: bool(f.usePanelOpacity, false),
         radius: Math.max(0, num(f.radius, 24)),
@@ -370,7 +377,7 @@
     var L = cfg.look;
     if (cfg.themePreset === "custom") {
       return {
-        bgimg: panelBlend(L.blend, L.opacity),
+        bgimg: panelBlend(L.blend, L.opacity, L.sway),
         panel: rgba(L.panel, L.opacity), text: L.text, waiting: L.waiting, done: L.done,
         title: L.titleColor, total: L.totalColor, thanks: L.thanksColor, accent: L.accent,
         track: rgba(L.track, L.trackOpacity), glow: rgba(L.glow, 0.7), borderC: L.borderC, font: L.font, flag: ""
@@ -392,6 +399,7 @@
     var set = function (k, v) { root.style.setProperty(k, v); };
     set("--panel", T.panel);
     set("--panel-img", T.bgimg || "none");
+    swayPanels(T.bgimg);
     // As on every overlay: its size in a box 420 wide, growing with the box like the text.
     set("--radius", "calc(" + L.radius + " * 100cqw / 420)");
     set("--pad-v", L.padV + "em");
@@ -1546,8 +1554,14 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
-  function panelBlend(hex, opacity) {
-    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  function panelBlend(hex, opacity, sways) {
+    return hex ? "linear-gradient(" + (sways ? "var(--pg-angle, 128deg)" : "to bottom right") + ", " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
+  // The angle is moved on the page's own element, which every panel inherits it from, so that it never takes the place of a
+  // panel's other animations.
+  function swayPanels(image) {
+    var page = typeof document !== "undefined" ? document.documentElement : null;
+    if (page && page.classList) page.classList.toggle("pg-sway", String(image || "").indexOf("--pg-angle") !== -1);
   }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
@@ -2103,7 +2117,7 @@
     if (p) return p;
     return {
       panel: rgba(cfg.colorPanel, cfg.panelOpacity), text: cfg.cText, accent: cfg.cAccent,
-      track: cfg.cTrack, alarm: cfg.cWarn, font: cfg.fontFamily, bgimg: panelBlend(cfg.panelGradient, cfg.panelOpacity)
+      track: cfg.cTrack, alarm: cfg.cWarn, font: cfg.fontFamily, bgimg: panelBlend(cfg.panelGradient, cfg.panelOpacity, cfg.panelSway)
     };
   }
   function loadFont(name) {
@@ -2121,6 +2135,7 @@
     var s = el.app.style;
     s.setProperty("--sa-bg", theme.panel);
     s.setProperty("--sa-bgimg", theme.bgimg || "none");
+    swayPanels(theme.bgimg);
     s.setProperty("--sa-text", theme.text);
     s.setProperty("--sa-accent", theme.accent);
     s.setProperty("--sa-track", theme.track);
@@ -2280,6 +2295,7 @@
       themePreset: str(f.themePreset, "glass"),
       colorPanel: str(f.colorPanel, "#000000"),
       panelGradient: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
+      panelSway: bool(f.panelGradientSway, false) && bool(f.animate, true),
       panelOpacity: num(f.panelOpacity, 0.55),
       usePanelOpacity: bool(f.usePanelOpacity, false),
       radius: Math.max(0, num(f.radius, 24)),

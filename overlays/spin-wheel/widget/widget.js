@@ -33,8 +33,14 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
-  function panelBlend(hex, opacity) {
-    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  function panelBlend(hex, opacity, sways) {
+    return hex ? "linear-gradient(" + (sways ? "var(--pg-angle, 128deg)" : "to bottom right") + ", " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
+  // The angle is moved on the page's own element, which every panel inherits it from, so that it never takes the place of a
+  // panel's other animations.
+  function swayPanels(image) {
+    var page = typeof document !== "undefined" ? document.documentElement : null;
+    if (page && page.classList) page.classList.toggle("pg-sway", String(image || "").indexOf("--pg-angle") !== -1);
   }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
@@ -394,6 +400,7 @@
       colors: {
         bg: str(f.colorPanel, "#000000"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
+        sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
         text: str(f.cText, "#FFFFFF"),
         accent: str(f.cAccent, "#FFFFFF"),
         pointer: str(f.colorPointer, "#FFFFFF"),
@@ -508,7 +515,7 @@
     if (cfg.themePreset === "custom") {
       var c = cfg.colors, q = cfg.parts, a = cfg.panelOpacity;
       return {
-        bgimg: panelBlend(c.blend, a),
+        bgimg: panelBlend(c.blend, a, c.sway),
         bg: rgba(c.bg, a), text: c.text, accent: c.accent, pointer: c.pointer,
         segs: c.segs.slice(), font: cfg.fontFamily,
         parts: {
@@ -590,6 +597,7 @@
     set("--c-goal-from", P.goalFrom); set("--c-goal-to", P.goalTo);
     // A flag preset puts its flag behind the pills, the toast and the winner card, and stripes the goal bar.
     set("--flag-img", t.bgimg || "none");
+    swayPanels(t.bgimg);
     set("--goal-flag", t.flag ? flagGradient(t.flag) : "");
     set("--flag-edge", t.flag ? "inset 0 0 0 1px rgba(20, 16, 38, 0.38)" : "none");
     set("--c-life-bg", P.pillBg); set("--c-life", P.pill);

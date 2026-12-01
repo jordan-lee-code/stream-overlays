@@ -38,8 +38,14 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
-  function panelBlend(hex, opacity) {
-    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  function panelBlend(hex, opacity, sways) {
+    return hex ? "linear-gradient(" + (sways ? "var(--pg-angle, 128deg)" : "to bottom right") + ", " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
+  // The angle is moved on the page's own element, which every panel inherits it from, so that it never takes the place of a
+  // panel's other animations.
+  function swayPanels(image) {
+    var page = typeof document !== "undefined" ? document.documentElement : null;
+    if (page && page.classList) page.classList.toggle("pg-sway", String(image || "").indexOf("--pg-angle") !== -1);
   }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
@@ -211,6 +217,7 @@
         text: BASE.text,
         accent: str(f.colorPanel, "#000000"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
+        sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
         count: str(f.colorCount, "#FFFFFF"),
         label: str(f.colorLabel, "#FFFFFF"),
         border: str(f.colorBorder, "#FFFFFF"),
@@ -286,7 +293,7 @@
   function resolvedTheme() {
     if (cfg.themePreset === "custom") {
       return {
-        bgimg: panelBlend(cfg.colors.blend, cfg.panelOpacity),
+        bgimg: panelBlend(cfg.colors.blend, cfg.panelOpacity, cfg.colors.sway),
         bg: cfg.colors.bg, text: cfg.colors.text, accent: rgba(cfg.colors.accent, cfg.panelOpacity), font: cfg.fontFamily,
         count: cfg.colors.count, label: cfg.colors.label, border: cfg.colors.border, frame: cfg.colors.count,
         lock: cfg.colors.lock, float: cfg.colors.float, floatBg: rgba(cfg.colors.floatBg, cfg.panelOpacity)
@@ -320,6 +327,7 @@
     root.style.setProperty("--text", t.text);
     root.style.setProperty("--accent", t.accent);
     root.style.setProperty("--box-img", t.bgimg || "none");
+    swayPanels(t.bgimg);
     root.style.setProperty("--font", '"' + t.font + '", "Baloo 2", "Segoe UI", sans-serif');
     root.style.setProperty("--c-count", t.count);
     root.style.setProperty("--c-label", t.label);

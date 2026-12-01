@@ -19,8 +19,14 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
-  function panelBlend(hex, opacity) {
-    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  function panelBlend(hex, opacity, sways) {
+    return hex ? "linear-gradient(" + (sways ? "var(--pg-angle, 128deg)" : "to bottom right") + ", " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
+  // The angle is moved on the page's own element, which every panel inherits it from, so that it never takes the place of a
+  // panel's other animations.
+  function swayPanels(image) {
+    var page = typeof document !== "undefined" ? document.documentElement : null;
+    if (page && page.classList) page.classList.toggle("pg-sway", String(image || "").indexOf("--pg-angle") !== -1);
   }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
@@ -133,6 +139,7 @@
       themePreset: str(f.themePreset, "glass"),
       colorPanel: str(f.colorPanel, "#000000"),
       panelGradient: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
+      panelSway: bool(f.panelGradientSway, false) && bool(f.animate, true),
       panelOpacity: num(f.panelOpacity, 0.55),
       usePanelOpacity: bool(f.usePanelOpacity, false),
       cText: str(f.cText, "#FFFFFF"),
@@ -191,7 +198,7 @@
   function themeOf(c) {
     var p = c.themePreset !== "custom" ? PRESETS[c.themePreset] : null;
     if (p) return c.usePanelOpacity ? withOpacity(p, clamp(c.panelOpacity, 0, 1)) : p;
-    return { panel: rgba(c.colorPanel, c.panelOpacity), text: c.cText, accent: c.cAccent, track: c.cTrack, alarm: c.cWarn, font: c.fontFamily, bgimg: panelBlend(c.panelGradient, c.panelOpacity) };
+    return { panel: rgba(c.colorPanel, c.panelOpacity), text: c.cText, accent: c.cAccent, track: c.cTrack, alarm: c.cWarn, font: c.fontFamily, bgimg: panelBlend(c.panelGradient, c.panelOpacity, c.panelSway) };
   }
   function loadFont(linkId, name) {
     if (!name || typeof document === "undefined" || !document.head) return;
@@ -218,6 +225,7 @@
     s.setProperty("--w-alarm", t.alarm);
     s.setProperty("--w-flag", t.flag ? flagGradient(t.flag) : t.accent);
     s.setProperty("--w-bgimg", t.bgimg || "none");
+    swayPanels(t.bgimg);
     s.setProperty("--w-edge", t.flag ? "inset 0 0 0 1px rgba(20, 16, 38, 0.38)" : "none");
     s.setProperty("--w-font", '"' + t.font + '", Georgia, serif');
     // The radius is the size it has in a box 420 wide, and grows and shrinks with the box, as the text and the frame do.

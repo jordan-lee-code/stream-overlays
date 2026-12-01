@@ -28,6 +28,7 @@ const STANDARD = {
   usePanelOpacity: { type: "checkbox", value: false },
   usePanelGradient: { type: "checkbox", value: false },
   panelGradient: { type: "colorpicker" },
+  panelGradientSway: { type: "checkbox", value: false },
   cText: { type: "colorpicker" },
   cAccent: { type: "colorpicker" },
   cTrack: { type: "colorpicker" },
