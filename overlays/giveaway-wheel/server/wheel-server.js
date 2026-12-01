@@ -1008,7 +1008,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     const last = data.draws[data.draws.length - 1] || null;
     const replay = data.replay && data.draws.find((d) => d.id === data.replay.draw);
     return {
-      now: now(), open: data.open, join: cfg.joinWords[0], checking: checking().length,
+      now: now(), open: data.open, locked: !!data.locked, join: cfg.joinWords[0], checking: checking().length,
       entries: entered().map(slice),
       draw: last && { id: last.id, at: last.at, rounds: last.rounds },
       // So that the overlay can say when its own lengths differ from the ones the service times things by.

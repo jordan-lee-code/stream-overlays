@@ -8,7 +8,7 @@
 
   var PRETEND = "https://pretend-service.invalid";
   var drawId = 0, noticeId = 0, last = null, down = false;
-  var service = { now: 0, open: true, join: "!enter", checking: 0, entries: [], draw: null, replay: null, notice: null };
+  var service = { now: 0, open: true, locked: false, join: "!enter", checking: 0, entries: [], draw: null, replay: null, notice: null };
   window.XMLHttpRequest = function () {
     this.open = function () {};
     this.send = function () {
@@ -164,6 +164,7 @@
     }
   }
   function drawSome(count) {
+    if (service.locked) { say("The wheel is locked. Type !spin unlock first"); return; }
     if (service.checking) { say("Can't spin yet, still checking " + service.checking); return; }
     var left = service.entries.slice(), rounds = [];
     if (!left.length) { say("There is nobody on the wheel yet"); return; }
@@ -324,6 +325,7 @@
       '</div>' +
       '<div class="row">' +
         '<button id="toggle" class="alt">Open or close entries</button>' +
+        '<button id="lock" class="alt">Lock or unlock the wheel</button>' +
         '<button id="clear" class="alt">!spin clear</button>' +
       '</div>' +
       '<h2>When something is wrong</h2>' +
@@ -344,6 +346,7 @@
       if (last) service.replay = { id: ((service.replay && service.replay.id) || 0) + 1, winner: last };
     };
     document.getElementById("toggle").onclick = function () { service.open = !service.open; };
+    document.getElementById("lock").onclick = function () { service.locked = !service.locked; say(service.locked ? "The wheel is locked" : "The wheel is unlocked"); };
     document.getElementById("clear").onclick = function () { service.entries = []; service.checking = 0; };
     document.getElementById("down").onchange = function () { down = this.checked; };
 

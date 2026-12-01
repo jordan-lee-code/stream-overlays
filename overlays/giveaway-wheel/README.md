@@ -86,6 +86,7 @@ The service reads these, so they work whether or not the overlay is open. The wo
 
 If your giveaway runs for a while, type `!spin lock` so that a `!spin` sent by mistake can't pick a winner early. **Type `!spin unlock` when you're ready to draw.**
 
+- **A badge beside the others under the wheel always shows where it stands:** **Locked** or **Unlocked**, which your viewers can see. Change either under **Wording**, or empty one to hide it.
 - While it's locked, `!spin`, `!spin 3` and `!spin reroll` are refused, and a message on the wheel and from your bot, if replies are on, says why. Your viewers can see the message on the wheel.
 - A spin already waiting its turn is dropped when you lock, and doesn't come back when you unlock.
 - Everything else still works, including entries, `!spin winner`, and `!spin clear` and `!spin wipe`. **The lock doesn't protect your list from those last two.**

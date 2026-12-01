@@ -1119,6 +1119,7 @@ function world(env, opts) {
     await w.boss("!spin lock");
     ok((await heard()).join() === "The wheel is locked, and nothing can be drawn until it's unlocked.", "locking is confirmed");
     ok(w.state().notice.text === "The wheel is locked", "and shown on the wheel");
+    ok(w.state().locked === true, "which the overlay is told");
     for (const typed of ["!spin", "!spin 3", "!spin reroll"]) {
       await w.boss(typed);
       const said = await heard();
@@ -1139,6 +1140,7 @@ function world(env, opts) {
     await again.boss("!spin unlock"); await again.clock.advance(60000);
     ok(again.said.splice(0).join() === "The wheel is unlocked, and can be spun again." && again.state().notice.text === "The wheel is unlocked", "unlocking is confirmed");
     ok(!again.state().draw, "and does not spin by itself");
+    ok(again.state().locked === false, "and the overlay is told it is unlocked");
     await again.boss("!spin");
     ok(again.state().draw.id === 1, "then a spin draws");
     const first = again.state().draw.id;
