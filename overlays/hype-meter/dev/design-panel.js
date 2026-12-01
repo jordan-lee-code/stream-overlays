@@ -23,7 +23,7 @@
   // What counts as design. Behaviour (animate, fit, mute, debug) and wording stay with each overlay.
   var DESIGN_KEYS = [
     "themePreset", "fontFamily", "weight", "radius", "pad", "outerFrame", "borderWidth", "borderColor", "shadow",
-    "colorPanel", "usePanelOpacity", "panelOpacity", "cText", "cAccent", "cTrack", "cWarn",
+    "colorPanel", "usePanelGradient", "panelGradient", "usePanelOpacity", "panelOpacity", "cText", "cAccent", "cTrack", "cWarn",
     "decoration", "decorationCount", "decorationSize", "decorationMotion", "decorationPlacement", "decorationColor", "decorationTint", "decorationOpacity"
   ];
 

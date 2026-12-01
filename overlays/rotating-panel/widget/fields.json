@@ -329,6 +329,18 @@
     "value": "#000000",
     "group": "Custom colours"
   },
+  "usePanelGradient": {
+    "type": "checkbox",
+    "label": "Blend a second colour softly into the panel, growing from the top left to the bottom right (used when the style preset is Custom)",
+    "value": false,
+    "group": "Custom colours"
+  },
+  "panelGradient": {
+    "type": "colorpicker",
+    "label": "The colour to blend into the panel (used when the style preset is Custom and the box above it is ticked)",
+    "value": "#555577",
+    "group": "Custom colours"
+  },
   "usePanelOpacity": {
     "type": "checkbox",
     "label": "Use the panel opacity below with the style preset too, not only with Custom",

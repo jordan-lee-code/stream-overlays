@@ -39,6 +39,9 @@
     var n = parseInt(h, 16);
     return "rgba(" + ((n >> 16) & 255) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + clamp(opacity, 0, 1) + ")";
   }
+  function panelBlend(hex, opacity) {
+    return hex ? "linear-gradient(to bottom right, " + rgba(hex, 0.3 * opacity) + ", " + rgba(hex, 0.78 * opacity) + ")" : "";
+  }
   function rolesOf(data) {
     var r = { broadcaster: false, mod: false, sub: false, vip: false };
     var badges = (data && data.badges) || [];
@@ -593,7 +596,7 @@
     if (p) return p;
     return {
       panel: rgba(cfg.colorPanel, cfg.panelOpacity), text: cfg.cText, accent: cfg.cAccent,
-      track: cfg.cTrack, alarm: cfg.cWarn, font: cfg.fontFamily
+      track: cfg.cTrack, alarm: cfg.cWarn, font: cfg.fontFamily, bgimg: panelBlend(cfg.panelGradient, cfg.panelOpacity)
     };
   }
   function loadFont(name) {
@@ -769,6 +772,7 @@
       fit: bool(f.tmFit, true),
       themePreset: str(f.themePreset, "glass"),
       colorPanel: str(f.colorPanel, "#000000"),
+      panelGradient: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
       panelOpacity: num(f.panelOpacity, 0.55),
       usePanelOpacity: bool(f.usePanelOpacity, false),
       radius: Math.max(0, num(f.radius, 24)),
