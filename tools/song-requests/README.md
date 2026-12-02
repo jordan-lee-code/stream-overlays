@@ -1,0 +1,102 @@
+# Song Request Bot
+
+A standalone Windows bot for Twitch chat and Spotify Premium. It sends replies from the Twitch channel owner's account. Keep Spotify's desktop player open with your PC selected as the active playback device.
+
+## Open the app
+
+**Already started setup?** Stop the old bot window. Extract the files from this update into your existing bot folder and accept replacements for matching filenames. The update does not ship a `config.json`, login files, or request state. Keep those files in the folder so the app can use your saved setup. Open **Open-Song-Requests.cmd**.
+
+In **Setup**, use **Check connections** if you already signed in. If either connection is missing, enter the developer app details and use **Connect Spotify** and **Connect Twitch**. Each opens the appropriate browser sign-in. The redirect URLs shown in the app are copyable. Once both connections are ready, click **Start bot**. The status bar and activity log show whether it connects to chat.
+
+In **Commands**, select a command to edit its trigger, permission, enabled state and reply templates. The text below each reply shows its available placeholders. A blank reply suppresses that chat message. Choose **Save changes**. A running bot picks the new commands up within a second, so there is no need to restart it. Disabling the song request command also disables reward-based song requests. A configured Channel Points reward is open to people who can redeem it on Twitch and is independent of the typed chat command's role setting.
+
+You can create a new optional Channel Points reward from the **Setup** tab with the bot stopped.
+
+## First-time account setup
+
+1. Extract the ZIP to a folder you can keep. Install [Python 3.11 or newer](https://www.python.org/downloads/windows/) if needed. The bot uses Python's standard library, so there are no packages to install.
+2. In the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), create an app with **Web API** selected. Set its redirect URI to `http://127.0.0.1:8783/callback`. Copy the Client ID. This app uses PKCE, so it does not need a Spotify client secret.
+3. In the [Twitch Developer Console](https://dev.twitch.tv/console/apps), register a **Confidential** app with the redirect URL `http://localhost:8783/callback`. Twitch requires 2FA enabled for app registration. Copy the Client ID and generate a client secret.
+4. Open **Open-Song-Requests.cmd** and enter your app details in **Setup**. Keep the config and both login JSON files private. Leave the Reward ID blank for chat-only operation.
+5. Click **Connect Spotify** and approve as the Premium account you play from, then **Connect Twitch** and approve as your **channel account**. The browser must be on the PC running setup so it can reach the local callback.
+6. Start a playlist in Spotify on your PC. Click **Check connections**, then **Start bot** and look for the Twitch connection message. Turn off Songify's matching chat commands while testing to avoid processing a request twice.
+7. In chat try `!song`, `!sr Artist - Title`, and `!pos`. Check the actual Spotify queue. Have a mod and a non-following viewer try `!svol` and `!sr` to verify your channel's permissions. If you revoke or change either authorization, reconnect that service in **Setup**.
+
+## Chat commands
+
+The broadcaster can use every command. Subscribers includes T1, T2, T3, and founders with a subscriber badge. A follower can use follower commands even without a sub or VIP badge.
+
+| Command | Access | Behaviour |
+| --- | --- | --- |
+| `!sr <music link or Artist - Title>` | Mods, VIPs, subs, followers | Adds a track directly to Spotify's active playback queue, credits the requester and says roughly how long until it plays |
+| `!pick <number>` | Everyone | Chooses one of the songs the bot offered after a typed `!sr` search. The offer lasts one minute and belongs to the viewer who searched |
+| `!song` | Everyone | Shows the current track and credits the requester when known |
+| `!next` | Mods, VIPs, subs, followers | Shows the next track, excluding tracks marked for skipping |
+| `!snext` | Mods | Skips the current track |
+| `!sremove` | Mods, VIPs, subs | Marks the user's most recent pending request to be skipped |
+| `!pos` | Mods, VIPs, subs, followers | Shows the user's request positions in Spotify's visible queue |
+| `!queue` | Mods, VIPs, subs, followers | Shows the first five tracks, excluding tracks marked for skipping |
+| `!svol [0–100]` | Mods | Shows or sets the active device's volume when supported |
+| `!splay` | Mods | Resumes playback |
+| `!spause` | Mods | Pauses playback |
+| `!togglesr` | Mods | Toggles requests and attempts to pause or resume the configured Twitch reward |
+| `!playlist` | Everyone | Shows the current playlist's link and its name when Spotify makes the metadata available |
+| `!sblock [link or Artist - Title]` | Mods | Blocks a song from being requested. With nothing after it, blocks the song that is playing and skips it |
+| `!sunblock <link or part of the name>` | Mods | Lets a blocked song be requested again |
+
+## Limits and blocked songs
+
+The **Limits** tab holds the numbers below. **Save changes** (top toolbar, or on the Commands tab) writes them to `config.json` and a running bot starts using them within a second. Only sign-in details (channel, client IDs, secret) need a stop and start.
+
+- **Most requests waiting per VIP** (default 5, 0 for no limit) is the same limit for people with the VIP badge. Mods and the broadcaster stay unlimited.
+
+- **Most requests waiting per viewer** (default 3, 0 for no limit) stops one person filling the queue. Requests from mods and the broadcaster ignore it, and so do Channel Points redemptions, because the viewer has already paid.
+- **Minutes someone must have followed** (default 0, which is off) asks new followers to wait before using `!sr`. Subs, VIPs and mods are not held to it.
+- **Options offered for a typed search** (default 3, 0 to queue the best match straight away, up to 5). When someone types `!sr Artist - Title`, the bot lists the closest matches in chat and they choose with `!pick 1`, `!pick 2` and so on. Karaoke, tribute and instrumental versions are ranked last unless the viewer asked for them. Links are queued straight away. Typed Channel Points requests ask the same question, and the viewer's pick skips the per-viewer limit.
+- **Queue without asking when the match is certain** (default 1, 0 to always ask). When the top Spotify result has the same artist and title as the link or the typed `Artist - Title`, ignoring accents, punctuation, "feat." tails and "(Remastered)" tags, the song is queued at once. A live, remix, acoustic or karaoke version never counts as certain unless the viewer asked for one. Loose typed text must contain every word in one result and not also match another artist's song. Anything less certain asks as before, and the log line says which songs were queued without asking.
+- **Longest wait after a Spotify rate limit** (default 5 minutes, 1 to 60). Spotify sometimes asks for hours. The bot waits this long at most and then tries again.
+
+Blocked songs are kept in `blacklist.json` and shown on the **Blocked songs** tab, where you can remove them. A song is blocked by its Spotify link and also by its Artist - Title, so a re-release of the same song is caught as well. Blocking a song also marks any pending request for it to be skipped. The request and block replies can be edited under **Commands**.
+
+If you signed in to Spotify before this update, click **Connect Spotify** once more. The bot now asks for `user-read-private` so Spotify can hide tracks that aren't playable in your country. Until you reconnect, it keeps working without that check.
+
+## Log file
+
+The bot writes everything it does to `bot.log` in its folder, including the full reason whenever a command fails. Click **Open log file** in the app, or open it in Notepad. It is capped at about 1.5 MB in total. If a command ever answers "the bot couldn't complete that", the lines in this file say why. It holds chat messages that were sent to the bot as commands and no passwords or tokens, but look it over before sharing it.
+
+## Optional Channel Points reward
+
+Stop the bot and run `.\Run-Bot.cmd create-reward --reward-cost 500`. This creates a Twitch reward called **Spotify Song Request** that requires text input, then saves its ID in your config. Add `--reward-title "Your own title"` to choose a different title. Set the cost before running the command. Rewards accept a Spotify track link or Artist - Title. Point redemptions are managed in Twitch's reward queue, where you can refund failed requests manually.
+
+An existing text-input reward can be used by supplying its ID in `config.json`. Twitch only allows the app that created a reward to pause or resume it through the API. To get the full toggle behavior, create the reward using this bot. The bot still toggles chat and reward request handling on its side if Twitch rejects a reward update.
+
+## Links from other music services
+
+`!sr` accepts links from Spotify, YouTube, YouTube Music, Apple Music, Deezer and SoundCloud. For anything that isn't Spotify the bot reads the song's title and artist from the service's own public lookup, which needs no account or key, removes noise such as "(Official Video)", searches Spotify, and offers the closest matches for the viewer to choose with `!pick`, the same as a typed search. The viewer is asked to confirm unless the match is certain (see **Queue without asking** above), even when **Options offered for a typed search** is 0, because matching a song across services is a guess. If `!pick` is turned off, the best match is queued straight away.
+
+- **YouTube and YouTube Music:** `youtube.com`, `music.youtube.com`, `youtu.be`, and Shorts links.
+- **Apple Music:** a song link, or an album link with `?i=` on the end, which is what Apple's share button gives.
+- **Deezer:** `deezer.com/.../track/...` links, and Deezer's short share links.
+- **SoundCloud:** `soundcloud.com/artist/track` links, and `on.soundcloud.com` share links.
+- **Not supported:** Tidal and Amazon Music have no public way to read a song's name without an account and a developer key. Those links, and any other site, get a reply listing what does work and explaining how to get a Spotify link without logging in. The wording is the `unsupported` reply under **Commands**.
+
+Album, playlist and artist links get "Send a link to a single song". The bot only sends the other service the song's id, or for SoundCloud its address, and never the text the viewer typed. Share links are followed one step at a time and only to these services' own addresses. Private tracks can't be read, and songs that aren't on Spotify won't be found.
+
+## Spotify behaviour
+
+- The wait time in the request reply adds up what is left of the current song and the length of every queued song ahead of the request, skipping songs marked for removal. It is an estimate: skips, pauses and tracks someone queues by hand will change it, and nothing is said while playback is paused. Edit or blank the wording in the `eta` reply under **Commands**.
+
+- Requests go directly into Spotify's queue. Spotify has no Web API endpoint to delete an individual queued track, so `!sremove` marks it for auto-skip once Spotify reports it playing. You may hear part of the track, especially after a manual skip or if Spotify throttles the bot. The bot checks playback in the background only while a skip is pending. Keep it running for those skips.
+- An existing queue entry, including a track already playing, blocks duplicates so that the bot can match requests to tracks. Spotify reports a limited upcoming queue and identifies tracks by URI, so manual changes can affect positions and requester attribution.
+- The bot caches repeated searches and recent playback reads. It waits after a Spotify 429 using the Retry-After header when provided. Spotify Development Mode apps registered to the same developer account share the same quota, including old apps that are still running.
+- To control play/pause or next/previous from Stream Deck without using the Spotify Web API, use Elgato's **System → Multimedia** actions. Windows chooses the media session.
+- Use music you have permission to broadcast on Twitch. This bot controls your Spotify player's queue.
+
+
+## The status light
+
+The light at the top right of the app is green when the bot is connected and healthy, amber while it is starting, reconnecting, or Spotify is having trouble, and red when the bot is stopped, has stopped with an error, or needs you to sign in again.
+
+## Blocking songs from the app
+
+On the **Blocked songs** tab, paste one or more Spotify track links and press enter (or **Block pasted link**). The song is blocked straight away, even while the bot is running. **Remove selected** undoes it.

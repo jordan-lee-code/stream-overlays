@@ -1,0 +1,1319 @@
+import argparse
+import base64
+import hashlib
+import json
+import logging
+import logging.handlers
+import queue
+import re
+import secrets
+import socket
+import ssl
+import string
+import threading
+import time
+import unicodedata
+import webbrowser
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+
+ROOT = Path(__file__).resolve().parent
+BLACKLIST = ROOT / "blacklist.json"
+REDIRECT = "http://127.0.0.1:8783/callback"
+TWITCH_REDIRECT = "http://localhost:8783/callback"
+SPOTIFY = "https://api.spotify.com/v1"
+HELIX = "https://api.twitch.tv/helix"
+LOG = logging.getLogger("song-requests")
+PERMISSIONS = {
+    "!sr": "follower", "!pick": "everyone", "!song": "everyone", "!next": "follower",
+    "!snext": "mod", "!sremove": "supporter", "!pos": "follower",
+    "!queue": "follower", "!svol": "mod", "!splay": "mod",
+    "!spause": "mod", "!togglesr": "mod", "!playlist": "everyone",
+    "!sblock": "mod", "!sunblock": "mod",
+}
+REPLIES = {
+    "!sr": {"added": "/me {song} requested by @{user} has been added to the queue.",
+            "disabled": "Song requests are currently disabled.",
+            "blocked": "@{user} I'm sorry, that song has been blocked by the streamer and cannot be played. Please choose another.",
+            "limit": "@{user} you already have {count} requests waiting. Please wait for one to play first.",
+            "too_new": "@{user} please follow for {minutes} minutes before requesting songs.",
+            "choose": "@{user} did you mean {options}? Type {pick} and a number from 1 to {count} within a minute.",
+            "eta": "It should play in {eta}.",
+            "choose_youtube": "@{user} that YouTube link is {title}. Did you mean {options}? "
+                              "Type {pick} and a number from 1 to {count} within a minute.",
+            "confirm": "@{user} did you mean {options}? Type {pick} 1 within a minute to add it.",
+            "choose_link": "@{user} that {service} link is {title}. Did you mean {options}? "
+                           "Type {pick} and a number from 1 to {count} within a minute.",
+            "confirm_link": "@{user} that {service} link is {title}. Did you mean {options}? "
+                            "Type {pick} 1 within a minute to add it.",
+            "unsupported": "@{user} I can't read {what}. I can read Spotify, YouTube, YouTube Music, Apple Music, "
+                           "Deezer and SoundCloud links, or you can type Artist - Title. You don't need to log in "
+                           "to Spotify to get a link: search the song on open.spotify.com and copy the "
+                           "song's share link from your browser.",
+            "confirm_youtube": "@{user} that YouTube link is {title}. Did you mean {options}? "
+                               "Type {pick} 1 within a minute to add it."},
+    "!pick": {"empty": "@{user} you don't have a song search waiting. Request a song first.",
+              "invalid": "@{user} pick a number from 1 to {count}."},
+    "!song": {"playing": "/me we're currently listening to {song}{requester}",
+              "empty": "Spotify hasn't reported a current song."},
+    "!next": {"next": "@{user} {song}", "empty": "@{user} the queue is empty."},
+    "!snext": {"skipped": "/me @{user} skipped the current song."},
+    "!sremove": {"removed": "/me @{user} your previous request ({song}) will be skipped.",
+                 "empty": "@{user} you don't have a pending request to remove."},
+    "!pos": {"positions": "/me @{user} {positions}",
+             "empty": "/me @{user} you have no requests visible in Spotify's upcoming queue."},
+    "!queue": {"queue": "/me {queue}", "empty": "/me The queue is empty."},
+    "!svol": {"current": "/me Spotify volume at {volume}%",
+              "set": "/me Spotify volume set to {volume}%",
+              "unavailable": "Spotify hasn't reported a volume for the current device."},
+    "!splay": {"resumed": "/me Playback resumed."},
+    "!spause": {"paused": "/me Playback stopped."},
+    "!togglesr": {"changed": "/me Song requests are now {state}."},
+    "!playlist": {"playing": "/me @{user} {name} {url}", "link_only": "/me @{user} {url}",
+                  "empty": "@{user} Spotify isn't playing from a playlist."},
+    "!sblock": {"blocked": "/me {song} can no longer be requested.",
+                "already": "@{user} {song} is already blocked.",
+                "empty": "@{user} use it with a track link or Artist - Title, or while a song is playing."},
+    "!sunblock": {"removed": "/me {song} can be requested again.",
+                  "missing": "@{user} I couldn't find that song in the blocked list."},
+}
+LIMITS = {
+    "max_pending_requests": ("Most requests waiting per viewer (0 = no limit)", 3, 0, 50),
+    "max_pending_vip": ("Most requests waiting per VIP (0 = no limit)", 5, 0, 50),
+    "min_follow_minutes": ("Minutes someone must have followed to request (0 = off)", 0, 0, 525600),
+    "max_spotify_wait_minutes": ("Longest wait after a Spotify rate limit (minutes)", 5, 1, 60),
+    "search_choices": ("Options offered for a typed search (0 = queue the best match)", 3, 0, 5),
+    "auto_queue": ("Queue without asking when the match is certain (1 = yes, 0 = always ask)", 1, 0, 1),
+}
+ACCESS = ("everyone", "follower", "supporter", "mod", "broadcaster")
+
+
+def reply_fields(template):
+    return [field for _, field, _, _ in string.Formatter().parse(template) if field is not None]
+
+
+def command_settings(config):
+    settings = {}
+    names = set()
+    for command, access in PERMISSIONS.items():
+        saved = config.get("commands", {}).get(command, {})
+        name = saved.get("name", command).strip().lower()
+        if not re.fullmatch(r"![a-z0-9_]{1,30}", name):
+            raise ValueError(f"{command}: enter ! followed by letters, numbers or underscores.")
+        if name in names:
+            raise ValueError(f"{name} is used twice. Give each command a unique name.")
+        names.add(name)
+        level = saved.get("access", access)
+        if level not in ACCESS:
+            raise ValueError(f"{name}: choose a valid permission.")
+        replies = {}
+        for key, default in REPLIES[command].items():
+            template = saved.get("replies", {}).get(key, default)
+            valid = set(reply_fields(default))
+            try:
+                for _, field, spec, conversion in string.Formatter().parse(template):
+                    if field is not None and (field not in valid or spec or conversion):
+                        raise ValueError("Invalid placeholder")
+            except ValueError:
+                allowed = ", ".join("{" + field + "}" for field in sorted(valid)) or "none"
+                raise ValueError(f"{name}, {key}: allowed placeholders are {allowed}.") from None
+            replies[key] = template
+        settings[command] = {"name": name, "access": level,
+                             "enabled": saved.get("enabled", True), "replies": replies}
+    return settings
+
+
+def limit_settings(config):
+    saved = config.get("limits", {})
+    settings = {}
+    for key, (label, default, low, high) in LIMITS.items():
+        value = saved.get(key, default)
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise ValueError(f"{label}: enter a whole number from {low} to {high}.")
+        settings[key] = value
+    return settings
+
+
+class ApiError(Exception):
+    def __init__(self, status, headers=None, body=None):
+        self.status = status
+        self.headers = headers or {}
+        self.body = body or {}
+        detail = self.body.get("error") if isinstance(self.body, dict) else None
+        if isinstance(detail, dict):
+            detail = detail.get("message")
+        detail = detail or (self.body.get("message") if isinstance(self.body, dict) else None)
+        super().__init__(f"HTTP {status}" + (f" ({str(detail)[:200]})" if detail else ""))
+
+
+class ChatError(Exception):
+    pass
+
+
+class SpotifyDown(ChatError):
+    """Spotify answered with a server error or didn't answer at all. Usually over within seconds."""
+
+
+def read_json(path, default):
+    return json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else default
+
+
+def save_json(path, data):
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    temporary.replace(path)
+
+
+def request(url, method="GET", headers=None, form=None, body=None, query=None):
+    headers = dict(headers or {})
+    if query:
+        url += "?" + urlencode(query)
+    data = None
+    if form is not None:
+        data = urlencode(form).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    if body is not None:
+        data = json.dumps(body).encode()
+        headers["Content-Type"] = "application/json"
+    try:
+        with urlopen(Request(url, data=data, headers=headers, method=method), timeout=8) as result:
+            raw = result.read()
+            if not raw.strip():
+                return {}
+            try:
+                return json.loads(raw)
+            except ValueError:
+                # Some Spotify calls, such as adding to the queue, answer with a body that isn't JSON.
+                LOG.info("Ignored a non-JSON reply from %s: %r", urlsplit(url).path, raw[:80])
+                return {}
+    except HTTPError as error:
+        try:
+            payload = json.loads(error.read())
+        except ValueError:
+            payload = {}
+        raise ApiError(error.code, error.headers, payload) from None
+
+
+def auth_code(url, params, redirect=REDIRECT):
+    state = secrets.token_urlsafe(32)
+    result = {}
+
+    class Callback(BaseHTTPRequestHandler):
+        def do_GET(self):
+            parsed = urlsplit(self.path)
+            values = parse_qs(parsed.query)
+            if parsed.path != "/callback" or values.get("state") != [state]:
+                self.send_error(400)
+                return
+            result["code"] = values.get("code", [None])[0]
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"Return to the Song Request Bot window to finish setup.")
+
+        def log_message(self, *args):
+            pass
+
+    with HTTPServer(("127.0.0.1", 8783), Callback) as server:
+        server.timeout = 1
+        webbrowser.open(url + "?" + urlencode({
+            **params, "response_type": "code", "state": state, "redirect_uri": redirect,
+        }))
+        deadline = time.monotonic() + 180
+        while "code" not in result and time.monotonic() < deadline:
+            server.handle_request()
+    if not result.get("code"):
+        raise SystemExit("Authorization cancelled or timed out.")
+    return result["code"]
+
+
+class OAuth:
+    def __init__(self, service, config):
+        self.spotify = service == "spotify"
+        self.path = ROOT / (service + "-login.json")
+        self.token = read_json(self.path, {})
+        self.client_id = config[service + "_client_id"]
+        self.secret = config.get(service + "_client_secret", "")
+        host = "https://accounts.spotify.com/api" if self.spotify else "https://id.twitch.tv/oauth2"
+        self.token_url = host + "/token"
+        self.lock = threading.Lock()
+
+    def exchange(self, **data):
+        params = {"client_id": self.client_id, **data}
+        if not self.spotify:
+            params["client_secret"] = self.secret
+        token = request(self.token_url, "POST", form=params)
+        self.token = {**self.token, **token, "expires_at": time.time() + token["expires_in"]}
+        save_json(self.path, self.token)
+        return token["access_token"]
+
+    def login(self):
+        if self.spotify:
+            verifier = secrets.token_urlsafe(64)
+            digest = hashlib.sha256(verifier.encode()).digest()
+            challenge = base64.urlsafe_b64encode(digest).decode().rstrip("=")
+            code = auth_code("https://accounts.spotify.com/authorize", {
+                "client_id": self.client_id,
+                "scope": "user-read-playback-state user-modify-playback-state user-read-private",
+                "code_challenge_method": "S256", "code_challenge": challenge,
+            })
+            self.exchange(grant_type="authorization_code", code=code, redirect_uri=REDIRECT,
+                          code_verifier=verifier)
+        else:
+            code = auth_code("https://id.twitch.tv/oauth2/authorize", {
+                "client_id": self.client_id,
+                "scope": "chat:read chat:edit moderator:read:followers channel:manage:redemptions",
+            }, redirect=TWITCH_REDIRECT)
+            self.exchange(grant_type="authorization_code", code=code, redirect_uri=TWITCH_REDIRECT)
+
+    def access(self, rejected=None):
+        with self.lock:
+            if "refresh_token" not in self.token:
+                raise SystemExit(f"Run setup to sign in to {self.path.stem.split('-')[0]}.")
+            token = self.token.get("access_token")
+            if self.token.get("expires_at", 0) < time.time() + 60 or token == rejected:
+                return self.exchange(grant_type="refresh_token",
+                                     refresh_token=self.token["refresh_token"])
+            return token
+
+    def api(self, url, **kwargs):
+        token = self.access()
+        headers = {"Authorization": "Bearer " + token}
+        if not self.spotify:
+            headers["Client-Id"] = self.client_id
+        try:
+            return request(url, headers=headers, **kwargs)
+        except ApiError as error:
+            if error.status != 401:
+                raise
+        headers["Authorization"] = "Bearer " + self.access(rejected=token)
+        return request(url, headers=headers, **kwargs)
+
+
+def track_label(track):
+    artists = track.get("artists") or []
+    artist = artists[0].get("name", "Unknown artist") if artists else ""
+    return " - ".join(part for part in (artist, track.get("name", "Unknown track")) if part)
+
+
+def track_id(value):
+    match = re.fullmatch(r"spotify:track:([A-Za-z0-9]{22})", value)
+    if match:
+        return match.group(1)
+    if value.startswith(("https://", "http://")):
+        url = urlsplit(value)
+        match = re.fullmatch(r"/(?:intl-[a-zA-Z-]+/)?track/([A-Za-z0-9]{22})/?", url.path)
+        if url.hostname == "open.spotify.com" and match:
+            return match.group(1)
+        raise ChatError("Send a link to a single Spotify track, or Artist - Title.")
+    return None
+
+
+# Spotify lists karaoke and tribute versions next to the real song. They only win when the viewer asks for them.
+JUNK = ("karaoke", "instrumental", "tribute", "made famous", "originally performed", "backing track",
+        "lullaby", "in the style of")
+
+
+PICK_SECONDS = 60
+
+
+def short(label, size=46):
+    return label if len(label) <= size else label[:size - 1].rstrip() + "…"
+
+
+def rank_tracks(argument, items):
+    words = re.findall(r"\w+", argument.casefold())
+    asked = any(term in argument.casefold() for term in JUNK)
+
+    def score(item):
+        names = " ".join(artist.get("name", "") for artist in item.get("artists") or [])
+        text = f"{names} {item.get('name', '')}".casefold()
+        junk = not asked and any(term in f"{text} {(item.get('album') or {}).get('name', '')}".casefold()
+                                 for term in JUNK)
+        have = set(re.findall(r"\w+", text))
+        matched = sum(word in have for word in words) / max(1, len(words))
+        return (not junk, round(matched, 2), item.get("popularity") or 0)
+
+    return sorted(items, key=score, reverse=True)  # ties keep Spotify's own order
+
+
+def clean_text(text):
+    """Twitch adds an invisible character when someone repeats a message. Drop it, and any like it."""
+    return "".join(char for char in text
+                   if char == " " or (unicodedata.category(char) not in {"Cf", "Cc", "Co", "Cn"}
+                                      and char != "\u034f")).strip()
+
+
+def format_wait(seconds):
+    if seconds < 45:
+        return "under a minute"
+    minutes = max(1, int(seconds / 60 + 0.5))
+    if minutes < 60:
+        return f"about {minutes} minute{'s' if minutes != 1 else ''}"
+    hours, minutes = divmod(minutes, 60)
+    text = f"about {hours} hour{'s' if hours != 1 else ''}"
+    return text + (f" {minutes} minute{'s' if minutes != 1 else ''}" if minutes else "")
+
+
+YOUTUBE_HOSTS = {"youtube.com", "music.youtube.com", "youtu.be", "youtube-nocookie.com"}
+NOISE = re.compile(r"\s*[\(\[][^\)\]]*\b(official|lyrics?|audio|video|visuali[sz]er|mv|m/v|hd|hq|4k|explicit)\b[^\)\]]*[\)\]]", re.I)
+
+
+def youtube_id(value):
+    """The video id when this is a YouTube or YouTube Music link, None for any other text."""
+    if not value.startswith(("https://", "http://")):
+        return None
+    url = urlsplit(value)
+    host = (url.hostname or "").lower().removeprefix("www.").removeprefix("m.")
+    if host not in YOUTUBE_HOSTS:
+        return None
+    parts = [part for part in url.path.split("/") if part]
+    if host == "youtu.be":
+        candidate = parts[0] if parts else ""
+    elif parts[:1] == ["watch"]:
+        candidate = parse_qs(url.query).get("v", [""])[0]
+    elif parts[:1] in (["shorts"], ["embed"], ["live"], ["v"]) and len(parts) > 1:
+        candidate = parts[1]
+    else:
+        candidate = ""
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", candidate):
+        return candidate
+    raise ChatError("Send a link to a single YouTube video, not a playlist or channel.")
+
+
+SHORT_HOSTS = {"dzr.page.link", "deezer.page.link", "link.deezer.com", "on.soundcloud.com"}
+SHORT_TARGETS = SHORT_HOSTS | {"deezer.com", "www.deezer.com", "soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"}
+TIDAL_HOSTS = {"tidal.com", "listen.tidal.com", "link.tidal.com", "play.tidal.com"}
+SOUNDCLOUD_NOT_TRACKS = {"sets", "albums", "tracks", "likes", "reposts", "popular-tracks", "following", "followers",
+                         "comments", "discover", "stream", "you", "search", "upload", "charts"}
+ONE_SONG = "Send a link to a single song, not an album, playlist or artist page."
+
+
+def external_link(value):
+    """(service, id) for a music link from another service, ("short", url) for a share link that needs
+    following, ("unsupported", what) for a link we can't read, or None when it isn't a link or is Spotify's."""
+    if not value.startswith(("http://", "https://")):
+        return None
+    url = urlsplit(value)
+    host = (url.hostname or "").lower().removeprefix("www.").removeprefix("m.")
+    parts = [part for part in url.path.split("/") if part]
+    if host in YOUTUBE_HOSTS:
+        return ("YouTube", youtube_id(value))
+    if host in {"music.apple.com", "itunes.apple.com"}:
+        country = parts[0].lower() if parts and re.fullmatch(r"[A-Za-z]{2}", parts[0]) else "us"
+        track = parse_qs(url.query).get("i", [""])[0]
+        if not track and "song" in parts and parts[-1].isdigit():
+            track = parts[-1]
+        if not re.fullmatch(r"[0-9]{3,15}", track):
+            raise ChatError(ONE_SONG)
+        return ("Apple Music", (country, track))
+    if host == "deezer.com":
+        match = re.search(r"/track/([0-9]{1,15})(?:/|$)", url.path)
+        if not match:
+            raise ChatError(ONE_SONG)
+        return ("Deezer", match.group(1))
+    if host in SHORT_HOSTS:
+        return ("short", value)
+    if host == "soundcloud.com":
+        if len(parts) < 2 or parts[1].lower() in SOUNDCLOUD_NOT_TRACKS or parts[0].lower() in SOUNDCLOUD_NOT_TRACKS \
+                or not all(re.fullmatch(r"[A-Za-z0-9_.\-]+", part) for part in parts[:2]):
+            raise ChatError(ONE_SONG)
+        return ("SoundCloud", f"https://soundcloud.com/{parts[0]}/{parts[1]}")
+    if host in {"open.spotify.com", "play.spotify.com", "spotify.link"}:
+        return None
+    if host in TIDAL_HOSTS:
+        return ("unsupported", "Tidal links")
+    if host.startswith("music.amazon.") or host in {"amzn.to", "amzn.eu", "a.co"}:
+        return ("unsupported", "Amazon Music links")
+    return ("unsupported", "that link")
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def resolve_short(url):
+    """Follow a share link a hop at a time, and only ever to the same few music sites."""
+    opener = build_opener(_NoRedirect)
+    for _ in range(4):
+        host = (urlsplit(url).hostname or "").lower()
+        if host not in SHORT_TARGETS:
+            raise ChatError("I couldn't follow that share link. Try the song name instead.")
+        if host not in SHORT_HOSTS:
+            return url  # already a song page on the real site, no need to load it
+        try:
+            with opener.open(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=8):
+                return url
+        except HTTPError as error:
+            location = error.headers.get("Location")
+            if error.code not in {301, 302, 303, 307, 308} or not location:
+                raise ChatError("I couldn't follow that share link. Try the song name instead.") from None
+            url = urljoin(url, location)
+    return url
+
+
+def link_query(service, info):
+    """(what to search Spotify for, how to describe the link to the viewer)."""
+    if service == "YouTube":
+        return youtube_query(info), clean_title(info.get("title", "")) or info.get("title", "")
+    artist, title = info.get("artist", "").strip(), info.get("title", "").strip()
+    if service == "SoundCloud":
+        title = re.sub(rf"\s+by\s+{re.escape(artist)}$", "", title, flags=re.I) if artist else title
+        title = clean_title(title)
+    return (f"{artist} - {title}" if artist else title), (f"{artist} - {title}" if artist else title)
+
+
+VERSION_WORDS = re.compile(r"\b(live|remix|acoustic|cover|edit|version|instrumental|karaoke|demo|sped up|slowed|"
+                           r"reverb|session|unplugged|mix|tribute|8d)\b")
+
+
+def plain(text):
+    text = re.sub("['\u2019\u02bc`\u00b4]", "", text)  # You're and You\u2019re are the same word
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().casefold().replace("&", " and ")
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]+", " ", text)).strip()
+
+
+def base_title(text):
+    """A title without its brackets, 'feat.' tail or ' - Remastered' style suffix, so versions of one song compare equal."""
+    text = re.sub(r"[\(\[][^\)\]]*[\)\]]", " ", text)
+    text = re.sub(r"\s+(feat|ft|featuring|with)\b.*$", "", text.strip(), flags=re.I)
+    return plain(text.split(" - ")[0])
+
+
+def is_certain(query, options):
+    """True when the top result is plainly the song that was asked for, so there is no need to ask."""
+    if not options:
+        return False
+    top = options[0]
+    asked = plain(query)
+    title = plain(top.get("name", ""))
+    if VERSION_WORDS.search(title) and not VERSION_WORDS.search(asked):
+        return False
+    names = [plain(artist.get("name", "")) for artist in top.get("artists") or []]
+    artist, dash, wanted = query.partition(" - ")
+    if dash:
+        artist = plain(artist)
+        return bool(artist and base_title(wanted) and base_title(wanted) == base_title(top.get("name", ""))
+                    and any(name and (name == artist or name in artist or artist in name) for name in names))
+    words = set(asked.split())
+
+    def covers(track):
+        have = set(plain(" ".join(a.get("name", "") for a in track.get("artists") or []) + " " + track.get("name", "")).split())
+        return bool(words) and words <= have
+
+    return covers(top) and not any(covers(other) and plain(other.get("artists", [{}])[0].get("name", ""))
+                                   != plain(top.get("artists", [{}])[0].get("name", "")) for other in options[1:])
+
+
+def clean_title(title):
+    title = NOISE.sub("", title)
+    title = re.split(r"\s+\|\s+", title)[0]
+    title = re.sub(r"\s+(official\s+)?(music\s+)?(video|audio|lyrics?)$", "", title, flags=re.I)
+    return re.sub(r"\s+", " ", title).strip(" -\u2013\u2014")
+
+
+def youtube_query(info):
+    """Turn a video's title and channel into something Spotify can search for."""
+    title = clean_title(info.get("title", ""))
+    author = re.sub(r"(\s*-\s*Topic|VEVO|\s*Official)$", "", info.get("author_name", ""), flags=re.I).strip()
+    return title if " - " in title or not author else f"{author} - {title}"
+
+
+def song_key(label):
+    return re.sub(r"\s+", " ", label).strip().casefold()
+
+
+def read_blacklist():
+    try:
+        rows = read_json(BLACKLIST, [])
+    except ValueError:
+        return []
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+class Bot:
+    def __init__(self, config, spotify, twitch, identity):
+        self.config, self.spotify, self.twitch = config, spotify, twitch
+        self.identity = identity
+        self.commands = command_settings(config)
+        self.chat_commands = {row["name"]: key for key, row in self.commands.items() if row["enabled"]}
+        self.state_path = ROOT / "request-state.json"
+        self.state = read_json(self.state_path, {"enabled": True, "requests": []})
+        self.cache = {}
+        self.cooldown = {}
+        self.last_playback = None
+        self.skip_check = 0.0
+        self.limits = limit_settings(config)
+        self.config_path = ROOT / "config.json"
+        self.config_stamp = self.stamp()
+        self.market_ok = True
+        self.pending = {}
+        self.blocked_until = min(float(self.state.get("blocked_until", 0)),
+                                 time.time() + self.limits["max_spotify_wait_minutes"] * 60)
+
+    def stamp(self):
+        try:
+            return self.config_path.stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def reload_settings(self):
+        """Pick up changes the app saved to config.json, without restarting. Sign-in details are not
+        reloaded, because they belong to the connections that are already open."""
+        stamp = self.stamp()
+        if stamp is None or stamp == self.config_stamp:
+            return
+        self.config_stamp = stamp
+        try:
+            config = read_json(self.config_path, {})
+            limits, commands = limit_settings(config), command_settings(config)
+        except (ValueError, OSError) as error:
+            LOG.warning("Settings changed but weren't applied, so the bot kept the old ones: %s", error)
+            return
+        self.config = {**self.config, **{key: config[key] for key in ("reward_id", "limits", "commands") if key in config}}
+        self.limits, self.commands = limits, commands
+        self.chat_commands = {row["name"]: key for key, row in commands.items() if row["enabled"]}
+        LOG.info("Settings reloaded from config.json: %s", ", ".join(f"{key}={value}" for key, value in limits.items()))
+
+    def persist(self):
+        save_json(self.state_path, self.state)
+
+    def reply(self, command, key, **values):
+        return self.commands[command]["replies"][key].format(**values)
+
+    def cached(self, key, seconds, fetch):
+        now = time.monotonic()
+        existing = self.cache.get(key)
+        if existing and now - existing[0] < seconds:
+            return existing[1]
+        value = fetch()
+        if len(self.cache) >= 2048:
+            self.cache.pop(next(iter(self.cache)))
+        self.cache[key] = (now, value)
+        return value
+
+    def sp(self, path, method="GET", **kwargs):
+        # Reads are safe to repeat. Writes are not, since a repeated queue add could queue a song twice.
+        for attempt in range(3):
+            try:
+                return self.sp_once(path, method, **kwargs)
+            except SpotifyDown:
+                if method != "GET" or attempt == 2:
+                    raise
+                LOG.info("Trying that Spotify read again (attempt %s of 3).", attempt + 2)
+                time.sleep(0.8 * (attempt + 1))
+
+    def sp_once(self, path, method="GET", **kwargs):
+        if time.time() < self.blocked_until:
+            minutes = max(1, int((self.blocked_until - time.time() + 59) // 60))
+            raise ChatError(f"Spotify is rate-limiting requests. Try again in about {minutes} min.")
+        try:
+            result = self.spotify.api(SPOTIFY + path, method=method, **kwargs)
+        except OSError as error:
+            LOG.warning("Spotify %s %s didn't answer: %s", method, path, error)
+            raise SpotifyDown("Spotify didn't answer. Please try again in a moment.") from None
+        except ApiError as error:
+            LOG.warning("Spotify %s %s %s -> HTTP %s %s", method, path, kwargs.get("query") or "",
+                        error.status, json.dumps(error.body)[:200])
+            if error.status >= 500:
+                raise SpotifyDown("Spotify is having trouble right now. Please try again in a moment.") from None
+            if error.status == 429:
+                reason = error.body.get("reason") if isinstance(error.body, dict) else None
+                fallback = 900 if reason == "QUOTA_EXCEEDED" else 60
+                try:
+                    delay = max(1, int(error.headers.get("Retry-After", fallback)))
+                except ValueError:
+                    delay = fallback
+                delay = min(delay, self.limits["max_spotify_wait_minutes"] * 60)
+                self.blocked_until = time.time() + delay
+                self.state["blocked_until"] = self.blocked_until
+                self.persist()
+                LOG.warning("Spotify 429 (%s), retry after %ss", reason, delay)
+                raise ChatError(f"Spotify is rate-limiting requests. Try again in about "
+                                f"{max(1, (delay + 59) // 60)} min.") from None
+            if error.status in {403, 404}:
+                raise ChatError("Spotify couldn't complete that. Check that Spotify Premium "
+                                "is connected and your playback device is active.") from None
+            raise
+        LOG.info("Spotify %s %s %s -> ok %s", method, path, kwargs.get("query") or "",
+                 json.dumps(result)[:150] if result else "(empty)")
+        if path.startswith("/me/player") and method != "GET":
+            self.cache.pop("playback", None)
+            self.cache.pop("queue", None)
+        return result
+
+    def is_staff(self, tags):
+        badges = {entry.split("/")[0] for entry in tags.get("badges", "").split(",")}
+        return ("broadcaster" in badges or tags.get("user-id") == self.identity["user_id"]
+                or tags.get("mod") == "1" or "moderator" in badges)
+
+    def allowance(self, tags, reward):
+        """How many requests this person may have waiting, 0 for no limit. Reward redemptions are already paid
+        for, and the channel's own mods and broadcaster shouldn't be held back, so they have none."""
+        if reward or self.is_staff(tags):
+            return 0
+        badges = {entry.split("/")[0] for entry in tags.get("badges", "").split(",")}
+        return self.limits["max_pending_vip" if "vip" in badges else "max_pending_requests"]
+
+    def permissions(self, tags, level, command=None):
+        badges = {entry.split("/")[0] for entry in tags.get("badges", "").split(",")}
+        broadcaster = "broadcaster" in badges or tags.get("user-id") == self.identity["user_id"]
+        if level == "broadcaster":
+            return broadcaster
+        mod = broadcaster or tags.get("mod") == "1" or "moderator" in badges
+        if level == "everyone" or mod:
+            return True
+        if level == "mod":
+            return False
+        if tags.get("subscriber") == "1" or {"subscriber", "founder", "vip"} & badges:
+            return True
+        if level == "supporter":
+            return False
+        user_id = tags["user-id"]
+        followed = self.cached(("follower", user_id), 60, lambda: next(iter(self.twitch.api(
+            HELIX + "/channels/followers", query={
+                "broadcaster_id": self.identity["user_id"], "user_id": user_id,
+            }).get("data") or []), None))
+        if not followed:
+            return False
+        minimum = self.limits["min_follow_minutes"]
+        if command == "!sr" and minimum:
+            try:
+                since = datetime.strptime(followed["followed_at"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                    tzinfo=timezone.utc)
+            except (KeyError, ValueError):
+                return True
+            if (datetime.now(timezone.utc) - since).total_seconds() < minimum * 60:
+                return "new"
+        return True
+
+    def playback(self, fresh=False):
+        if fresh:
+            self.cache.pop("playback", None)
+        return self.cached("playback", 5, lambda: self.sp("/me/player"))
+
+    def playback_queue(self, fresh=False):
+        if fresh:
+            self.cache.pop("queue", None)
+        data = self.cached("queue", 4, lambda: self.sp("/me/player/queue"))
+        current = data.get("currently_playing") or {}
+        upcoming = [track for track in data.get("queue", []) if track and track.get("uri")]
+        return current, upcoming
+
+    def reconcile(self, current, upcoming):
+        records = self.state["requests"]
+        current_uri = current.get("uri")
+        queued = {track["uri"] for track in upcoming}
+        now = time.time()
+        valid = []
+        changed = False
+        for record in records:
+            if record["uri"] == current_uri and not record.get("started"):
+                record["started"] = True
+                changed = True
+            if record["uri"] in queued and not record.get("seen"):
+                record["seen"] = True
+                changed = True
+            if record["uri"] == current_uri or (
+                not record.get("started") and (
+                    record["uri"] in queued or now - record["created"] < 25
+                    or (not record.get("seen") and now - record["created"] < 14400))):
+                valid.append(record)
+        if valid != records:
+            self.state["requests"] = valid
+            changed = True
+        if changed:
+            self.persist()
+
+    def with_market(self, fetch):
+        market = {"market": "from_token"} if self.market_ok else {}
+        try:
+            return fetch(market)
+        except SpotifyDown:
+            raise
+        except (ApiError, ChatError):
+            # Logins made before the user-read-private scope was added can't send a market.
+            if not market or time.time() < self.blocked_until:
+                raise
+        result = fetch({})
+        self.market_ok = False
+        return result
+
+    def search_tracks(self, argument):
+        def fetch(market):
+            def search(text):
+                found = self.sp("/search", query={"q": text, "type": "track", "limit": 5, **market})
+                return [item for item in found.get("tracks", {}).get("items", []) if item]
+
+            items = []
+            artist, dash, title = argument.partition(" - ")
+            if dash and artist.strip() and title.strip():
+                items = search(f'artist:"{artist.strip()}" track:"{title.strip()}"'.replace("\\", ""))
+            return rank_tracks(argument, items or search(argument))
+
+        return self.cached(("search", argument.casefold()), 1800, lambda: self.with_market(fetch))
+
+    def find_track(self, argument):
+        ident = track_id(argument)
+        if ident:
+            return self.cached(("track", ident), 1800, lambda: self.with_market(
+                lambda market: self.sp("/tracks/" + ident, query=market or None)))
+        found = self.search_tracks(argument)
+        return found[0] if found else None
+
+    def is_blocked(self, track):
+        key = song_key(track_label(track))
+        return any(row.get("uri") == track.get("uri") or song_key(row.get("label", "")) == key
+                   for row in read_blacklist())
+
+    def add(self, user, user_id, argument, limit=0):
+        if not self.state["enabled"]:
+            return self.reply("!sr", "disabled", user=user)
+        if not argument or len(argument) > 200:
+            raise ChatError(f"Use {self.commands['!sr']['name']} followed by a music link or Artist - Title.")
+        pick_on = self.commands["!pick"]["enabled"]
+        link = external_link(argument)
+        if link and link[0] == "short":
+            link = external_link(resolve_short(argument))
+            if link and link[0] == "short":
+                link = ("unsupported", "that link")
+        if link and link[0] == "unsupported":
+            return self.reply("!sr", "unsupported", user=user, what=link[1])
+        if link:
+            service, ident = link
+            info = self.cached(("link", service, ident), 3600, lambda: self.link_info(service, ident))
+            query, heard = link_query(service, info)
+            LOG.info("%s link is %r, searching Spotify for %r", service, heard, query)
+            return self.offer(user, user_id, query, limit, (self.limits["search_choices"] or 3) if pick_on else 0,
+                              heard=heard, service=service)
+        choices = self.limits["search_choices"] if pick_on else 0
+        if track_id(argument) or not choices:
+            return self.enqueue(user, user_id, self.find_track(argument), limit)
+        return self.offer(user, user_id, argument, limit, choices)
+
+    def link_info(self, service, ident):
+        if service == "YouTube":
+            return self.youtube_info(ident)
+        try:
+            if service == "Apple Music":
+                found = request("https://itunes.apple.com/lookup", query={"id": ident[1], "country": ident[0]})
+                row = next((item for item in found.get("results", []) if item.get("trackName")), {})
+                info = {"artist": row.get("artistName", ""), "title": row.get("trackName", "")}
+            elif service == "Deezer":
+                row = request("https://api.deezer.com/track/" + ident)
+                info = {"artist": (row.get("artist") or {}).get("name", ""), "title": row.get("title", "")}
+            else:
+                row = request("https://soundcloud.com/oembed", query={"url": ident, "format": "json"})
+                info = {"artist": row.get("author_name", ""), "title": row.get("title", "")}
+        except (ApiError, OSError):
+            info = {}
+        if not info.get("title"):
+            raise ChatError(f"I couldn't read that {service} link. It may be private. Try the song name instead.")
+        return info
+
+    def youtube_info(self, video):
+        try:
+            info = request("https://www.youtube.com/oembed", query={
+                "url": "https://www.youtube.com/watch?v=" + video, "format": "json"})
+        except (ApiError, OSError):
+            info = {}
+        if not info.get("title"):
+            raise ChatError("I couldn't read that YouTube link. It may be private. Try the song name instead.")
+        return info
+
+    def candidates(self, query):
+        options, seen = [], set()
+        for track in self.search_tracks(query):
+            label = song_key(track_label(track))
+            if (track.get("uri") and track.get("is_playable") is not False and label not in seen
+                    and not self.is_blocked(track)):
+                seen.add(label)
+                options.append(track)
+        return options
+
+    def offer(self, user, user_id, query, limit, choices, heard=None, service=None):
+        options = self.candidates(query)
+        if not options:
+            raise ChatError("I couldn't find a playable Spotify track for that request.")
+        if not choices:
+            return self.enqueue(user, user_id, options[0], limit)
+        if self.limits["auto_queue"] and is_certain(query, options):
+            LOG.info("%r is plainly %s, so queuing it without asking.", query, track_label(options[0]))
+            return self.enqueue(user, user_id, options[0], limit)
+        options = options[:choices]
+        now = time.monotonic()
+        self.pending = {key: row for key, row in self.pending.items() if now - row["at"] < PICK_SECONDS}
+        self.pending[user_id] = {"tracks": options, "limit": limit, "at": now}
+        shown = " | ".join(f"{number}) {short(track_label(track))}" for number, track in enumerate(options, 1))
+        values = {"user": user, "options": shown, "pick": self.commands["!pick"]["name"], "count": len(options)}
+        kind = "confirm" if len(options) == 1 else "choose"
+        if service == "YouTube":
+            return self.reply("!sr", kind + "_youtube", title=short(heard, 50), **values)
+        if service:
+            return self.reply("!sr", kind + "_link", title=short(heard, 50), service=service, **values)
+        return self.reply("!sr", kind, **values)
+
+    def pick(self, user, user_id, argument):
+        row = self.pending.get(user_id)
+        if not row or time.monotonic() - row["at"] >= PICK_SECONDS:
+            self.pending.pop(user_id, None)
+            return self.reply("!pick", "empty", user=user)
+        count = len(row["tracks"])
+        if not re.fullmatch(r"[0-9]{1,2}", argument.strip()) or not 1 <= int(argument) <= count:
+            return self.reply("!pick", "invalid", user=user, count=count)
+        del self.pending[user_id]
+        return self.enqueue(user, user_id, row["tracks"][int(argument) - 1], row["limit"])
+
+    def enqueue(self, user, user_id, track, limit=0):
+        if not self.state["enabled"]:
+            return self.reply("!sr", "disabled", user=user)
+        if not track or not track.get("uri") or track.get("is_playable") is False:
+            raise ChatError("I couldn't find a playable Spotify track for that request.")
+        if self.is_blocked(track):
+            return self.reply("!sr", "blocked", user=user)
+        current, upcoming = self.playback_queue(fresh=True)
+        self.reconcile(current, upcoming)
+        if len(self.state["requests"]) >= 50:
+            raise ChatError("The request queue is full. Try again after a few tracks play.")
+        waiting = sum(1 for row in self.state["requests"]
+                      if row["user_id"] == user_id and not row.get("started") and not row.get("skip"))
+        if limit and waiting >= limit:
+            return self.reply("!sr", "limit", user=user, count=waiting)
+        uri = track["uri"]
+        if uri == current.get("uri") or any(item["uri"] == uri for item in upcoming) or any(
+            record["uri"] == uri for record in self.state["requests"]
+        ):
+            raise ChatError("That track is already playing or in the queue.")
+        self.sp("/me/player/queue", "POST", query={"uri": uri})
+        name = track_label(track)
+        self.state["requests"].append({
+            "uri": uri, "label": name, "user": user, "user_id": user_id,
+            "created": time.time(),
+        })
+        self.persist()
+        reply = self.reply("!sr", "added", song=name, user=user)
+        wait = self.estimate_wait(uri)
+        note = self.reply("!sr", "eta", eta=format_wait(wait)) if wait is not None else ""
+        return f"{reply} {note}" if note.strip() else reply
+
+    def estimate_wait(self, uri):
+        """Seconds until this track plays, or None when it can't be worked out. Never raises, because the
+        song is already queued and the viewer should still hear that."""
+        try:
+            for attempt in range(3):
+                current, upcoming = self.playback_queue(fresh=True)
+                index = next((number for number, item in enumerate(upcoming) if item["uri"] == uri), None)
+                if index is not None:
+                    break
+                time.sleep(0.5)  # Spotify's queue list can trail the add by a moment
+            playback = self.playback(fresh=True)
+            item = playback.get("item") or current
+            if not item:
+                LOG.info("No wait given: Spotify isn't reporting a current song.")
+                return None
+            if not playback.get("is_playing"):
+                LOG.info("No wait given: playback is paused.")
+                return None
+            skipped = {row["uri"] for row in self.state["requests"] if row.get("skip")}
+            if index is None:
+                requested = {row["uri"] for row in self.state["requests"]}
+                ahead_tracks = [track for track in upcoming if track["uri"] in requested]
+                LOG.info("The new song isn't in Spotify's queue list yet, so the wait counts the requests ahead of it.")
+            else:
+                ahead_tracks = upcoming[:index]
+            ahead_tracks = [track for track in ahead_tracks if track["uri"] not in skipped and track["uri"] != uri]
+            remaining = max(0, item.get("duration_ms", 0) - (playback.get("progress_ms") or 0))
+            ahead = sum(track.get("duration_ms", 0) for track in ahead_tracks)
+            LOG.info("Wait estimate: %ss left on this song, %s songs ahead, %ss in all.",
+                     remaining // 1000, len(ahead_tracks), (remaining + ahead) // 1000)
+            return (remaining + ahead) / 1000
+        except (ChatError, ApiError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+            LOG.warning("Couldn't work out the wait: %s", error)
+            return None
+
+    def block(self, command, user, argument):
+        rows = read_blacklist()
+        if command == "!sunblock":
+            ident = track_id(argument) if argument else None
+            wanted = song_key(argument)
+            match = next((row for row in rows if argument and (
+                (ident and row.get("uri", "").endswith(ident))
+                or wanted in song_key(row.get("label", "")))), None)
+            if not match:
+                return self.reply(command, "missing", user=user)
+            rows.remove(match)
+            save_json(BLACKLIST, rows)
+            return self.reply(command, "removed", user=user, song=match.get("label", "That song"))
+        current, _ = self.playback_queue(fresh=True)
+        track = self.find_track(argument) if argument else current
+        if not track or not track.get("uri"):
+            return self.reply(command, "empty", user=user)
+        label = track_label(track)
+        if self.is_blocked(track):
+            return self.reply(command, "already", user=user, song=label)
+        rows.append({"uri": track["uri"], "label": label})
+        save_json(BLACKLIST, rows)
+        for record in self.state["requests"]:
+            if record["uri"] == track["uri"] and not record.get("started"):
+                record["skip"] = True
+        self.persist()
+        if current.get("uri") == track["uri"]:
+            self.sp("/me/player/next", "POST")
+        return self.reply(command, "blocked", user=user, song=label)
+
+    def reward(self, method, **kwargs):
+        query = {"broadcaster_id": self.identity["user_id"], **kwargs.pop("query", {})}
+        return self.twitch.api(HELIX + "/channel_points/custom_rewards", method=method,
+                               query=query, **kwargs)
+
+    def handle(self, tags, user, message):
+        user_id = tags.get("user-id")
+        if not user_id:
+            return
+        message = clean_text(message)
+        command, _, argument = message.strip().partition(" ")
+        command, argument = self.chat_commands.get(command.casefold()), argument.strip()
+        reward = bool(self.config.get("reward_id") and
+                      tags.get("custom-reward-id") == self.config["reward_id"])
+        if reward:
+            command, argument = "!sr", message.strip()
+        if command not in PERMISSIONS or not self.commands[command]["enabled"]:
+            return
+        limiter = (user_id, command)
+        now = time.monotonic()
+        if not reward:
+            if now - self.cooldown.get(limiter, float("-inf")) < (8 if command == "!sr" else 2):
+                return
+            if len(self.cooldown) >= 4096:
+                self.cooldown.pop(next(iter(self.cooldown)))
+            self.cooldown[limiter] = now
+        if not reward:
+            allowed = self.permissions(tags, self.commands[command]["access"], command)
+            if allowed == "new":
+                return self.reply("!sr", "too_new", user=user, minutes=self.limits["min_follow_minutes"])
+            if not allowed:
+                return f"@{user} you don't have permission to use {self.commands[command]['name']}."
+        if command == "!sr":
+            return self.add(user, user_id, argument, limit=self.allowance(tags, reward))
+        if command == "!pick":
+            return self.pick(user, user_id, argument)
+        if command in {"!sblock", "!sunblock"}:
+            return self.block(command, user, argument)
+        if command == "!togglesr":
+            self.state["enabled"] = not self.state["enabled"]
+            self.persist()
+            enabled = self.state["enabled"]
+            reply = self.reply(command, "changed", state="enabled" if enabled else "disabled")
+            if self.config.get("reward_id"):
+                try:
+                    self.reward("PATCH", query={"id": self.config["reward_id"]},
+                                body={"is_paused": not enabled})
+                except (ApiError, OSError) as error:
+                    LOG.warning("Reward update failed: %s", error)
+                    reply += " The Twitch reward couldn't be updated."
+            return reply
+        if command in {"!snext", "!splay", "!spause"}:
+            path, method, key = {
+                "!snext": ("next", "POST", "skipped"),
+                "!splay": ("play", "PUT", "resumed"),
+                "!spause": ("pause", "PUT", "paused"),
+            }[command]
+            self.sp("/me/player/" + path, method)
+            return self.reply(command, key, user=user)
+        if command == "!svol":
+            if argument:
+                if not re.fullmatch(r"[0-9]{1,3}", argument) or int(argument) > 100:
+                    raise ChatError(f"Use {self.commands[command]['name']} with a volume from 0 to 100.")
+                volume = int(argument)
+                self.sp("/me/player/volume", "PUT", query={"volume_percent": volume})
+                return self.reply(command, "set", volume=volume)
+            volume = (self.playback().get("device") or {}).get("volume_percent")
+            return self.reply(command, "current" if volume is not None else "unavailable", volume=volume)
+        if command == "!playlist":
+            context = self.playback().get("context") or {}
+            uri = context.get("uri", "")
+            match = re.fullmatch(r"spotify:playlist:([A-Za-z0-9]{22})", uri)
+            if not match:
+                return self.reply(command, "empty", user=user)
+            ident = match.group(1)
+            link = "https://open.spotify.com/playlist/" + ident
+            try:
+                playlist = self.cached(("playlist", ident), 3600, lambda: self.sp(
+                    "/playlists/" + ident, query={"fields": "name"}))
+            except ChatError:
+                return self.reply(command, "link_only", user=user, url=link)
+            return self.reply(command, "playing", user=user, name=playlist.get("name", "Playlist"), url=link)
+
+        current, upcoming = self.playback_queue(fresh=command == "!sremove")
+        self.reconcile(current, upcoming)
+        records = self.state["requests"]
+        if command == "!song":
+            if not current:
+                return self.reply(command, "empty")
+            record = next((row for row in records if row["uri"] == current.get("uri")), None)
+            requester = f" (requested by @{record['user']})" if record else ""
+            return self.reply(command, "playing", song=track_label(current), requester=requester)
+        if command == "!sremove":
+            record = next((row for row in reversed(records) if row["user_id"] == user_id
+                           and not row.get("started") and not row.get("skip")), None)
+            if not record:
+                return self.reply(command, "empty", user=user)
+            record["skip"] = True
+            self.persist()
+            self.skip_check = 0
+            return self.reply(command, "removed", user=user, song=record["label"])
+        mine = {row["uri"] for row in records if row["user_id"] == user_id and not row.get("skip")}
+        skipped = {row["uri"] for row in records if row.get("skip")}
+        visible = [item for item in upcoming if item["uri"] not in skipped]
+        if command == "!next":
+            if visible:
+                return self.reply(command, "next", user=user, song=track_label(visible[0]))
+            return self.reply(command, "empty", user=user)
+        if command == "!pos":
+            positions = [f"#{i} {track_label(track)}" for i, track in enumerate(visible, 1)
+                         if track["uri"] in mine]
+            return self.reply(command, "positions" if positions else "empty", user=user,
+                              positions=" | ".join(positions))
+        summary = " | ".join(f"{i}. {track_label(track)}" for i, track in enumerate(visible[:5], 1))
+        return self.reply(command, "queue" if summary else "empty", queue=summary)
+
+    def check_removals(self):
+        if time.monotonic() < self.skip_check or time.time() < self.blocked_until:
+            return
+        pending = [row for row in self.state["requests"] if row.get("skip")]
+        if not pending:
+            return
+        self.skip_check = time.monotonic() + 25
+        playback = self.playback(fresh=True)
+        item = playback.get("item") or {}
+        if not playback.get("is_playing") or not item:
+            return
+        match = next((row for row in pending if row["uri"] == item.get("uri")), None)
+        if match:
+            self.sp("/me/player/next", "POST")
+            self.state["requests"].remove(match)
+            self.persist()
+            self.skip_check = time.monotonic() + 2
+        else:
+            remaining = max(0, (item.get("duration_ms", 0) - (playback.get("progress_ms") or 0)) / 1000)
+            self.skip_check = time.monotonic() + min(60, max(5, remaining + 1))
+            _, upcoming = self.playback_queue()
+            self.reconcile(item, upcoming)
+
+
+def serve_chat(bot):
+    identity = bot.identity
+    channel = "#" + identity["login"]
+    events = queue.Queue(maxsize=100)
+
+    def handle_events():
+        while True:
+            try:
+                event = events.get(timeout=1)
+            except queue.Empty:
+                event = None
+            try:
+                bot.reload_settings()
+            except Exception as error:
+                LOG.warning("Couldn't reload settings: %s", error)
+            if event:
+                tags, user, message, respond = event
+                try:
+                    reply = bot.handle(tags, user, message)
+                except ChatError as error:
+                    reply = f"@{user} {error}"
+                except (ApiError, OSError, ValueError) as error:
+                    LOG.warning("Command failed (%s said %r): %s", user, message[:80], error, exc_info=True)
+                    reply = f"@{user} the bot couldn't complete that. Please try again shortly."
+                except (Exception, SystemExit) as error:
+                    # Anything unexpected must not end this thread, or chat would go quiet.
+                    LOG.exception("Unexpected error in a command (%s said %r): %s", user, message[:80], error)
+                    reply = f"@{user} the bot couldn't complete that. Please try again shortly."
+                LOG.info("%s said %r -> %s", user, message[:80], (reply or "(no reply)")[:300])
+                if reply:
+                    try:
+                        clean = " ".join(reply.splitlines()).replace("\x01", "").replace("\0", "")
+                        if clean.startswith("/me "):
+                            body = clean[4:].encode()[:420].decode("utf-8", "ignore")
+                            clean = "\x01ACTION " + body + "\x01"
+                        else:
+                            clean = clean.encode()[:430].decode("utf-8", "ignore")
+                        respond(f"PRIVMSG {channel} :{clean}")
+                    except OSError:
+                        LOG.info("Chat disconnected before the reply could be sent.")
+            try:
+                bot.check_removals()
+            except (Exception, SystemExit) as error:
+                LOG.warning("Removal check paused: %s", error)
+
+    threading.Thread(target=handle_events, daemon=True).start()
+    retry = 2
+    while True:
+        try:
+            token = bot.twitch.access()
+            checked = request("https://id.twitch.tv/oauth2/validate",
+                              headers={"Authorization": "OAuth " + token})
+            if checked.get("user_id") != identity["user_id"]:
+                raise SystemExit("Twitch authorization changed. Run setup again.")
+            reconnect_at = time.monotonic() + min(3000, max(60, checked["expires_in"] - 60))
+            raw = socket.create_connection(("irc.chat.twitch.tv", 6697), timeout=15)
+            with ssl.create_default_context().wrap_socket(raw, server_hostname="irc.chat.twitch.tv") as sock:
+                sock.settimeout(420)
+                lock = threading.Lock()
+
+                def send(line, connection=sock, write_lock=lock):
+                    with write_lock:
+                        connection.sendall((line + "\r\n").encode())
+
+                send("PASS oauth:" + token)
+                send("NICK " + identity["login"])
+                send("CAP REQ :twitch.tv/tags twitch.tv/commands")
+                send("JOIN " + channel)
+                with sock.makefile("rb") as lines:
+                    for raw_line in lines:
+                        if time.monotonic() >= reconnect_at:
+                            break
+                        line = raw_line.decode("utf-8", "replace").rstrip("\r\n")
+                        if line.startswith("PING "):
+                            send("PONG " + line[5:])
+                        if " 001 " in line:
+                            LOG.info("Connected to Twitch chat as %s.", identity["login"])
+                            retry = 2
+                        if line.endswith(" :Login authentication failed"):
+                            raise SystemExit("Twitch login failed. Run setup and authorize again.")
+                        if line.endswith(" RECONNECT"):
+                            break
+                        match = re.match(r"@(\S+) :([A-Za-z0-9_]+)![^ ]+ PRIVMSG (#[A-Za-z0-9_]+) :(.*)", line)
+                        if not match or match[3].casefold() != channel:
+                            continue
+                        tags = dict(part.split("=", 1) for part in match[1].split(";") if "=" in part)
+                        command = match[4].strip().partition(" ")[0].casefold()
+                        reward = bot.config.get("reward_id")
+                        if command not in bot.chat_commands and not (reward and tags.get("custom-reward-id") == reward):
+                            continue
+                        try:
+                            events.put_nowait((tags, match[2], match[4], send))
+                        except queue.Full:
+                            LOG.warning("Chat command backlog full.")
+        except (OSError, ApiError, ValueError) as error:
+            LOG.warning("Twitch chat disconnected: %s", error)
+        time.sleep(retry)
+        retry = min(60, 2 * retry)
+
+
+def block_links(spotify, links):
+    """Add pasted Spotify track links to the blocked list. Needs only the Spotify sign-in, so the app can
+    run it while the bot is running, and the bot reads the list afresh for every request."""
+    rows = read_blacklist()
+    for link in links:
+        try:
+            ident = track_id(link.strip())
+        except ChatError:
+            print(f"Not a Spotify track link: {link.strip()[:80]}")
+            continue
+        try:
+            track = spotify.api(f"{SPOTIFY}/tracks/{ident}")
+        except (ApiError, OSError) as error:
+            print(f"Spotify couldn't look that one up ({error}).")
+            continue
+        label = track_label(track)
+        if any(row.get("uri") == track["uri"] for row in rows):
+            print(f"Already blocked: {label}")
+            continue
+        rows.append({"uri": track["uri"], "label": label})
+        print(f"Blocked: {label}")
+    save_json(BLACKLIST, rows)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Local Twitch song requests for Spotify")
+    parser.add_argument("action", choices=("run", "setup", "create-reward", "connect-spotify",
+                                           "connect-twitch", "check", "block-links"), nargs="?", default="run")
+    parser.add_argument("links", nargs="*")
+    parser.add_argument("--reward-title", default="Spotify Song Request")
+    parser.add_argument("--reward-cost", type=int, default=500)
+    args = parser.parse_args()
+    config_path = ROOT / "config.json"
+    config = read_json(config_path, {})
+    if args.action == "connect-spotify":
+        if not config.get("spotify_client_id"):
+            parser.error("Enter your Spotify Client ID first.")
+        OAuth("spotify", config).login()
+        print("Spotify authorization saved.")
+        return
+    if args.action == "connect-twitch":
+        if not config.get("twitch_client_id") or not config.get("twitch_client_secret"):
+            parser.error("Enter your Twitch Client ID and Client Secret first.")
+        twitch = OAuth("twitch", config)
+        twitch.login()
+        identity = request("https://id.twitch.tv/oauth2/validate",
+                           headers={"Authorization": "OAuth " + twitch.access()})
+        expected = config.get("channel", "").lower()
+        if expected and expected != identity.get("login"):
+            raise SystemExit(f"Twitch authorized @{identity.get('login', '?')}. "
+                             f"Sign in as @{expected} and connect again.")
+        print(f"Twitch authorized as @{identity['login']}.")
+        return
+    if args.action == "block-links":
+        block_links(OAuth("spotify", config), args.links)
+        return
+    if not all(config.get(key) for key in ("spotify_client_id", "twitch_client_id", "twitch_client_secret")):
+        parser.error("Copy config.example.json to config.json and complete the three app fields.")
+    spotify, twitch = OAuth("spotify", config), OAuth("twitch", config)
+    if args.action == "setup":
+        print("Authorize Spotify in your browser.")
+        spotify.login()
+        print("Authorize Twitch as the channel owner in your browser.")
+        twitch.login()
+    token = twitch.access()
+    identity = request("https://id.twitch.tv/oauth2/validate",
+                       headers={"Authorization": "OAuth " + token})
+    if identity.get("client_id") != twitch.client_id or not identity.get("user_id"):
+        raise SystemExit("Twitch login does not match config. Run setup again.")
+    expected = config.get("channel", "").lower()
+    if expected and expected != identity["login"]:
+        raise SystemExit("Twitch login does not match the configured channel. Run setup again.")
+    bot = Bot(config, spotify, twitch, identity)
+    if args.action == "setup":
+        print(f"Connected to Twitch as {identity['login']}. Spotify sign-in saved.")
+    elif args.action == "check":
+        print(f"Twitch token valid for @{identity['login']}.")
+        playback = bot.playback(fresh=True)
+        if playback.get("device"):
+            print(f"Spotify playback access OK. Device: {playback['device'].get('name', 'Unknown')}.")
+        else:
+            print("Spotify playback access OK. Start a song in Spotify to activate your device.")
+    elif args.action == "create-reward":
+        if config.get("reward_id"):
+            raise SystemExit("A reward is already configured. Remove its ID only if intentionally replacing it.")
+        data = bot.reward("POST", body={
+            "title": args.reward_title, "cost": args.reward_cost,
+            "prompt": "Enter a Spotify track link or Artist - Title.",
+            "is_user_input_required": True, "is_paused": not bot.state["enabled"],
+        })
+        config["reward_id"] = data["data"][0]["id"]
+        save_json(config_path, config)
+        print("Channel Points reward created and configured.")
+    else:
+        spotify.access()
+        serve_chat(bot)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[
+        logging.StreamHandler(),
+        logging.handlers.RotatingFileHandler(ROOT / "bot.log", maxBytes=500_000, backupCount=2,
+                                             encoding="utf-8"),
+    ])
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nSong Request Bot stopped.")
+    except (ApiError, URLError) as error:
+        raise SystemExit(f"Connection failed: {error}") from None
+    except (ChatError, ValueError) as error:
+        raise SystemExit(str(error)) from None

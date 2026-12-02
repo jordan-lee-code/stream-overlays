@@ -1,0 +1,683 @@
+import copy
+import os
+import queue
+import subprocess
+import sys
+import threading
+import tkinter as tk
+import webbrowser
+from tkinter import font as tkfont, messagebox, ttk
+
+from song_requests import (ACCESS, BLACKLIST, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
+                           limit_settings, read_blacklist, read_json, reply_fields, save_json)
+
+
+CONFIG_PATH = ROOT / "config.json"
+LEVELS = dict(zip(ACCESS, (
+    "Everyone", "Followers, subs, VIPs and mods", "Subs, VIPs and mods",
+    "Mods and broadcaster", "Broadcaster only",
+)))
+LABELS = {
+    "!sr": "Request a song", "!pick": "Choose a search result", "!song": "Current song", "!next": "Next in queue",
+    "!snext": "Skip current song", "!sremove": "Remove own request",
+    "!pos": "Request positions", "!queue": "Show queue", "!svol": "Spotify volume",
+    "!splay": "Resume playback", "!spause": "Pause playback", "!togglesr": "Toggle requests",
+    "!playlist": "Current playlist", "!sblock": "Block a song", "!sunblock": "Unblock a song",
+}
+
+
+# A plain black theme: black panels, white text, rounded corners and the first readable font found.
+BG, PANEL, FIELD, TRACK = "#0e0e0e", "#000000", "#222222", "#444444"
+TEXT, MUTED = "#ffffff", "#a3a3a3"
+FAMILY = "TkDefaultFont"
+FONTS = ("Segoe UI", "SF Pro Text", "Helvetica Neue", "Noto Sans", "Ubuntu", "DejaVu Sans", "Arial")
+
+
+def apply_theme(window):
+    global FAMILY
+    installed = set(tkfont.families(window))
+    FAMILY = next((name for name in FONTS if name in installed), tkfont.nametofont("TkDefaultFont").actual("family"))
+    window.configure(bg=BG)
+    for name in ("TkDefaultFont", "TkMenuFont", "TkHeadingFont"):
+        tkfont.nametofont(name).configure(family=FAMILY, size=10, weight="normal")
+    tkfont.nametofont("TkTextFont").configure(family=FAMILY, size=10, weight="normal")
+    style = ttk.Style(window)
+    style.theme_use("clam")
+    body = (FAMILY, 10)
+    style.configure(".", background=BG, foreground=TEXT, fieldbackground=FIELD, bordercolor=TRACK,
+                    lightcolor=BG, darkcolor=BG, troughcolor=FIELD, font=(FAMILY, 10))
+    style.configure("TFrame", background=BG)
+    style.configure("TLabel", background=BG, foreground=TEXT)
+    style.configure("TEntry", fieldbackground=FIELD, foreground=TEXT, insertcolor=TEXT,
+                    bordercolor=TRACK, lightcolor=FIELD, darkcolor=FIELD, padding=6, font=body)
+    style.map("TEntry", foreground=[("readonly", MUTED)], fieldbackground=[("readonly", FIELD)],
+              bordercolor=[("focus", TEXT)])
+    style.configure("TCombobox", fieldbackground=FIELD, foreground=TEXT, background=FIELD,
+                    arrowcolor=TEXT, bordercolor=TRACK, lightcolor=FIELD, darkcolor=FIELD,
+                    padding=6, font=body)
+    style.map("TCombobox", fieldbackground=[("readonly", FIELD)], foreground=[("readonly", TEXT)],
+              background=[("active", FIELD)], bordercolor=[("focus", TEXT)])
+    window.option_add("*TCombobox*Listbox.background", FIELD)
+    window.option_add("*TCombobox*Listbox.foreground", TEXT)
+    window.option_add("*TCombobox*Listbox.selectBackground", TEXT)
+    window.option_add("*TCombobox*Listbox.selectForeground", "#000000")
+    window.option_add("*TCombobox*Listbox.font", body)
+    style.configure("TCheckbutton", background=BG, foreground=TEXT, indicatorbackground=FIELD,
+                    indicatorforeground="#000000")
+    style.map("TCheckbutton", background=[("active", BG)], indicatorbackground=[("selected", TEXT)])
+    style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 0, 0, 0), lightcolor=BG,
+                    darkcolor=BG, bordercolor=PANEL)
+    style.configure("TNotebook.Tab", background=BG, foreground=MUTED, padding=(16, 7), borderwidth=0,
+                    lightcolor=BG, darkcolor=BG, bordercolor=BG)
+    style.map("TNotebook.Tab", background=[("selected", PANEL)], foreground=[("selected", TEXT)],
+              lightcolor=[("selected", PANEL)], darkcolor=[("selected", PANEL)], bordercolor=[("selected", PANEL)])
+    style.configure("TSeparator", background=TRACK)
+    return body
+
+
+HEALTH = {"green": "#5fd38d", "amber": "#ffc857", "red": "#ff6b6b"}
+CREDENTIALS = ("channel", "spotify_client_id", "twitch_client_id", "twitch_client_secret")
+LIMIT_HELP = {
+    "max_pending_requests": "How many songs one viewer can have waiting at once. Mods, the broadcaster and Channel Points redeemers are never limited.",
+    "max_pending_vip": "The same, for VIPs. Use 0 for no limit.",
+    "min_follow_minutes": "How long someone must have followed before they can use the request command. Subs, VIPs and mods are exempt. 0 turns it off.",
+    "max_spotify_wait_minutes": "If Spotify asks the bot to slow down, the longest it waits before trying again.",
+    "search_choices": "How many songs to offer when someone types a song name. 0 queues the best match without asking.",
+    "auto_queue": "1 queues without asking when the match is certain. 0 always asks.",
+}
+
+
+def explain(line):
+    """Turn a log line into a plain sentence about what to do, or an empty string."""
+    text = line.lower()
+    if "weren't applied" in text:
+        return "the saved settings have a mistake, so the bot kept using the old ones. open the log file for the details."
+    if "http 5" in text or "didn't answer" in text:
+        return "spotify is having trouble right now. the bot tries reads again by itself, and requests work again once spotify recovers."
+    if "http 429" in text or "rate-limiting" in text:
+        return "spotify is rate-limiting the bot. it pauses and resumes on its own."
+    if "http 401" in text or "authorization" in text or "login failed" in text or "run setup" in text:
+        return "a sign-in has expired or changed. use connect spotify or connect twitch in setup."
+    if "http 403" in text or "http 404" in text:
+        return "spotify refused that. check premium is connected and spotify is playing on this pc."
+    if "unexpected error" in text or "command failed" in text:
+        return "a command failed. click copy log and send it over if it keeps happening."
+    return ""
+
+
+def sentence(value):
+    value = str(value)
+    return value[:1].upper() + value[1:]
+
+
+class SentenceVar(tk.StringVar):
+    def set(self, value):
+        super().set(sentence(value))
+
+
+class Label(ttk.Label):
+    def __init__(self, parent, **kwargs):
+        super().__init__(parent, **kwargs)
+
+
+def rounded(canvas, x1, y1, x2, y2, radius, **options):
+    points = [x1 + radius, y1, x2 - radius, y1, x2, y1, x2, y1 + radius, x2, y2 - radius, x2, y2,
+              x2 - radius, y2, x1 + radius, y2, x1, y2, x1, y2 - radius, x1, y1 + radius, x1, y1]
+    return canvas.create_polygon(points, smooth=True, **options)
+
+
+def blend(low, high, amount):
+    a = [int(low[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(high[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(round(x + (y - x) * amount) for x, y in zip(a, b))
+
+
+class RoundButton(tk.Canvas):
+    def __init__(self, parent, text, command, primary=False):
+        font = tkfont.Font(family=FAMILY, size=10, weight="bold")
+        self.label = text
+        width, height = font.measure(self.label) + 36, font.metrics("linespace") + 16
+        super().__init__(parent, width=width, height=height, bg=BG, highlightthickness=0, cursor="hand2")
+        self.command = command
+        self.rest, self.over = ("#ffffff", "#dcdcdc") if primary else (FIELD, "#363636")
+        self.shape = rounded(self, 1, 1, width - 1, height - 1, (height - 2) / 2, fill=self.rest, outline="")
+        self.create_text(width / 2, height / 2, text=self.label, font=font,
+                         fill="#000000" if primary else TEXT)
+        self.bind("<Enter>", lambda _e: self.itemconfigure(self.shape, fill=self.over))
+        self.bind("<Leave>", lambda _e: self.itemconfigure(self.shape, fill=self.rest))
+        self.bind("<ButtonRelease-1>", self.release)
+
+    def release(self, event):
+        if 0 <= event.x <= self.winfo_width() and 0 <= event.y <= self.winfo_height():
+            self.command()
+
+
+class Banner(tk.Canvas):
+    def __init__(self, parent):
+        super().__init__(parent, height=70, bg=BG, highlightthickness=0)
+        self.panel = rounded(self, 1, 1, 2, 69, 25, fill=PANEL, outline="")
+        font = tkfont.Font(family=FAMILY, size=17, weight="bold")
+        self.create_text(28, 35, anchor="w", text="Song Requests", font=font, fill=TEXT)
+        self.health_ring = self.create_oval(0, 0, 0, 0, fill=PANEL, outline="")
+        self.health_dot = self.create_oval(0, 0, 0, 0, fill=HEALTH["red"], outline="")
+        self.health_text = self.create_text(0, 0, anchor="e", text="bot stopped", fill=TEXT,
+                                            font=tkfont.Font(family=FAMILY, size=10, weight="bold"))
+        self.bind("<Configure>", self.resize)
+
+    def resize(self, event):
+        self.delete(self.panel)
+        self.panel = rounded(self, 1, 1, event.width - 1, 69, 25, fill=PANEL, outline="")
+        self.tag_lower(self.panel)
+        self.place_health(event.width)
+
+    def place_health(self, width=None):
+        centre = (width or max(self.winfo_width(), 300)) - 36
+        self.coords(self.health_ring, centre - 14, 21, centre + 14, 49)
+        self.coords(self.health_dot, centre - 9, 26, centre + 9, 44)
+        self.coords(self.health_text, centre - 24, 35)
+
+    def set_health(self, level, text):
+        """level is green (all good), amber (working, or something needs a look) or red (stopped or broken)."""
+        self.itemconfigure(self.health_dot, fill=HEALTH[level])
+        self.itemconfigure(self.health_ring, fill=blend(PANEL, HEALTH[level], 0.3))
+        self.itemconfigure(self.health_text, text=sentence(text))
+        self.place_health()
+
+
+class ControlPanel:
+    def __init__(self, window):
+        self.window = window
+        self.config = read_json(CONFIG_PATH, {"channel": ""})
+        self.commands = command_settings(self.config)
+        self.selected = None
+        self.fields = {}
+        self.reply_vars = {}
+        self.limit_vars = {}
+        self.connected = self.was_connected = False
+        self.spotify_trouble = self.signin_problem = self.settings_problem = self.last_exit_error = False
+        self.redirects = []
+        self.child = None
+        self.events = queue.SimpleQueue()
+        self.status = SentenceVar(value="Bot stopped")
+        self.note = SentenceVar()
+        self.name = tk.StringVar()
+        self.access = tk.StringVar()
+        self.enabled = tk.BooleanVar()
+        self.reward_cost = tk.StringVar(value="500")
+        self.reward_title = tk.StringVar(value="Spotify Song Request")
+
+        window.title("Song Requests")
+        window.geometry("900x900")
+        window.minsize(820, 860)
+        window.protocol("WM_DELETE_WINDOW", self.close)
+        apply_theme(window)
+        frame = ttk.Frame(window, padding=18)
+        frame.pack(fill="both", expand=True)
+        self.banner = Banner(frame)
+        self.banner.pack(fill="x", pady=(0, 4))
+        toolbar = ttk.Frame(frame, padding=(0, 9))
+        toolbar.pack(fill="x")
+        RoundButton(toolbar, text="Start bot", command=lambda: self.launch("run"), primary=True).pack(side="left")
+        RoundButton(toolbar, text="Stop bot", command=self.stop).pack(side="left", padx=6)
+        RoundButton(toolbar, text="Save changes", command=self.save_all, primary=True).pack(side="left")
+        RoundButton(toolbar, text="Open log file", command=self.open_log).pack(side="left", padx=(6, 0))
+        RoundButton(toolbar, text="Copy log", command=self.copy_log).pack(side="left", padx=6)
+        Label(toolbar, textvariable=self.status).pack(side="left", padx=8)
+
+        tabs = ttk.Notebook(frame)
+        tabs.pack(fill="both", expand=True)
+        setup = ttk.Frame(tabs, padding=14)
+        commands = ttk.Frame(tabs, padding=14)
+        limits = ttk.Frame(tabs, padding=14)
+        blocked = ttk.Frame(tabs, padding=14)
+        tabs.add(setup, text="Setup")
+        tabs.add(limits, text="Limits")
+        tabs.add(commands, text="Commands")
+        tabs.add(blocked, text="Blocked songs")
+        self.build_setup(setup)
+        self.build_limits(limits)
+        self.build_commands(commands)
+        self.build_blocked(blocked)
+
+        Label(frame, textvariable=self.note, wraplength=700).pack(anchor="w", pady=(8, 4))
+        self.log = tk.Text(frame, height=7, wrap="word", state="disabled", font=("Consolas", 9), bg=FIELD,
+                           fg=TEXT, insertbackground=TEXT, relief="flat", highlightthickness=0, padx=8, pady=6)
+        self.log.pack(fill="x")
+        self.log.tag_configure("warn", foreground="#ff9a9a")
+        self.log.tag_configure("good", foreground="#ffb6d9")
+        self.window.after(100, self.poll_child)
+        self.refresh_health()
+
+    def refresh_health(self):
+        """Green: connected and healthy. Amber: starting, reconnecting, or something to look at.
+        Red: the bot is stopped or needs you to sign in again."""
+        child = self.child
+        if child and child[0] != "run":
+            state = ("amber", "working")
+        elif not child:
+            state = ("red", "stopped with an error") if self.last_exit_error else ("red", "bot stopped")
+        elif self.signin_problem:
+            state = ("red", "sign in needed")
+        elif not self.connected:
+            state = ("amber", "reconnecting" if self.was_connected else "starting")
+        elif self.spotify_trouble:
+            state = ("amber", "spotify trouble")
+        elif self.settings_problem:
+            state = ("amber", "settings not applied")
+        else:
+            state = ("green", "connected")
+        self.banner.set_health(*state)
+
+    def track_health(self, line):
+        low = line.lower()
+        if "connected to twitch chat as" in low:
+            self.connected = self.was_connected = True
+            self.signin_problem = False
+        elif "twitch chat disconnected" in low:
+            self.connected = False
+        if "spotify" in low and " warning " in low and any(
+                word in low for word in ("http 5", "didn't answer", "rate-limiting", "spotify 429", "http 429")):
+            self.spotify_trouble = True
+        elif "spotify" in low and "-> ok" in low:
+            self.spotify_trouble = self.signin_problem = False
+        if any(word in low for word in ("http 401", "login failed", "authorization changed", "run setup")):
+            self.signin_problem = True
+        if "settings changed but weren't applied" in low:
+            self.settings_problem = True
+        elif "settings reloaded from" in low:
+            self.settings_problem = False
+        self.refresh_health()
+
+    def build_setup(self, parent):
+        parent.columnconfigure(1, weight=1)
+        self.field(parent, 0, "Twitch channel", "channel")
+        self.field(parent, 1, "Spotify Client ID", "spotify_client_id")
+        self.field(parent, 2, "Twitch Client ID", "twitch_client_id")
+        self.field(parent, 3, "Twitch Client Secret", "twitch_client_secret", secret=True)
+        self.field(parent, 4, "Twitch Reward ID (optional)", "reward_id")
+
+        buttons = ttk.Frame(parent)
+        buttons.grid(row=5, column=0, columnspan=2, sticky="w", pady=8)
+        for title, action in (("Connect Spotify", lambda: self.launch("connect-spotify")),
+                              ("Connect Twitch", lambda: self.launch("connect-twitch")),
+                              ("Check connections", lambda: self.launch("check"))):
+            RoundButton(buttons, text=title, command=action).pack(side="left", padx=(0, 5))
+
+        for row, name, target, redirect in (
+            (6, "Spotify Dashboard", "https://developer.spotify.com/dashboard", "http://127.0.0.1:8783/callback"),
+            (7, "Twitch Dev Console", "https://dev.twitch.tv/console/apps", "http://localhost:8783/callback"),
+        ):
+            RoundButton(parent, text=name, command=lambda url=target: webbrowser.open(url)).grid(row=row, column=0, sticky="w", pady=3)
+            shown = tk.StringVar(value=redirect)
+            self.redirects.append(shown)  # keep a reference, or Tk shows an empty box
+            entry = ttk.Entry(parent, textvariable=shown, state="readonly")
+            entry.grid(row=row, column=1, sticky="ew", pady=3)
+
+        ttk.Separator(parent).grid(row=8, column=0, columnspan=2, sticky="ew", pady=9)
+        Label(parent, text="New Channel Points reward").grid(row=9, column=0, sticky="w")
+        reward = ttk.Frame(parent)
+        reward.grid(row=9, column=1, sticky="ew")
+        ttk.Entry(reward, textvariable=self.reward_title).pack(side="left", fill="x", expand=True)
+        ttk.Entry(reward, width=7, textvariable=self.reward_cost).pack(side="left", padx=4)
+        RoundButton(reward, text="Create reward", command=self.create_reward).pack(side="right")
+
+    def build_limits(self, parent):
+        parent.columnconfigure(1, weight=1)
+        saved = limit_settings(self.config)
+        for number, (key, limit) in enumerate(LIMITS.items()):
+            var = tk.StringVar(value=str(saved[key]))
+            self.limit_vars[key] = var
+            Label(parent, text=limit[0]).grid(row=number * 2, column=0, sticky="w", padx=(0, 14), pady=(10, 0))
+            ttk.Entry(parent, width=7, textvariable=var).grid(row=number * 2, column=1, sticky="w", pady=(10, 0))
+            Label(parent, text=LIMIT_HELP[key], wraplength=720, foreground=MUTED).grid(
+                row=number * 2 + 1, column=0, columnspan=2, sticky="w")
+        Label(parent, text="Click save changes and the running bot uses the new numbers within a second.",
+              wraplength=720).grid(row=len(LIMITS) * 2 + 1, column=0, columnspan=2, sticky="w", pady=(14, 0))
+
+    def build_blocked(self, parent):
+        parent.columnconfigure(0, weight=1)
+        parent.rowconfigure(1, weight=1)
+        Label(parent, wraplength=700, text=(
+            "Songs listed here can't be requested. Mods block the song that is playing with "
+            "!sblock, or a specific one with !sblock <link or Artist - Title>, and undo it with "
+            "!sunblock <link or part of the name>.")).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        add = ttk.Frame(parent)
+        add.grid(row=3, column=0, sticky="ew", pady=(12, 0))
+        add.columnconfigure(0, weight=1)
+        self.block_text = tk.StringVar()
+        entry = ttk.Entry(add, textvariable=self.block_text)
+        entry.grid(row=0, column=0, sticky="ew")
+        entry.bind("<Return>", lambda _e: self.add_blocked())
+        RoundButton(add, text="Block pasted link", command=self.add_blocked).grid(row=0, column=1, padx=(6, 0))
+        Label(add, text="Paste one or more Spotify track links (separate with spaces), then press enter.",
+              foreground=MUTED).grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.blocked = tk.Listbox(parent, exportselection=False, bg=FIELD, fg=TEXT, selectbackground=TEXT, selectforeground="#000000", relief="flat", highlightthickness=0, activestyle="none")
+        self.blocked.grid(row=1, column=0, sticky="nsew")
+        buttons = ttk.Frame(parent)
+        buttons.grid(row=2, column=0, sticky="w", pady=(8, 0))
+        RoundButton(buttons, text="Refresh", command=self.refresh_blocked).pack(side="left")
+        RoundButton(buttons, text="Remove selected", command=self.remove_blocked).pack(side="left", padx=6)
+        self.refresh_blocked()
+
+    def refresh_blocked(self):
+        self.blocked.delete(0, "end")
+        self.blocked_rows = read_blacklist()
+        for row in self.blocked_rows:
+            self.blocked.insert("end", row.get("label", row.get("uri", "")))
+
+    def add_blocked(self):
+        links = self.block_text.get().split()
+        if not links:
+            return
+        self.block_text.set("")
+        self.note.set("Looking those songs up on Spotify…")
+
+        def work():
+            try:
+                done = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "song_requests.py"), "block-links", *links],
+                                      cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", timeout=60,
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                text = (done.stdout.strip() or done.stderr.strip() or "Nothing was added.")
+            except (OSError, subprocess.SubprocessError) as error:
+                text = f"Couldn't block those: {error}"
+            self.window.after(0, lambda: (self.refresh_blocked(), self.note.set(text.replace("\n", "  "))))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def remove_blocked(self):
+        selection = self.blocked.curselection()
+        if not selection:
+            return
+        uri = self.blocked_rows[selection[0]].get("uri")
+        try:
+            save_json(BLACKLIST, [row for row in read_blacklist() if row.get("uri") != uri])
+        except OSError as error:
+            messagebox.showerror("Could not update the list", str(error))
+        self.refresh_blocked()
+
+    def field(self, parent, row, label, key, secret=False):
+        Label(parent, text=label).grid(row=row, column=0, sticky="w", padx=(0, 10), pady=4)
+        value = tk.StringVar(value=self.config.get(key, ""))
+        self.fields[key] = value
+        ttk.Entry(parent, textvariable=value, show="*" if secret else "").grid(
+            row=row, column=1, sticky="ew", pady=4)
+
+    def build_commands(self, parent):
+        parent.columnconfigure(1, weight=1)
+        parent.rowconfigure(0, weight=1)
+        self.items = tk.Listbox(parent, exportselection=False, width=22, height=len(PERMISSIONS),
+                                bg=FIELD, fg=TEXT, selectbackground=TEXT, selectforeground="#000000", relief="flat", highlightthickness=0, activestyle="none")
+        self.items.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
+        self.items.bind("<<ListboxSelect>>", self.select_command)
+        editor = ttk.Frame(parent)
+        editor.grid(row=0, column=1, sticky="nsew")
+        editor.columnconfigure(1, weight=1)
+        self.description = Label(editor, font=(FAMILY, 11, "bold"))
+        self.description.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+        Label(editor, text="Chat command").grid(row=1, column=0, sticky="w", padx=(0, 8))
+        ttk.Entry(editor, textvariable=self.name).grid(row=1, column=1, sticky="ew", pady=3)
+        Label(editor, text="Who can use it").grid(row=2, column=0, sticky="w", padx=(0, 8))
+        ttk.Combobox(editor, state="readonly", values=list(LEVELS.values()), textvariable=self.access).grid(
+            row=2, column=1, sticky="ew", pady=3)
+        ttk.Checkbutton(editor, text="enabled", variable=self.enabled).grid(row=3, column=1, sticky="w")
+        self.replies_frame = ttk.Frame(editor)
+        self.replies_frame.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 3))
+        self.replies_frame.columnconfigure(1, weight=1)
+        actions = ttk.Frame(parent)
+        actions.grid(row=1, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        RoundButton(actions, text="Save changes", command=self.save_all, primary=True).pack(side="left")
+        RoundButton(actions, text="Reset selected command", command=self.reset_command).pack(side="left", padx=6)
+        self.update_list(0)
+        self.show_command(next(iter(PERMISSIONS)))
+
+    def update_list(self, index):
+        self.items.delete(0, "end")
+        for row in self.commands.values():
+            self.items.insert("end", row["name"] + ("" if row["enabled"] else " (off)"))
+        self.items.selection_set(index)
+        self.items.see(index)
+
+    def select_command(self, _event):
+        selection = self.items.curselection()
+        if not selection:
+            return
+        key = list(PERMISSIONS)[selection[0]]
+        if key != self.selected:
+            self.capture_command()
+            self.update_list(selection[0])
+            self.show_command(key)
+
+    def capture_command(self):
+        if self.selected is None:
+            return
+        self.commands[self.selected] = {
+            "name": self.name.get(), "enabled": self.enabled.get(),
+            "access": next(key for key, label in LEVELS.items() if label == self.access.get()),
+            "replies": {key: value.get() for key, value in self.reply_vars.items()},
+        }
+
+    def show_command(self, key):
+        self.selected = key
+        data = self.commands[key]
+        self.description.configure(text=LABELS[key])
+        self.name.set(data["name"])
+        self.access.set(LEVELS[data["access"]])
+        self.enabled.set(data["enabled"])
+        for child in self.replies_frame.winfo_children():
+            child.destroy()
+        self.reply_vars = {}
+        for index, (name, default) in enumerate(REPLIES[key].items()):
+            row = index * 2
+            value = tk.StringVar(value=data["replies"][name])
+            self.reply_vars[name] = value
+            Label(self.replies_frame, text=name.replace("_", " ").capitalize()).grid(row=row, column=0, sticky="w", padx=(0, 8))
+            ttk.Entry(self.replies_frame, textvariable=value).grid(row=row, column=1, sticky="ew")
+            fields = ", ".join("{" + field + "}" for field in reply_fields(default))
+            if fields:
+                Label(self.replies_frame, text=fields).grid(row=row + 1, column=1, sticky="w", pady=(0, 5))
+
+    def reset_command(self):
+        self.commands[self.selected] = copy.deepcopy(command_settings({})[self.selected])
+        self.update_list(list(PERMISSIONS).index(self.selected))
+        self.show_command(self.selected)
+        self.note.set("Default restored in the editor. Save commands to apply it.")
+
+    def save_commands(self):
+        if self.child and self.child[0] == "create-reward":
+            messagebox.showinfo("Creating reward", "Wait for Twitch to finish creating the reward before saving commands.")
+            return False
+        self.capture_command()
+        updated = {**self.config, "commands": self.commands}
+        try:
+            checked = command_settings(updated)
+            save_json(CONFIG_PATH, {**updated, "commands": checked})
+        except (ValueError, OSError) as error:
+            messagebox.showerror("Commands could not be saved", str(error))
+            return False
+        self.config = {**updated, "commands": checked}
+        self.commands = checked
+        self.update_list(list(PERMISSIONS).index(self.selected))
+        self.show_command(self.selected)
+        return True
+
+    def save_all(self):
+        """Save everything on every tab. A running bot notices the new file and applies it by itself."""
+        running = bool(self.child and self.child[0] == "run")
+        before = {key: self.config.get(key) for key in CREDENTIALS}
+        if not (self.save_connections() and self.save_commands()):
+            return False
+        message = "Saved. The running bot is picking up the changes now." if running else \
+            "Saved to config.json. The settings are used the next time the bot starts."
+        if running and any(before[key] != self.config.get(key) for key in CREDENTIALS):
+            message += " Your sign-in details changed, so stop and start the bot to use them."
+        self.note.set(message)
+        return True
+
+    def save_connections(self):
+        if self.child and self.child[0] != "run":
+            messagebox.showinfo("Bot is busy", "Let the current action finish before saving.")
+            return False
+        values = {key: entry.get().strip() for key, entry in self.fields.items()}
+        values["channel"] = values["channel"].lstrip("@").lower()
+        if not values["channel"]:
+            messagebox.showerror("Channel required", "Enter your Twitch channel name.")
+            return False
+        try:
+            limits = {key: int(var.get().strip()) for key, var in self.limit_vars.items()}
+        except ValueError:
+            messagebox.showerror("Check limits", "Limits must be whole numbers.")
+            return False
+        try:
+            limit_settings({"limits": limits})
+        except ValueError as error:
+            messagebox.showerror("Check limits", str(error))
+            return False
+        try:
+            updated = {**self.config, **values, "limits": limits}
+            save_json(CONFIG_PATH, updated)
+        except OSError as error:
+            messagebox.showerror("Setup could not be saved", str(error))
+            return False
+        self.config = updated
+        return True
+
+    def create_reward(self):
+        title = self.reward_title.get().strip()
+        try:
+            cost = int(self.reward_cost.get())
+            if not 1 <= cost <= 1_000_000_000 or not 1 <= len(title) <= 45:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Check reward details", "Enter a title (up to 45 characters) and a positive points cost.")
+            return
+        if messagebox.askyesno("Create Twitch reward", f"Create '{title}' for {cost:,} Channel Points?"):
+            self.launch("create-reward", "--reward-title", title, "--reward-cost", str(cost))
+
+    def launch(self, action, *args):
+        if self.child:
+            messagebox.showinfo("Bot is busy", "Stop the bot or let the current action finish first.")
+            return
+        if not self.save_connections():
+            return
+        if action == "run" and not self.save_commands():
+            return
+        try:
+            process = subprocess.Popen(
+                [sys.executable, "-X", "utf8", "-u", str(ROOT / "song_requests.py"), action, *args],
+                cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                encoding="utf-8", errors="replace",
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError as error:
+            messagebox.showerror("Could not launch", str(error))
+            return
+        self.child = (action, process)
+        if action == "run":
+            self.connected = self.was_connected = False
+            self.spotify_trouble = self.signin_problem = self.settings_problem = self.last_exit_error = False
+        self.refresh_health()
+        self.status.set("Starting bot…" if action == "run" else "Working…")
+        if action.startswith("connect-"):
+            self.note.set("Finish signing in and approving the connection in your browser.")
+
+        def read_output():
+            with process.stdout as output:
+                for line in output:
+                    self.events.put(("line", line.rstrip()))
+            self.events.put(("end", process.wait()))
+
+        threading.Thread(target=read_output, daemon=True).start()
+
+    def poll_child(self):
+        while True:
+            try:
+                kind, value = self.events.get_nowait()
+            except queue.Empty:
+                break
+            if kind == "line":
+                self.log.configure(state="normal")
+                tag = "warn" if (" WARNING " in value or " ERROR " in value or "Traceback" in value) else (
+                    "good" if "Connected to Twitch chat" in value else "")
+                self.log.insert("end", value + "\n", tag)
+                if tag == "warn" and explain(value):
+                    self.note.set(explain(value))
+                if int(self.log.index("end-1c").split(".")[0]) > 400:
+                    self.log.delete("1.0", "50.0")
+                self.log.see("end")
+                self.log.configure(state="disabled")
+                self.track_health(value)
+                if "Settings reloaded from config.json" in value:
+                    self.note.set("Saved and applied to the running bot.")
+                if "Connected to Twitch chat as " in value:
+                    self.status.set("Bot connected to chat")
+                elif "Twitch chat disconnected:" in value:
+                    self.status.set("Reconnecting to Twitch…")
+            else:
+                action = self.child[0]
+                stopped = self.status.get() == "stopping…"
+                self.child = None
+                self.connected = False
+                if action == "run":
+                    self.last_exit_error = value != 0 and not stopped
+                self.refresh_health()
+                self.status.set("Bot stopped")
+                if action == "create-reward" and value == 0:
+                    reward_id = read_json(CONFIG_PATH, {}).get("reward_id", "")
+                    self.config["reward_id"] = reward_id
+                    self.fields["reward_id"].set(reward_id)
+                self.note.set("Bot stopped." if stopped else
+                              ("Done. See the activity log below." if value == 0 else
+                               "The action ended with an error. See the activity log below."))
+        self.window.after(100, self.poll_child)
+
+    def copy_log(self):
+        path = ROOT / "bot.log"
+        try:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()[-80:]
+        except OSError:
+            self.note.set("There is no log file yet. It is created the first time the bot runs.")
+            return
+        self.window.clipboard_clear()
+        self.window.clipboard_append("\n".join(lines))
+        self.note.set(f"Copied the last {len(lines)} log lines. Paste them wherever you need them.")
+
+    def open_log(self):
+        path = ROOT / "bot.log"
+        if not path.exists():
+            self.note.set("There is no log file yet. It is created the first time the bot runs.")
+            return
+        try:
+            if hasattr(os, "startfile"):
+                os.startfile(path)
+            else:
+                webbrowser.open(path.as_uri())
+        except OSError as error:
+            messagebox.showerror("Could not open the log", str(error))
+
+    def stop(self):
+        if self.child:
+            self.status.set("Stopping…")
+            process = self.child[1]
+            if process.poll() is None:
+                process.terminate()
+
+    def close(self):
+        if self.child and not messagebox.askyesno("Close Song Requests", "Stop the current action and close the app?"):
+            return
+        self.stop()
+        self.window.destroy()
+
+
+def main():
+    root = tk.Tk()
+    try:
+        ControlPanel(root)
+    except (ValueError, OSError) as error:
+        messagebox.showerror("Could not open Song Requests", str(error))
+        root.destroy()
+        return
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
