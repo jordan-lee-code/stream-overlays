@@ -12,12 +12,18 @@ In **Commands**, select a command to edit its trigger, permission, enabled state
 
 You can create a new optional Channel Points reward from the **Setup** tab with the bot stopped.
 
+## Opening the app each time
+
+Double-click **Open-Song-Requests.cmd**. For a shortcut with the music note icon, double-click **Create-Desktop-Shortcut.cmd** once, and from then on use **Song Requests** on your desktop. Keep the folder where it is, because the shortcut opens the app from there.
+
+If Python is missing, or was installed without Tkinter, the launcher says so, opens the Python download page and lists the steps: tick **Add python.exe to PATH** and leave **tcl/tk and IDLE** ticked. On Linux or macOS, `./start.sh` checks the same things and tells you the command to install what is missing, such as `sudo apt install python3-tk`.
+
 ## First-time account setup
 
 1. Extract the ZIP to a folder you can keep. Install [Python 3.11 or newer](https://www.python.org/downloads/windows/) if needed. The bot uses Python's standard library, so there are no packages to install.
 2. In the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), create an app with **Web API** selected. Set its redirect URI to `http://127.0.0.1:8783/callback`. Copy the Client ID. This app uses PKCE, so it does not need a Spotify client secret.
 3. In the [Twitch Developer Console](https://dev.twitch.tv/console/apps), register a **Confidential** app with the redirect URL `http://localhost:8783/callback`. Twitch requires 2FA enabled for app registration. Copy the Client ID and generate a client secret.
-4. Open **Open-Song-Requests.cmd** and enter your app details in **Setup**. Keep the config and both login JSON files private. Leave the Reward ID blank for chat-only operation.
+4. Open **Open-Song-Requests.cmd** (on Linux or macOS, run `./start.sh`) and enter your app details in **Setup**. Keep the config and both login JSON files private. Leave the Reward ID blank for chat-only operation.
 5. Click **Connect Spotify** and approve as the Premium account you play from, then **Connect Twitch** and approve as your **channel account**. The browser must be on the PC running setup so it can reach the local callback.
 6. Start a playlist in Spotify on your PC. Click **Check connections**, then **Start bot** and look for the Twitch connection message. Turn off Songify's matching chat commands while testing to avoid processing a request twice.
 7. In chat try `!song`, `!sr Artist - Title`, and `!pos`. Check the actual Spotify queue. Have a mod and a non-following viewer try `!svol` and `!sr` to verify your channel's permissions. If you revoke or change either authorization, reconnect that service in **Setup**.

@@ -4,9 +4,16 @@ import queue
 import subprocess
 import sys
 import threading
-import tkinter as tk
 import webbrowser
-from tkinter import font as tkfont, messagebox, ttk
+
+try:
+    import tkinter as tk
+    from tkinter import font as tkfont, messagebox, ttk
+except ImportError:
+    sys.exit("This Python has no Tkinter, which the control panel needs.\n"
+             "Windows: run the Python installer again, choose Modify, and tick \"tcl/tk and IDLE\".\n"
+             "Linux: sudo apt install python3-tk\n"
+             "macOS: install Python from https://www.python.org/downloads/macos/")
 
 from song_requests import (ACCESS, BLACKLIST, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
                            limit_settings, read_blacklist, read_json, reply_fields, save_json)
