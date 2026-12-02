@@ -30,13 +30,32 @@ SITE = "https://lee-it.co.uk/stream-overlays/tools/song-requests/latest.json"
 DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
 TAG_PREFIX = "song-requests-v"
 
-# The only files an update may replace. The person's own files are never in this list.
-CODE = ("song_requests.py", "control_panel.py", "launcher.py", "updater.py", "VERSION", "README.md", "LICENSE",
-        "Open-Song-Requests.cmd", "Run-Bot.cmd", "Create-Desktop-Shortcut.cmd", "start.sh",
-        "icon.png", "icon.ico", "config.example.json")
-# Files the person may have changed. They are put in place only when they are missing, and never replaced.
+# What an update may write: plain files in the app's own folder, judged by their name and kind and not by a list, so a new release can
+# add a file without every installed copy having to know its name beforehand. What can never be written is anything outside the
+# folder, anything that is not a plain file, any kind of file that could run something unexpected, and the person's own data.
+NO_EXTENSION = ("LICENSE", "VERSION")
+EXTENSIONS = (".py", ".cmd", ".sh", ".md", ".json", ".png", ".ico", ".txt")
+FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,60}")
+# The person's own files, and the app's working files. An update never writes, replaces or removes these, whatever its case.
+PROTECTED = ("config.json", "spotify-login.json", "twitch-login.json", "request-state.json", "blacklist.json")
+RESERVED = {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
+# A file the person may have changed. It is put in place only when it is missing, and never replaced.
 IF_MISSING = ("theme.json",)
-ALLOWED = frozenset(CODE) | frozenset(IF_MISSING)
+REQUIRED = ("song_requests.py", "control_panel.py", "launcher.py", "updater.py", "VERSION")
+MAX_FILES = 80
+
+
+def allowed_name(name):
+    """True for a name an update may write: a plain file name in the app's folder, of a kind the app is made of."""
+    if not isinstance(name, str) or not FILE_NAME.fullmatch(name) or name.endswith("."):
+        return False
+    low = name.casefold()
+    if low in PROTECTED or low.endswith("-login.json") or low.startswith("bot.log") or low.endswith((".tmp", ".updating")):
+        return False
+    if low.split(".")[0] in RESERVED:        # names Windows reserves for devices, such as con.txt
+        return False
+    return name in NO_EXTENSION or low.endswith(EXTENSIONS)
+
 
 MAX_DOWNLOAD = 5_000_000        # bytes, for the zip
 MAX_FILE = 2_000_000            # bytes, for any one file inside it
@@ -207,13 +226,13 @@ def unpack(data, version):
         name = info.filename
         if info.is_dir():
             continue
-        if name not in ALLOWED:
+        if not allowed_name(name):
             raise ValueError(f"The update holds a file it should not ({name[:60]}), so it was refused.")
         if info.file_size > MAX_FILE:
             raise ValueError(f"{name} was larger than expected, so the update was refused.")
         total += info.file_size
         files[name] = archive.read(info)
-    if total > MAX_DOWNLOAD * 2 or any(name not in files for name in ("song_requests.py", "control_panel.py", "launcher.py", "updater.py", "VERSION")):
+    if total > MAX_DOWNLOAD * 2 or len(files) > MAX_FILES or any(name not in files for name in REQUIRED):
         raise ValueError("The update was missing files, so it was refused.")
     if files["VERSION"].decode("utf-8", "replace").strip() != version:
         raise ValueError("The update's version did not match its release, so it was refused.")
@@ -312,10 +331,19 @@ def _put(source, target):
 
 
 def _restore(root):
-    previous = folder(root) / "previous"
-    for name in CODE:
-        if (previous / name).is_file():
-            _put(previous / name, Path(root) / name)
+    """Put back what the last update replaced, and take away what it added. The manifest says which; a copy kept by an older
+    version of the updater has none, and then every file it kept is put back."""
+    root, previous = Path(root), folder(root) / "previous"
+    manifest = read_json(folder(root) / "previous.json", {})
+    added = [name for name in manifest.get("added", []) if allowed_name(name)] if isinstance(manifest, dict) else []
+    for path in sorted(previous.iterdir()) if previous.is_dir() else []:
+        if path.is_file() and allowed_name(path.name):
+            _put(path, root / path.name)
+    for name in added:
+        try:
+            (root / name).unlink()
+        except OSError:
+            pass
 
 
 def settle(root):
@@ -331,19 +359,19 @@ def settle(root):
         version = pending.get("version")
         if not (ready.is_dir() and parse(version) and parse(version) > parse(current)):
             return None
-        names = {path.name for path in ready.iterdir()}
-        if not names <= ALLOWED or (ready / "VERSION").read_text(encoding="utf-8").strip() != version:
+        names = sorted(path.name for path in ready.iterdir())
+        if not all(allowed_name(name) for name in names) or (ready / "VERSION").read_text(encoding="utf-8").strip() != version:
             raise ValueError("The downloaded update did not check out.")
+        names = [name for name in names if not (name in IF_MISSING and (root / name).exists())]
         previous = folder(root) / "previous"
         shutil.rmtree(previous, ignore_errors=True)
         previous.mkdir()
-        for name in CODE:
-            if (root / name).is_file():
-                shutil.copyfile(root / name, previous / name)
+        replaced = [name for name in names if (root / name).is_file()]
+        for name in replaced:
+            shutil.copyfile(root / name, previous / name)
+        write_json(folder(root) / "previous.json", {"replaced": replaced, "added": [name for name in names if name not in replaced]})
         try:
-            for name in sorted(names):
-                if name in IF_MISSING and (root / name).exists():
-                    continue
+            for name in names:
                 _put(ready / name, root / name)
         except OSError:
             _restore(root)
@@ -390,5 +418,9 @@ def rollback(root, remember=True):
         skipped = read_json(folder(root) / "skip.json", [])
         write_json(folder(root) / "skip.json", sorted(set((skipped if isinstance(skipped, list) else []) + [bad])))
     shutil.rmtree(folder(root) / "previous", ignore_errors=True)
+    try:
+        (folder(root) / "previous.json").unlink()
+    except OSError:
+        pass
     confirm(root)
     return restored

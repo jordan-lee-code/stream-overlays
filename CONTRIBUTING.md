@@ -37,6 +37,8 @@ The song request bot in `tools/song-requests` has its own version, separate from
 
 Anyone can check a release: `python3 tools/song-requests/release/build.py` builds the same zip, byte for byte. Turn on protection for `song-requests-v*` tags in the repository's settings, so only you can create them, because anything published there is installed on streamers' computers.
 
+Apps always update straight to the newest release, never one version at a time. From 1.0.2 an update may add new files to the app's folder, so a release can add a module without anyone having to release twice. Apps older than 1.0.2 only know the file names they shipped with, and would refuse a release holding a new one and stay where they are, since they never look at older releases. So leave 1.0.2 out for a while before the first release that adds a file, and check what is installed first if you can. An update can still never write outside the folder, replace anyone's own data (settings, sign-ins, request state, blocked songs, logs) or add a program file of a kind other than the app's own.
+
 ## Changing a style preset
 
 The presets are defined once, in [`kit/src/presets.js`](kit/src/presets.js), and every preset has to pass the contrast standards in [`kit/docs/STANDARDS.md`](kit/docs/STANDARDS.md). After changing one, run `node kit/bin/overlay-kit.js sync-presets overlays/<name>` for each overlay, regenerate its picture with `node kit/bin/overlay-kit.js gallery overlays/<name>` (it needs Chromium), and commit. `npm test` fails for an overlay that is out of step.

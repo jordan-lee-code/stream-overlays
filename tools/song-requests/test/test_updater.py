@@ -99,6 +99,33 @@ class VersionTests(unittest.TestCase):
         self.assertIsNotNone(updater.parse(updater.read_version(Path(__file__).resolve().parent.parent)))
 
 
+class NameRuleTests(unittest.TestCase):
+    def test_ordinary_new_files_are_allowed(self):
+        for name in ("shortcuts.py", "notes.md", "icon2.png", "VERSION", "LICENSE", "Open-App.cmd", "start2.sh", "data.json", "help.txt", "my_module.py"):
+            self.assertTrue(updater.allowed_name(name), name)
+
+    def test_anything_that_could_reach_outside_the_folder_or_is_not_a_plain_file_is_refused(self):
+        for name in ("../x.py", "sub/x.py", "sub\\x.py", "/etc/x.py", "C:\\x.py", "a:b.py", ".hidden.py", ".git", "x.py ", "x.py.", "", " ", "x" * 80 + ".py", "naïve.py", "a\x00b.py", "a\nb.py", None, 5):
+            self.assertFalse(updater.allowed_name(name), repr(name))
+
+    def test_kinds_of_file_that_could_run_something_unexpected_are_refused(self):
+        for name in ("x.exe", "x.dll", "x.bat", "x.ps1", "x.vbs", "x.js", "x.lnk", "x.so", "x.app", "x.pyc", "x.zip", "x.html", "x"):
+            self.assertFalse(updater.allowed_name(name), name)
+
+    def test_the_persons_own_files_are_never_allowed_whatever_the_case(self):
+        for name in ("config.json", "CONFIG.JSON", "Config.Json", "spotify-login.json", "twitch-login.json", "my-login.json", "MY-LOGIN.JSON",
+                     "request-state.json", "Blacklist.json", "bot.log", "bot.log.1", "BOT.LOG"):
+            self.assertFalse(updater.allowed_name(name), name)
+
+    def test_working_files_and_windows_device_names_are_refused(self):
+        for name in ("x.tmp", "x.py.updating", "con.txt", "NUL.py", "aux.md", "COM1.json", "lpt9.sh", "Con.py"):
+            self.assertFalse(updater.allowed_name(name), name)
+
+    def test_a_theme_is_allowed_but_never_replaces_the_persons_own(self):
+        self.assertTrue(updater.allowed_name("theme.json"))
+        self.assertIn("theme.json", updater.IF_MISSING)
+
+
 class ChoosingTests(unittest.TestCase):
     def test_it_picks_the_highest_stable_release_above_the_current_one(self):
         listing = []
@@ -169,7 +196,7 @@ class DownloadTests(UpdaterCase):
         self.assertEqual(updater.check(self.root, get=release.get)["state"], "error")
 
     def test_a_file_that_is_not_allowed_is_refused(self):
-        for name in ("../escape.py", "/etc/passwd", "sub/song_requests.py", "config.json", "spotify-login.json", "evil.py"):
+        for name in ("../escape.py", "/etc/passwd", "sub/song_requests.py", "config.json", "spotify-login.json", "evil.exe"):
             release = Release("1.1.0", zipped=archive("1.1.0", {name: "x"}))
             result = updater.check(self.root, get=release.get)
             self.assertEqual(result["state"], "error", name)
@@ -336,6 +363,42 @@ class InstallTests(UpdaterCase):
     def ready(self, version="1.1.0"):
         updater.check(self.root, get=Release(version).get)
 
+    def test_a_release_with_a_new_file_is_accepted_installed_and_undone_completely(self):
+        release = Release("1.1.0", zipped=archive("1.1.0", {"shortcuts.py": "# new module\n", "notes.md": "notes\n"}))
+        self.assertEqual(updater.check(self.root, get=release.get)["state"], "ready")
+        updater.settle(self.root)
+        self.assertEqual(self.read("shortcuts.py"), "# new module\n")
+        self.assertEqual(self.read("README.md"), "new readme\n")
+        updater.rollback(self.root)
+        self.assertFalse((self.root / "shortcuts.py").exists() or (self.root / "notes.md").exists(), "a file the update added was left behind")
+        self.assertEqual(self.read("README.md"), "old readme\n")
+        self.assertEqual(updater.read_version(self.root), "1.0.0")
+        self.assertFalse((self.root / "previous.json").exists() or (self.root / "manifest.json").exists())
+
+    def test_a_file_that_was_already_there_comes_back_as_it_was(self):
+        (self.root / "extra.py").write_text("# the old extra\n")
+        release = Release("1.1.0", zipped=archive("1.1.0", {"extra.py": "# the new extra\n"}))
+        updater.check(self.root, get=release.get)
+        updater.settle(self.root)
+        self.assertEqual(self.read("extra.py"), "# the new extra\n")
+        updater.rollback(self.root)
+        self.assertEqual(self.read("extra.py"), "# the old extra\n")
+
+    def test_a_release_that_ships_a_file_called_manifest_cannot_confuse_the_rollback(self):
+        release = Release("1.1.0", zipped=archive("1.1.0", {"manifest.json": "{}"}))
+        updater.check(self.root, get=release.get)
+        updater.settle(self.root)
+        updater.rollback(self.root)
+        self.assertFalse((self.root / "manifest.json").exists())
+
+    def test_a_copy_kept_by_an_older_updater_without_a_manifest_is_still_restored(self):
+        self.ready()
+        updater.settle(self.root)
+        (self.root / "updates" / "previous.json").unlink()                  # as if an older version of the updater had made it
+        updater.rollback(self.root)
+        self.assertEqual(updater.read_version(self.root), "1.0.0")
+        self.assertIn("old version", self.read("song_requests.py"))
+
     def test_an_update_is_put_in_place_and_the_old_files_are_kept(self):
         self.ready()
         self.assertEqual(updater.settle(self.root), "1.1.0")
@@ -493,7 +556,7 @@ class ReleaseBuildTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(target.read_bytes()).hexdigest(), digest)
         self.assertEqual((first / (target.name + ".sha256")).read_text().split()[0], digest)
         files = updater.unpack(target.read_bytes(), version)          # the app's own checks accept what the build makes
-        self.assertTrue(set(files) <= updater.ALLOWED)
+        self.assertTrue(all(updater.allowed_name(name) for name in files))
         self.assertIn("LICENSE", files)
 
 

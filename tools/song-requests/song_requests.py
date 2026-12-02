@@ -198,6 +198,19 @@ def protect_files():
             pass
 
 
+def auto_start_ready(config, root=None):
+    """True when the bot should start by itself as the app opens: the person has not turned it off (it is on unless they do), and
+    setup is complete, with the channel, both app details and both sign-ins in place. A new install that has not been set up
+    yet is left alone, so opening it never tries to connect with nothing to connect with."""
+    setting = config.get("auto_start_bot", True)
+    if not isinstance(setting, bool):
+        setting = True
+    root = Path(root or ROOT)
+    needed = ("channel", "spotify_client_id", "twitch_client_id", "twitch_client_secret")
+    return (setting and all(isinstance(config.get(key), str) and config[key].strip() for key in needed)
+            and (root / "spotify-login.json").is_file() and (root / "twitch-login.json").is_file())
+
+
 def request(url, method="GET", headers=None, form=None, body=None, query=None):
     headers = dict(headers or {})
     if query:
