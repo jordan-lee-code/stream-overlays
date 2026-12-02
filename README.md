@@ -31,6 +31,7 @@ A set of overlays for Twitch streams, for StreamElements and Mix It Up. Each is 
 | [Reminder](overlays/reminder) | Reminders you set from chat, which stay on screen until cleared. |
 | [Camera](overlays/camera) | A framed window for your camera with a nameplate, and a cover that you and your moderators control from chat: off, brb, away, or a message of your own. |
 | [Now Playing](overlays/now-playing) | What you are playing, from Last.fm, Tuna, Spotify or Pear Desktop, with album art and a progress bar. |
+| [Song Queue](overlays/song-queue) | The song request bot's queue: what is playing, what is next and who asked for each song. Needs the [song request bot](tools/song-requests). |
 | [Rotating Panel](overlays/rotating-panel) | One panel that takes turns showing your socials and chat commands. |
 | [Task List and Schedule](overlays/task-list) | A task list you tick off from chat, or a weekly schedule with today's slot highlighted. |
 | [Local Time](overlays/local-time) | The time in any timezone, with a line above it such as Local timezone: GMT. |
