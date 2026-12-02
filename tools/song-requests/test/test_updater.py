@@ -296,6 +296,19 @@ class ConditionalTests(UpdaterCase):
         self.assertEqual((result["state"], result["retry_after"]), ("error", 5400))
 
 
+class RedirectTests(unittest.TestCase):
+    def test_a_redirect_to_plain_http_is_refused_and_one_to_https_is_followed(self):
+        handler, request = updater.HttpsOnly(), updater.Request("https://example.org/a")
+        with self.assertRaises(ValueError):
+            handler.redirect_request(request, None, 301, "Moved", {}, "http://example.org/b")
+        followed = handler.redirect_request(request, None, 301, "Moved", {}, "https://example.org/b")
+        self.assertEqual(followed.full_url, "https://example.org/b")
+
+    def test_the_website_address_is_https_and_names_no_code_host(self):
+        self.assertTrue(updater.SITE.startswith("https://"))
+        self.assertNotIn("github", updater.SITE)
+
+
 class DelayTests(unittest.TestCase):
     def test_the_normal_wait_is_about_an_hour_and_spread_out(self):
         low, high = updater.next_delay({"state": "current"}, 0, rand=lambda: 0), updater.next_delay({"state": "current"}, 0, rand=lambda: 1)
