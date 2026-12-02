@@ -22,7 +22,7 @@ except ImportError:
 import launcher
 import updater
 from song_requests import (ACCESS, BLACKLIST, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
-                           limit_settings, protect_files, read_blacklist, read_json, reply_fields, save_json)
+                           limit_settings, protect_files, auto_start_ready, read_blacklist, read_json, reply_fields, save_json)
 
 
 CONFIG_PATH = ROOT / "config.json"
@@ -326,6 +326,7 @@ class ControlPanel:
         self.reward_cost = tk.StringVar(value="500")
         self.reward_title = tk.StringVar(value="Spotify Song Request")
         self.auto_update = tk.BooleanVar(value=bool(self.config.get("auto_update", True)))
+        self.auto_start = tk.BooleanVar(value=self.config.get("auto_start_bot", True) is not False)
         self.update_text = tk.StringVar()
         self.checking = False
         self.update_info = None         # the newest version found, and whether it has been downloaded
@@ -378,6 +379,7 @@ class ControlPanel:
         tabs.add(commands, text="Commands")
         tabs.add(blocked, text="Blocked songs")
         self.build_setup(setup)
+        self.build_startup(setup)
         self.build_limits(limits)
         self.build_commands(commands)
         self.build_blocked(blocked)
@@ -482,6 +484,12 @@ class ControlPanel:
         RoundButton(actions, text="Check now", command=lambda: self.check_updates(True)).pack(side="left")
         RoundButton(actions, text="Go back a version", command=self.go_back).pack(side="left", padx=6)
         self.update_text.set(f"Version {updater.read_version(ROOT)}")
+
+    def build_startup(self, parent):
+        ttk.Separator(parent).grid(row=20, column=0, columnspan=2, sticky="ew", pady=9)
+        Label(parent, text="Start-up").grid(row=21, column=0, sticky="nw")
+        ttk.Checkbutton(parent, text="Start the bot when the app opens, once setup is complete",
+                        variable=self.auto_start).grid(row=21, column=1, sticky="w")
 
     def check_updates(self, manual=False):
         """Look for a new version in the background. It is only downloaded here, and put in place the next time the app
@@ -814,7 +822,8 @@ class ControlPanel:
             messagebox.showerror("Check limits", str(error))
             return False
         try:
-            updated = {**self.config, **values, "limits": limits, "auto_update": bool(self.auto_update.get())}
+            updated = {**self.config, **values, "limits": limits, "auto_update": bool(self.auto_update.get()),
+                       "auto_start_bot": bool(self.auto_start.get())}
             save_json(CONFIG_PATH, updated, private=True)
         except OSError as error:
             messagebox.showerror("Setup could not be saved", str(error))
@@ -965,7 +974,8 @@ def main():
         messagebox.showerror("Could not open Song Requests", str(error))
         root.destroy()
         return
-    if "--start-bot" in sys.argv:          # the app restarted itself to update while the bot was running
+    # The bot starts when the app opens, as it did before an update restarted the app, or when the person has asked for that.
+    if "--start-bot" in sys.argv or auto_start_ready(read_json(CONFIG_PATH, {})):
         root.after(1500, lambda: app.launch("run"))
     root.mainloop()
     sys.exit(app.exit_code)

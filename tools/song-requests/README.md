@@ -28,6 +28,10 @@ If another program already uses port 8784, add `"feed_port": 8790` (or any free 
 
 From the repository root, `npm test` runs the bot's tests with everything else. To run only them, use `node scripts/test-all.js song-requests`, or `python3 tools/song-requests/test/run.py` if you don't have Node. They use small fakes for Spotify and Twitch, so they need no accounts, no network and none of your own files.
 
+## Starting the bot
+
+The bot starts by itself when the app opens, once setup is complete: your channel, the Spotify and Twitch app details and both sign-ins. A new install that has not been set up is left alone. Untick **Start the bot when the app opens** under **Start-up** on the Setup tab, and press **Save changes**, if you would rather press **Start bot** yourself. After an update restarts the app, a bot that was running starts again whatever this is set to.
+
 ## Updates
 
 The app looks for a new version a few seconds after it opens and then about every hour. It first reads a tiny file from the project's website, which has no request limit, and only asks GitHub's release list if the website cannot say. Both are asked in a way that costs nothing when nothing has changed, the hour is spread out a little so apps opened together do not all ask together, and after an error the wait grows, up to six hours, and never undercuts what GitHub asked for. When one is found a bar appears under the title saying so, with **Update now** and **Later**. **Update now** saves your settings, restarts the app and puts the new version in place. If the bot was running, it starts again by itself about ten seconds later.

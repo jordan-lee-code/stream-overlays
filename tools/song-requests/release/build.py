@@ -21,9 +21,11 @@ def build(out):
     version = updater.read_version(APP)
     if version == "0.0.0":
         raise SystemExit("VERSION must hold a plain version such as 1.2.3.")
-    sources = {name: APP / name for name in updater.ALLOWED}
+    # Every plain file in the app's folder that an update is allowed to write, so a new file is shipped without a list to keep up to date.
+    # package.json is only for the website's build, and the person's own files are never allowed.
+    sources = {path.name: path for path in sorted(APP.iterdir()) if path.is_file() and updater.allowed_name(path.name) and path.name != "package.json"}
     sources["LICENSE"] = LICENSE
-    missing = sorted(name for name, path in sources.items() if not path.is_file())
+    missing = sorted(name for name in updater.REQUIRED + ("LICENSE",) if not sources.get(name) or not sources[name].is_file())
     if missing:
         raise SystemExit("Missing from the app folder: " + ", ".join(missing))
     out.mkdir(parents=True, exist_ok=True)
