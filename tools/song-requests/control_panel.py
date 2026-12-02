@@ -19,6 +19,8 @@ except ImportError:
              "Linux: sudo apt install python3-tk\n"
              "macOS: install Python from https://www.python.org/downloads/macos/")
 
+import launcher
+import updater
 from song_requests import (ACCESS, BLACKLIST, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
                            limit_settings, protect_files, read_blacklist, read_json, reply_fields, save_json)
 
@@ -323,6 +325,12 @@ class ControlPanel:
         self.enabled = tk.BooleanVar()
         self.reward_cost = tk.StringVar(value="500")
         self.reward_title = tk.StringVar(value="Spotify Song Request")
+        self.auto_update = tk.BooleanVar(value=bool(self.config.get("auto_update", True)))
+        self.update_text = tk.StringVar()
+        self.checking = False
+        self.update_info = None         # the newest version found, and whether it has been downloaded
+        self.update_later = set()       # versions the person chose Later for, in this session
+        self.exit_code = 0
 
         window.title(APP_NAME)
         icon = ROOT / THEME["icon"] if THEME["icon"] else None
@@ -342,6 +350,14 @@ class ControlPanel:
         self.banner.pack(fill="x", pady=(0, 4))
         toolbar = ttk.Frame(frame, padding=(0, 9))
         toolbar.pack(fill="x")
+        self.toolbar = toolbar
+        # Shown only while a newer version is waiting. It sits under the banner, where it is seen at any moment, not only at start.
+        self.update_bar = tk.Frame(frame, bg=FIELD)
+        self.update_label = tk.Label(self.update_bar, bg=FIELD, fg=TEXT, font=(FAMILY, 10, "bold"), anchor="w", justify="left")
+        self.update_label.pack(side="left", padx=12, pady=8)
+        RoundButton(self.update_bar, text="Later", command=self.update_later_clicked).pack(side="right", padx=(0, 10), pady=6)
+        self.update_now_button = RoundButton(self.update_bar, text="Update now", command=self.update_now, primary=True)
+        self.update_now_button.pack(side="right", padx=6, pady=6)
         RoundButton(toolbar, text="Start bot", command=lambda: self.launch("run"), primary=True).pack(side="left")
         RoundButton(toolbar, text="Stop bot", command=self.stop).pack(side="left", padx=6)
         RoundButton(toolbar, text="Save changes", command=self.save_all, primary=True).pack(side="left")
@@ -372,6 +388,10 @@ class ControlPanel:
         self.log.tag_configure("good", foreground=COLOURS["accent"])
         self.window.after(100, self.poll_child)
         self.refresh_health()
+        if updater.on_probation(ROOT):
+            # The new version has been open long enough to be kept, so the old one is no longer needed in a hurry.
+            self.window.after(updater.PROBATION_SECONDS * 1000 + 2000, lambda: updater.confirm(ROOT))
+        self.window.after(4000, self.periodic_check)
 
     def refresh_health(self):
         """Green: connected and healthy. Amber: starting, reconnecting, or something to look at.
@@ -445,6 +465,133 @@ class ControlPanel:
         ttk.Entry(reward, textvariable=self.reward_title).pack(side="left", fill="x", expand=True)
         ttk.Entry(reward, width=7, textvariable=self.reward_cost).pack(side="left", padx=4)
         RoundButton(reward, text="Create reward", command=self.create_reward).pack(side="right")
+
+        ttk.Separator(parent).grid(row=10, column=0, columnspan=2, sticky="ew", pady=9)
+        Label(parent, text="Updates").grid(row=11, column=0, sticky="nw")
+        updates = ttk.Frame(parent)
+        updates.grid(row=11, column=1, sticky="ew")
+        Label(updates, textvariable=self.update_text, wraplength=560).pack(anchor="w")
+        ttk.Checkbutton(updates, text="Update the app automatically, only when the bot is stopped",
+                        variable=self.auto_update).pack(anchor="w", pady=(4, 6))
+        actions = ttk.Frame(updates)
+        actions.pack(anchor="w")
+        # Shown whenever a newer version is waiting, even after Later was chosen on the bar at the top.
+        self.update_now_setup = RoundButton(actions, text="Update now", command=self.update_now, primary=True)
+        RoundButton(actions, text="Check now", command=lambda: self.check_updates(True)).pack(side="left")
+        RoundButton(actions, text="Go back a version", command=self.go_back).pack(side="left", padx=6)
+        self.update_text.set(f"Version {updater.read_version(ROOT)}")
+
+    def check_updates(self, manual=False):
+        """Look for a new version in the background. It is only downloaded here, and put in place the next time the app
+        is opened with the bot stopped, so a stream is never interrupted."""
+        if self.checking:
+            return
+        self.checking = True
+        if manual:
+            self.update_text.set(f"Version {updater.read_version(ROOT)}. Checking...")
+        download = self.auto_update.get()
+
+        def work():
+            result = updater.check(ROOT, download_now=download)
+            self.events.put(("update", (result, manual)))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def periodic_check(self):
+        self.check_updates()
+        self.window.after(3600 * 1000, self.periodic_check)
+
+    def show_update(self, result, manual):
+        self.checking = False
+        version = result.get("version", "")
+        state = result["state"]
+        self.update_info = result if state in ("ready", "available") else None
+        if state == "ready":
+            text = f"Version {version}. {result['latest']} is downloaded and ready to install."
+        elif state == "available":
+            text = f"Version {version}. {result['latest']} is available."
+        elif state == "current":
+            text = f"Version {version}. This is the latest."
+        elif state == "error":
+            text = f"Version {version}. Could not check for updates: {result.get('message', '')}"
+        else:
+            text = f"Version {version}. {result.get('message', '')}"
+        self.update_text.set(text)
+        if manual:
+            self.note.set(text)
+        self.refresh_update_bar()
+
+    def refresh_update_bar(self):
+        info = self.update_info
+        if info and not self.update_now_setup.winfo_ismapped():
+            self.update_now_setup.pack(side="left", padx=(6, 0))
+        elif not info:
+            self.update_now_setup.pack_forget()
+        if info and info["latest"] not in self.update_later:
+            self.update_label.configure(text=f"Version {info['latest']} of this app is ready to install.")
+            if not self.update_bar.winfo_ismapped():
+                self.update_bar.pack(fill="x", pady=(0, 4), before=self.toolbar)
+        else:
+            self.update_bar.pack_forget()
+
+    def update_later_clicked(self):
+        if self.update_info:
+            self.update_later.add(self.update_info["latest"])
+        self.refresh_update_bar()
+
+    def update_now(self):
+        """Install the new version now. A version that has not been downloaded yet is fetched first."""
+        info = self.update_info
+        if not info:
+            return
+        if self.child and self.child[0] != "run":
+            messagebox.showinfo("Bot is busy", "Let the current action finish, then update.")
+            return
+        if info["state"] == "ready":
+            self.restart_to_update()
+            return
+        self.update_label.configure(text=f"Downloading version {info['latest']}...")
+
+        def work():
+            result = updater.check(ROOT, download_now=True)
+            self.events.put(("update_download", result))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def restart_to_update(self):
+        if os.environ.get("SONG_REQUESTS_LAUNCHER") != "1":
+            messagebox.showinfo("Update downloaded", "The update is downloaded. Close the app and open it again with Open-Song-Requests to use it.")
+            return
+        running = bool(self.child and self.child[0] == "run")
+        if running and not messagebox.askyesno(
+                "Update now", "The app restarts to update, so the bot stops for about ten seconds, and starts again by itself. Update now?"):
+            return
+        if not self.save_all():
+            return                      # a mistake in a setting is shown, and nothing is lost by stopping here
+        if running:
+            process = self.child[1]
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+        self.exit_code = launcher.RESTART_AND_RESUME if running else launcher.RESTART
+        self.window.destroy()
+
+    def go_back(self):
+        if self.child and self.child[0] == "run":
+            messagebox.showinfo("Bot is running", "Stop the bot first, then go back a version.")
+            return
+        if not updater.has_previous(ROOT):
+            messagebox.showinfo("Nothing to go back to", "There is no earlier version kept. One is kept after an update.")
+            return
+        if not messagebox.askyesno("Go back a version", "Put back the version you had before the last update? Your settings stay as they are, and that update will not be offered again."):
+            return
+        restored = updater.rollback(ROOT)
+        message = f"Went back to version {restored}. Close the app and open it again to use it."
+        self.update_text.set(message)
+        self.note.set(message)
 
     def build_limits(self, parent):
         parent.columnconfigure(1, weight=1)
@@ -658,7 +805,7 @@ class ControlPanel:
             messagebox.showerror("Check limits", str(error))
             return False
         try:
-            updated = {**self.config, **values, "limits": limits}
+            updated = {**self.config, **values, "limits": limits, "auto_update": bool(self.auto_update.get())}
             save_json(CONFIG_PATH, updated, private=True)
         except OSError as error:
             messagebox.showerror("Setup could not be saved", str(error))
@@ -719,7 +866,13 @@ class ControlPanel:
                 kind, value = self.events.get_nowait()
             except queue.Empty:
                 break
-            if kind == "line":
+            if kind == "update":
+                self.show_update(*value)
+            elif kind == "update_download":
+                self.show_update(value, True)
+                if value["state"] == "ready":
+                    self.restart_to_update()
+            elif kind == "line":
                 self.log.configure(state="normal")
                 tag = "warn" if (" WARNING " in value or " ERROR " in value or "Traceback" in value) else (
                     "good" if "Connected to Twitch chat" in value else "")
@@ -798,12 +951,15 @@ def main():
     protect_files()
     root = tk.Tk()
     try:
-        ControlPanel(root)
+        app = ControlPanel(root)
     except (ValueError, OSError) as error:
         messagebox.showerror("Could not open Song Requests", str(error))
         root.destroy()
         return
+    if "--start-bot" in sys.argv:          # the app restarted itself to update while the bot was running
+        root.after(1500, lambda: app.launch("run"))
     root.mainloop()
+    sys.exit(app.exit_code)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ for candidate in python3 python /usr/bin/python3 /usr/local/bin/python3 /opt/hom
     command -v "$candidate" >/dev/null 2>&1 || continue
     found="yes"
     if "$candidate" -c "import tkinter" 2>/dev/null; then
-        exec "$candidate" control_panel.py
+        exec "$candidate" launcher.py
     fi
 done
 

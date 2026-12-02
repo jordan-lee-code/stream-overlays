@@ -28,7 +28,7 @@ if not defined RUNNER (
 )
 
 if defined RUNNER (
-    start "" %RUNNER% control_panel.py
+    start "" %RUNNER% launcher.py
     exit /b 0
 )
 

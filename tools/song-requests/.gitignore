@@ -5,3 +5,4 @@ request-state.json
 blacklist.json
 bot.log*
 __pycache__/
+updates/

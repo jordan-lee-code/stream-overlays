@@ -22,6 +22,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
+import updater
+
 ROOT = Path(__file__).resolve().parent
 BLACKLIST = ROOT / "blacklist.json"
 REDIRECT = "http://127.0.0.1:8783/callback"
@@ -1234,6 +1236,7 @@ def feed_port(config):
 
 
 def serve_chat(bot):
+    LOG.info("Song Requests %s", updater.read_version(ROOT))
     start_feed(bot, feed_port(bot.config))
     identity = bot.identity
     channel = "#" + identity["login"]

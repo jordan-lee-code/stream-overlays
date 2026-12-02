@@ -28,6 +28,18 @@ If another program already uses port 8784, add `"feed_port": 8790` (or any free 
 
 From the repository root, `npm test` runs the bot's tests with everything else. To run only them, use `node scripts/test-all.js song-requests`, or `python3 tools/song-requests/test/run.py` if you don't have Node. They use small fakes for Spotify and Twitch, so they need no accounts, no network and none of your own files.
 
+## Updates
+
+The app looks for a new version when it opens and then every hour, using a single request to this repository's GitHub releases. When one is found a bar appears under the title saying so, with **Update now** and **Later**. **Update now** saves your settings, restarts the app and puts the new version in place. If the bot was running, it starts again by itself about ten seconds later.
+
+With **Update the app automatically** ticked (the default), a new version is also downloaded in the background and put in place the next time the app is opened with the bot stopped, so a stream is never interrupted. Untick it and nothing is downloaded until you press **Update now**.
+
+- **Going back:** one earlier version is kept after an update. **Go back a version** on the Setup tab restores it, and that update is not offered again. A new version that stops within moments of starting is put back by itself.
+- **Your files are safe:** an update replaces only the app's own files. Your settings, sign-ins, blocked songs, theme and anything else you added are never touched, and a theme file is only added if you do not have one.
+- **How it is checked:** the app only downloads from this repository's own releases, over HTTPS, and only a file that matches the SHA-256 digest published beside it. It refuses anything that holds a file it should not, or a version that does not match its release. This protects against a damaged or swapped download, but it rests on trust in the repository itself, because the releases are not separately signed.
+- **Privacy:** the check sends no name, settings or identifier, only the usual request to GitHub.
+- **A copy of the repository** never updates itself, so working on the code is safe.
+
 ## Making it your own
 
 The name, icon, colours and fonts all come from `theme.json` in the app folder, so you can rebrand the app without touching any code. Edit the file, save it and open the app again.
