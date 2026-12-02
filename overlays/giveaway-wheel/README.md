@@ -21,7 +21,7 @@ The service can't see the overlay, so it works the timing out from the spin and 
 Both empty the wheel, let everyone ask to join again, past winners included, and leave entries open or closed as they were.
 
 - **`!spin clear`** keeps the recent draws, so `!spin winner` can still show the last winner. The service keeps up to 20 of them, with the names that were on the wheel, and the latest can be read at its `/state` address.
-- **`!spin wipe`** removes those too, along with any message on the wheel and the badges the service remembers from chat. No name from before is left in its saved list or at `/state`. **It can't be undone.** It doesn't reach copies you have made of the files, or what chat and your stream have already shown.
+- **`!spin wipe`** removes those too, along with any message on the wheel and the badges the service remembers from chat. No name from before is left in its saved list or at `/state`, apart from [bans](#banning-someone), which stay until you lift them. **It can't be undone.** It doesn't reach copies you have made of the files, or what chat and your stream have already shown.
 
 Neither changes your settings or the Twitch sign-in.
 
@@ -76,11 +76,24 @@ The service reads these, so they work whether or not the overlay is open. The wo
 | `!spin follows off` | broadcaster, mods | Removes the follow date. Your rule for who may enter still applies. |
 | `!spin follows` | broadcaster, mods | Shows the follow date on the wheel. |
 | `!spin clear` | broadcaster, mods | Starts a new giveaway with an empty list. Keeps the history of recent draws. |
-| `!spin wipe` | broadcaster, mods | Resets completely: the list and the history of draws. It can't be undone. |
-| `!spin remove Alice` | broadcaster, mods | Removes one person. |
+| `!spin wipe` | broadcaster, mods | Resets completely: the list and the history of draws. Bans are kept. It can't be undone. |
+| `!spin remove Alice` | broadcaster, mods | Removes one person. They can join again. |
+| `!spin ban @Alice` | broadcaster, mods | Removes someone and keeps them out until you unban them. Several names can follow. |
+| `!spin unban @Alice` | broadcaster, mods | Lifts a ban, so they can join again. It doesn't put them back on the wheel. |
 | `!spin add Alice, Bob` | broadcaster, mods | Adds people by hand, without checking them. |
 | `!spin reroll` | broadcaster, mods | Puts the last winner back and draws again. |
 | `!spin winner` | broadcaster, mods | Shows the most recent winner again. |
+
+## Banning someone
+
+`!spin remove` takes someone off the wheel, but they can type `!enter` straight back in. **`!spin ban @name` keeps them out for good**, until you type `!spin unban @name`.
+
+- They're taken off the wheel, and can't come back by typing a join word, by a moderator using `!enter @name`, or with `!spin add`. They get no reply when they try, so trying again and again gets them no attention.
+- **A ban lasts** through `!spin clear`, `!spin wipe` and restarts. Only `!spin unban` lifts it.
+- **Changing their username doesn't get round it.** It goes by Twitch's own account ID as soon as the service has seen it. Someone banned before they've ever chatted is matched by their username until then.
+- You can ban someone who isn't on the wheel, including someone who has never joined, and several at once: `!spin ban @Alice @Bob`.
+- The list of bans is never shown on your stream or put on the service's public address. It's kept on your service, with the list of entrants.
+- A winner already drawn stays drawn. A ban applies from the next spin.
 
 ## Locking the wheel until the draw
 
@@ -119,7 +132,7 @@ The bot also answers what you and your moderators type, so you know it worked ev
 - **Locking:** `!spin lock` and `!spin unlock` say that the wheel is locked or unlocked.
 - **Who's on the wheel:** `!spin entries` gives the number and everyone's name, without an `@`, so nobody is pinged by it. Anyone still being checked is counted but not named. A long list is split into several messages, a couple of seconds apart.
 - **Rules:** changing or asking with `!spin who` and `!spin follows` gets the rule in force.
-- **Changing the list:** `!spin add`, `!spin remove`, `!spin clear` and `!spin wipe` say what they did.
+- **Changing the list:** `!spin add`, `!spin remove`, `!spin ban`, `!spin unban`, `!spin clear` and `!spin wipe` say what they did.
 - **Entering someone:** `!enter @name` says whether they're on the wheel or why not. Several names get one reply between them, once they've been checked. If a check is slow, the bot answers for the others after about 10 seconds and follows up.
 - **When nothing happens:** a spin or re-roll that can't be done says why, as does a rule or date that isn't understood.
 

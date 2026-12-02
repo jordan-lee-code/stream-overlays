@@ -444,6 +444,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   data.owed = data.owed || [];
   data.batches = data.batches || {};
   data.batchId = data.batchId || 0;
+  data.bans = data.bans || [];
   const busy = new Set(), seen = [], chatters = new Map(), togetherTimers = [], owing = new Map();
   let showingUntil = 0;
   let broadcasterId = "", pausedUntil = 0, wake = null, lookupProblem = "", stopped = false;
@@ -500,8 +501,20 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     else if (!needsLookup(p)) accept(p);
   }
 
+  // A ban is kept until it is lifted, through clearing and wiping. It goes by Twitch's own id as soon as that is known, so changing
+  // a username does not get round it, and by login name until then. Stand-in ids, for names a moderator typed, are not Twitch's.
+  const twitchId = (id) => (id && !/^(login|added):/.test(id) ? id : "");
+  function bannedFor(who) {
+    const id = twitchId(who.userId), login = String(who.login || "").toLowerCase();
+    const ban = data.bans.find((b) => (id && b.userId === id) || (login && b.login === login));
+    if (ban && id && !ban.userId) { ban.userId = id; save(); }
+    return ban;
+  }
+
   function join(m) {
     if (!data.open || !m.userId) return;
+    // Nothing is said to someone banned, so that trying again and again gets them no attention.
+    if (bannedFor(m)) return;
     const was = data.people[m.userId];
     if (was && !canAsk(was)) return;
     if (was && was.status === "out" && now() - was.checkedAt < RECHECK_MS) return;
@@ -540,6 +553,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       say("unknown", (l) => "No Twitch account called " + l.join(", ") + "."),
       say("full", (l) => "The wheel is full, so these weren't added: " + l.join(", ") + "."),
       say("busy", (l) => "Already being checked: " + l.join(", ") + "."),
+      say("banned", (l) => "Banned, so not added: " + l.join(", ") + "."),
       still.length ? "Still checking: " + still.join(", ") + "." : ""
     ].filter(Boolean);
   }
@@ -573,6 +587,12 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     if (batch) data.batches[batch] = [];
     logins.forEach((login) => {
       const known = chatters.get(login);
+      const ban = bannedFor(known || { login });
+      if (ban) {
+        if (batch) report(batch, "banned", ban.name);
+        else replies.confirm("Banned, so not added: " + ban.name + ".");
+        return;
+      }
       const was = byName(login);
       if (was && !canAsk(was)) return already(was, batch);
       const extra = batch ? { behalf: true, batch } : { behalf: true };
@@ -621,6 +641,13 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       const text = "There's no Twitch account called " + p.login;
       if (together(p)) { notice(text); report(p.batch, "unknown", p.login); }
       else answer(text);
+      return false;
+    }
+    // Someone banned under an earlier name is only recognised once Twitch says who this is.
+    const ban = bannedFor({ userId: user.id, login: p.login });
+    if (ban) {
+      if (together(p)) report(p.batch, "banned", ban.name);
+      else replies.confirm("Banned, so not added: " + ban.name + ".");
       return false;
     }
     const was = data.people[user.id];
@@ -903,9 +930,11 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
 
   function addByHand(arg) {
     const names = arg.split(",").map((n) => n.trim().replace(/^@/, "")).filter(Boolean);
-    const added = [];
+    const added = [], refused = [];
     names.forEach((name) => {
       let p = byName(name);
+      const ban = bannedFor(p || chatters.get(name.toLowerCase()) || { login: name.toLowerCase() });
+      if (ban) { refused.push(ban.name); return; }
       if (p) {
         p.byHand = true; delete p.recheck; delete p.stale; delete p.behalf; delete p.asked; delete p.batch;
         if (p.status !== "in") accept(p);
@@ -915,7 +944,61 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       }
       if (data.people[p.userId] === p) added.push(p.name);
     });
-    if (names.length) replies.confirm(added.length ? "Added " + added.join(", ") + " to the wheel." + (added.length < names.length ? " The wheel is full, so the rest weren't added." : "") : "The wheel is full, so nobody was added.");
+    if (!names.length) return;
+    const wanted = names.length - refused.length, said = [];
+    if (wanted) said.push(added.length ? "Added " + added.join(", ") + " to the wheel." + (added.length < wanted ? " The wheel is full, so the rest weren't added." : "") : "The wheel is full, so nobody was added.");
+    if (refused.length) said.push("Banned, so not added: " + refused.join(", ") + ". Lift a ban with " + cfg.command + " unban first.");
+    replies.confirm(said.join(" "));
+  }
+
+  // The names in a ban or an unban. Somebody added by hand can have spaces in their name, so the whole of what was typed is
+  // tried as one name first, and otherwise it is read as a list.
+  const namesIn = (arg, whole) => Array.from(new Set((whole(arg) ? [arg] : arg.split(/[\s,]+/)).map((n) => n.trim().replace(/^@/, "")).filter(Boolean)));
+  const bannedByName = (name) => {
+    const key = String(name).replace(/^@/, "").toLowerCase();
+    return data.bans.find((b) => b.login === key || b.name.toLowerCase() === key);
+  };
+
+  // Banning takes someone off the wheel and keeps them off. As with a removal, names are said without an @, and a reply never
+  // begins with what was typed, so that the bot can't be made to run it.
+  function ban(arg) {
+    const done = [], before = [], unreadable = [];
+    let channel = false;
+    namesIn(arg, byName).forEach((name) => {
+      const known = byName(name) || chatters.get(name.toLowerCase());
+      const login = known ? known.login : name.toLowerCase();
+      if (!known && !isLogin(login)) { unreadable.push(name); return; }
+      if (login === cfg.channel) { channel = true; return; }
+      const who = { userId: twitchId(known && known.userId), login };
+      const old = bannedFor(who) || bannedByName(name);
+      if (old) { before.push(old.name); return; }
+      data.bans.push({ userId: who.userId, login, name: known ? known.name : name, at: now() });
+      done.push(known ? known.name : name);
+    });
+    people().filter((p) => bannedFor(p)).forEach((p) => { delete data.people[p.userId]; replies.withdraw(p); });
+    if (done.length) log("Banned: " + done.join(", "));
+    replies.confirm([
+      done.length ? "Banned " + done.join(", ") + " from the giveaway." : "",
+      before.length ? "Already banned: " + before.join(", ") + "." : "",
+      channel ? "The channel itself can't be banned." : "",
+      unreadable.length ? "Not a Twitch name, so not banned: " + unreadable.join(", ") + "." : ""
+    ].filter(Boolean).join(" "));
+  }
+
+  // Lifting a ban lets them ask to join again. It does not put them back on the wheel.
+  function unban(arg) {
+    const done = [], unknown = [];
+    namesIn(arg, bannedByName).forEach((name) => {
+      const old = bannedByName(name) || bannedFor(chatters.get(name.toLowerCase()) || { login: name.toLowerCase() });
+      if (!old) { unknown.push(name); return; }
+      data.bans.splice(data.bans.indexOf(old), 1);
+      done.push(old.name);
+    });
+    if (done.length) log("Unbanned: " + done.join(", "));
+    replies.confirm([
+      done.length ? "Unbanned " + done.join(", ") + ". They can enter again." : "",
+      unknown.length ? "Not banned: " + unknown.join(", ") + "." : ""
+    ].filter(Boolean).join(" "));
   }
 
   function lock() {
@@ -963,6 +1046,8 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       if (p) { delete data.people[p.userId]; replies.withdraw(p); }
       replies.confirm(p ? "Removed " + p.name + " from the giveaway." : "Nobody called " + arg.replace(/^@/, "") + " is in the giveaway.");
     }
+    else if (verb === "ban" && arg) ban(arg);
+    else if (verb === "unban" && arg) unban(arg);
     else if (verb === "add") addByHand(arg);
     else if (verb === "reroll") reroll();
     else if (verb === "winner") {
