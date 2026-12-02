@@ -1,0 +1,302 @@
+"""Offline tests for the song request bot. Spotify and Twitch are replaced by small fakes, and every file the
+bot writes goes to a temporary folder, so nothing here touches the network or a real config."""
+import contextlib
+import io
+import itertools
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import song_requests as sr  # noqa: E402
+
+CHANNEL_ID = "1"
+
+
+def track(number, artist="Artist", title=None, popularity=10, album="Album", milliseconds=200000):
+    return {"uri": f"spotify:track:{number:022d}", "name": title or f"Song {number}",
+            "artists": [{"name": artist}], "popularity": popularity, "album": {"name": album},
+            "duration_ms": milliseconds}
+
+
+class FakeSpotify:
+    """Answers searches with the tracks it was given, and keeps a queue like the real one."""
+
+    def __init__(self, results=None):
+        self.results, self.queue, self.counter = results, [], 100
+        self.playing = track(0, "Now", "Playing")
+
+    def api(self, url, method="GET", query=None, **_):
+        path = url.replace(sr.SPOTIFY, "")
+        if path == "/search":
+            if self.results is not None:
+                return {"tracks": {"items": list(self.results)}}
+            self.counter += 1
+            return {"tracks": {"items": [track(self.counter)]}}
+        if path == "/me/player":
+            return {"is_playing": True, "progress_ms": 0, "item": self.playing}
+        if path == "/me/player/queue" and method == "GET":
+            return {"currently_playing": self.playing, "queue": self.queue}
+        if path == "/me/player/queue":
+            self.queue.append(track(int(query["uri"][-22:]), "Queued", "Queued"))
+            return {}
+        if path.startswith("/tracks/"):
+            return {**track(0, "Kesha", "Animals"), "uri": "spotify:track:" + path[-22:]}
+        return {}
+
+
+class FakeTwitch:
+    def api(self, *_a, **_k):
+        return {"data": [{"followed_at": "2020-01-01T00:00:00Z"}]}
+
+
+class BotCase(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.saved = (sr.ROOT, sr.BLACKLIST)
+        sr.ROOT, sr.BLACKLIST = self.folder, self.folder / "blacklist.json"
+
+    def tearDown(self):
+        sr.ROOT, sr.BLACKLIST = self.saved
+
+    def bot(self, spotify=None, **limits):
+        config = {"channel": "channel", "limits": {"search_choices": 0, **limits}}
+        (self.folder / "config.json").write_text(json.dumps(config))
+        self.spotify = spotify or FakeSpotify()
+        return sr.Bot(config, self.spotify, FakeTwitch(), {"user_id": CHANNEL_ID, "login": "channel"})
+
+    def say(self, bot, user_id, text, **tags):
+        bot.cooldown.clear()
+        tags = {"user-id": user_id, "badges": "", **tags}
+        try:
+            return bot.handle(tags, "viewer" + user_id, text)
+        except sr.ChatError as error:  # the bot turns these into a chat reply, so the tests read them the same way
+            return str(error)
+
+    songs = itertools.count()
+
+    def accepted(self, bot, user_id, count, **tags):
+        """One letter for each request: Y when it was queued, - when the bot refused it."""
+        return "".join("Y" if "added" in (self.say(bot, user_id, f"!sr song {next(self.songs)}", **tags) or "") else "-"
+                       for _ in range(count))
+
+
+class LimitTests(BotCase):
+    def test_a_viewer_is_held_to_the_viewer_limit(self):
+        self.assertEqual(self.accepted(self.bot(max_pending_requests=2), "7", 5), "YY---")
+
+    def test_a_vip_has_their_own_limit(self):
+        bot = self.bot(max_pending_requests=2, max_pending_vip=4)
+        self.assertEqual(self.accepted(bot, "8", 6, badges="vip/1"), "YYYY--")
+
+    def test_a_vip_limit_of_zero_means_no_limit(self):
+        bot = self.bot(max_pending_requests=1, max_pending_vip=0)
+        self.assertEqual(self.accepted(bot, "8", 6, badges="vip/1"), "YYYYYY")
+
+    def test_mods_and_the_broadcaster_are_not_limited(self):
+        bot = self.bot(max_pending_requests=1, max_pending_vip=1)
+        self.assertEqual(self.accepted(bot, "9", 4, mod="1"), "YYYY")
+        self.assertEqual(self.accepted(bot, "10", 4, badges="broadcaster/1"), "YYYY")
+        self.assertEqual(self.accepted(bot, CHANNEL_ID, 4), "YYYY")
+
+    def test_a_reward_redemption_is_not_limited(self):
+        bot = self.bot(max_pending_requests=1)
+        bot.config["reward_id"] = "reward"
+        answers = [self.say(bot, "11", f"redeemed song {next(self.songs)}", **{"custom-reward-id": "reward"})
+                   for _ in range(4)]
+        self.assertTrue(all("added" in answer for answer in answers))
+
+    def test_a_vip_who_is_also_a_mod_is_never_limited(self):
+        bot = self.bot(max_pending_requests=1, max_pending_vip=1)
+        self.assertEqual(self.accepted(bot, "12", 4, badges="vip/1,moderator/1"), "YYYY")
+
+    def test_the_limit_is_per_person(self):
+        bot = self.bot(max_pending_requests=1)
+        self.assertEqual(self.accepted(bot, "7", 2), "Y-")
+        self.assertEqual(self.accepted(bot, "8", 2), "Y-")
+
+
+class SettingsTests(BotCase):
+    def test_defaults_are_valid(self):
+        limits = sr.limit_settings({})
+        self.assertEqual((limits["max_pending_requests"], limits["max_pending_vip"]), (3, 5))
+
+    def test_a_value_out_of_range_is_refused(self):
+        for bad in (-1, 999, "3", 2.5, True):
+            with self.assertRaises(ValueError):
+                sr.limit_settings({"limits": {"max_pending_requests": bad}})
+
+    def write_config(self, **changes):
+        config = {"channel": "channel", "limits": {"search_choices": 0}, **changes}
+        path = self.folder / "config.json"
+        path.write_text(json.dumps(config))
+        later = time.time() + 5 + len(str(changes))  # a file's time can repeat within one second
+        os.utime(path, (later, later))
+
+    def test_a_saved_change_is_applied_without_a_restart(self):
+        bot = self.bot(max_pending_requests=1)
+        self.assertEqual(self.accepted(bot, "7", 3), "Y--")
+        self.write_config(limits={"search_choices": 0, "max_pending_requests": 5})
+        bot.reload_settings()
+        self.assertEqual(bot.limits["max_pending_requests"], 5)
+        self.assertEqual(self.accepted(bot, "7", 5), "YYYY-")  # one was already waiting
+
+    def test_a_renamed_command_is_applied(self):
+        bot = self.bot()
+        self.write_config(commands={"!sr": {"name": "!request"}})
+        bot.reload_settings()
+        self.assertIn("!request", bot.chat_commands)
+        self.assertNotIn("!sr", bot.chat_commands)
+
+    def test_a_bad_save_keeps_the_old_settings(self):
+        bot = self.bot(max_pending_requests=2)
+        self.write_config(limits={"max_pending_requests": 999})
+        with self.assertLogs("song-requests", "WARNING"):
+            bot.reload_settings()
+        self.assertEqual(bot.limits["max_pending_requests"], 2)
+
+    def test_a_broken_file_keeps_the_old_settings(self):
+        bot = self.bot(max_pending_requests=2)
+        path = self.folder / "config.json"
+        path.write_text("{ not json")
+        os.utime(path, (time.time() + 9, time.time() + 9))
+        with self.assertLogs("song-requests", "WARNING"):
+            bot.reload_settings()
+        self.assertEqual(bot.limits["max_pending_requests"], 2)
+
+    def test_sign_in_details_are_not_swapped_into_a_running_bot(self):
+        bot = self.bot()
+        self.write_config(channel="someone_else", twitch_client_secret="new")
+        bot.reload_settings()
+        self.assertEqual(bot.config["channel"], "channel")
+        self.assertNotIn("twitch_client_secret", bot.config)
+
+
+class BlockedSongTests(BotCase):
+    def test_a_blocked_song_cannot_be_requested(self):
+        spotify = FakeSpotify([track(5, "Band", "Loud")])
+        bot = self.bot(spotify)
+        sr.save_json(sr.BLACKLIST, [{"uri": track(5)["uri"], "label": "Band - Loud"}])
+        answer = self.say(bot, "7", "!sr Band - Loud")
+        self.assertIn("blocked by the streamer", answer)
+        self.assertEqual(spotify.queue, [])
+
+    def test_block_links_adds_a_song_once_and_skips_bad_links(self):
+        ident = "3439OLNIeD3y68kVuoZUO5"
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            sr.block_links(FakeSpotify(), [f"https://open.spotify.com/track/{ident}?si=x", "https://example.com/x",
+                                           f"https://open.spotify.com/intl-de/track/{ident}"])
+        rows = sr.read_blacklist()
+        self.assertEqual([row["label"] for row in rows], ["Kesha - Animals"])
+        self.assertEqual(rows[0]["uri"], "spotify:track:" + ident)
+        self.assertIn("Not a Spotify track link", printed.getvalue())
+        self.assertIn("Already blocked", printed.getvalue())
+
+
+class ChoiceTests(BotCase):
+    def test_a_vague_name_offers_choices_and_pick_queues_the_one_chosen(self):
+        spotify = FakeSpotify([track(1, "A", "Animals"), track(2, "B", "Animals (Remix)"), track(3, "C", "Animal")])
+        bot = self.bot(spotify, search_choices=3, auto_queue=0)
+        offer = self.say(bot, "7", "!sr animals")
+        self.assertIn("!pick", offer)
+        self.assertEqual(spotify.queue, [])
+        self.say(bot, "7", "!pick 2")
+        self.assertEqual(spotify.queue[0]["uri"], track(2)["uri"])
+
+    def test_a_certain_match_is_queued_without_asking(self):
+        spotify = FakeSpotify([track(1, "Kesha", "Animals")])
+        bot = self.bot(spotify, search_choices=3, auto_queue=1)
+        self.assertIn("added", self.say(bot, "7", "!sr Kesha - Animals"))
+        self.assertEqual(len(spotify.queue), 1)
+
+    def test_a_song_already_in_the_queue_is_not_added_twice(self):
+        spotify = FakeSpotify([track(1, "Kesha", "Animals")])
+        bot = self.bot(spotify, auto_queue=1)
+        self.say(bot, "7", "!sr Kesha - Animals")
+        self.assertIn("already", self.say(bot, "8", "!sr Kesha - Animals"))
+        self.assertEqual(len(spotify.queue), 1)
+
+    def test_pick_with_nothing_to_pick_says_so(self):
+        self.assertTrue(self.say(self.bot(), "7", "!pick 1"))
+
+
+class HelperTests(unittest.TestCase):
+    def test_spotify_track_links(self):
+        ident = "3439OLNIeD3y68kVuoZUO5"
+        for text in (f"https://open.spotify.com/track/{ident}?si=abc", f"spotify:track:{ident}",
+                     f"https://open.spotify.com/intl-de/track/{ident}"):
+            self.assertEqual(sr.track_id(text), ident)
+        for text in ("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", "https://example.com/track/" + ident):
+            with self.assertRaises(sr.ChatError):
+                sr.track_id(text)
+        self.assertIsNone(sr.track_id("just a song name"))
+
+    def test_other_services_are_recognised(self):
+        self.assertEqual(sr.youtube_id("https://youtu.be/dQw4w9WgXcQ?t=3"), "dQw4w9WgXcQ")
+        self.assertEqual(sr.youtube_id("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=x"), "dQw4w9WgXcQ")
+        self.assertIsNone(sr.youtube_id("https://example.com/watch?v=dQw4w9WgXcQ"))
+        self.assertIsNone(sr.external_link("a song name"))
+        self.assertEqual(sr.external_link("https://tidal.com/track/1110454/u")[0], "unsupported")
+
+    def test_waits_are_said_in_plain_words(self):
+        self.assertEqual(sr.format_wait(10), "under a minute")
+        self.assertEqual(sr.format_wait(60), "about 1 minute")
+        self.assertEqual(sr.format_wait(14 * 60), "about 14 minutes")
+        self.assertEqual(sr.format_wait(3600), "about 1 hour")
+        self.assertEqual(sr.format_wait(3600 + 25 * 60), "about 1 hour 25 minutes")
+
+    def test_hidden_characters_are_removed(self):
+        self.assertEqual(sr.clean_text("!sr song \U000e0000​͏"), "!sr song")
+
+    def test_junk_versions_are_ranked_last_unless_asked_for(self):
+        items = [track(1, "Band", "Song (Karaoke Version)", popularity=90), track(2, "Band", "Song", popularity=10)]
+        self.assertEqual(sr.rank_tracks("Band Song", items)[0]["uri"], track(2)["uri"])
+        self.assertEqual(sr.rank_tracks("Band Song karaoke", items)[0]["uri"], track(1)["uri"])
+
+    def test_certainty_needs_the_right_artist_and_title(self):
+        top = [track(1, "Kesha", "Animals")]
+        self.assertTrue(sr.is_certain("Kesha - Animals", top))
+        self.assertFalse(sr.is_certain("Someone Else - Animals", top))
+        self.assertFalse(sr.is_certain("Kesha - Animals", [track(1, "Kesha", "Animals (Live)")]))
+        self.assertFalse(sr.is_certain("Kesha - Animals", []))
+
+
+@unittest.skipUnless(os.name == "posix", "file permissions are a Linux and macOS matter")
+class PrivateFileTests(unittest.TestCase):
+    def test_a_private_file_is_readable_by_its_owner_only(self):
+        path = Path(tempfile.mkdtemp()) / "config.json"
+        sr.save_json(path, {"secret": "x"}, private=True)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads(path.read_text()), {"secret": "x"})
+
+    def test_saving_over_a_readable_file_makes_it_private(self):
+        path = Path(tempfile.mkdtemp()) / "config.json"
+        path.write_text("{}")
+        path.chmod(0o644)
+        sr.save_json(path, {"a": 1}, private=True)
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+
+    def test_old_files_are_tightened_on_start(self):
+        folder = Path(tempfile.mkdtemp())
+        saved, sr.ROOT = sr.ROOT, folder
+        try:
+            for name in sr.PRIVATE_FILES:
+                (folder / name).write_text("{}")
+                (folder / name).chmod(0o664)
+            (folder / "blacklist.json").write_text("[]")
+            (folder / "blacklist.json").chmod(0o664)
+            sr.protect_files()
+            for name in sr.PRIVATE_FILES:
+                self.assertEqual((folder / name).stat().st_mode & 0o777, 0o600, name)
+            self.assertEqual((folder / "blacklist.json").stat().st_mode & 0o777, 0o664)
+        finally:
+            sr.ROOT = saved
+
+
+if __name__ == "__main__":
+    unittest.main()
