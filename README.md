@@ -187,9 +187,11 @@ python3 -m http.server 8700 --bind 127.0.0.1
 
 The style presets, the contrast rules every preset has to meet, and the standards the overlays follow live in [`kit/`](kit). `npm test` checks every overlay against them.
 
-## A song request bot
+## Tools
 
-Not a widget, but it sits well beside them: [`tools/song-requests`](tools/song-requests) is a small Python app that lets chat request songs for your Spotify queue. Viewers type `!sr` with a Spotify, YouTube, Apple Music, Deezer or SoundCloud link, or just a song name, and the bot replies in chat with roughly how long until it plays. It needs Python 3 and a Spotify Premium account, has a control panel for the limits, commands and a list of blocked songs, and installs nothing.
+Apps that sit beside the overlays rather than inside StreamElements or Mix It Up. The website lists them below the overlays, each with a page and a zip to download.
+
+**Song request bot.** [`tools/song-requests`](tools/song-requests) is a small Python app that lets chat request songs for your Spotify queue. Viewers type `!sr` with a Spotify, YouTube, Apple Music, Deezer or SoundCloud link, or just a song name, and the bot replies in chat with roughly how long until it plays. It needs Python 3 and a Spotify Premium account, has a control panel for the limits, commands and a list of blocked songs, and installs nothing.
 
 ## Support
 

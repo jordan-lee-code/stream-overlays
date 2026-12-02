@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The website now shows tools as well as overlays.** The landing page has two parts, Overlays and Tools, with a jump link to each, and the song request bot is the first tool in the second. Each tool gets a page of its own, made from its README, with a download button for a zip of the app. The zip holds only what the app needs: anything its own `.gitignore` lists, such as a config file or a Spotify or Twitch login left beside it, is never included. Nothing in the overlays changes. To add a tool, give its folder under `tools/` a `package.json` with a `tool` entry, as `tools/song-requests` does.
 - **A song request bot now lives in `tools/song-requests`.** It is a small desktop app, separate from the overlays, that lets chat request songs for your Spotify queue with a link or a song name, offers a choice when a name could mean several songs, and tells each viewer roughly when theirs will play. It has limits for viewers and VIPs, a blocked songs list, editable replies and a status light. Nothing in the widgets changes, so there is nothing to copy into StreamElements. See its README for setup.
 - The Giveaway Wheel now has a permanent fourth badge under the wheel, beside the other three, saying **Locked** or **Unlocked**. You can change the words under **Wording**, or empty either one to hide it. It appears once the service says whether it's locked. **To update:** copy the new `wheel-server.js` to your server and restart it, then copy all the widget's files into StreamElements again.
 

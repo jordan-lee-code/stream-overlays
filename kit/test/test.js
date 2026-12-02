@@ -238,6 +238,40 @@ asection("the website");
     assert.ok(names.every(n => index.split('href="' + n + '/dev/"').length > 1), "an overlay is missing");
     names.forEach(n => { const row = new RegExp("\\(overlays/" + n + "\\) \\|"); assert.ok(row.test(fs.readFileSync(path.join(repoRoot, "README.md"), "utf8")), n + " is not in the root README"); });
   });
+  atest("every tool has a page and a zip, and the landing page lists the tools after the overlays", () => {
+    const tools = fs.readdirSync(path.join(repoRoot, "tools")).filter(n => fs.existsSync(path.join(repoRoot, "tools", n, "package.json"))).sort();
+    assert.deepStrictEqual(built.tools, tools);
+    const from = index.indexOf('id="tools"');
+    assert.ok(from > index.lastIndexOf('<section id="'), "the tools are not after the overlays");
+    assert.ok(index.indexOf('href="#tools"') !== -1, "no jump link to the tools");
+    tools.forEach(n => {
+      const meta = JSON.parse(fs.readFileSync(path.join(repoRoot, "tools", n, "package.json"), "utf8")).tool;
+      assert.ok(index.indexOf('href="tools/' + n + '/"', from) !== -1, n + " is not listed");
+      assert.ok(fs.existsSync(path.join(outDir, "tools", n, "index.html")) && fs.existsSync(path.join(outDir, "tools", n, meta.zip)), n + " has no page or zip");
+    });
+  });
+  atest("a tool's zip carries its files, and never its login, its config or its package.json", () => {
+    const fake = fs.mkdtempSync(path.join(os.tmpdir(), "tool-root-"));
+    const dir = path.join(fake, "tools", "bot");
+    fs.mkdirSync(path.join(fake, "overlays"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "__pycache__"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ description: "A <b>bot</b>", tool: { title: "The Bot", zip: "bot.zip", unzipsTo: "bot" } }));
+    fs.writeFileSync(path.join(dir, ".gitignore"), "config.json\n*-login.json\n__pycache__/\n");
+    fs.writeFileSync(path.join(dir, "README.md"), "# The Bot\n\n## Start\n\nRun it. <img src=x onerror=alert(1)>\n");
+    fs.writeFileSync(path.join(dir, "bot.py"), "print('hi')");
+    fs.writeFileSync(path.join(dir, "start.sh"), "#!/bin/sh", { mode: 0o755 });
+    ["config.json", "twitch-login.json"].forEach(f => fs.writeFileSync(path.join(dir, f), "PRIVATE-TOKEN"));
+    fs.writeFileSync(path.join(dir, "__pycache__", "bot.pyc"), "PRIVATE-TOKEN");
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), "tool-out-"));
+    site.build(out, fake);
+    const zipped = fs.readFileSync(path.join(out, "tools", "bot", "bot.zip"));
+    assert.ok(zipped.indexOf("PRIVATE-TOKEN") === -1, "something private is in the zip");
+    const names = []; for (let at = zipped.indexOf("PK\x01\x02", 0, "latin1"); at !== -1; at = zipped.indexOf("PK\x01\x02", at + 4, "latin1")) names.push(zipped.toString("utf8", at + 46, at + 46 + zipped.readUInt16LE(at + 28)));
+    assert.deepStrictEqual(names.sort(), ["bot/README.md", "bot/bot.py", "bot/start.sh"]);
+    const page = fs.readFileSync(path.join(out, "tools", "bot", "index.html"), "utf8");
+    assert.ok(page.indexOf("<img src=x") === -1 && page.indexOf("<h1>The Bot</h1>") !== -1 && page.indexOf("<h2>Start</h2>") !== -1, "the page is wrong or let markup through");
+    assert.ok(fs.readFileSync(path.join(out, "index.html"), "utf8").indexOf("A &lt;b&gt;bot&lt;/b&gt;") !== -1, "the card did not escape the description");
+  });
   atest("nothing the website serves links back to where its code is kept", () => {
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).reduce((all, e) => all.concat(e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]), []);
     walk(outDir).filter(f => !/\.png$/.test(f)).forEach(f =>
