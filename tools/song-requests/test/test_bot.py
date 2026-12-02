@@ -379,5 +379,40 @@ class PrivateFileTests(unittest.TestCase):
             sr.ROOT = saved
 
 
+class AutoStartTests(unittest.TestCase):
+    CONFIG = {"channel": "c", "spotify_client_id": "s", "twitch_client_id": "t", "twitch_client_secret": "x"}
+
+    def folder(self, logins=("spotify-login.json", "twitch-login.json")):
+        folder = Path(tempfile.mkdtemp())
+        for name in logins:
+            (folder / name).write_text("{}")
+        return folder
+
+    def test_it_starts_by_default_once_setup_is_complete(self):
+        self.assertTrue(sr.auto_start_ready(self.CONFIG, self.folder()))
+
+    def test_it_can_be_turned_off(self):
+        self.assertFalse(sr.auto_start_ready({**self.CONFIG, "auto_start_bot": False}, self.folder()))
+
+    def test_a_setting_that_is_not_true_or_false_means_the_default(self):
+        for odd in ("no", 0, None, [], "false"):
+            self.assertTrue(sr.auto_start_ready({**self.CONFIG, "auto_start_bot": odd}, self.folder()), repr(odd))
+
+    def test_a_new_install_that_has_not_been_set_up_is_left_alone(self):
+        self.assertFalse(sr.auto_start_ready({}, self.folder()))
+        self.assertFalse(sr.auto_start_ready({"channel": "c"}, self.folder()))
+
+    def test_every_detail_is_needed(self):
+        for key in self.CONFIG:
+            self.assertFalse(sr.auto_start_ready({**self.CONFIG, key: ""}, self.folder()), key)
+            self.assertFalse(sr.auto_start_ready({**self.CONFIG, key: "  "}, self.folder()), key)
+            self.assertFalse(sr.auto_start_ready({**self.CONFIG, key: 5}, self.folder()), key)
+
+    def test_both_sign_ins_are_needed(self):
+        self.assertFalse(sr.auto_start_ready(self.CONFIG, self.folder(("spotify-login.json",))))
+        self.assertFalse(sr.auto_start_ready(self.CONFIG, self.folder(("twitch-login.json",))))
+        self.assertFalse(sr.auto_start_ready(self.CONFIG, self.folder(())))
+
+
 if __name__ == "__main__":
     unittest.main()
