@@ -28,7 +28,7 @@ const ANCHORS = {
   "chat-poll": ["vote-title", "vote-timer", "vote-total"], counter: ["ct-title", "ct-value"], "end-credits": [],
   "giveaway-wheel": ["mode-badge", "entry-count", "open-badge"], "hype-meter": ["hy-title", "hy-name", "hy-num"], leaderboard: ["lb-heading"],
   "local-time": ["lt-label", "lt-time", "lt-date"], "now-playing": ["np-title", "np-artist"], "rage-bar": ["rage-title"],
-  "recent-activity": ["ac-title", "ac-totals"], reminder: ["rm-title"], "rotating-panel": ["rp-title"], "socials-bar": [],
+  "recent-activity": ["ac-title", "ac-totals"], "song-queue": ["sq-title"], reminder: ["rm-title"], "rotating-panel": ["rp-title"], "socials-bar": [],
   "spin-wheel": ["mode-badge", "entry-count", "open-badge"], "spot-the-lie": ["vote-title", "vote-timer", "vote-total"],
   "squat-tracker": ["squat-count", "squat-label"], "start-countdown": ["sc-title", "sc-clock"], "stream-goals": ["sg-title"],
   subathon: ["subathon-title", "subathon-clock", "incentive-title"], "sub-goals": ["incentive-title"], "task-list": ["tl-title", "tl-count"]
