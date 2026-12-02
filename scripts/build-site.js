@@ -149,8 +149,18 @@ ${body}
 `;
 }
 
+// The newest published version of a tool that updates itself, as a tiny file its app asks first, so a check costs GitHub's request limit
+// nothing. The version comes from the build's environment (the Pages workflow reads it from the releases) and is only written when it
+// is a plain version number, so the file can never hold anything else. It names no address: the app works those out itself.
+function latestFile(t) {
+  const version = String(process.env[t.name.toUpperCase().replace(/[^A-Z0-9]/g, "_") + "_LATEST"] || "").trim();
+  return /^\d+\.\d+\.\d+$/.test(version) ? JSON.stringify({ version }) + "\n" : null;
+}
+
 function writeTool(t, outDir) {
   fs.mkdirSync(outDir, { recursive: true });
+  const latest = latestFile(t);
+  if (latest) fs.writeFileSync(path.join(outDir, "latest.json"), latest);
   const entries = filesOf(t.dir).map(f => ({ name: t.unzipsTo + "/" + f, data: fs.readFileSync(path.join(t.dir, f)), executable: !!(fs.statSync(path.join(t.dir, f)).mode & 0o100) }));
   fs.writeFileSync(path.join(outDir, t.zip), zip(entries));
   fs.writeFileSync(path.join(outDir, "index.html"), toolPage(t));

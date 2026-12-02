@@ -13,15 +13,20 @@ import hashlib
 import io
 import json
 import os
+import random
 import re
 import shutil
 import time
 import zipfile
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 REPO = "jordan-lee-code/stream-overlays"
 RELEASES = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
+# The website says which version is newest, in a tiny file. It is served from a CDN with no request limit, so it is asked
+# first, and GitHub's own list, which is limited to 60 requests an hour for each internet address, is the fallback.
+SITE = "https://jordan-lee-code.github.io/stream-overlays/tools/song-requests/latest.json"
 DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
 TAG_PREFIX = "song-requests-v"
 
@@ -79,16 +84,77 @@ def is_checkout(root):
     return (here / ".git").exists() or (here.parent.name == "tools" and (here.parent.parent / ".git").exists())
 
 
-def fetch(url, limit=MAX_DOWNLOAD):
-    """One HTTPS request, refusing anything larger than limit bytes."""
+class NotModified(Exception):
+    """The server says what was fetched last time is still current."""
+
+
+class RateLimited(OSError):
+    """GitHub says too many requests have been made from this address. `wait` is how many seconds to leave it."""
+
+    def __init__(self, wait):
+        super().__init__("GitHub is limiting requests from this connection for now.")
+        self.wait = wait
+
+
+class Body(bytes):
+    """What fetch returns: the bytes, and the ETag the server gave them, which can be sent back next time."""
+    etag = None
+
+
+def fetch(url, limit=MAX_DOWNLOAD, headers=None):
+    """One HTTPS request, refusing anything larger than limit bytes. Raises NotModified for an answer to a conditional
+    request that nothing has changed, and RateLimited when GitHub is limiting requests."""
     if not url.startswith("https://"):
         raise ValueError("Updates are only fetched over HTTPS.")
-    request = Request(url, headers={"User-Agent": "song-requests-updater", "Accept": "application/vnd.github+json"})
-    with urlopen(request, timeout=20) as answer:
-        data = answer.read(limit + 1)
+    request = Request(url, headers={"User-Agent": "song-requests-updater", "Accept": "application/vnd.github+json", **(headers or {})})
+    try:
+        with urlopen(request, timeout=20) as answer:
+            data = Body(answer.read(limit + 1))
+            data.etag = answer.headers.get("ETag")
+    except HTTPError as error:
+        if error.code == 304:
+            raise NotModified() from None
+        if error.code in (403, 429):
+            reset = error.headers.get("X-RateLimit-Reset", "")
+            wait = error.headers.get("Retry-After", "") or (str(int(reset) - int(time.time())) if reset.isdigit() else "")
+            raise RateLimited(int(wait) if wait.lstrip("-").isdigit() else 3600) from None
+        raise
     if len(data) > limit:
         raise ValueError("The download was larger than expected, so it was refused.")
     return data
+
+
+def listing(root, url, get):
+    """A small list or file, asked for with the ETag from last time. When nothing has changed the server answers without
+    counting against GitHub's request limit, and the copy kept from last time is used."""
+    cache_path = folder(root) / "listing-cache.json"
+    cache = read_json(cache_path, {})
+    cache = cache if isinstance(cache, dict) else {}
+    kept = cache.get(url) if isinstance(cache.get(url), dict) else {}
+    headers = {"If-None-Match": kept["etag"]} if kept.get("etag") and isinstance(kept.get("body"), str) else {}
+    try:
+        data = get(url, 400_000, headers)
+    except NotModified:
+        return kept["body"].encode("utf-8")
+    etag = getattr(data, "etag", None)
+    if etag and len(data) < 300_000:
+        cache[url] = {"etag": etag, "body": bytes(data).decode("utf-8", "replace")}
+        write_json(cache_path, cache)
+    return data
+
+
+def from_site(text, current, skipped=()):
+    """The release the website's latest.json names, if it is newer, with the addresses its files are always published at."""
+    try:
+        version = json.loads(text).get("version")
+    except (ValueError, AttributeError):
+        raise ValueError("The website's version file was not readable.") from None
+    number = parse(version)
+    if not number or version in skipped or number <= (parse(current) or (0, 0, 0)):
+        return None
+    tag = TAG_PREFIX + version
+    return {"version": version, "number": number, "tag": tag, "zip": f"{DOWNLOADS}{tag}/song-requests-{version}.zip",
+            "sha256": f"{DOWNLOADS}{tag}/song-requests-{version}.zip.sha256"}
 
 
 def newest(releases, current, skipped=()):
@@ -169,7 +235,8 @@ def download(root, release, get=fetch):
 def check(root, get=fetch, download_now=True, now=None):
     """Look for a newer version, and download it when download_now is set. Returns a dict for the app to show:
     {"state": "current"|"available"|"ready"|"checkout"|"error", "version": ..., "latest": ..., "message": ...}.
-    "available" is a newer version that has been found and not downloaded, and "ready" one that is downloaded."""
+    "available" is a newer version that has been found and not downloaded, and "ready" one that is downloaded. After an
+    error, "retry_after" may say how many seconds GitHub asked for."""
     current = read_version(root)
     if is_checkout(root):
         result = {"state": "checkout", "version": current, "message": "This is a copy of the repository, so it does not update itself."}
@@ -180,7 +247,12 @@ def check(root, get=fetch, download_now=True, now=None):
                 result = {"state": "ready", "version": current, "latest": pending["version"]}
             else:
                 skipped = read_json(folder(root) / "skip.json", [])
-                release = newest(json.loads(get(RELEASES).decode("utf-8")), current, skipped if isinstance(skipped, list) else [])
+                skipped = skipped if isinstance(skipped, list) else []
+                try:
+                    release = from_site(listing(root, SITE, get), current, skipped)
+                except (ValueError, OSError):
+                    # The website could not say, so ask GitHub's own list instead.
+                    release = newest(json.loads(listing(root, RELEASES, get).decode("utf-8")), current, skipped)
                 if release is None:
                     result = {"state": "current", "version": current}
                 elif download_now:
@@ -188,10 +260,34 @@ def check(root, get=fetch, download_now=True, now=None):
                     result = {"state": "ready", "version": current, "latest": release["version"]}
                 else:
                     result = {"state": "available", "version": current, "latest": release["version"]}
+        except RateLimited as error:
+            result = {"state": "error", "version": current, "message": str(error), "retry_after": error.wait}
+        except HTTPError as error:
+            # A version the website names but whose files are not published yet is not an error, only not here yet.
+            result = ({"state": "current", "version": current} if error.code == 404
+                      else {"state": "error", "version": current, "message": f"GitHub answered {error.code}."})
         except (ValueError, OSError) as error:
             result = {"state": "error", "version": current, "message": str(error)[:200]}
     write_json(folder(root) / "last-check.json", {**result, "at": time.time() if now is None else now})
     return result
+
+
+HOUR = 3600
+
+
+def first_delay(rand=random.random):
+    """Seconds before the first check after the app opens: a few, and spread out, so apps opened together do not all ask together."""
+    return 4 + 20 * rand()
+
+
+def next_delay(result, failures, rand=random.random):
+    """Seconds until the next check. An hour when all is well, spread by a random fifteen per cent either way so apps that were
+    opened together drift apart. After errors it backs off, doubling up to six hours, and never asks sooner than GitHub said."""
+    delay = HOUR
+    if result.get("state") == "error":
+        delay = min(6 * HOUR, HOUR * 2 ** min(max(failures, 1), 3))
+        delay = max(delay, min(6 * HOUR, int(result.get("retry_after") or 0)))
+    return delay * (0.85 + 0.3 * rand())
 
 
 def _put(source, target):

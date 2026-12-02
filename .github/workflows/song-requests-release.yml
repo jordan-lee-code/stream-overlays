@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   release:
@@ -41,3 +42,8 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/song-requests-"$VERSION".zip dist/song-requests-"$VERSION".zip.sha256 \
             --title "Song Requests $VERSION" --generate-notes --verify-tag
+      - name: Update the website, so apps are told straight away
+        # A release made with this workflow's own token does not start other workflows, so ask for the site to be rebuilt.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

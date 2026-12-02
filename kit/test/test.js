@@ -250,6 +250,25 @@ asection("the website");
       assert.ok(fs.existsSync(path.join(outDir, "tools", n, "index.html")) && fs.existsSync(path.join(outDir, "tools", n, meta.zip)), n + " has no page or zip");
     });
   });
+  atest("a tool gets a latest.json with only the newest version number, when the build is told one", () => {
+    const fake = fs.mkdtempSync(path.join(os.tmpdir(), "latest-root-"));
+    const dir = path.join(fake, "tools", "my-bot");
+    fs.mkdirSync(path.join(fake, "overlays"), { recursive: true });
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ tool: { title: "My Bot", zip: "bot.zip", unzipsTo: "bot" } }));
+    fs.writeFileSync(path.join(dir, "bot.py"), "print('hi')");
+    const build = value => {
+      const was = process.env.MY_BOT_LATEST;
+      if (value === undefined) delete process.env.MY_BOT_LATEST; else process.env.MY_BOT_LATEST = value;
+      try { const out = fs.mkdtempSync(path.join(os.tmpdir(), "latest-out-")); site.build(out, fake); return path.join(out, "tools", "my-bot", "latest.json"); }
+      finally { if (was === undefined) delete process.env.MY_BOT_LATEST; else process.env.MY_BOT_LATEST = was; }
+    };
+    const file = build("1.2.3");
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, "utf8")), { version: "1.2.3" }, "latest.json holds more than the version");
+    assert.ok(!/github|http/i.test(fs.readFileSync(file, "utf8")), "latest.json names an address");
+    ["", "1.2", "v1.2.3", "1.2.3-beta", "1.2.3\n../x", "<b>", "1.2.3.4"].forEach(bad => assert.ok(!fs.existsSync(build(bad)), "a version of " + JSON.stringify(bad) + " was written"));
+    assert.ok(!fs.existsSync(build(undefined)), "a file was written with no version told");
+  });
   atest("a tool's zip carries its files, and never its login, its config, its tests or its package.json", () => {
     const fake = fs.mkdtempSync(path.join(os.tmpdir(), "tool-root-"));
     const dir = path.join(fake, "tools", "bot");
@@ -277,9 +296,10 @@ asection("the website");
   atest("nothing the website serves links back to where its code is kept", () => {
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).reduce((all, e) => all.concat(e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]), []);
     // One exception, on purpose: the song request app updates itself from this repository's releases, so its updater.py, which is
-    // inside the app's download, has to hold that address. It is the three lines below and nothing else, and it is a web address the
+    // inside the app's download, has to hold that address. It is the four lines below and nothing else, and it is a web address the
     // app contacts, not a link anyone is sent to. Anything more than that, anywhere, still fails.
-    const UPDATER = ['REPO = "jordan-lee-code/stream-overlays"', "https://api.github.com/repos/{REPO}/releases?per_page=30", "https://github.com/{REPO}/releases/download/"];
+    const UPDATER = ['REPO = "jordan-lee-code/stream-overlays"', "https://api.github.com/repos/{REPO}/releases?per_page=30", "https://github.com/{REPO}/releases/download/",
+      'SITE = "https://jordan-lee-code.github.io/stream-overlays/tools/song-requests/latest.json"'];
     walk(outDir).filter(f => !/\.png$/.test(f)).forEach(f => {
       let text = fs.readFileSync(f, "utf8");
       if (/tools[\\/]song-requests[\\/].*\.zip$/.test(f)) UPDATER.forEach(line => { text = text.split(line).join(""); });

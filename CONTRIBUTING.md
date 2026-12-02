@@ -33,7 +33,7 @@ The song request bot in `tools/song-requests` has its own version, separate from
 
 1. Change `tools/song-requests/VERSION` to the new version (three numbers, such as `1.2.0`), add a line to `CHANGELOG.md`, and merge to `main`.
 2. Tag that commit `song-requests-v1.2.0` and push the tag. The `Song requests release` workflow checks that the tag matches `VERSION` and that the commit is on `main`, runs the tests, builds `song-requests-1.2.0.zip` and its `.sha256`, and publishes the release.
-3. Running apps notice it within the hour and offer the update.
+3. The workflow then rebuilds the website, which publishes a small `latest.json` saying the new version is out. Running apps read that file, so they notice within the hour and offer the update.
 
 Anyone can check a release: `python3 tools/song-requests/release/build.py` builds the same zip, byte for byte. Turn on protection for `song-requests-v*` tags in the repository's settings, so only you can create them, because anything published there is installed on streamers' computers.
 

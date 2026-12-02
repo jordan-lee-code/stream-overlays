@@ -330,6 +330,8 @@ class ControlPanel:
         self.checking = False
         self.update_info = None         # the newest version found, and whether it has been downloaded
         self.update_later = set()       # versions the person chose Later for, in this session
+        self.update_failures = 0        # checks that failed in a row, so the next one waits longer
+        self.update_timer = None
         self.exit_code = 0
 
         window.title(APP_NAME)
@@ -391,7 +393,7 @@ class ControlPanel:
         if updater.on_probation(ROOT):
             # The new version has been open long enough to be kept, so the old one is no longer needed in a hurry.
             self.window.after(updater.PROBATION_SECONDS * 1000 + 2000, lambda: updater.confirm(ROOT))
-        self.window.after(4000, self.periodic_check)
+        self.schedule_check(updater.first_delay())
 
     def refresh_health(self):
         """Green: connected and healthy. Amber: starting, reconnecting, or something to look at.
@@ -499,12 +501,19 @@ class ControlPanel:
 
     def periodic_check(self):
         self.check_updates()
-        self.window.after(3600 * 1000, self.periodic_check)
+
+    def schedule_check(self, seconds):
+        if self.update_timer is not None:
+            self.window.after_cancel(self.update_timer)
+        self.update_timer = self.window.after(int(seconds * 1000), self.periodic_check)
 
     def show_update(self, result, manual):
         self.checking = False
         version = result.get("version", "")
         state = result["state"]
+        self.update_failures = self.update_failures + 1 if state == "error" else 0
+        # About an hour from now, spread out so apps opened together drift apart, and longer after errors.
+        self.schedule_check(updater.next_delay(result, self.update_failures))
         self.update_info = result if state in ("ready", "available") else None
         if state == "ready":
             text = f"Version {version}. {result['latest']} is downloaded and ready to install."

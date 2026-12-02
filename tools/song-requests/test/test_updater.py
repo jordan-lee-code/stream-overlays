@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -33,8 +34,8 @@ def archive(version, extra=None, drop=(), versioned=True, source="# the new vers
 class Release:
     """A pretend GitHub: the release list, and the files at each address."""
 
-    def __init__(self, version="1.1.0", zipped=None, digest=None, **flags):
-        self.version = version
+    def __init__(self, version="1.1.0", zipped=None, digest=None, site=False, etags=False, **flags):
+        self.version, self.site, self.etags, self.calls = version, site, etags, []
         self.zipped = zipped if zipped is not None else archive(version)
         self.digest = digest if digest is not None else hashlib.sha256(self.zipped).hexdigest()
         tag = updater.TAG_PREFIX + version
@@ -43,9 +44,22 @@ class Release:
         self.listing = [{"tag_name": tag, "draft": False, "prerelease": False, **flags,
                          "assets": [{"name": url.rsplit("/", 1)[1], "browser_download_url": url} for url in self.urls]}]
 
-    def get(self, url, limit=0):
+    def answer(self, url, headers, body):
+        data = updater.Body(body)
+        if self.etags:
+            data.etag = '"v-' + hashlib.sha256(body).hexdigest()[:8] + '"'
+            if (headers or {}).get("If-None-Match") == data.etag:
+                raise updater.NotModified()
+        return data
+
+    def get(self, url, limit=0, headers=None):
+        self.calls.append(url)
+        if url == updater.SITE:
+            if not self.site:
+                raise OSError("not found: " + url)
+            return self.answer(url, headers, json.dumps({"version": self.version}).encode())
         if url == updater.RELEASES:
-            return json.dumps(self.listing).encode()
+            return self.answer(url, headers, json.dumps(self.listing).encode())
         if url not in self.urls:
             raise OSError("not found: " + url)
         return self.urls[url]
@@ -140,7 +154,7 @@ class DownloadTests(UpdaterCase):
         release = Release("1.1.0")
         updater.check(self.root, get=release.get)
         calls = []
-        result = updater.check(self.root, get=lambda url, limit=0: calls.append(url) or release.get(url))
+        result = updater.check(self.root, get=lambda url, limit=0, headers=None: calls.append(url) or release.get(url))
         self.assertEqual(result["state"], "ready")
         self.assertEqual(calls, [])
 
@@ -178,7 +192,7 @@ class DownloadTests(UpdaterCase):
         self.assertEqual(updater.check(self.root, get=release.get)["state"], "error")
 
     def test_a_network_failure_is_reported_and_changes_nothing(self):
-        def down(url, limit=0):
+        def down(url, limit=0, headers=None):
             raise OSError("no connection")
         result = updater.check(self.root, get=down)
         self.assertEqual(result["state"], "error")
@@ -191,9 +205,9 @@ class DownloadTests(UpdaterCase):
     def test_a_new_version_can_be_found_without_downloading_it(self):
         release = Release("1.1.0")
         calls = []
-        result = updater.check(self.root, get=lambda url, limit=0: calls.append(url) or release.get(url), download_now=False)
+        result = updater.check(self.root, get=lambda url, limit=0, headers=None: calls.append(url) or release.get(url), download_now=False)
         self.assertEqual((result["state"], result["latest"]), ("available", "1.1.0"))
-        self.assertEqual(calls, [updater.RELEASES])                      # only the list was fetched, not the zip
+        self.assertEqual(calls, [updater.SITE, updater.RELEASES])        # only the lists were fetched, not the zip
         self.assertFalse((self.root / "updates" / "pending").exists())
         self.assertEqual(updater.check(self.root, get=release.get)["state"], "ready")   # and it can be downloaded afterwards
 
@@ -205,9 +219,104 @@ class DownloadTests(UpdaterCase):
         self.assertEqual(updater.check(tools, get=Release("1.1.0").get)["state"], "checkout")
         self.assertFalse(updater.is_checkout(Path(tempfile.mkdtemp())))
 
+    def test_the_website_is_asked_first_and_githubs_list_only_when_it_cannot_say(self):
+        release = Release("1.1.0", site=True)
+        result = updater.check(self.root, get=release.get)
+        self.assertEqual((result["state"], result["latest"]), ("ready", "1.1.0"))
+        self.assertNotIn(updater.RELEASES, release.calls)               # GitHub's limited list was never used
+        shutil.rmtree(self.root / "updates")
+        fallback = Release("1.2.0")                                       # the website fails, so GitHub's list is used
+        self.assertEqual(updater.check(self.root, get=fallback.get)["latest"], "1.2.0")
+        self.assertEqual(fallback.calls[:2], [updater.SITE, updater.RELEASES])
+
+    def test_a_website_that_says_nothing_new_costs_no_github_request(self):
+        release = Release("1.0.0", site=True)
+        self.assertEqual(updater.check(self.root, get=release.get)["state"], "current")
+        self.assertEqual(release.calls, [updater.SITE])
+
+    def test_a_website_file_that_is_nonsense_falls_back_to_github(self):
+        release = Release("1.1.0")
+        release.get_original = release.get
+        def get(url, limit=0, headers=None):
+            if url == updater.SITE:
+                return b"<html>not json</html>"
+            return release.get_original(url, limit, headers)
+        self.assertEqual(updater.check(self.root, get=get)["latest"], "1.1.0")
+
+    def test_a_version_the_website_names_before_its_files_are_published_is_not_an_error(self):
+        release = Release("1.1.0", site=True)
+        def get(url, limit=0, headers=None):
+            if url.startswith(updater.DOWNLOADS):
+                raise updater.HTTPError(url, 404, "Not Found", {}, None)
+            return release.get(url, limit, headers)
+        self.assertEqual(updater.check(self.root, get=get)["state"], "current")
+
+    def test_the_website_cannot_point_the_app_anywhere_else(self):
+        site = lambda version: json.dumps({"version": version}).encode()
+        for bad in ("1.1.0/../../x", "1.1", "../1.1.0", "1.1.0-beta", 5, None, ["1.1.0"]):
+            self.assertIsNone(updater.from_site(site(bad), "1.0.0")) if not isinstance(bad, str) or updater.parse(bad) is None else None
+        found = updater.from_site(site("1.1.0"), "1.0.0")
+        self.assertTrue(found["zip"].startswith(updater.DOWNLOADS + "song-requests-v1.1.0/"))
+        self.assertIsNone(updater.from_site(site("1.0.0"), "1.0.0"))
+        self.assertIsNone(updater.from_site(site("1.1.0"), "1.0.0", skipped=["1.1.0"]))
+
     def test_the_result_of_each_check_is_remembered(self):
         updater.check(self.root, get=Release("1.0.0").get, now=123)
         self.assertEqual(json.loads((self.root / "updates" / "last-check.json").read_text())["at"], 123)
+
+
+class ConditionalTests(UpdaterCase):
+    def test_an_unchanged_list_is_answered_from_the_copy_kept_and_downloads_nothing(self):
+        release = Release("1.1.0", etags=True)
+        updater.check(self.root, get=release.get, download_now=False)       # the first time: the whole list, with its ETag
+        self.assertTrue((self.root / "updates" / "listing-cache.json").is_file())
+        sent = []
+        def get(url, limit=0, headers=None):
+            sent.append((url, dict(headers or {})))
+            return release.get(url, limit, headers)
+        result = updater.check(self.root, get=get, download_now=False)
+        self.assertEqual(result["state"], "available")
+        asked = [headers for url, headers in sent if url == updater.RELEASES]
+        self.assertTrue(asked and asked[0].get("If-None-Match"))             # it sent back the ETag, so GitHub answers "unchanged"
+
+    def test_a_changed_list_replaces_the_copy_kept(self):
+        updater.check(self.root, get=Release("1.1.0", etags=True).get, download_now=False)
+        result = updater.check(self.root, get=Release("1.2.0", etags=True).get, download_now=False)
+        self.assertEqual(result["latest"], "1.2.0")
+
+    def test_a_damaged_copy_kept_is_ignored(self):
+        (self.root / "updates").mkdir()
+        (self.root / "updates" / "listing-cache.json").write_text("{ nonsense")
+        self.assertEqual(updater.check(self.root, get=Release("1.1.0", etags=True).get, download_now=False)["state"], "available")
+
+    def test_rate_limiting_is_reported_with_how_long_to_wait(self):
+        def limited(url, limit=0, headers=None):
+            raise updater.RateLimited(5400)
+        result = updater.check(self.root, get=limited)
+        self.assertEqual((result["state"], result["retry_after"]), ("error", 5400))
+
+
+class DelayTests(unittest.TestCase):
+    def test_the_normal_wait_is_about_an_hour_and_spread_out(self):
+        low, high = updater.next_delay({"state": "current"}, 0, rand=lambda: 0), updater.next_delay({"state": "current"}, 0, rand=lambda: 1)
+        self.assertAlmostEqual(low, 3600 * 0.85)
+        self.assertAlmostEqual(high, 3600 * 1.15)
+
+    def test_the_first_check_is_soon_and_spread_out(self):
+        self.assertTrue(4 <= updater.first_delay(rand=lambda: 0) < updater.first_delay(rand=lambda: 1) <= 24)
+
+    def test_errors_back_off_and_stop_at_six_hours(self):
+        waits = [updater.next_delay({"state": "error"}, n, rand=lambda: 0.5) for n in (1, 2, 3, 4, 10)]
+        self.assertEqual(waits, sorted(waits))
+        self.assertEqual(waits[0], 7200)
+        self.assertLessEqual(max(waits), 6 * 3600 * 1.0001)
+
+    def test_it_never_asks_sooner_than_github_said_but_never_waits_more_than_six_hours(self):
+        self.assertGreaterEqual(updater.next_delay({"state": "error", "retry_after": 20000}, 1, rand=lambda: 0.5), 20000)
+        self.assertLessEqual(updater.next_delay({"state": "error", "retry_after": 10 ** 7}, 1, rand=lambda: 1), 6 * 3600 * 1.15)
+
+    def test_the_wait_returns_to_normal_after_a_success(self):
+        self.assertAlmostEqual(updater.next_delay({"state": "current"}, 5, rand=lambda: 0.5), 3600)
 
 
 class InstallTests(UpdaterCase):
