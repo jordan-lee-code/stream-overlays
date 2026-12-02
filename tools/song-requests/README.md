@@ -28,6 +28,12 @@ If another program already uses port 8784, add `"feed_port": 8790` (or any free 
 
 From the repository root, `npm test` runs the bot's tests with everything else. To run only them, use `node scripts/test-all.js song-requests`, or `python3 tools/song-requests/test/run.py` if you don't have Node. They use small fakes for Spotify and Twitch, so they need no accounts, no network and none of your own files.
 
+## Managing the queue
+
+The **Queue** tab shows the song playing and the songs waiting, with who asked for each and roughly when it plays, the same as the stream overlay shows. It is the tab the app opens on once setup is complete, and the app takes you there when the bot connects, unless you have already chosen a tab. Select one or more songs and press **Remove selected** (or the Delete key), and **Skip this song** moves on from the one playing. A song you queued yourself can be removed too.
+
+Spotify cannot take a song out of its queue, so the bot marks a removed song and skips it the moment it starts, which is also how a viewer's `!sremove` and a blocked song work. The queue only shows while the bot is running. The app asks the bot for it every few seconds while the tab is showing, and leaves the bot a small file for each removal, which the bot picks up within a second or so and deletes.
+
 ## Starting the bot
 
 The bot starts by itself when the app opens, once setup is complete: your channel, the Spotify and Twitch app details and both sign-ins. A new install that has not been set up is left alone. Untick **Start the bot when the app opens** under **Start-up** on the Setup tab, and press **Save changes**, if you would rather press **Start bot** yourself. After an update restarts the app, a bot that was running starts again whatever this is set to.
