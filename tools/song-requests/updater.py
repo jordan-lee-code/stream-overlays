@@ -20,13 +20,13 @@ import time
 import zipfile
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 REPO = "jordan-lee-code/stream-overlays"
 RELEASES = f"https://api.github.com/repos/{REPO}/releases?per_page=30"
 # The website says which version is newest, in a tiny file. It is served from a CDN with no request limit, so it is asked
 # first, and GitHub's own list, which is limited to 60 requests an hour for each internet address, is the fallback.
-SITE = "https://jordan-lee-code.github.io/stream-overlays/tools/song-requests/latest.json"
+SITE = "https://lee-it.co.uk/stream-overlays/tools/song-requests/latest.json"
 DOWNLOADS = f"https://github.com/{REPO}/releases/download/"
 TAG_PREFIX = "song-requests-v"
 
@@ -96,6 +96,19 @@ class RateLimited(OSError):
         self.wait = wait
 
 
+class HttpsOnly(HTTPRedirectHandler):
+    """Follows redirects, but never to a plain http address, so a request that started on HTTPS cannot be sent down a road
+    where someone on the way could read or change the answer."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.startswith("https://"):
+            raise ValueError("The server tried to send the request to a plain HTTP address, so it was refused.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+OPENER = build_opener(HttpsOnly)
+
+
 class Body(bytes):
     """What fetch returns: the bytes, and the ETag the server gave them, which can be sent back next time."""
     etag = None
@@ -108,7 +121,7 @@ def fetch(url, limit=MAX_DOWNLOAD, headers=None):
         raise ValueError("Updates are only fetched over HTTPS.")
     request = Request(url, headers={"User-Agent": "song-requests-updater", "Accept": "application/vnd.github+json", **(headers or {})})
     try:
-        with urlopen(request, timeout=20) as answer:
+        with OPENER.open(request, timeout=20) as answer:
             data = Body(answer.read(limit + 1))
             data.etag = answer.headers.get("ETag")
     except HTTPError as error:
