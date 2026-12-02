@@ -14,7 +14,7 @@ You can create a new optional Channel Points reward from the **Setup** tab with 
 
 ## Opening the app each time
 
-Double-click **Open-Song-Requests.cmd**. For a shortcut with the music note icon, double-click **Create-Desktop-Shortcut.cmd** once, and from then on use **Song Requests** on your desktop. Keep the folder where it is, because the shortcut opens the app from there.
+Double-click **Open-Song-Requests.cmd**. For a shortcut, open the **Setup** tab and use **Shortcuts**: **Add to desktop**, and **Add to Start menu** (Windows), **Add to applications menu** (Linux) or **Add to Applications folder** (Mac). **Remove shortcuts** takes away only the ones the app made. Each shortcut has the music note icon and starts the app from this folder, so keep the folder where it is. An update never breaks one. (**Create-Desktop-Shortcut.cmd** still works on Windows for a desktop shortcut without opening the app.)
 
 If Python is missing, or was installed without Tkinter, the launcher says so, opens the Python download page and lists the steps: tick **Add python.exe to PATH** and leave **tcl/tk and IDLE** ticked. On Linux or macOS, `./start.sh` checks the same things and tells you the command to install what is missing, such as `sudo apt install python3-tk`.
 

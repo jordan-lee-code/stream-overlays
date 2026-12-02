@@ -8,9 +8,12 @@ import logging.handlers
 import queue
 import re
 import secrets
+import shutil
 import socket
 import ssl
 import string
+import subprocess
+import sys
 import threading
 import time
 import unicodedata
@@ -1363,6 +1366,195 @@ def block_links(spotify, links):
         rows.append({"uri": track["uri"], "label": label})
         print(f"Blocked: {label}")
     save_json(BLACKLIST, rows)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Shortcuts: a desktop icon and a place in the Start menu (Windows), the applications menu (Linux) or the Applications
+# folder (Mac). Each is a small file that starts the launcher, so an update never breaks one, and each carries a marker so
+# removing them only ever removes what this made.
+
+MARKER = "SongRequestsShortcut"
+
+
+def file_name(name):
+    """The app's name made safe to use as a file name."""
+    return re.sub(r"[^\w .-]+", "", name).strip() or "Song Requests"
+
+
+def launch_command(root, python=None, windows=None):
+    """The Python and the launcher a shortcut starts. On Windows pythonw is used, so no black console window opens."""
+    python = Path(python or sys.executable)
+    if (os.name == "nt" if windows is None else windows) and python.with_name("pythonw.exe").exists():
+        python = python.with_name("pythonw.exe")
+    return str(python), str(Path(root) / "launcher.py")
+
+
+def quote_exec(value):
+    r"""A value as one argument of a .desktop file's Exec line: in double quotes, with backslash, quote, backtick and dollar
+    escaped, and % doubled. A .desktop file reads its text for escapes first, so each backslash is doubled as well."""
+    escaped = re.sub(r'(["`$\\])', r"\\\1", value).replace("%", "%%")
+    return '"' + escaped.replace("\\", "\\\\") + '"'
+
+
+def desktop_entry(name, python, launcher, root, icon):
+    return "\n".join(["[Desktop Entry]", "Type=Application", f"Name={name}", "Comment=Song requests for Twitch and Spotify",
+                      f"Exec={quote_exec(python)} {quote_exec(launcher)}", f"Path={root}", f"Icon={icon}", "Terminal=false",
+                      "Categories=AudioVideo;Audio;", f"X-{MARKER}=1", ""])
+
+
+def quote_sh(value):
+    return "'" + value.replace("'", "'\\''") + "'"
+
+
+def mac_script(python, launcher, root):
+    return f"#!/bin/sh\ncd {quote_sh(str(root))} || exit 1\nexec {quote_sh(python)} {quote_sh(launcher)}\n"
+
+
+def mac_plist(name):
+    from xml.sax.saxutils import escape
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+            '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n'
+            f"  <key>CFBundleName</key><string>{escape(name)}</string>\n  <key>CFBundleDisplayName</key><string>{escape(name)}</string>\n"
+            "  <key>CFBundleExecutable</key><string>run</string>\n  <key>CFBundleIdentifier</key><string>app.song-requests</string>\n"
+            "  <key>CFBundlePackageType</key><string>APPL</string>\n  <key>CFBundleIconFile</key><string>icon</string>\n"
+            f"  <key>{MARKER}</key><true/>\n</dict>\n</plist>\n")
+
+
+def windows_script(kind):
+    """PowerShell that makes the shortcut. Everything it needs is passed in the environment, so no name or path is ever
+    pasted into the script, whatever characters it holds."""
+    folder = "DesktopDirectory" if kind == "desktop" else "Programs"
+    return ("$d = [Environment]::GetFolderPath('" + folder + "'); "
+            "$s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d ($env:SR_NAME + '.lnk'))); "
+            "$s.TargetPath = $env:SR_TARGET; $s.Arguments = '\"' + $env:SR_ARGS + '\"'; $s.WorkingDirectory = $env:SR_ROOT; "
+            "if (Test-Path $env:SR_ICON) { $s.IconLocation = $env:SR_ICON }; $s.Description = $env:SR_NAME; $s.Save(); "
+            "Write-Output (Join-Path $d ($env:SR_NAME + '.lnk'))")
+
+
+def run_quietly(command, **kwargs):
+    return subprocess.run(command, capture_output=True, text=True, timeout=30, check=False,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **kwargs)
+
+
+def linux_folders(home):
+    """The applications menu's folder and the Desktop folder, for this home. The Desktop is read from the person's
+    user-dirs.dirs, where Linux keeps it, since it is not always called Desktop, or in English."""
+    home = Path(home)
+    data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share")
+    desktop = home / "Desktop"
+    try:
+        for line in (home / ".config" / "user-dirs.dirs").read_text(encoding="utf-8").splitlines():
+            found = re.match(r'\s*XDG_DESKTOP_DIR\s*=\s*"([^"]+)"', line)
+            if found:
+                chosen = Path(found.group(1).replace("$HOME", str(home)))
+                desktop = chosen if chosen != home else desktop
+    except OSError:
+        pass
+    return data / "applications", desktop
+
+
+def where_names():
+    """What the second shortcut is called on this computer, for the button's words."""
+    if os.name == "nt":
+        return "Start menu"
+    return "Applications folder" if sys.platform == "darwin" else "applications menu"
+
+
+def create_shortcut(kind, name, root, home=None):
+    """Make the shortcut: kind is "desktop" or "menu". Returns the path made. Raises OSError, or RuntimeError with a plain reason."""
+    root, home, name = Path(root), Path(home or Path.home()), file_name(name)
+    python, launcher = launch_command(root)
+    png, ico = root / "icon.png", root / "icon.ico"
+    if os.name == "nt":
+        env = {**os.environ, "SR_NAME": name, "SR_TARGET": python, "SR_ARGS": launcher, "SR_ROOT": str(root), "SR_ICON": str(ico)}
+        done = run_quietly(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", windows_script(kind)], env=env)
+        if done.returncode != 0:
+            raise RuntimeError((done.stderr or "Windows could not make the shortcut.").strip()[:200])
+        return done.stdout.strip()
+    if sys.platform == "darwin":
+        applications = home / "Applications" if kind == "menu" else home / "Desktop"
+        bundle = home / "Applications" / f"{name}.app"
+        if kind == "menu" or not bundle.exists():
+            make_mac_app(bundle, name, python, launcher, root, png)
+        if kind == "menu":
+            return str(bundle)
+        link = applications / f"{name}.app"
+        if link.is_symlink() or link.exists():
+            if not link.is_symlink():
+                raise RuntimeError(f"{link} is already there and is not a shortcut, so it was left alone.")
+            link.unlink()
+        applications.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(bundle)
+        return str(link)
+    menu, desktop = linux_folders(home)
+    folder = menu if kind == "menu" else desktop
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (re.sub(r"\s+", "-", name.lower()) + ".desktop")
+    path.write_text(desktop_entry(name, python, launcher, str(root), str(png)), encoding="utf-8")
+    path.chmod(0o755)
+    if kind == "desktop":
+        try:
+            run_quietly(["gio", "set", str(path), "metadata::trusted", "true"])    # so GNOME runs it when it is double-clicked
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return str(path)
+
+
+def make_mac_app(bundle, name, python, launcher, root, png):
+    macos, resources = bundle / "Contents" / "MacOS", bundle / "Contents" / "Resources"
+    macos.mkdir(parents=True, exist_ok=True)
+    resources.mkdir(parents=True, exist_ok=True)
+    (bundle / "Contents" / "Info.plist").write_text(mac_plist(name), encoding="utf-8")
+    run = macos / "run"
+    run.write_text(mac_script(python, launcher, root), encoding="utf-8")
+    run.chmod(0o755)
+    if png.is_file() and shutil.which("sips") and shutil.which("iconutil"):
+        try:                                   # the picture, in the sizes a Mac wants. Without it the app simply has a plain icon.
+            icons = resources / "icon.iconset"
+            icons.mkdir(exist_ok=True)
+            for size in (16, 32, 64, 128, 256):
+                run_quietly(["sips", "-z", str(size), str(size), str(png), "--out", str(icons / f"icon_{size}x{size}.png")])
+            run_quietly(["iconutil", "-c", "icns", str(icons), "-o", str(resources / "icon.icns")])
+            shutil.rmtree(icons, ignore_errors=True)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def shortcut_paths(name, home=None):
+    """Where this computer's shortcuts for the app would be, for removing them."""
+    home, name = Path(home or Path.home()), file_name(name)
+    if os.name == "nt":
+        return []                              # found by asking Windows, in remove_shortcuts
+    if sys.platform == "darwin":
+        return [home / "Desktop" / f"{name}.app", home / "Applications" / f"{name}.app"]
+    menu, desktop = linux_folders(home)
+    slug = re.sub(r"\s+", "-", name.lower()) + ".desktop"
+    return [menu / slug, desktop / slug]
+
+
+def remove_shortcuts(name, home=None):
+    """Remove the shortcuts this made, and only those: each is checked for its marker first. Returns how many were removed."""
+    removed, name = 0, file_name(name)
+    if os.name == "nt":
+        script = ("$n = 0; foreach ($f in 'DesktopDirectory', 'Programs') { $p = Join-Path ([Environment]::GetFolderPath($f)) "
+                  "($env:SR_NAME + '.lnk'); if (Test-Path $p) { Remove-Item $p; $n++ } }; Write-Output $n")
+        done = run_quietly(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], env={**os.environ, "SR_NAME": name})
+        return int(done.stdout.strip() or 0) if done.stdout.strip().isdigit() else 0
+    for path in shortcut_paths(name, home):
+        try:
+            if sys.platform == "darwin":
+                if path.is_symlink():
+                    path.unlink()
+                    removed += 1
+                elif (path / "Contents" / "Info.plist").is_file() and MARKER in (path / "Contents" / "Info.plist").read_text(encoding="utf-8"):
+                    shutil.rmtree(path)
+                    removed += 1
+            elif path.is_file() and MARKER in path.read_text(encoding="utf-8", errors="replace"):
+                path.unlink()
+                removed += 1
+        except OSError:
+            continue
+    return removed
 
 
 def main():

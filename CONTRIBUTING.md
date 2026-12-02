@@ -37,6 +37,8 @@ The song request bot in `tools/song-requests` has its own version, separate from
 
 Anyone can check a release: `python3 tools/song-requests/release/build.py` builds the same zip, byte for byte. Turn on protection for `song-requests-v*` tags in the repository's settings, so only you can create them, because anything published there is installed on streamers' computers.
 
+A new file in the app needs two releases. An installed app only accepts the files its own version knows about (`CODE` in `updater.py`), so a release holding a file the older apps have never heard of is refused by every one of them. Add new code to an existing file, or add the file's name to `CODE` and release that first, and use the file in the release after.
+
 ## Changing a style preset
 
 The presets are defined once, in [`kit/src/presets.js`](kit/src/presets.js), and every preset has to pass the contrast standards in [`kit/docs/STANDARDS.md`](kit/docs/STANDARDS.md). After changing one, run `node kit/bin/overlay-kit.js sync-presets overlays/<name>` for each overlay, regenerate its picture with `node kit/bin/overlay-kit.js gallery overlays/<name>` (it needs Chromium), and commit. `npm test` fails for an overlay that is out of step.

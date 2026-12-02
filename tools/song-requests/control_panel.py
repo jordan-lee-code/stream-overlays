@@ -22,7 +22,7 @@ except ImportError:
 import launcher
 import updater
 from song_requests import (ACCESS, BLACKLIST, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
-                           limit_settings, protect_files, read_blacklist, read_json, reply_fields, save_json)
+                           limit_settings, protect_files, create_shortcut, remove_shortcuts, where_names, read_blacklist, read_json, reply_fields, save_json)
 
 
 CONFIG_PATH = ROOT / "config.json"
@@ -483,6 +483,41 @@ class ControlPanel:
         RoundButton(actions, text="Go back a version", command=self.go_back).pack(side="left", padx=6)
         self.update_text.set(f"Version {updater.read_version(ROOT)}")
 
+        ttk.Separator(parent).grid(row=12, column=0, columnspan=2, sticky="ew", pady=9)
+        Label(parent, text="Shortcuts").grid(row=13, column=0, sticky="nw")
+        shortcuts = ttk.Frame(parent)
+        shortcuts.grid(row=13, column=1, sticky="ew")
+        Label(shortcuts, text=f"Open the app with a click, from the desktop or the {where_names()}. Each shortcut starts the app from this folder, so keep the folder where it is.",
+              wraplength=560).pack(anchor="w")
+        buttons = ttk.Frame(shortcuts)
+        buttons.pack(anchor="w", pady=(6, 0))
+        RoundButton(buttons, text="Add to desktop", command=lambda: self.add_shortcut("desktop")).pack(side="left")
+        RoundButton(buttons, text=f"Add to {where_names()}", command=lambda: self.add_shortcut("menu")).pack(side="left", padx=6)
+        RoundButton(buttons, text="Remove shortcuts", command=self.take_away_shortcuts).pack(side="left")
+
+    def add_shortcut(self, kind):
+        place = "the desktop" if kind == "desktop" else f"the {where_names()}"
+
+        def work():
+            try:
+                path = create_shortcut(kind, APP_NAME, ROOT)
+                text = f"Added to {place}: {path}"
+            except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                text = f"Could not add it to {place}: {error}"
+            self.events.put(("shortcut", text))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def take_away_shortcuts(self):
+        def work():
+            try:
+                text = f"Removed {remove_shortcuts(APP_NAME)} shortcut(s) this app made."
+            except (OSError, subprocess.SubprocessError) as error:
+                text = f"Could not remove them: {error}"
+            self.events.put(("shortcut", text))
+
+        threading.Thread(target=work, daemon=True).start()
+
     def check_updates(self, manual=False):
         """Look for a new version in the background. It is only downloaded here, and put in place the next time the app
         is opened with the bot stopped, so a stream is never interrupted."""
@@ -875,7 +910,9 @@ class ControlPanel:
                 kind, value = self.events.get_nowait()
             except queue.Empty:
                 break
-            if kind == "update":
+            if kind == "shortcut":
+                self.note.set(value)
+            elif kind == "update":
                 self.show_update(*value)
             elif kind == "update_download":
                 self.show_update(value, True)
