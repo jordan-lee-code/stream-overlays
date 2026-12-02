@@ -16,7 +16,7 @@ import time
 import unicodedata
 import webbrowser
 from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
@@ -573,6 +573,7 @@ class Bot:
         self.last_playback = None
         self.skip_check = 0.0
         self.limits = limit_settings(config)
+        self.feed, self.feed_asked, self.feed_built = {"ok": False, "now": None, "queue": []}, None, 0.0
         self.config_path = ROOT / "config.json"
         self.config_stamp = self.stamp()
         self.market_ok = True
@@ -960,6 +961,53 @@ class Bot:
             LOG.warning("Couldn't work out the wait: %s", error)
             return None
 
+    def build_feed(self):
+        """What an overlay shows: the song playing and the ones queued, with who asked for each and how long
+        until it plays. Only the chat thread calls this, so Spotify is never used by two threads at once."""
+        current, upcoming = self.playback_queue()
+        playback = self.playback()
+        self.reconcile(current, upcoming)
+        records = self.state["requests"]
+        skipped = {row["uri"] for row in records if row.get("skip")}
+        owners = {}
+        for row in records:
+            if not row.get("started") and not row.get("skip"):
+                owners.setdefault(row["uri"], row["user"])
+        asked_now = next((row["user"] for row in records if row["uri"] == current.get("uri") and row.get("started")), None)
+
+        def describe(item):
+            artists = item.get("artists") or []
+            return {"title": item.get("name", ""), "artist": ", ".join(a.get("name", "") for a in artists)}
+
+        item = playback.get("item") or current
+        playing = bool(item) and bool(playback.get("is_playing"))
+        now = {**describe(item), "requested_by": asked_now, "playing": playing,
+               "progress_ms": playback.get("progress_ms") or 0, "duration_ms": item.get("duration_ms", 0)} if item else None
+        wait = max(0, (item or {}).get("duration_ms", 0) - (playback.get("progress_ms") or 0)) / 1000
+        rows = []
+        for track in upcoming:
+            if track["uri"] in skipped:
+                continue
+            rows.append({**describe(track), "requested_by": owners.get(track["uri"]),
+                         "wait_seconds": round(wait) if playing else None})
+            wait += track.get("duration_ms", 0) / 1000
+        return {"ok": True, "updated": round(time.time()), "now": now, "queue": rows[:25]}
+
+    def refresh_feed(self):
+        """Keep the overlay's feed fresh, but only while something is reading it, so a closed overlay costs
+        Spotify nothing."""
+        if self.feed_asked is None:
+            return
+        moment = time.monotonic()
+        if moment - self.feed_asked > 30 or moment - self.feed_built < 5:
+            return
+        self.feed_built = moment
+        try:
+            self.feed = self.build_feed()
+        except (ChatError, ApiError, OSError, ValueError, KeyError, TypeError) as error:
+            LOG.warning("The overlay's queue couldn't be refreshed: %s", error)
+            self.feed = {**self.feed, "ok": False}
+
     def block(self, command, user, argument):
         rows = read_blacklist()
         if command == "!sunblock":
@@ -1130,7 +1178,63 @@ class Bot:
             self.reconcile(item, upcoming)
 
 
+FEED_PORT = 8784
+
+
+def start_feed(bot, port):
+    """Serve /queue.json on this computer only, for the song request overlay. Returns the server, or None
+    when it is turned off or the port is taken, because chat requests matter more than the overlay."""
+    class Feed(BaseHTTPRequestHandler):
+        def headers_out(self, status, length=0):
+            self.send_response(status)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(length))
+
+        def do_OPTIONS(self):
+            self.headers_out(204)
+            self.end_headers()
+
+        def do_GET(self):
+            if self.path.split("?")[0] != "/queue.json":
+                self.headers_out(404)
+                self.end_headers()
+                return
+            bot.feed_asked = time.monotonic()
+            body = json.dumps(bot.feed).encode("utf-8")
+            self.headers_out(200, len(body))
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    if not port:
+        return None
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", port), Feed)
+    except OSError as error:
+        LOG.warning("The overlay's queue feed couldn't start on port %s (%s). Chat requests are unaffected.", port, error)
+        return None
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    LOG.info("Overlay queue feed: http://127.0.0.1:%s/queue.json", server.server_address[1])
+    return server
+
+
+def feed_port(config):
+    port = config.get("feed_port", FEED_PORT)
+    if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
+        LOG.warning("feed_port in config.json should be a whole number from 0 to 65535, so %s is used.", FEED_PORT)
+        return FEED_PORT
+    return port
+
+
 def serve_chat(bot):
+    start_feed(bot, feed_port(bot.config))
     identity = bot.identity
     channel = "#" + identity["login"]
     events = queue.Queue(maxsize=100)
@@ -1145,6 +1249,10 @@ def serve_chat(bot):
                 bot.reload_settings()
             except Exception as error:
                 LOG.warning("Couldn't reload settings: %s", error)
+            try:
+                bot.refresh_feed()
+            except Exception as error:
+                LOG.warning("Couldn't refresh the overlay's queue: %s", error)
             if event:
                 tags, user, message, respond = event
                 try:
