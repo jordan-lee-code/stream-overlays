@@ -9,6 +9,8 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -264,6 +266,85 @@ class HelperTests(unittest.TestCase):
         self.assertFalse(sr.is_certain("Someone Else - Animals", top))
         self.assertFalse(sr.is_certain("Kesha - Animals", [track(1, "Kesha", "Animals (Live)")]))
         self.assertFalse(sr.is_certain("Kesha - Animals", []))
+
+
+class FeedTests(BotCase):
+    def feed_for(self, bot):
+        bot.feed_asked = time.monotonic()
+        bot.refresh_feed()
+        return bot.feed
+
+    def test_the_feed_names_who_asked_for_each_song_and_when_it_plays(self):
+        bot = self.bot(max_pending_requests=5)
+        self.say(bot, "7", "!sr first")
+        self.say(bot, "8", "!sr second")
+        feed = self.feed_for(bot)
+        self.assertTrue(feed["ok"])
+        self.assertEqual((feed["now"]["title"], feed["now"]["artist"]), ("Playing", "Now"))
+        self.assertEqual([row["requested_by"] for row in feed["queue"]], ["viewer7", "viewer8"])
+        self.assertEqual([row["wait_seconds"] for row in feed["queue"]], [200, 400])
+
+    def test_a_song_the_streamer_queued_has_no_requester(self):
+        bot = self.bot()
+        self.spotify.queue.append(track(77, "Own", "Pick"))
+        self.assertIsNone(self.feed_for(bot)["queue"][0]["requested_by"])
+
+    def test_a_blocked_request_is_left_out(self):
+        bot = self.bot()
+        self.say(bot, "7", "!sr first")
+        bot.state["requests"][0]["skip"] = True
+        self.assertEqual(self.feed_for(bot)["queue"], [])
+
+    def test_nothing_is_fetched_until_the_overlay_asks(self):
+        bot = self.bot()
+        bot.refresh_feed()
+        self.assertFalse(bot.feed["ok"])
+
+    def test_a_spotify_failure_keeps_the_last_feed_and_says_it_is_stale(self):
+        bot = self.bot()
+        self.say(bot, "7", "!sr first")
+        self.feed_for(bot)
+        def fail(*_a, **_k):
+            raise sr.ApiError(503)
+        self.spotify.api = fail
+        bot.feed_built, bot.cache = 0.0, {}
+        with self.assertLogs("song-requests", "WARNING"):
+            bot.refresh_feed()
+        self.assertFalse(bot.feed["ok"])
+        self.assertEqual(len(bot.feed["queue"]), 1)
+
+    def test_the_feed_is_served_with_the_headers_a_browser_overlay_needs(self):
+        bot = self.bot()
+        self.say(bot, "7", "!sr first")
+        original = sr.ThreadingHTTPServer  # let the system choose a free port, so the test never clashes with a real one
+        sr.ThreadingHTTPServer = lambda address, handler: original(("127.0.0.1", 0), handler)
+        try:
+            server = sr.start_feed(bot, 1)
+        finally:
+            sr.ThreadingHTTPServer = original
+        self.addCleanup(server.shutdown)
+        self.assertEqual(server.server_address[0], "127.0.0.1")
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        with urllib.request.urlopen(base + "/queue.json") as answer:
+            self.assertEqual(answer.headers["Access-Control-Allow-Origin"], "*")
+            self.assertEqual(json.loads(answer.read())["ok"], False)  # the first ask only starts the refresh
+        bot.feed_built = 0.0
+        bot.refresh_feed()
+        with urllib.request.urlopen(base + "/queue.json?x=1") as answer:
+            self.assertEqual(json.loads(answer.read())["queue"][0]["requested_by"], "viewer7")
+        preflight = urllib.request.Request(base + "/queue.json", method="OPTIONS")
+        with urllib.request.urlopen(preflight) as answer:
+            self.assertEqual((answer.status, answer.headers["Access-Control-Allow-Private-Network"]), (204, "true"))
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(base + "/config.json")
+        self.assertEqual(caught.exception.code, 404)
+
+    def test_port_zero_turns_the_feed_off_and_a_bad_port_falls_back(self):
+        self.assertIsNone(sr.start_feed(self.bot(), 0))
+        self.assertEqual(sr.feed_port({"feed_port": 0}), 0)
+        for bad in (-1, 70000, "8784", True):
+            with self.assertLogs("song-requests", "WARNING"):
+                self.assertEqual(sr.feed_port({"feed_port": bad}), sr.FEED_PORT)
 
 
 @unittest.skipUnless(os.name == "posix", "file permissions are a Linux and macOS matter")
