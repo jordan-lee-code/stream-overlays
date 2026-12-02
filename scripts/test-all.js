@@ -14,12 +14,24 @@ const capture = require("./capture");
 
 const ROOT = path.join(__dirname, "..");
 const KIT = path.join(ROOT, "kit", "bin", "overlay-kit.js");
-const wanted = process.argv.slice(2);
+const BOT = "song-requests";   // the Python song request bot in tools/, which is checked beside the overlays
+const asked = process.argv.slice(2);
+const wanted = asked.filter(n => n !== BOT);
 const overlays = fs.readdirSync(path.join(ROOT, "overlays"))
   .filter(n => fs.statSync(path.join(ROOT, "overlays", n)).isDirectory()).sort()
-  .filter(n => !wanted.length || wanted.indexOf(n) !== -1);
+  .filter(n => !asked.length || wanted.indexOf(n) !== -1);
 if (wanted.length && overlays.length !== wanted.length) {
   console.error("No such overlay: " + wanted.filter(w => overlays.indexOf(w) === -1).join(", "));
+  process.exit(2);
+}
+// The bot's tests need Python 3 and nothing else. Without it they are skipped, unless they were asked for by name.
+const python = ["python3", "python"].find(cmd => {
+  const r = require("child_process").spawnSync(cmd, ["-c", "import sys; sys.exit(sys.version_info < (3, 8))"], { stdio: "ignore" });
+  return r.status === 0;
+});
+const includeBot = !asked.length || asked.indexOf(BOT) !== -1;
+if (includeBot && !python && asked.indexOf(BOT) !== -1) {
+  console.error("The song request bot's tests need Python 3.8 or newer, and none was found.");
   process.exit(2);
 }
 
@@ -36,6 +48,12 @@ overlays.forEach(n => {
   add(n + " settings follow the standard", "node", [KIT, "check-settings", dir], ROOT, n, "checks");
   add(n + " tests", "npm", ["test", "--silent"], dir, n, "tests");
 });
+
+if (includeBot && python) {
+  add(BOT + " tests", python, ["-I", path.join(ROOT, "tools", BOT, "test", "run.py")], ROOT, BOT, "tests");
+} else if (includeBot) {
+  console.log("Skipping the song request bot's tests, because Python 3 was not found.");
+}
 
 async function execute(job) {
   const began = Date.now();

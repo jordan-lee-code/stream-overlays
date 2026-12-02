@@ -20,7 +20,7 @@ except ImportError:
              "macOS: install Python from https://www.python.org/downloads/macos/")
 
 from song_requests import (ACCESS, BLACKLIST, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
-                           limit_settings, read_blacklist, read_json, reply_fields, save_json)
+                           limit_settings, protect_files, read_blacklist, read_json, reply_fields, save_json)
 
 
 CONFIG_PATH = ROOT / "config.json"
@@ -615,7 +615,7 @@ class ControlPanel:
         updated = {**self.config, "commands": self.commands}
         try:
             checked = command_settings(updated)
-            save_json(CONFIG_PATH, {**updated, "commands": checked})
+            save_json(CONFIG_PATH, {**updated, "commands": checked}, private=True)
         except (ValueError, OSError) as error:
             messagebox.showerror("Commands could not be saved", str(error))
             return False
@@ -659,7 +659,7 @@ class ControlPanel:
             return False
         try:
             updated = {**self.config, **values, "limits": limits}
-            save_json(CONFIG_PATH, updated)
+            save_json(CONFIG_PATH, updated, private=True)
         except OSError as error:
             messagebox.showerror("Setup could not be saved", str(error))
             return False
@@ -795,6 +795,7 @@ class ControlPanel:
 
 def main():
     load_font()
+    protect_files()
     root = tk.Tk()
     try:
         ControlPanel(root)
