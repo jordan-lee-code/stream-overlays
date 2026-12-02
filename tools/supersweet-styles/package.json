@@ -1,0 +1,20 @@
+{
+  "name": "supersweet-styles-tool",
+  "version": "1.0.0",
+  "description": "Plain, customisable stylesheets for Super Sweet Bot's timer, info panels and task list, with every colour, font, corner and sparkle in one block of settings at the top.",
+  "tool": {
+    "title": "Super Sweet Bot Styles",
+    "needs": "Super Sweet Bot",
+    "zip": "supersweet-styles.zip",
+    "unzipsTo": "supersweet-styles"
+  },
+  "private": true,
+  "license": "MIT",
+  "author": "Jordan Lee",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jordan-lee-code/stream-overlays.git",
+    "directory": "tools/supersweet-styles"
+  },
+  "funding": "https://ko-fi.com/journeyingjordan"
+}

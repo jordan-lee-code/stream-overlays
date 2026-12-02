@@ -1,0 +1,142 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+/* Super Sweet Bot, task list: a plain, customisable look.
+ *
+ * Paste this whole file into the task list widget's custom CSS in Super Sweet Bot. Everything you are likely to want to change is in
+ * the block marked CUSTOMISE just below. Change a value, save, and refresh the browser source in OBS.
+ *
+ * To use a web font, add a line like the next one above the first rule of this file (an @import has to come before the rules), and put the
+ * font's name at the start of --ss-font:
+ *
+ *   @import url("https://fonts.googleapis.com/css2?family=Quicksand:wght@600;800&display=swap");
+ */
+
+html {
+  /* ---------------------------------------------------------------- CUSTOMISE */
+  --ss-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ss-weight: 700;                              /* the tasks: 400 is regular, 700 bold, 800 extra bold */
+  --ss-heading-weight: 800;                      /* the heading and the count */
+  --ss-text: #ffffff;                            /* the colour of the words */
+  --ss-panel: rgba(0, 0, 0, 0.7);                /* the box: the last number is how see-through it is, 0 to 1 */
+  --ss-accent: #ffffff;                          /* the task boxes, filled with this colour when a task is done */
+  --ss-line: #444444;                            /* the line under the heading */
+  --ss-corner: calc((100vw - 2 * var(--padding, 16px)) * 0.029);   /* how round the corners are: bigger is rounder, 0 is square */
+  --ss-letter-spacing: 0.06em;                   /* the space between the letters of the heading */
+  --ss-sparkles: none;                           /* none for no sparkles, block to turn the drifting sparkles on */
+  --ss-sparkle-color: #ffffff;                   /* the sparkles' colour, when they are on */
+  --ss-sparkle-opacity: 0.84;                    /* how bright they get, 0 to 1 */
+  /* ---------------------------------------------------------- end of CUSTOMISE */
+}
+
+body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: hidden !important; }
+
+/* The panel */
+#main-container {
+  background: var(--ss-panel) !important;
+  border-radius: var(--ss-corner) !important;
+  box-shadow: none !important;
+  isolation: isolate;
+}
+#main-container *:not(#message-system):not(#message-system *) {
+  font-family: var(--ss-font) !important;
+}
+#header, #footer, #task-list, #task-list::after,
+.task-row, .task-row:nth-child(odd) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+#task-list::-webkit-scrollbar { display: none; }
+
+/* Heading and count. The count and both headings (the list's name and the command hint that takes turns with it) share one size. */
+#header { color: var(--ss-text) !important; }
+#header .title, #header .stats { height: calc(var(--font-size) * 1.25) !important; }
+#header .title .task-list-title, #header .stats .stats-value {
+  font-size: calc(var(--font-size) * 1.27) !important;
+  font-weight: var(--ss-heading-weight) !important;
+  line-height: calc(var(--font-size) * 1.25) !important;
+}
+#header .title .task-list-title { left: 1.1rem !important; letter-spacing: var(--ss-letter-spacing); }
+#header .stats .stats-value { right: 1.1rem !important; opacity: 0.85; }
+#header .stats .stats-value:not(.shown) { opacity: 0 !important; }
+/* The line under the heading */
+#header::after {
+  content: "";
+  position: absolute;
+  left: 1.1rem;
+  right: 1.1rem;
+  bottom: 0.45rem;
+  height: 0.2rem;
+  border-radius: 999px;
+  background: var(--ss-line);
+}
+
+/* Tasks */
+.task-row, .task-row:nth-child(odd),
+.task-row .task-user, .task-row .task-colon, .task-row .user-task-wrapper {
+  color: var(--ss-text) !important;
+  font-weight: var(--ss-weight) !important;
+}
+.task-row:first-child { padding-top: 0 !important; }
+.task-row .task-user, .task-row .task-colon { opacity: 0.75; }
+.task-row.mark .user-task-wrapper { opacity: 0.6; }
+.task-row.mark .task-title { text-decoration-color: var(--ss-text) !important; }
+
+/* Tick boxes: outlined while open, filled with a tick when done */
+.task-row .task-checkmark, .task-row:first-child .task-checkmark {
+  box-sizing: border-box;
+  opacity: 1 !important;
+  transform: none !important;
+  top: calc(50% - 0.43rem) !important;
+  left: 1.1rem !important;
+  width: 0.86rem !important;
+  height: 0.86rem !important;
+  border: 0.12rem solid var(--ss-accent) !important;
+  border-radius: 0.2rem;
+}
+.task-row.mark .task-checkmark {
+  /* The tick is dark. For a white tick, change %23000 to %23fff in the next line. */
+  background: var(--ss-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5L6.5 12L13 4.5' fill='none' stroke='%23000' stroke-width='2.2'/%3E%3C/svg%3E") center / contain no-repeat !important;
+}
+
+/* Drifting sparkles, behind the words. They are off until --ss-sparkles above is set to block. */
+#styling-helper-1, #styling-helper-2 {
+  display: block !important;
+  position: static !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+  opacity: 1 !important;
+}
+#styling-helper-1::before, #styling-helper-1::after,
+#styling-helper-2::before, #styling-helper-2::after,
+#footer::before {
+  display: var(--ss-sparkles);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: var(--ss-sparkle-color);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0;
+  animation: ss-drift 7s linear infinite;
+}
+#styling-helper-1::before { left: 84%; top: 6%; width: 4.1%; }
+#styling-helper-1::after { left: 84%; top: 84%; width: 5.1%; animation-duration: 9s; animation-delay: -1.37s; }
+#styling-helper-2::before { left: 7%; top: 6%; width: 4.1%; animation-duration: 11s; animation-delay: -2.74s; }
+#styling-helper-2::after { left: 7%; top: 84%; width: 5.1%; animation-duration: 13s; animation-delay: -4.11s; }
+/* The footer is its own layer in this widget, so its sparkle sits just above the footer */
+#footer { position: static !important; }
+#footer::before { left: 76%; top: 14%; width: 3.5%; animation-delay: -5.48s; }
+@keyframes ss-drift {
+  0% { opacity: 0; transform: translateY(1.5vw) scale(0.8); }
+  25%, 70% { opacity: var(--ss-sparkle-opacity); }
+  100% { opacity: 0; transform: translateY(-4vw) scale(1.05); }
+}
+
+/* Capital letters are left as Super Sweet Bot has them. To force them, remove the slashes and stars round the next line, and use
+   lowercase, uppercase or capitalize.
+html, html * { text-transform: lowercase !important; }
+*/

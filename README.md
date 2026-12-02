@@ -194,6 +194,8 @@ Apps that sit beside the overlays rather than inside StreamElements or Mix It Up
 
 **Song request bot.** [`tools/song-requests`](tools/song-requests) is a small Python app that lets chat request songs for your Spotify queue. Viewers type `!sr` with a Spotify, YouTube, Apple Music, Deezer or SoundCloud link, or just a song name, and the bot replies in chat with roughly how long until it plays. It needs Python 3 and a Spotify Premium account, has a control panel for the limits, commands and a list of blocked songs, and installs nothing.
 
+**Super Sweet Bot styles.** [`tools/supersweet-styles`](tools/supersweet-styles) holds plain stylesheets for Super Sweet Bot's timer, info panels and task list. Every colour, font, corner and sparkle is a named setting in one block at the top of each file, so you can make them your own without reading the rest.
+
 ## Support
 
 If this saves you time, you can support its development on Ko-fi:
