@@ -269,6 +269,30 @@ asection("the website");
     ["", "1.2", "v1.2.3", "1.2.3-beta", "1.2.3\n../x", "<b>", "1.2.3.4"].forEach(bad => assert.ok(!fs.existsSync(build(bad)), "a version of " + JSON.stringify(bad) + " was written"));
     assert.ok(!fs.existsSync(build(undefined)), "a file was written with no version told");
   });
+  atest("a tool can have a page of its own, files published beside its page, and its own words, and its zip leaves the page out", () => {
+    const fake = fs.mkdtempSync(path.join(os.tmpdir(), "devtool-root-"));
+    const dir = path.join(fake, "tools", "maker");
+    fs.mkdirSync(path.join(fake, "overlays"), { recursive: true });
+    fs.mkdirSync(path.join(dir, "dev"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ tool: { title: "The Maker", zip: "maker.zip", unzipsTo: "maker", runs: "You paste it <b>in</b> the bot.",
+      serve: ["a.css", "../secret.txt", "missing.css", "dir", "x y.css"], devTitle: "Open the maker" } }));
+    fs.writeFileSync(path.join(dir, "a.css"), "body{}");
+    fs.mkdirSync(path.join(dir, "dir"));
+    fs.writeFileSync(path.join(fake, "secret.txt"), "SECRET");
+    fs.writeFileSync(path.join(dir, "dev", "index.html"), "<p>maker</p>");
+    fs.writeFileSync(path.join(dir, "dev", "sync-presets.js"), "needs the kit");
+    fs.writeFileSync(path.join(dir, "dev", "app.js"), "1");
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), "devtool-out-"));
+    site.build(out, fake);
+    const there = f => fs.existsSync(path.join(out, "tools", "maker", f));
+    assert.ok(there("a.css") && !there("secret.txt") && !there("missing.css") && !there("dir") && !there("x y.css"), "only plain, existing files named in serve are published");
+    assert.ok(there("dev/index.html") && there("dev/app.js") && !there("dev/sync-presets.js"), "the dev folder is published, without the script that needs the kit");
+    const page = fs.readFileSync(path.join(out, "tools", "maker", "index.html"), "utf8");
+    assert.ok(page.indexOf('href="dev/">Open the maker</a>') !== -1, "the page links to the tool's own page");
+    assert.ok(page.indexOf("You paste it &lt;b&gt;in&lt;/b&gt; the bot.") !== -1 && page.indexOf("because it runs on your own computer") === -1, "its own words replace the usual ones, and are escaped");
+    const zipped = fs.readFileSync(path.join(out, "tools", "maker", "maker.zip")).toString("latin1");
+    assert.ok(zipped.indexOf("maker/a.css") !== -1 && zipped.indexOf("maker/dev") === -1, "the zip carries the files and leaves the dev folder out");
+  });
   atest("a tool's zip carries its files, and never its login, its config, its tests or its package.json", () => {
     const fake = fs.mkdtempSync(path.join(os.tmpdir(), "tool-root-"));
     const dir = path.join(fake, "tools", "bot");

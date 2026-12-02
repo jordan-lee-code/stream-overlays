@@ -6,6 +6,18 @@ Three stylesheets for Super Sweet Bot's browser sources: the **timer**, the **in
 - `supersweet-info.css`
 - `supersweet-task-list.css`
 
+## Matching your overlays
+
+If you already use these overlays, the **style maker** (the button on this tool's page on the website) brings in a design from them, and gives you all three stylesheets with its font, colours, corners and sparkles already filled in, so Super Sweet Bot looks like the rest of your stream. It reads a design from:
+
+- the **profiles folder** your overlays' dev pages save to, if your browser can open a folder (Chrome or Edge), or
+- a **design file** or a whole `fields.json` exported from any overlay, or
+- text you paste in, or a **style preset** picked from the list.
+
+It shows what it made and a small sketch of the look (a sketch, not Super Sweet Bot itself), and you can turn the sparkles on or off or make everything lowercase before you copy or download the files. Everything happens in your browser: nothing is uploaded.
+
+A few things do not carry over, because these stylesheets are simpler than the overlays. Sparkles are the only decoration, so hearts, stars and the others become sparkles. A flag preset's stripes are used as the box's background, and a widget that can only take one colour shows that colour. The soft glow of the style with no box is not included. The style maker lists anything like this under **What it makes**.
+
 ## Using one
 
 1. In Super Sweet Bot, open the widget you want to style and find its custom CSS box.

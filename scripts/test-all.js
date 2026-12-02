@@ -16,7 +16,8 @@ const ROOT = path.join(__dirname, "..");
 const KIT = path.join(ROOT, "kit", "bin", "overlay-kit.js");
 const BOT = "song-requests";   // the Python song request bot in tools/, which is checked beside the overlays
 const asked = process.argv.slice(2);
-const wanted = asked.filter(n => n !== BOT);
+const STYLES = "supersweet-styles";   // the Super Sweet Bot style maker in tools/, tested with plain Node
+const wanted = asked.filter(n => n !== BOT && n !== STYLES);
 const overlays = fs.readdirSync(path.join(ROOT, "overlays"))
   .filter(n => fs.statSync(path.join(ROOT, "overlays", n)).isDirectory()).sort()
   .filter(n => !asked.length || wanted.indexOf(n) !== -1);
@@ -49,6 +50,9 @@ overlays.forEach(n => {
   add(n + " tests", "npm", ["test", "--silent"], dir, n, "tests");
 });
 
+if (!asked.length || asked.indexOf(STYLES) !== -1) {
+  add(STYLES + " tests", "node", [path.join(ROOT, "tools", STYLES, "test", "test-mapping.js")], ROOT, STYLES, "tests");
+}
 if (includeBot && python) {
   add(BOT + " tests", python, ["-I", path.join(ROOT, "tools", BOT, "test", "run.py")], ROOT, BOT, "tests");
 } else if (includeBot) {
