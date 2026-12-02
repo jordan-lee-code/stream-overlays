@@ -22,7 +22,7 @@ except ImportError:
 import launcher
 import updater
 from song_requests import (ACCESS, BLACKLIST, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
-                           limit_settings, protect_files, auto_start_ready, create_shortcut, remove_shortcuts, where_names,
+                           limit_settings, protect_files, auto_start_ready, feed_port, fetch_queue, send_command, create_shortcut, remove_shortcuts, where_names,
                            read_blacklist, read_json, reply_fields, save_json)
 
 
@@ -153,6 +153,15 @@ def apply_theme(window):
     style.map("TNotebook.Tab", background=[("selected", PANEL)], foreground=[("selected", TEXT)],
               lightcolor=[("selected", PANEL)], darkcolor=[("selected", PANEL)], bordercolor=[("selected", PANEL)])
     style.configure("TSeparator", background=TRACK)
+    style.configure("Vertical.TScrollbar", background=TRACK, troughcolor=FIELD, bordercolor=FIELD, arrowcolor=TEXT, lightcolor=TRACK,
+                    darkcolor=TRACK, relief="flat")
+    style.map("Vertical.TScrollbar", background=[("active", MUTED)])
+    style.configure("Treeview", background=FIELD, fieldbackground=FIELD, foreground=TEXT, bordercolor=FIELD, lightcolor=FIELD,
+                    darkcolor=FIELD, rowheight=30, borderwidth=0, font=body)
+    style.map("Treeview", background=[("selected", TEXT)], foreground=[("selected", PANEL)])
+    style.configure("Treeview.Heading", background=PANEL, foreground=MUTED, bordercolor=PANEL, lightcolor=PANEL, darkcolor=PANEL,
+                    relief="flat", padding=(8, 6), font=(FAMILY, 9, "bold"))
+    style.map("Treeview.Heading", background=[("active", PANEL)], foreground=[("active", TEXT)])
     return body
 
 
@@ -371,14 +380,18 @@ class ControlPanel:
 
         tabs = ttk.Notebook(frame)
         tabs.pack(fill="both", expand=True)
+        self.tabs = tabs
+        queue_tab = ttk.Frame(tabs, padding=14)
         setup = ttk.Frame(tabs, padding=14)
         commands = ttk.Frame(tabs, padding=14)
         limits = ttk.Frame(tabs, padding=14)
         blocked = ttk.Frame(tabs, padding=14)
+        tabs.add(queue_tab, text="Queue")
         tabs.add(setup, text="Setup")
         tabs.add(limits, text="Limits")
         tabs.add(commands, text="Commands")
         tabs.add(blocked, text="Blocked songs")
+        self.build_queue(queue_tab)
         self.build_setup(setup)
         self.build_startup(setup)
         self.build_limits(limits)
@@ -393,6 +406,11 @@ class ControlPanel:
         self.log.tag_configure("good", foreground=COLOURS["accent"])
         self.window.after(100, self.poll_child)
         self.refresh_health()
+        self.person_chose_tab = False
+        self.switching = False
+        tabs.select(queue_tab if auto_start_ready(self.config) else setup)
+        tabs.bind("<<NotebookTabChanged>>", self.tab_changed)
+        self.window.after(2000, self.queue_tick)
         if updater.on_probation(ROOT):
             # The new version has been open long enough to be kept, so the old one is no longer needed in a hurry.
             self.window.after(updater.PROBATION_SECONDS * 1000 + 2000, lambda: updater.confirm(ROOT))
@@ -520,6 +538,153 @@ class ControlPanel:
             self.events.put(("shortcut", text))
 
         threading.Thread(target=work, daemon=True).start()
+
+    def build_queue(self, parent):
+        parent.columnconfigure(0, weight=1)
+        parent.rowconfigure(2, weight=1)
+        self.queue_now = tk.StringVar()
+        self.queue_note = SentenceVar()
+        self.queue_rows = {}               # what each row of the list is: its song's address and name
+        self.queue_hidden = {}             # songs just removed, kept off the list until the bot has caught up
+        self.queue_asking = False
+        header = ttk.Frame(parent)
+        header.grid(row=0, column=0, sticky="ew")
+        header.columnconfigure(0, weight=1)
+        Label(header, textvariable=self.queue_now, wraplength=600, font=(FAMILY, 11, "bold")).grid(row=0, column=0, sticky="w")
+        RoundButton(header, text="Skip this song", command=self.skip_song).grid(row=0, column=1, sticky="e")
+        Label(parent, text="Up next", foreground=MUTED).grid(row=1, column=0, sticky="w", pady=(12, 4))
+        holder = ttk.Frame(parent)
+        holder.grid(row=2, column=0, sticky="nsew")
+        holder.columnconfigure(0, weight=1)
+        holder.rowconfigure(0, weight=1)
+        self.queue_list = ttk.Treeview(holder, columns=("song", "artist", "by", "when"), show="headings", selectmode="extended")
+        for column, title, width, stretch in (("song", "Song", 260, True), ("artist", "Artist", 170, True),
+                                              ("by", "Requested by", 130, False), ("when", "Plays in", 100, False)):
+            self.queue_list.heading(column, text=style_text(title), anchor="w")
+            self.queue_list.column(column, width=width, minwidth=60, stretch=stretch, anchor="w")
+        scroll = ttk.Scrollbar(holder, orient="vertical", command=self.queue_list.yview)
+        self.queue_list.configure(yscrollcommand=scroll.set)
+        self.queue_list.grid(row=0, column=0, sticky="nsew")
+        scroll.grid(row=0, column=1, sticky="ns")
+        self.queue_list.bind("<Delete>", lambda _e: self.remove_selected())
+        actions = ttk.Frame(parent)
+        actions.grid(row=3, column=0, sticky="ew", pady=(10, 0))
+        RoundButton(actions, text="Remove selected", command=self.remove_selected, primary=True).pack(side="left")
+        Label(actions, textvariable=self.queue_note, wraplength=520, foreground=MUTED).pack(side="left", padx=12)
+        Label(parent, text="Spotify cannot take a song out of its queue, so a removed song is skipped the moment it starts.",
+              wraplength=700, foreground=MUTED).grid(row=4, column=0, sticky="w", pady=(8, 0))
+        self.queue_now.set(style_text("Start the bot to see the queue."))
+
+    def tab_changed(self, _event=None):
+        if not self.switching:
+            self.person_chose_tab = True
+
+    def show_queue_tab(self):
+        """Take the person to the queue, once, when the bot is working, unless they have already chosen where to be."""
+        if not self.person_chose_tab and self.tabs.index(self.tabs.select()) != 0:
+            self.switching = True
+            self.tabs.select(0)
+            self.window.after(200, lambda: setattr(self, "switching", False))
+
+    def queue_tick(self):
+        """While the bot runs and the queue is showing, ask it for the queue every few seconds."""
+        self.window.after(3000, self.queue_tick)
+        self.queue_poll()
+
+    def queue_poll(self):
+        running = bool(self.child and self.child[0] == "run")
+        if not running:
+            self.queue_now.set(style_text("Start the bot to see the queue."))
+            self.queue_note.set("")
+            self.draw_queue([])
+            return
+        if self.tabs.index(self.tabs.select()) != 0 or self.queue_asking:
+            return
+        port = feed_port(self.config)
+        if not port:
+            self.queue_now.set(style_text("The queue feed is turned off."))
+            self.queue_note.set("Set feed_port in config.json to a port number, and restart the bot.")
+            return
+        self.queue_asking = True
+
+        def work():
+            try:
+                self.events.put(("queue", fetch_queue(port)))
+            except (OSError, ValueError):
+                self.events.put(("queue", None))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_queue(self, data):
+        self.queue_asking = False
+        if not data or not data.get("ok") and not data.get("queue") and not data.get("now"):
+            self.queue_now.set(style_text("Waiting for the bot..."))
+            self.queue_note.set("The bot is starting, or cannot reach Spotify yet.")
+            self.draw_queue([])
+            self.window.after(1200, self.queue_poll)        # the first question only wakes the bot's feed, so ask again soon
+            return
+        now = data.get("now")
+        if now:
+            by = f" · requested by {now['requested_by']}" if now.get("requested_by") else ""
+            self.queue_now.set(style_text(f"Now playing: {now.get('title', '')} · {now.get('artist', '')}{by}"))
+        else:
+            self.queue_now.set(style_text("Nothing is playing."))
+        moment = time.monotonic()
+        self.queue_hidden = {uri: until for uri, until in self.queue_hidden.items() if until > moment}
+        rows = [row for row in data.get("queue", []) if row.get("uri") not in self.queue_hidden]
+        self.queue_note.set("" if rows else "The queue is empty.")
+        self.draw_queue(rows)
+
+    def draw_queue(self, rows):
+        shown = [(row.get("uri"), row) for row in rows]
+        keep = {item: self.queue_rows[item][0] for item in self.queue_list.selection() if item in self.queue_rows}
+        signature = [(uri, row.get("wait_seconds"), row.get("requested_by")) for uri, row in shown]
+        if signature == getattr(self, "queue_signature", None):
+            return
+        self.queue_signature = signature
+        wanted = {uri for uri, _ in shown}
+        self.queue_list.delete(*self.queue_list.get_children())
+        self.queue_rows = {}
+        chosen = []
+        for number, (uri, row) in enumerate(shown):
+            wait = row.get("wait_seconds")
+            when = "" if wait is None else ("under a minute" if wait < 45 else f"{max(1, round(wait / 60))} min" if wait < 3600
+                                          else f"{wait // 3600} h {round(wait % 3600 / 60)} min")
+            item = self.queue_list.insert("", "end", iid=f"row{number}", values=(row.get("title", ""), row.get("artist", ""),
+                                          row.get("requested_by") or style_text("you"), when))
+            self.queue_rows[item] = (uri, f"{row.get('artist', '')} - {row.get('title', '')}".strip(" -"))
+            if uri in keep.values() and uri in wanted:
+                chosen.append(item)
+        if chosen:
+            self.queue_list.selection_set(chosen)
+
+    def remove_selected(self):
+        picked = [self.queue_rows[item] for item in self.queue_list.selection() if item in self.queue_rows]
+        if not picked:
+            self.queue_note.set("Select the songs to remove first.")
+            return
+        for uri, label in picked:
+            try:
+                send_command(ROOT, {"action": "remove", "uri": uri, "label": label})
+            except OSError as error:
+                self.queue_note.set(f"Could not ask the bot: {error}")
+                return
+            self.queue_hidden[uri] = time.monotonic() + 20      # the bot takes a moment, so the song stays off the list meanwhile
+        self.queue_signature = None
+        for item in self.queue_list.selection():
+            self.queue_list.delete(item)
+        self.queue_note.set(f"Removed {len(picked)} song(s). Each is skipped the moment it starts.")
+
+    def skip_song(self):
+        if not (self.child and self.child[0] == "run"):
+            self.queue_note.set("Start the bot first.")
+            return
+        try:
+            send_command(ROOT, {"action": "skip"})
+        except OSError as error:
+            self.queue_note.set(f"Could not ask the bot: {error}")
+            return
+        self.queue_note.set("Skipping to the next song.")
 
     def build_startup(self, parent):
         ttk.Separator(parent).grid(row=20, column=0, columnspan=2, sticky="ew", pady=9)
@@ -920,7 +1085,9 @@ class ControlPanel:
                 kind, value = self.events.get_nowait()
             except queue.Empty:
                 break
-            if kind == "shortcut":
+            if kind == "queue":
+                self.show_queue(value)
+            elif kind == "shortcut":
                 self.note.set(value)
             elif kind == "update":
                 self.show_update(*value)
@@ -944,6 +1111,7 @@ class ControlPanel:
                     self.note.set("Saved and applied to the running bot.")
                 if "Connected to Twitch chat as " in value:
                     self.status.set("Bot connected to chat")
+                    self.show_queue_tab()
                 elif "Twitch chat disconnected:" in value:
                     self.status.set("Reconnecting to Twitch…")
             else:
