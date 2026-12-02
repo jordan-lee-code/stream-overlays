@@ -157,7 +157,16 @@ class Banner(tk.Canvas):
         super().__init__(parent, height=70, bg=BG, highlightthickness=0)
         self.panel = rounded(self, 1, 1, 2, 69, 25, fill=PANEL, outline="")
         font = tkfont.Font(family=FAMILY, size=17, weight="bold")
-        self.create_text(28, 35, anchor="w", text="Song Requests", font=font, fill=TEXT)
+        left = 28
+        icon = ROOT / "icon.png"
+        if icon.exists():
+            try:
+                self.mark = tk.PhotoImage(file=str(icon)).subsample(6)  # keep a reference
+                self.create_image(24, 35, anchor="w", image=self.mark)
+                left = 76
+            except tk.TclError:
+                pass
+        self.create_text(left, 35, anchor="w", text="Song Requests", font=font, fill=TEXT)
         self.health_ring = self.create_oval(0, 0, 0, 0, fill=PANEL, outline="")
         self.health_dot = self.create_oval(0, 0, 0, 0, fill=HEALTH["red"], outline="")
         self.health_text = self.create_text(0, 0, anchor="e", text="bot stopped", fill=TEXT,
