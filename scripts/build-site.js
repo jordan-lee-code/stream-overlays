@@ -2,6 +2,9 @@
 /* Builds the website that GitHub Pages serves: a landing page with a card for each overlay, and for
  * each overlay its dev page and its widget files, so someone can set an overlay up in the browser and
  * copy its files into StreamElements without downloading the repository. One more page lists every chat command.
+ * Below the overlays the landing page lists the tools: apps that run beside the overlays, such as the song request
+ * bot. A tool is a folder under tools/ whose package.json has a `tool` entry, and it gets a page of its own with its
+ * README and a zip to download.
  *
  *   node scripts/build-site.js [folder]        (the folder is _site by default)
  *
@@ -11,7 +14,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { writeHosting } = require("./hosting-page");
+const { writeHosting, markdown, zip } = require("./hosting-page");
 const { commandsPage, commandsOf } = require("./commands-page");
 
 const KOFI = "https://ko-fi.com/journeyingjordan";
@@ -50,17 +53,122 @@ const CATEGORIES = [
   { id: "hosted", title: "Needs your own service", blurb: "These work alongside a separate service that you run yourself, on a computer such as a Raspberry Pi, so they take more setting up than the rest. Automatic reveals also need a public https address for your service." }
 ];
 
+// ---- tools: apps that sit beside the overlays, each in its own folder under tools/ ----
+// A tool's package.json asks for its page and download with a `tool` entry:
+//   { "title": "...", "needs": "what you need first", "zip": "name.zip", "unzipsTo": "name" }
+// The zip holds every file in the folder except the ones its own .gitignore lists, so a login or a config left beside the
+// app is never published, plus package.json, .gitignore and test/, which a visitor has no use for.
+function ignoredBy(dir) {
+  const file = path.join(dir, ".gitignore");
+  const rules = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\r?\n/).map(l => l.trim()).filter(l => l && l[0] !== "#") : [];
+  const tests = rules.concat(["package.json", ".gitignore", "test"]).map(r => {
+    const folder = /\/$/.test(r), body = r.replace(/\/$/, "").replace(/^\//, "");
+    const re = new RegExp("^" + body.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*") + "$");
+    return name => re.test(name);
+  });
+  return name => tests.some(t => t(name));
+}
+
+function filesOf(dir, within) {
+  within = within || "";
+  const ignored = ignoredBy(dir);
+  return fs.readdirSync(path.join(dir, within), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).reduce((all, e) => {
+    if (!within && ignored(e.name)) return all;
+    const rel = within ? within + "/" + e.name : e.name;
+    return all.concat(e.isDirectory() ? filesOf(dir, rel) : [rel]);
+  }, []);
+}
+
+function describeTool(root, name) {
+  const dir = path.join(root, "tools", name);
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  const meta = pkg.tool;
+  if (!meta) return null;
+  let title = meta.title || name;
+  const readme = path.join(dir, "README.md");
+  const text = fs.existsSync(readme) ? fs.readFileSync(readme, "utf8") : "";
+  if (!meta.title) { const m = /^#\s+(.+?)\s*$/m.exec(text); if (m) title = m[1]; }
+  const pic = ["docs/card.png", "icon.png"].find(p => fs.existsSync(path.join(dir, p)));
+  return { name, title, description: pkg.description || "", needs: meta.needs || "", zip: meta.zip || name + ".zip", unzipsTo: meta.unzipsTo || name,
+    readme: text.replace(/^#\s+.*\r?\n+/, ""), picture: pic ? path.join(dir, pic) : null, dir };
+}
+
+function toolCardHtml(t) {
+  return `
+        <li class="card">
+          <a class="pic tool" href="tools/${esc(t.name)}/">${t.picture ? `<img src="tools/${esc(t.name)}/card.png" alt="The ${esc(t.title)} icon" loading="lazy">` : ""}</a>
+          <h4><a href="tools/${esc(t.name)}/">${esc(t.title)}</a></h4>
+          <p>${esc(t.description)}</p>${t.needs ? `
+          <p class="needs">You need: ${esc(t.needs)}.</p>` : ""}
+          <p class="links"><a class="go" href="tools/${esc(t.name)}/">About it and download</a></p>
+        </li>`;
+}
+
+function toolPage(t) {
+  const body = markdown(t.readme);
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${esc(t.title)}</title>
+  <script>
+    try { if (localStorage.getItem("stream-overlays-theme") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) {}
+  </script>
+  <style>
+    :root { color-scheme: dark; --bg: #14111c; --text: #e8e3f2; --card: #1f1a2c; --link: #c0abff; --btn: #6a4cb8; --btn-hover: #7d60cc; --rule: #332b4a; }
+    html[data-theme="light"] { color-scheme: light; --bg: #f3eefb; --text: #2b2f36; --card: #fff; --link: #5b3fa0; --btn: #5b3fa0; --btn-hover: #46307f; --rule: #d9cff0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Quicksand", "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg); line-height: 1.6; }
+    main { max-width: 780px; margin: 0 auto; padding: 24px 20px 56px; }
+    a { color: var(--link); }
+    h1 { font-size: 1.9rem; margin: 18px 0 8px; }
+    h2 { font-size: 1.3rem; margin: 30px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; background: var(--card); border-radius: 5px; padding: 1px 5px; overflow-wrap: break-word; }
+    pre { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; overflow-x: auto; }
+    pre code { padding: 0; background: none; overflow-wrap: normal; }
+    .wide { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--rule); }
+    .download { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 16px; margin: 18px 0; }
+    .download p { margin: 10px 0 0; }
+    a.go { display: inline-block; padding: 8px 16px; border-radius: 999px; background: var(--btn); color: #fff; text-decoration: none; font-weight: 700; }
+    a.go:hover, a.go:focus { background: var(--btn-hover); }
+  </style>
+</head>
+<body>
+  <main>
+    <nav><a href="../../#tools">All overlays and tools</a></nav>
+    <h1>${esc(t.title)}</h1>
+    <aside class="download"><a class="go" href="${esc(t.zip)}" download>Download ${esc(t.title)}</a>
+      <p>A zip file that unzips to a folder called <code>${esc(t.unzipsTo)}</code>.${t.needs ? " You need " + esc(t.needs) + "." : ""} It does not go into StreamElements or Mix It Up, because it runs on your own computer.</p></aside>
+${body}
+  </main>
+</body>
+</html>
+`;
+}
+
+function writeTool(t, outDir) {
+  fs.mkdirSync(outDir, { recursive: true });
+  const entries = filesOf(t.dir).map(f => ({ name: t.unzipsTo + "/" + f, data: fs.readFileSync(path.join(t.dir, f)), executable: !!(fs.statSync(path.join(t.dir, f)).mode & 0o100) }));
+  fs.writeFileSync(path.join(outDir, t.zip), zip(entries));
+  fs.writeFileSync(path.join(outDir, "index.html"), toolPage(t));
+  if (t.picture) fs.copyFileSync(t.picture, path.join(outDir, "card.png"));
+}
+
 function cardHtml(c) {
   return `
         <li class="card">
           <a class="pic" href="${esc(c.name)}/dev/">${c.picture ? `<img src="${esc(c.name)}/card.png" alt="The ${esc(c.title)} overlay" loading="lazy">` : ""}</a>
-          <h3><a href="${esc(c.name)}/dev/">${esc(c.title)}</a></h3>
+          <h4><a href="${esc(c.name)}/dev/">${esc(c.title)}</a></h4>
           <p>${esc(c.description.replace(/^A StreamElements custom widget:\s*/i, "").replace(/^./, ch => ch.toUpperCase()))}</p>
           <p class="links"><a class="go" href="${esc(c.name)}/dev/"><span class="se">Set it up and copy it</span><span class="miu">Set it up and copy the widget</span></a>${c.hosting ? ` <a href="${esc(c.name)}/hosting.html">Host the service</a>` : ""}</p>
         </li>`;
 }
 
-function landing(cards) {
+function landing(cards, tools) {
+  tools = tools || [];
   const known = CATEGORIES.map(g => g.id);
   // An overlay with no known category is still shown, under a group of its own at the end, so it can never go missing.
   const groups = CATEGORIES.concat(cards.some(c => known.indexOf(c.category) === -1) ? [{ id: "more", title: "More", blurb: "" }] : []);
@@ -68,18 +176,25 @@ function landing(cards) {
   const jump = groups.filter(g => inGroup(g).length).map(g => `<a href="#${g.id}">${esc(g.title)}</a>`).join("");
   const sections = groups.filter(g => inGroup(g).length).map(g => `
     <section id="${g.id}" aria-labelledby="${g.id}-title">
-      <h2 id="${g.id}-title">${esc(g.title)}</h2>${g.blurb ? `
+      <h3 id="${g.id}-title">${esc(g.title)}</h3>${g.blurb ? `
       <p class="blurb">${esc(g.blurb)}</p>` : ""}
       <ul class="cards">${inGroup(g).map(cardHtml).join("")}
       </ul>
     </section>`).join("");
+  const toolSection = tools.length ? `
+    <div class="part" id="tools">
+      <h2>Tools</h2>
+      <p class="blurb">Apps that run beside your overlays, on your own computer. They are not pasted into StreamElements or Mix It Up, so they work the same whichever you stream with.</p>
+      <ul class="cards">${tools.map(toolCardHtml).join("")}
+      </ul>
+    </div>` : "";
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stream overlays for StreamElements and Mix It Up</title>
-  <meta name="description" content="Free stream overlays for StreamElements and Mix It Up. Set one up in your browser, then copy it into StreamElements or Mix It Up. Nothing to download.">
+  <title>Stream overlays and tools for StreamElements and Mix It Up</title>
+  <meta name="description" content="Free stream overlays for StreamElements and Mix It Up, and tools that run beside them. Set an overlay up in your browser, then copy it across. Nothing to download for the overlays.">
   <script>
     try { if (localStorage.getItem("stream-overlays-theme") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) {}
     /* Which tool the visitor uses. An address ending in ?platform=mixitup, or #mixitup, chooses it, and the choice is kept for the dev pages too. */
@@ -113,14 +228,20 @@ function landing(cards) {
     nav.jump a { padding: 5px 14px; border-radius: 999px; background: var(--chip); color: var(--chip-text); text-decoration: none; font-weight: 700; font-size: 0.9rem; }
     nav.jump a:hover, nav.jump a:focus { outline: 2px solid var(--link); }
     section { padding-top: 26px; }
-    section h2 { font-size: 1.4rem; margin: 0 0 2px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+    .part > h2 { font-size: 1.7rem; margin: 0 0 4px; }
+    section h3 { font-size: 1.4rem; margin: 0 0 2px; padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+    .part { padding-top: 40px; }
+    .part > .blurb { margin-top: 4px; }
+    .needs { color: var(--muted); }
     .blurb { margin: 8px 0 14px; color: var(--muted); }
     ul.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
     .card { background: var(--card); border-radius: 16px; padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
     .card .pic { display: block; border-radius: 10px; overflow: hidden; background: linear-gradient(135deg, #3b4a73, #6d4f87 55%, #c9809a); height: 190px; }
     .card img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
-    .card h3 { font-size: 1.15rem; margin: 12px 0 4px; }
-    .card h3 a { color: inherit; text-decoration: none; }
+    .card h3, .card h4 { font-size: 1.15rem; margin: 12px 0 4px; }
+    .card h3 a, .card h4 a { color: inherit; text-decoration: none; }
+    .card .pic.tool { display: flex; align-items: center; justify-content: center; }
+    .card .pic.tool img { width: auto; max-width: 50%; max-height: 60%; }
     .card p { margin: 0 0 8px; font-size: 0.95rem; }
     .card .links { margin-top: auto; padding-top: 6px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
     a { color: var(--link); }
@@ -136,8 +257,8 @@ function landing(cards) {
       <button type="button" data-platform="streamelements" aria-pressed="true">StreamElements</button>
       <button type="button" data-platform="mixitup" aria-pressed="false">Mix It Up</button>
     </div>
-    <h1>Stream overlays</h1>
-    <p class="lead">Free overlays for your stream: goals, chat, polls, a wheel and more, all in the same style presets so they look right together. You do not need to download anything.</p>
+    <h1>Stream overlays and tools</h1>
+    <p class="lead">Free overlays for your stream: goals, chat, polls, a wheel and more, all in the same style presets so they look right together, and tools that run beside them, such as a song request bot. The overlays need nothing downloaded.</p>
     <button id="theme" type="button" aria-label="Switch between dark and light mode"></button>
     <ol class="steps se">
       <li>Pick an overlay below and set it up. The page shows it live, and you can change every setting.</li>
@@ -150,9 +271,12 @@ function landing(cards) {
       <li>Edit the widget, set Display Option to Single Widget URL, save, and click its link icon to get its address. Put that address in an OBS Browser source, with the size of the box you want.</li>
     </ol>
     <p><a href="commands.html">Every chat command, with examples</a></p>
-    <nav class="jump" aria-label="Overlay groups">${jump}</nav>
+    <nav class="jump" aria-label="Overlay groups and tools">${jump}${tools.length ? '<a href="#tools">Tools</a>' : ""}</nav>
   </header>
-  <main>${sections}
+  <main>
+    <div class="part" id="overlays">
+      <h2>Overlays</h2>${sections}
+    </div>${toolSection}
   </main>
   <footer>
     <p>The overlays are free to use under the MIT licence. If these save you time, you can support them on <a href="${KOFI}">Ko-fi</a>.</p>
@@ -234,18 +358,24 @@ function build(out, root) {
     const widget = pack.pack({ name: c.name, title: c.title, html: read("widget.html"), css: read("widget.css"), js: read("widget.js"), adapter, fields: JSON.parse(read("fields.json")), settings: {} });
     fs.writeFileSync(path.join(out, c.name, c.name + ".miuoverlay"), JSON.stringify(widget));
   });
-  fs.writeFileSync(path.join(out, "index.html"), landing(cards));
+  // Tools: each folder under tools/ whose package.json has a `tool` entry gets a page and a zip.
+  const toolsDir = path.join(root, "tools");
+  const tools = !fs.existsSync(toolsDir) ? [] : fs.readdirSync(toolsDir).sort()
+    .filter(n => fs.statSync(path.join(toolsDir, n)).isDirectory() && fs.existsSync(path.join(toolsDir, n, "package.json")))
+    .map(n => describeTool(root, n)).filter(Boolean);
+  tools.forEach(t => writeTool(t, path.join(out, "tools", t.name)));
+  fs.writeFileSync(path.join(out, "index.html"), landing(cards, tools));
   // The commands page keeps the overlays in the same order as the groups on the landing page.
   const place = c => { const at = CATEGORIES.findIndex(g => g.id === c.category); return at === -1 ? CATEGORIES.length : at; };
   fs.writeFileSync(path.join(out, "commands.html"), commandsPage(cards.slice().sort((a, b) => place(a) - place(b))
     .map(c => Object.assign({ name: c.name, title: c.title }, commandsOf(path.join(root, "overlays", c.name))))));
   fs.writeFileSync(path.join(out, ".nojekyll"), "");        // serve the files as they are
-  return { out, overlays: cards.map(c => c.name) };
+  return { out, overlays: cards.map(c => c.name), tools: tools.map(t => t.name) };
 }
 
 module.exports = { build, landing, describe, esc, CATEGORIES };
 
 if (require.main === module) {
   const r = build(process.argv[2]);
-  console.log("Built " + r.overlays.length + " overlays into " + r.out);
+  console.log("Built " + r.overlays.length + " overlays and " + r.tools.length + " tools into " + r.out);
 }

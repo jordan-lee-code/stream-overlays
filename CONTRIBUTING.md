@@ -25,6 +25,7 @@ cd overlays/counter && npm run dev   # an overlay's dev harness, at http://local
 6. If behaviour changes, update that overlay's README. List its chat commands in a table whose first column is headed `Command`, with an example in each row where you can. The website's page of commands is made from those tables, and `npm test` fails for an overlay with a command word and nothing listed.
 7. A new overlay needs a picture for its card on the website: `node kit/bin/overlay-kit.js gallery overlays/<name> --card` (it needs Chromium). `npm test` checks that every overlay has one.
 8. A new overlay also needs a `category` in its `package.json`, which says which group it is shown under on the website and in the README: `goals`, `chat`, `info`, `start-end`, or `hosted` for an overlay that works alongside a separate service you run yourself. `npm test` checks that too.
+9. A new tool goes in its own folder under `tools/`, and gets onto the website by a `tool` entry in its `package.json` with a `title`, a `description` at the top level, what it `needs`, and the `zip` and `unzipsTo` names. Its page is made from its README, and its zip holds everything in the folder except its `test` folder and what its own `.gitignore` lists, so list any config or login file there. `npm test` checks this.
 
 ## Changing a style preset
 

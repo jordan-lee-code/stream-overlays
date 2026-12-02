@@ -40,7 +40,7 @@ function zip(entries) {
     central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(0x0314, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(0x0800, 8);
     central.writeUInt16LE(DOS_DATE, 14); central.writeUInt32LE(crc, 16); central.writeUInt32LE(size, 20); central.writeUInt32LE(size, 24);
     central.writeUInt16LE(name.length, 28);
-    central.writeUInt32LE((0o100644 << 16) >>> 0, 38);     // an ordinary file, when unzipped on Linux or a Mac
+    central.writeUInt32LE(((e.executable ? 0o100755 : 0o100644) << 16) >>> 0, 38);     // an ordinary file, or a script that can be run, when unzipped on Linux or a Mac
     central.writeUInt32LE(offset, 42);
     files.push(local, name, e.data);
     directory.push(central, name);
@@ -152,4 +152,4 @@ function writeHosting(overlayDir, outDir, title, hosting) {
   fs.writeFileSync(path.join(outDir, "hosting.html"), page(title, hosting.zip, hosting.unzipsTo, guide));
 }
 
-module.exports = { writeHosting, markdown, zip, crc32 };
+module.exports = { writeHosting, markdown, inline, zip, crc32 };
