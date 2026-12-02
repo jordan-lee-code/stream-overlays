@@ -179,7 +179,7 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 
 ## What it keeps, and what others can see
 
-- `wheel-state.json` holds the list, including who was turned away and why, and the recent draws. Back it up if the giveaway matters. `!spin wipe` removes the names from it, but not from copies you have made.
+- `wheel-state.json` holds the list, including who was turned away and why, the recent draws, and anyone you have banned. Back it up if the giveaway matters. `!spin wipe` removes the names from it, apart from bans, which stay until `!spin unban`, and it doesn't reach copies you have made.
 - `twitch-token.json` is your Twitch sign-in. Keep it private.
 - `wheel-alive.json` notes when chat was last connected, so that a restart knows how long it was away.
 - The log (`journalctl -u wheel-server`) shows each draw and each message StreamElements accepted, with viewers' names. A message can say why someone was turned away.

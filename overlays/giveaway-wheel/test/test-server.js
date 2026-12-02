@@ -1151,6 +1151,83 @@ function world(env, opts) {
     again.service.stop();
   }
 
+  console.log("\n[banning]");
+  {
+    const mod = { moderator: true };
+    w = await world({ WHEEL_CONFIRM: "1", WHEEL_WHO: "anyone" }).go();
+    const heard = async () => { await w.clock.advance(60000); return w.said.splice(0).join(" / "); };
+    const says = async (typed, expected, msg) => { await w.boss(typed); const got = await heard(); ok(got === expected, msg + " (" + got + ")"); };
+    await w.chat("user1", "!enter"); await w.chat("user2", "!enter"); await heard();
+    await w.boss("!spin remove user1"); await w.chat("user1", "!enter");
+    ok(/user1/.test(w.names()), "someone only removed can join again, which is why a ban is needed");
+    await heard();
+    await says("!spin ban @user1", "Banned user1 from the giveaway.", "banning says who, without pinging them");
+    ok(w.names() === "user2", "and takes them off the wheel (" + w.names() + ")");
+    await w.chat("user1", "!enter"); await w.chat("user1", "!join");
+    ok(w.names() === "user2" && await heard() === "", "they cannot join again, and get no reply for trying");
+    await says("!spin ban user1", "Already banned: user1.", "banning twice says so");
+    await w.chat("moddy", "!enter @user1", mod);
+    ok(await heard() === "Banned, so not added: user1." && w.names() === "user2", "a moderator cannot enter them either");
+    await says("!spin add user1, Handy", "Added Handy to the wheel. Banned, so not added: user1. Lift a ban with !spin unban first.", "nor can they be added by hand, and the rest are");
+    await says("!spin add user1", "Banned, so not added: user1. Lift a ban with !spin unban first.", "and alone, it says why without claiming the wheel is full");
+    await w.chat("moddy", "!enter @user1 @user3", mod);
+    ok(/user3 is on the wheel\./i.test(await heard()) && !/user1/i.test(w.names()), "among several entered together, the banned one is left out");
+    ok(!/user1/i.test(JSON.stringify(w.state().entries)) && JSON.stringify(w.state()).indexOf("bans") === -1, "the ban list is not on the public address");
+    await w.boss("!spin clear"); await heard(); await w.chat("user1", "!enter");
+    ok(!/user1/.test(w.names()), "a ban survives a clear");
+    await w.boss("!spin wipe"); await heard(); await w.chat("user1", "!enter");
+    ok(!/user1/.test(w.names()), "and a wipe");
+    w.service.stop();
+
+    const again = await world({ WHEEL_CONFIRM: "1", WHEEL_WHO: "anyone" }, { dir: w.dir }).go();
+    w = again;
+    await w.chat("user1", "!enter");
+    ok(!/user1/.test(w.names()), "and a restart");
+    await w.chat("renamed", "!enter", { id: "1" });
+    ok(!/renamed/.test(w.names()), "changing username does not get round it, because it goes by Twitch's own id");
+    await w.chat("moddy", "!spin unban user1", mod); const lifted = await heard();
+    ok(lifted === "Unbanned user1. They can enter again.", "a moderator can lift it (" + lifted + ")");
+    ok(!/user1/.test(w.names()), "which does not put them back on the wheel");
+    await w.chat("user1", "!enter");
+    ok(/user1/.test(w.names()), "and then they can join");
+    await says("!spin unban user1", "Not banned: user1.", "lifting a ban that isn't there says so");
+
+    await w.chat("viewer", "!spin ban user1");
+    ok(/user1/.test(w.names()), "a viewer cannot ban anyone");
+    await w.boss("!spin ban"); await w.boss("!spin unban");
+    ok(await heard() === "", "the bare words do nothing");
+    await says("!spin ban someoneNew", "Banned someoneNew from the giveaway.", "someone never seen can be banned ahead of time");
+    await w.chat("someonenew", "!enter", { id: "x-fresh" });
+    ok(!/someonenew/i.test(w.names()), "and is kept off when they turn up");
+    await w.chat("anothername", "!enter", { id: "x-fresh" });
+    ok(!/anothername/.test(w.names()), "once seen, their id is remembered too");
+    await says("!spin ban @user2, @user3 @user3", "Banned user2, user3 from the giveaway.", "several can be banned at once, each said once");
+    await says("!spin unban user2 user3 nobody", "Unbanned user2, user3. They can enter again. / Not banned: nobody.".replace(" / ", " "), "and unbanned together");
+    await says("!spin ban streamer", "The channel itself can't be banned.", "the channel cannot ban itself");
+    await says("!spin ban !clear /ban", "Not a Twitch name, so not banned: !clear, /ban.", "something that is not a name is refused, and a reply never starts with what was typed");
+    await w.boss("!spin add Big Bob"); await heard();
+    await says("!spin ban Big Bob", "Banned Big Bob from the giveaway.", "someone added by hand with a space in their name");
+    ok(!/Big Bob/.test(w.names()), "is taken off");
+    await says("!spin unban big bob", "Unbanned Big Bob. They can enter again.", "and can be unbanned by the name as typed");
+
+    await w.boss("!spin wipe"); await heard();
+    await w.boss("!spin ban ann"); await heard();
+    await w.boss("!spin add Ben"); await w.boss("!spin"); await heard();
+    ok(w.state().draw && w.state().draw.rounds[0].pool.every((p) => p.name !== "ann"), "a banned person is never in a draw");
+    w.service.stop();
+
+    // Someone a moderator enters before ever speaking is recognised once Twitch says who they are.
+    w = await world({ WHEEL_CONFIRM: "1", WHEEL_WHO: "anyone" }).go();
+    await w.chat("user5", "hello", { id: "5" });
+    await w.boss("!spin ban user5"); await w.clock.advance(60000); w.said.splice(0);
+    w.service.stop();
+    const later = await world({ WHEEL_CONFIRM: "1", WHEEL_WHO: "anyone" }, { dir: w.dir }).go();
+    later.users = async (login) => (login === "newname" ? reply(200, { data: [{ id: "5", display_name: "NewName" }] }) : null);
+    await later.chat("moddy", "!enter @newname", mod); await later.clock.advance(60000);
+    ok(!/newname/i.test(later.names()) && later.said.some((m) => /Banned, so not added: user5\./.test(m)), "a banned person entered under a new name is recognised by Twitch's answer (" + later.said.join(" / ") + ")");
+    later.service.stop();
+  }
+
   console.log("\n[addresses]");
   w = await world().go();
   await new Promise((r) => w.service.server.listen(0, "127.0.0.1", r));
