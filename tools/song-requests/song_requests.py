@@ -995,7 +995,7 @@ class Bot:
 
         def describe(item):
             artists = item.get("artists") or []
-            return {"title": item.get("name", ""), "artist": ", ".join(a.get("name", "") for a in artists)}
+            return {"title": item.get("name", ""), "artist": ", ".join(a.get("name", "") for a in artists), "uri": item.get("uri", "")}
 
         item = playback.get("item") or current
         playing = bool(item) and bool(playback.get("is_playing"))
@@ -1172,6 +1172,54 @@ class Bot:
         summary = " | ".join(f"{i}. {track_label(track)}" for i, track in enumerate(visible[:5], 1))
         return self.reply(command, "queue" if summary else "empty", queue=summary)
 
+    def remove_song(self, uri, label=""):
+        """Take a song out of the queue. Spotify has no way to remove one, so it is marked, and skipped the moment it starts, which
+        is how a viewer's own !sremove and a blocked song already work. A song nobody requested gets a mark of its own."""
+        found = False
+        for row in self.state["requests"]:
+            if row["uri"] == uri and not row.get("started"):
+                row["skip"] = found = True
+        if not found:
+            self.state["requests"].append({"uri": uri, "label": label or uri, "user": "", "user_id": "", "created": time.time(), "skip": True})
+        self.persist()
+        self.skip_check = 0
+        self.feed_built = 0.0
+        self.cache.pop("queue", None)
+        LOG.info("Removed from the queue from the app: %s", label or uri)
+
+    def skip_song(self):
+        self.sp("/me/player/next", "POST")
+        self.cache.pop("playback", None)
+        self.cache.pop("queue", None)
+        self.feed_built = 0.0
+        LOG.info("Skipped the current song from the app.")
+
+    def run_commands(self):
+        """Do what the app has asked for. The app and the bot are separate programs, so the app leaves each request as a small
+        file in the commands folder and the bot, which is the only one that talks to Spotify, picks them up here. Each is checked,
+        done once and deleted, and one that is old, large or not understood is deleted without being done."""
+        folder = ROOT / "commands"
+        if not folder.is_dir():
+            return
+        for path in sorted(folder.glob("*.json"))[:20]:
+            try:
+                fresh = time.time() - path.stat().st_mtime < COMMAND_MAX_AGE and path.stat().st_size <= 4096
+                command = json.loads(path.read_text(encoding="utf-8")) if fresh else None
+            except (OSError, ValueError):
+                command = None
+            try:
+                path.unlink()
+            except OSError:
+                continue
+            if not isinstance(command, dict):
+                continue
+            action, uri = command.get("action"), command.get("uri")
+            if action == "skip":
+                self.skip_song()
+            elif action == "remove" and isinstance(uri, str) and TRACK_URI.fullmatch(uri):
+                label = command.get("label")
+                self.remove_song(uri, label[:200] if isinstance(label, str) else "")
+
     def check_removals(self):
         if time.monotonic() < self.skip_check or time.time() < self.blocked_until:
             return
@@ -1197,6 +1245,27 @@ class Bot:
 
 
 FEED_PORT = 8784
+COMMAND_MAX_AGE = 600                   # seconds a request from the app stays good for, so an old one is never done later
+TRACK_URI = re.compile(r"spotify:track:[A-Za-z0-9]{22}")
+
+
+def send_command(root, command):
+    """Leave a request for the bot, as one small file written whole and then put in place, so the bot never reads half of it."""
+    folder = Path(root) / "commands"
+    folder.mkdir(exist_ok=True)
+    name = f"{time.time_ns()}-{secrets.token_hex(4)}.json"
+    temporary = folder / (name + ".tmp")
+    temporary.write_text(json.dumps(command), encoding="utf-8")
+    os.replace(temporary, folder / name)
+
+
+def fetch_queue(port, timeout=3):
+    """The queue as the bot shares it, from this computer's own address. Raises OSError or ValueError when it cannot be had."""
+    with urlopen(f"http://127.0.0.1:{int(port)}/queue.json", timeout=timeout) as answer:
+        data = json.loads(answer.read(2_000_000).decode("utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("The bot's queue was not readable.")
+    return data
 
 
 def start_feed(bot, port):
@@ -1268,6 +1337,10 @@ def serve_chat(bot):
                 bot.reload_settings()
             except Exception as error:
                 LOG.warning("Couldn't reload settings: %s", error)
+            try:
+                bot.run_commands()
+            except Exception as error:
+                LOG.warning("Couldn't do what the app asked: %s", error)
             try:
                 bot.refresh_feed()
             except Exception as error:
