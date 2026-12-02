@@ -18,6 +18,12 @@ Double-click **Open-Song-Requests.cmd**. For a shortcut with the music note icon
 
 If Python is missing, or was installed without Tkinter, the launcher says so, opens the Python download page and lists the steps: tick **Add python.exe to PATH** and leave **tcl/tk and IDLE** ticked. On Linux or macOS, `./start.sh` checks the same things and tells you the command to install what is missing, such as `sudo apt install python3-tk`.
 
+## Showing the queue on stream
+
+While the bot runs it serves the current song and the queue, with who asked for each song and how long until it plays, at `http://127.0.0.1:8784/queue.json`. It answers only to this computer, so nothing on your network or the internet can reach it, and an overlay running in OBS on the same PC can read it. The bot only asks Spotify for the queue while something is reading that address, so it costs nothing when no overlay is open.
+
+If another program already uses port 8784, add `"feed_port": 8790` (or any free port) to `config.json`, or `"feed_port": 0` to turn the feed off. Restart the bot after changing it. Chat requests are never affected if the feed cannot start.
+
 ## Running the tests
 
 From the repository root, `npm test` runs the bot's tests with everything else. To run only them, use `node scripts/test-all.js song-requests`, or `python3 tools/song-requests/test/run.py` if you don't have Node. They use small fakes for Spotify and Twitch, so they need no accounts, no network and none of your own files.
