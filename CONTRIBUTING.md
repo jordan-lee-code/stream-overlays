@@ -27,6 +27,16 @@ cd overlays/counter && npm run dev   # an overlay's dev harness, at http://local
 8. A new overlay also needs a `category` in its `package.json`, which says which group it is shown under on the website and in the README: `goals`, `chat`, `info`, `start-end`, or `hosted` for an overlay that works alongside a separate service you run yourself. `npm test` checks that too.
 9. A new tool goes in its own folder under `tools/`, and gets onto the website by a `tool` entry in its `package.json` with a `title`, a `description` at the top level, what it `needs`, and the `zip` and `unzipsTo` names. Its page is made from its README, and its zip holds everything in the folder except its `test` folder and what its own `.gitignore` lists, so list any config or login file there. `npm test` checks this.
 
+## Releasing the song request app
+
+The song request bot in `tools/song-requests` has its own version, separate from the overlays, and the app updates itself from its releases.
+
+1. Change `tools/song-requests/VERSION` to the new version (three numbers, such as `1.2.0`), add a line to `CHANGELOG.md`, and merge to `main`.
+2. Tag that commit `song-requests-v1.2.0` and push the tag. The `Song requests release` workflow checks that the tag matches `VERSION` and that the commit is on `main`, runs the tests, builds `song-requests-1.2.0.zip` and its `.sha256`, and publishes the release.
+3. The workflow then rebuilds the website, which publishes a small `latest.json` saying the new version is out. Running apps read that file, so they notice within the hour and offer the update.
+
+Anyone can check a release: `python3 tools/song-requests/release/build.py` builds the same zip, byte for byte. Turn on protection for `song-requests-v*` tags in the repository's settings, so only you can create them, because anything published there is installed on streamers' computers.
+
 ## Changing a style preset
 
 The presets are defined once, in [`kit/src/presets.js`](kit/src/presets.js), and every preset has to pass the contrast standards in [`kit/docs/STANDARDS.md`](kit/docs/STANDARDS.md). After changing one, run `node kit/bin/overlay-kit.js sync-presets overlays/<name>` for each overlay, regenerate its picture with `node kit/bin/overlay-kit.js gallery overlays/<name>` (it needs Chromium), and commit. `npm test` fails for an overlay that is out of step.

@@ -165,6 +165,7 @@ GitHub Pages serves each overlay's dev page and widget files, so nobody has to d
 ## Releases
 
 - The repository has one version, and a release is a git tag on it. Each overlay's `package.json` carries the same version.
+- The one exception is the song request app in `tools/song-requests`, which is not a widget and updates itself from its releases, so it has its own version in its `VERSION` file and its own tags, `song-requests-vX.Y.Z`. Tagging it does not release the overlays, and the overlays' version does not move when it does.
 - A change anyone pasting a widget into StreamElements would care about gets a line in the root `CHANGELOG.md`, because they decide by that whether to update.
 - The Subathon is built from the Sub Goals overlay next to it, so a fix to the goals reaches the subathon the next time it is built.
 

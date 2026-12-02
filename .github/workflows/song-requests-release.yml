@@ -1,0 +1,49 @@
+name: Song requests release
+
+# Pushing a tag such as song-requests-v1.2.0 publishes that version of the song request app as a GitHub release.
+# The app updates itself from these releases, so this workflow is careful about what it will publish.
+on:
+  push:
+    tags: ["song-requests-v*"]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The tag has to match the app's VERSION file
+        run: |
+          version="$(tr -d '[:space:]' < tools/song-requests/VERSION)"
+          if [ "$GITHUB_REF_NAME" != "song-requests-v$version" ]; then
+            echo "The tag is $GITHUB_REF_NAME but tools/song-requests/VERSION says $version." >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: The tagged commit has to be on main, so nothing unreviewed is released
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Run the song request tests
+        run: python3 tools/song-requests/test/run.py
+      - name: Build the release files
+        run: python3 tools/song-requests/release/build.py dist
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/song-requests-"$VERSION".zip dist/song-requests-"$VERSION".zip.sha256 \
+            --title "Song Requests $VERSION" --generate-notes --verify-tag
+      - name: Update the website, so apps are told straight away
+        # A release made with this workflow's own token does not start other workflows, so ask for the site to be rebuilt.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
