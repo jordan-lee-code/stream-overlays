@@ -1,0 +1,32 @@
+{
+  "name": "supersweet-styles-tool",
+  "version": "1.0.0",
+  "description": "Plain, customisable stylesheets for Super Sweet Bot's timer, info panels and task list, with every colour, font, corner and sparkle in one block of settings at the top.",
+  "tool": {
+    "title": "Super Sweet Bot Styles",
+    "needs": "Super Sweet Bot",
+    "zip": "supersweet-styles.zip",
+    "unzipsTo": "supersweet-styles",
+    "runs": "It does not go into StreamElements or Mix It Up. You paste each stylesheet into Super Sweet Bot's own custom CSS.",
+    "serve": [
+      "supersweet-timer.css",
+      "supersweet-info.css",
+      "supersweet-task-list.css",
+      "supersweet-combined.css"
+    ],
+    "devTitle": "Open the style maker"
+  },
+  "private": true,
+  "license": "MIT",
+  "author": "Jordan Lee",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jordan-lee-code/stream-overlays.git",
+    "directory": "tools/supersweet-styles"
+  },
+  "funding": "https://ko-fi.com/journeyingjordan",
+  "scripts": {
+    "test": "node test/test-mapping.js",
+    "dev": "python3 -m http.server 8000"
+  }
+}

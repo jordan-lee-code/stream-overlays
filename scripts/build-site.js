@@ -21,11 +21,12 @@ const KOFI = "https://ko-fi.com/journeyingjordan";
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-function copyDir(from, to) {
+function copyDir(from, to, keep) {
   fs.mkdirSync(to, { recursive: true });
   fs.readdirSync(from, { withFileTypes: true }).forEach(e => {
+    if (keep && !keep(e.name)) return;
     const a = path.join(from, e.name), b = path.join(to, e.name);
-    if (e.isDirectory()) copyDir(a, b); else fs.copyFileSync(a, b);
+    if (e.isDirectory()) copyDir(a, b, keep); else fs.copyFileSync(a, b);
   });
 }
 
@@ -56,12 +57,15 @@ const CATEGORIES = [
 // ---- tools: apps that sit beside the overlays, each in its own folder under tools/ ----
 // A tool's package.json asks for its page and download with a `tool` entry:
 //   { "title": "...", "needs": "what you need first", "zip": "name.zip", "unzipsTo": "name" }
+// and, optionally, `runs` (a sentence about how it is used, in place of the one about running on your own computer), `serve` (plain files in
+// the tool's folder to publish beside its page), and a dev/ folder with an index.html, which is a page of its own for the tool, titled by
+// `devTitle`. dev/ is published, and left out of the zip.
 // The zip holds every file in the folder except the ones its own .gitignore lists, so a login or a config left beside the
 // app is never published, plus package.json, .gitignore and test/, which a visitor has no use for.
 function ignoredBy(dir) {
   const file = path.join(dir, ".gitignore");
   const rules = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\r?\n/).map(l => l.trim()).filter(l => l && l[0] !== "#") : [];
-  const tests = rules.concat(["package.json", ".gitignore", "test"]).map(r => {
+  const tests = rules.concat(["package.json", ".gitignore", "test", "dev"]).map(r => {
     const folder = /\/$/.test(r), body = r.replace(/\/$/, "").replace(/^\//, "");
     const re = new RegExp("^" + body.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*") + "$");
     return name => re.test(name);
@@ -89,7 +93,10 @@ function describeTool(root, name) {
   const text = fs.existsSync(readme) ? fs.readFileSync(readme, "utf8") : "";
   if (!meta.title) { const m = /^#\s+(.+?)\s*$/m.exec(text); if (m) title = m[1]; }
   const pic = ["docs/card.png", "icon.png"].find(p => fs.existsSync(path.join(dir, p)));
+  const serve = (Array.isArray(meta.serve) ? meta.serve : []).filter(f => typeof f === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(f) && fs.existsSync(path.join(dir, f)) && fs.statSync(path.join(dir, f)).isFile());
+  const dev = fs.existsSync(path.join(dir, "dev", "index.html"));
   return { name, title, description: pkg.description || "", needs: meta.needs || "", zip: meta.zip || name + ".zip", unzipsTo: meta.unzipsTo || name,
+    runs: typeof meta.runs === "string" ? meta.runs : "", serve, dev, devTitle: typeof meta.devTitle === "string" && meta.devTitle ? meta.devTitle : "Open the online tool",
     readme: text.replace(/^#\s+.*\r?\n+/, ""), picture: pic ? path.join(dir, pic) : null, dir };
 }
 
@@ -141,7 +148,8 @@ function toolPage(t) {
     <nav><a href="../../#tools">All overlays and tools</a></nav>
     <h1>${esc(t.title)}</h1>
     <aside class="download"><a class="go" href="${esc(t.zip)}" download>Download ${esc(t.title)}</a>
-      <p>A zip file that unzips to a folder called <code>${esc(t.unzipsTo)}</code>.${t.needs ? " You need " + esc(t.needs) + "." : ""} It does not go into StreamElements or Mix It Up, because it runs on your own computer.</p></aside>
+      <p>A zip file that unzips to a folder called <code>${esc(t.unzipsTo)}</code>.${t.needs ? " You need " + esc(t.needs) + "." : ""} ${t.runs ? esc(t.runs) : "It does not go into StreamElements or Mix It Up, because it runs on your own computer."}</p>${t.dev ? `
+      <p><a class="go" href="dev/">${esc(t.devTitle)}</a></p>` : ""}</aside>
 ${body}
   </main>
 </body>
@@ -164,6 +172,8 @@ function writeTool(t, outDir) {
   const entries = filesOf(t.dir).map(f => ({ name: t.unzipsTo + "/" + f, data: fs.readFileSync(path.join(t.dir, f)), executable: !!(fs.statSync(path.join(t.dir, f)).mode & 0o100) }));
   fs.writeFileSync(path.join(outDir, t.zip), zip(entries));
   fs.writeFileSync(path.join(outDir, "index.html"), toolPage(t));
+  t.serve.forEach(f => fs.copyFileSync(path.join(t.dir, f), path.join(outDir, f)));
+  if (t.dev) copyDir(path.join(t.dir, "dev"), path.join(outDir, "dev"), name => name !== "sync-presets.js");
   if (t.picture) fs.copyFileSync(t.picture, path.join(outDir, "card.png"));
 }
 

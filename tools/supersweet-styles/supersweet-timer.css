@@ -1,0 +1,76 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+/* Super Sweet Bot, timer: a plain, customisable look.
+ *
+ * Paste this whole file into the timer widget's custom CSS in Super Sweet Bot. Everything you are likely to want to change is in the
+ * block marked CUSTOMISE just below. Change a value, save, and refresh the browser source in OBS.
+ *
+ * To use a web font, add a line like the next one above the first rule of this file (an @import has to come before the rules), and put the
+ * font's name at the start of --ss-font:
+ *
+ *   @import url("https://fonts.googleapis.com/css2?family=Quicksand:wght@600;800&display=swap");
+ */
+
+html {
+  /* ---------------------------------------------------------------- CUSTOMISE */
+  --ss-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --ss-weight: 700;                              /* the words: 400 is regular, 700 bold, 800 extra bold */
+  --ss-digit-weight: 800;                        /* the numbers of the time */
+  --ss-text: #ffffff;                            /* the colour of the time and the words */
+  --ss-panel: rgba(0, 0, 0, 0.7);                /* the box: the last number is how see-through it is, 0 to 1 */
+  --ss-corner: 0.95rem;                          /* how round the corners are: bigger is rounder, 0 is square */
+  --ss-sparkles: none;                           /* none for no sparkles, block to turn the drifting sparkles on */
+  --ss-sparkle-color: #ffffff;                   /* the sparkles' colour, when they are on */
+  --ss-sparkle-opacity: 0.84;                    /* how bright they get, 0 to 1 */
+  /* ---------------------------------------------------------- end of CUSTOMISE */
+}
+
+body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: hidden !important; }
+
+#main-container, #main-container * { font-family: var(--ss-font) !important; }
+#main-container { font-weight: var(--ss-weight); }
+
+/* One rounded box, with the time inside it */
+#info-panel {
+  border-radius: var(--ss-corner) !important;
+  background: var(--ss-panel) !important;
+  box-shadow: none !important;
+  isolation: isolate;
+}
+#info-panel #info-panel-content-wrapper { color: var(--ss-text) !important; }
+#info-indicator-container svg { fill: var(--ss-text) !important; }
+
+/* Some colour themes, such as white-veil, cut a curve out of the box to make room for their ring */
+#info-panel-wrapper { -webkit-mask-image: none !important; mask-image: none !important; }
+
+/* No circle or ring round the time */
+#overlay, #overlay-outer-shadow-helper, #overlay-inner-shadow-helper { display: none !important; }
+#timer { left: 1.7rem !important; background: transparent !important; box-shadow: none !important; color: var(--ss-text) !important; }
+#timer #digits { font-weight: var(--ss-digit-weight) !important; --digit-width: 0.92rem; }
+
+/* Drifting sparkles, behind the words. They are off until --ss-sparkles above is set to block. */
+#info-panel::before, #info-panel::after, #main-container::after {
+  display: var(--ss-sparkles);
+  content: "";
+  position: absolute;
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: var(--ss-sparkle-color);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0;
+  animation: ss-drift 7s linear infinite;
+}
+#info-panel::before, #info-panel::after { z-index: -1; }
+#info-panel::before { left: 87%; top: 14%; width: 0.8rem; }
+#info-panel::after { left: 78%; top: 66%; width: 1rem; animation-duration: 9s; animation-delay: -1.37s; }
+#main-container::after { left: 7.6rem; top: 1.2rem; width: 0.8rem; animation-duration: 11s; animation-delay: -2.74s; }
+@keyframes ss-drift {
+  0% { opacity: 0; transform: translateY(1.5vw) scale(0.8); }
+  25%, 70% { opacity: var(--ss-sparkle-opacity); }
+  100% { opacity: 0; transform: translateY(-4vw) scale(1.05); }
+}
+
+/* Capital letters are left as Super Sweet Bot has them. To force them, remove the slashes and stars round the next line, and use
+   lowercase, uppercase or capitalize.
+html, html * { text-transform: lowercase !important; }
+*/

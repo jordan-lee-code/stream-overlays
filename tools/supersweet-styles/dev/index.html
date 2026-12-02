@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Super Sweet Bot Style Maker</title>
+  <script>
+    try { if (localStorage.getItem("stream-overlays-theme") === "light") document.documentElement.setAttribute("data-theme", "light"); } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main>
+    <h1>Super Sweet Bot Style Maker</h1>
+    <p class="lead">Bring in a design from your overlays, and get Super Sweet Bot stylesheets that match it, so the timer, the info panels and the task list look like the rest of your stream. Nothing leaves this page: it reads your design here, and the stylesheets are made here.</p>
+
+    <section class="step">
+      <h2>1. Bring in a design</h2>
+      <div class="row">
+        <label for="preset">Start from a style preset</label>
+        <select id="preset"></select>
+      </div>
+      <div class="row">
+        <button id="folder" type="button">Choose a profiles folder</button>
+        <button id="file" type="button">Choose a design file</button>
+        <input id="file-input" type="file" accept=".json,application/json" hidden>
+        <span class="hint" id="folder-hint">The folder where your overlays' dev pages save profiles.</span>
+      </div>
+      <div id="profiles" class="profiles" hidden></div>
+      <details>
+        <summary>Paste a design instead</summary>
+        <textarea id="paste" rows="5" spellcheck="false" placeholder="Paste a design here: the text from Copy design, or a profile file's contents"></textarea>
+        <button id="use-paste" type="button">Use this design</button>
+      </details>
+      <p id="loaded" class="status" role="status"></p>
+    </section>
+
+    <section class="step">
+      <h2>2. What it makes</h2>
+      <div id="values" class="values"></div>
+      <ul id="notes" class="notes"></ul>
+      <div class="row">
+        <label for="sparkles">Sparkles</label>
+        <select id="sparkles"><option value="design">As the design says</option><option value="on">On</option><option value="off">Off</option></select>
+        <label class="inline"><input id="lowercase" type="checkbox"> All lowercase</label>
+      </div>
+    </section>
+
+    <section class="step">
+      <h2>3. A sketch of the look</h2>
+      <p class="hint">This is a sketch with the same colours, font, corners and sparkles. It is not Super Sweet Bot itself, so the layout will differ.</p>
+      <div id="stage"><div id="sketch" aria-hidden="true">
+        <div class="head">Tasks<span class="count">3 / 5</span></div>
+        <div class="line"></div>
+        <div class="task done"><i></i><span>Write the intro</span></div>
+        <div class="task"><i></i><span>Set up the scene</span></div>
+        <div class="task"><i></i><span>Say hello to chat</span></div>
+        <div class="ring"><b>1</b><span>Backlog item</span></div>
+      </div></div>
+    </section>
+
+    <section class="step">
+      <h2>4. Your stylesheets</h2>
+      <p class="hint">Paste each into the matching widget's custom CSS in Super Sweet Bot, then refresh the browser source in OBS.</p>
+      <p id="problem" class="problem" hidden></p>
+      <div id="outputs"></div>
+      <button id="all" type="button">Download all three</button>
+    </section>
+  </main>
+  <script src="mapping.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
