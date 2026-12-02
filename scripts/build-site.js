@@ -57,11 +57,11 @@ const CATEGORIES = [
 // A tool's package.json asks for its page and download with a `tool` entry:
 //   { "title": "...", "needs": "what you need first", "zip": "name.zip", "unzipsTo": "name" }
 // The zip holds every file in the folder except the ones its own .gitignore lists, so a login or a config left beside the
-// app is never published, plus package.json and .gitignore, which a visitor has no use for.
+// app is never published, plus package.json, .gitignore and test/, which a visitor has no use for.
 function ignoredBy(dir) {
   const file = path.join(dir, ".gitignore");
   const rules = fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\r?\n/).map(l => l.trim()).filter(l => l && l[0] !== "#") : [];
-  const tests = rules.concat(["package.json", ".gitignore"]).map(r => {
+  const tests = rules.concat(["package.json", ".gitignore", "test"]).map(r => {
     const folder = /\/$/.test(r), body = r.replace(/\/$/, "").replace(/^\//, "");
     const re = new RegExp("^" + body.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*") + "$");
     return name => re.test(name);

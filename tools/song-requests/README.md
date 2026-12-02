@@ -18,6 +18,10 @@ Double-click **Open-Song-Requests.cmd**. For a shortcut with the music note icon
 
 If Python is missing, or was installed without Tkinter, the launcher says so, opens the Python download page and lists the steps: tick **Add python.exe to PATH** and leave **tcl/tk and IDLE** ticked. On Linux or macOS, `./start.sh` checks the same things and tells you the command to install what is missing, such as `sudo apt install python3-tk`.
 
+## Running the tests
+
+From the repository root, `npm test` runs the bot's tests with everything else. To run only them, use `node scripts/test-all.js song-requests`, or `python3 tools/song-requests/test/run.py` if you don't have Node. They use small fakes for Spotify and Twitch, so they need no accounts, no network and none of your own files.
+
 ## Making it your own
 
 The name, icon, colours and fonts all come from `theme.json` in the app folder, so you can rebrand the app without touching any code. Edit the file, save it and open the app again.

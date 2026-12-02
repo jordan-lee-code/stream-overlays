@@ -250,7 +250,7 @@ asection("the website");
       assert.ok(fs.existsSync(path.join(outDir, "tools", n, "index.html")) && fs.existsSync(path.join(outDir, "tools", n, meta.zip)), n + " has no page or zip");
     });
   });
-  atest("a tool's zip carries its files, and never its login, its config or its package.json", () => {
+  atest("a tool's zip carries its files, and never its login, its config, its tests or its package.json", () => {
     const fake = fs.mkdtempSync(path.join(os.tmpdir(), "tool-root-"));
     const dir = path.join(fake, "tools", "bot");
     fs.mkdirSync(path.join(fake, "overlays"), { recursive: true });
@@ -258,6 +258,8 @@ asection("the website");
     fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ description: "A <b>bot</b>", tool: { title: "The Bot", zip: "bot.zip", unzipsTo: "bot" } }));
     fs.writeFileSync(path.join(dir, ".gitignore"), "config.json\n*-login.json\n__pycache__/\n");
     fs.writeFileSync(path.join(dir, "README.md"), "# The Bot\n\n## Start\n\nRun it. <img src=x onerror=alert(1)>\n");
+    fs.mkdirSync(path.join(dir, "test"));
+    fs.writeFileSync(path.join(dir, "test", "test_bot.py"), "assert True");
     fs.writeFileSync(path.join(dir, "bot.py"), "print('hi')");
     fs.writeFileSync(path.join(dir, "start.sh"), "#!/bin/sh", { mode: 0o755 });
     ["config.json", "twitch-login.json"].forEach(f => fs.writeFileSync(path.join(dir, f), "PRIVATE-TOKEN"));

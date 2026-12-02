@@ -2,6 +2,7 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import logging
 import logging.handlers
 import queue
@@ -162,10 +163,34 @@ def read_json(path, default):
     return json.loads(path.read_text(encoding="utf-8-sig")) if path.exists() else default
 
 
-def save_json(path, data):
+def save_json(path, data, private=False):
+    """Write a file in one step, so a crash never leaves half of it. A private file holds a secret, so it
+    is created readable by its owner alone, which matters on Linux and macOS where the default lets
+    other accounts on the computer read it."""
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    text = json.dumps(data, indent=2)
+    if private:
+        descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    else:
+        temporary.write_text(text, encoding="utf-8")
     temporary.replace(path)
+
+
+PRIVATE_FILES = ("config.json", "spotify-login.json", "twitch-login.json")
+
+
+def protect_files():
+    """Tighten files from an older version that were saved readable by other accounts."""
+    for name in PRIVATE_FILES:
+        path = ROOT / name
+        try:
+            if path.is_file() and path.stat().st_mode & 0o077 and os.name == "posix":
+                path.chmod(0o600)
+                LOG.info("Made %s readable only by you.", name)
+        except OSError:
+            pass
 
 
 def request(url, method="GET", headers=None, form=None, body=None, query=None):
@@ -247,7 +272,7 @@ class OAuth:
             params["client_secret"] = self.secret
         token = request(self.token_url, "POST", form=params)
         self.token = {**self.token, **token, "expires_at": time.time() + token["expires_in"]}
-        save_json(self.path, self.token)
+        save_json(self.path, self.token, private=True)
         return token["access_token"]
 
     def login(self):
@@ -1238,6 +1263,7 @@ def main():
     parser.add_argument("--reward-cost", type=int, default=500)
     args = parser.parse_args()
     config_path = ROOT / "config.json"
+    protect_files()
     config = read_json(config_path, {})
     if args.action == "connect-spotify":
         if not config.get("spotify_client_id"):
@@ -1296,7 +1322,7 @@ def main():
             "is_user_input_required": True, "is_paused": not bot.state["enabled"],
         })
         config["reward_id"] = data["data"][0]["id"]
-        save_json(config_path, config)
+        save_json(config_path, config, private=True)
         print("Channel Points reward created and configured.")
     else:
         spotify.access()
