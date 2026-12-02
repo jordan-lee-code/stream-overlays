@@ -1,0 +1,7 @@
+config.json
+spotify-login.json
+twitch-login.json
+request-state.json
+blacklist.json
+bot.log*
+__pycache__/
