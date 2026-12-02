@@ -1,9 +1,13 @@
 import copy
+import ctypes
+import json
 import os
 import queue
 import subprocess
 import sys
+import re
 import threading
+import time
 import webbrowser
 
 try:
@@ -33,17 +37,84 @@ LABELS = {
 }
 
 
-# A plain black theme: black panels, white text, rounded corners and the first readable font found.
-BG, PANEL, FIELD, TRACK = "#0e0e0e", "#000000", "#222222", "#444444"
-TEXT, MUTED = "#ffffff", "#a3a3a3"
+# The look and the name come from theme.json, so the app can be rebranded without touching this file.
+# Anything missing or mistyped there falls back to the plain black theme below.
+DEFAULT_THEME = {
+    "name": "Song Requests",
+    "icon": "icon.png",
+    "fonts": ["Segoe UI", "SF Pro Text", "Helvetica Neue", "Noto Sans", "Ubuntu", "DejaVu Sans", "Arial"],
+    "font_file": "",
+    "lowercase": False,
+    "sparkles": False,
+    "colours": {
+        "background": "#0e0e0e", "panel": "#000000", "field": "#222222", "track": "#444444",
+        "text": "#ffffff", "muted": "#a3a3a3", "accent": "#9bd1ff", "problem": "#ff9a9a",
+        "green": "#5fd38d", "amber": "#ffc857", "red": "#ff6b6b",
+    },
+}
+THEME_PROBLEMS = []
+
+
+def load_theme():
+    theme = copy.deepcopy(DEFAULT_THEME)
+    try:
+        custom = json.loads((ROOT / "theme.json").read_text(encoding="utf-8"))
+        if not isinstance(custom, dict):
+            raise ValueError("it should be an object of settings")
+    except FileNotFoundError:
+        return theme
+    except (OSError, ValueError) as error:
+        THEME_PROBLEMS.append(f"theme.json could not be read ({error}), so the default look is used.")
+        return theme
+    for key, value in custom.items():
+        if key == "colours" and isinstance(value, dict):
+            for name, colour in value.items():
+                if name in theme["colours"] and isinstance(colour, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", colour):
+                    theme["colours"][name] = colour
+                else:
+                    THEME_PROBLEMS.append(f"theme.json colour '{name}' needs a value like #1a1a1a, so it was ignored.")
+        elif key in ("name", "icon", "font_file") and isinstance(value, str):
+            theme[key] = value
+        elif key == "fonts" and isinstance(value, list) and all(isinstance(item, str) for item in value):
+            theme[key] = value
+        elif key in ("lowercase", "sparkles") and isinstance(value, bool):
+            theme[key] = value
+        else:
+            THEME_PROBLEMS.append(f"theme.json setting '{key}' was not understood, so it was ignored.")
+    return theme
+
+
+THEME = load_theme()
+COLOURS = THEME["colours"]
+BG, PANEL, FIELD, TRACK = COLOURS["background"], COLOURS["panel"], COLOURS["field"], COLOURS["track"]
+TEXT, MUTED = COLOURS["text"], COLOURS["muted"]
 FAMILY = "TkDefaultFont"
-FONTS = ("Segoe UI", "SF Pro Text", "Helvetica Neue", "Noto Sans", "Ubuntu", "DejaVu Sans", "Arial")
+APP_NAME = THEME["name"]
+
+
+def style_text(value):
+    """Words as the theme wants them: all lowercase, or the first letter capitalised."""
+    value = str(value)
+    return value.lower() if THEME["lowercase"] else value[:1].upper() + value[1:]
+
+
+LEVELS = {key: style_text(value) if THEME["lowercase"] else value for key, value in LEVELS.items()}
+LABELS = {key: style_text(value) if THEME["lowercase"] else value for key, value in LABELS.items()}
+
+
+def load_font():
+    path = ROOT / THEME["font_file"] if THEME["font_file"] else None
+    if path and sys.platform == "win32" and path.exists():
+        try:
+            ctypes.windll.gdi32.AddFontResourceExW(str(path), 0x10, 0)  # private to this app
+        except (AttributeError, OSError):
+            pass
 
 
 def apply_theme(window):
     global FAMILY
     installed = set(tkfont.families(window))
-    FAMILY = next((name for name in FONTS if name in installed), tkfont.nametofont("TkDefaultFont").actual("family"))
+    FAMILY = next((name for name in THEME["fonts"] if name in installed), tkfont.nametofont("TkDefaultFont").actual("family"))
     window.configure(bg=BG)
     for name in ("TkDefaultFont", "TkMenuFont", "TkHeadingFont"):
         tkfont.nametofont(name).configure(family=FAMILY, size=10, weight="normal")
@@ -67,10 +138,10 @@ def apply_theme(window):
     window.option_add("*TCombobox*Listbox.background", FIELD)
     window.option_add("*TCombobox*Listbox.foreground", TEXT)
     window.option_add("*TCombobox*Listbox.selectBackground", TEXT)
-    window.option_add("*TCombobox*Listbox.selectForeground", "#000000")
+    window.option_add("*TCombobox*Listbox.selectForeground", PANEL)
     window.option_add("*TCombobox*Listbox.font", body)
     style.configure("TCheckbutton", background=BG, foreground=TEXT, indicatorbackground=FIELD,
-                    indicatorforeground="#000000")
+                    indicatorforeground=PANEL)
     style.map("TCheckbutton", background=[("active", BG)], indicatorbackground=[("selected", TEXT)])
     style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 0, 0, 0), lightcolor=BG,
                     darkcolor=BG, bordercolor=PANEL)
@@ -82,7 +153,7 @@ def apply_theme(window):
     return body
 
 
-HEALTH = {"green": "#5fd38d", "amber": "#ffc857", "red": "#ff6b6b"}
+HEALTH = {level: COLOURS[level] for level in ("green", "amber", "red")}
 CREDENTIALS = ("channel", "spotify_client_id", "twitch_client_id", "twitch_client_secret")
 LIMIT_HELP = {
     "max_pending_requests": "How many songs one viewer can have waiting at once. Mods, the broadcaster and Channel Points redeemers are never limited.",
@@ -112,19 +183,23 @@ def explain(line):
     return ""
 
 
-def sentence(value):
-    value = str(value)
-    return value[:1].upper() + value[1:]
-
-
 class SentenceVar(tk.StringVar):
     def set(self, value):
-        super().set(sentence(value))
+        super().set(style_text(value))
 
 
 class Label(ttk.Label):
     def __init__(self, parent, **kwargs):
+        if "text" in kwargs and THEME["lowercase"]:
+            kwargs["text"] = kwargs["text"].lower()
         super().__init__(parent, **kwargs)
+
+    def configure(self, cnf=None, **kwargs):
+        if "text" in kwargs and THEME["lowercase"]:
+            kwargs["text"] = kwargs["text"].lower()
+        return super().configure(cnf, **kwargs)
+
+    config = configure
 
 
 def rounded(canvas, x1, y1, x2, y2, radius, **options):
@@ -142,14 +217,14 @@ def blend(low, high, amount):
 class RoundButton(tk.Canvas):
     def __init__(self, parent, text, command, primary=False):
         font = tkfont.Font(family=FAMILY, size=10, weight="bold")
-        self.label = text
+        self.label = text.lower() if THEME["lowercase"] else text
         width, height = font.measure(self.label) + 36, font.metrics("linespace") + 16
         super().__init__(parent, width=width, height=height, bg=BG, highlightthickness=0, cursor="hand2")
         self.command = command
-        self.rest, self.over = ("#ffffff", "#dcdcdc") if primary else (FIELD, "#363636")
+        self.rest, self.over = (TEXT, blend(TEXT, BG, 0.14)) if primary else (FIELD, blend(FIELD, TEXT, 0.08))
         self.shape = rounded(self, 1, 1, width - 1, height - 1, (height - 2) / 2, fill=self.rest, outline="")
         self.create_text(width / 2, height / 2, text=self.label, font=font,
-                         fill="#000000" if primary else TEXT)
+                         fill=PANEL if primary else TEXT)
         self.bind("<Enter>", lambda _e: self.itemconfigure(self.shape, fill=self.over))
         self.bind("<Leave>", lambda _e: self.itemconfigure(self.shape, fill=self.rest))
         self.bind("<ButtonRelease-1>", self.release)
@@ -160,25 +235,32 @@ class RoundButton(tk.Canvas):
 
 
 class Banner(tk.Canvas):
+    STAR = ((0, -1), (.18, -.18), (1, 0), (.18, .18), (0, 1), (-.18, .18), (-1, 0), (-.18, -.18))
+
     def __init__(self, parent):
         super().__init__(parent, height=70, bg=BG, highlightthickness=0)
         self.panel = rounded(self, 1, 1, 2, 69, 25, fill=PANEL, outline="")
         font = tkfont.Font(family=FAMILY, size=17, weight="bold")
         left = 28
-        icon = ROOT / "icon.png"
-        if icon.exists():
+        icon = ROOT / THEME["icon"] if THEME["icon"] else None
+        if icon and icon.is_file():
             try:
                 self.mark = tk.PhotoImage(file=str(icon)).subsample(6)  # keep a reference
                 self.create_image(24, 35, anchor="w", image=self.mark)
                 left = 76
             except tk.TclError:
                 pass
-        self.create_text(left, 35, anchor="w", text="Song Requests", font=font, fill=TEXT)
+        self.create_text(left, 35, anchor="w", text=APP_NAME, font=font, fill=TEXT)
         self.health_ring = self.create_oval(0, 0, 0, 0, fill=PANEL, outline="")
         self.health_dot = self.create_oval(0, 0, 0, 0, fill=HEALTH["red"], outline="")
         self.health_text = self.create_text(0, 0, anchor="e", text="bot stopped", fill=TEXT,
                                             font=tkfont.Font(family=FAMILY, size=10, weight="bold"))
+        self.stars = [self.create_polygon(0, 0, 0, 0, 0, 0, fill=PANEL, outline="") for _ in range(5)] \
+            if THEME["sparkles"] else []
+        self.started = time.monotonic()
         self.bind("<Configure>", self.resize)
+        if self.stars:
+            self.after(60, self.tick)
 
     def resize(self, event):
         self.delete(self.panel)
@@ -196,8 +278,25 @@ class Banner(tk.Canvas):
         """level is green (all good), amber (working, or something needs a look) or red (stopped or broken)."""
         self.itemconfigure(self.health_dot, fill=HEALTH[level])
         self.itemconfigure(self.health_ring, fill=blend(PANEL, HEALTH[level], 0.3))
-        self.itemconfigure(self.health_text, text=sentence(text))
+        self.itemconfigure(self.health_text, text=style_text(text))
         self.place_health()
+
+    def tick(self):
+        try:
+            width = max(self.winfo_width(), 300)
+            now = time.monotonic() - self.started
+            for index, star in enumerate(self.stars):
+                period = 7 + index * 0.8
+                progress = ((now / period) + index * 0.37) % 1
+                x = width * (0.36 + 0.06 * index) + progress * 26
+                y = 56 - progress * 44
+                size = 5 + (index % 3) * 2.5
+                glow = max(0.0, 1 - abs(progress * 2 - 1) ** 2) * 0.85
+                self.coords(star, *[value for dx, dy in self.STAR for value in (x + dx * size, y + dy * size)])
+                self.itemconfigure(star, fill=blend(PANEL, TEXT, glow))
+            self.after(60, self.tick)
+        except tk.TclError:
+            pass
 
 
 class ControlPanel:
@@ -214,17 +313,20 @@ class ControlPanel:
         self.redirects = []
         self.child = None
         self.events = queue.SimpleQueue()
-        self.status = SentenceVar(value="Bot stopped")
+        self.status = SentenceVar()
+        self.status.set("Bot stopped")
         self.note = SentenceVar()
+        if THEME_PROBLEMS:
+            self.note.set(" ".join(THEME_PROBLEMS))
         self.name = tk.StringVar()
         self.access = tk.StringVar()
         self.enabled = tk.BooleanVar()
         self.reward_cost = tk.StringVar(value="500")
         self.reward_title = tk.StringVar(value="Spotify Song Request")
 
-        window.title("Song Requests")
-        icon = ROOT / "icon.png"
-        if icon.exists():
+        window.title(APP_NAME)
+        icon = ROOT / THEME["icon"] if THEME["icon"] else None
+        if icon and icon.is_file():
             try:
                 self.icon = tk.PhotoImage(file=str(icon))  # keep a reference, or Tk drops it
                 window.iconphoto(True, self.icon)
@@ -266,8 +368,8 @@ class ControlPanel:
         self.log = tk.Text(frame, height=7, wrap="word", state="disabled", font=("Consolas", 9), bg=FIELD,
                            fg=TEXT, insertbackground=TEXT, relief="flat", highlightthickness=0, padx=8, pady=6)
         self.log.pack(fill="x")
-        self.log.tag_configure("warn", foreground="#ff9a9a")
-        self.log.tag_configure("good", foreground="#ffb6d9")
+        self.log.tag_configure("warn", foreground=COLOURS["problem"])
+        self.log.tag_configure("good", foreground=COLOURS["accent"])
         self.window.after(100, self.poll_child)
         self.refresh_health()
 
@@ -374,7 +476,7 @@ class ControlPanel:
         RoundButton(add, text="Block pasted link", command=self.add_blocked).grid(row=0, column=1, padx=(6, 0))
         Label(add, text="Paste one or more Spotify track links (separate with spaces), then press enter.",
               foreground=MUTED).grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
-        self.blocked = tk.Listbox(parent, exportselection=False, bg=FIELD, fg=TEXT, selectbackground=TEXT, selectforeground="#000000", relief="flat", highlightthickness=0, activestyle="none")
+        self.blocked = tk.Listbox(parent, exportselection=False, bg=FIELD, fg=TEXT, selectbackground=TEXT, selectforeground=PANEL, relief="flat", highlightthickness=0, activestyle="none")
         self.blocked.grid(row=1, column=0, sticky="nsew")
         buttons = ttk.Frame(parent)
         buttons.grid(row=2, column=0, sticky="w", pady=(8, 0))
@@ -429,7 +531,7 @@ class ControlPanel:
         parent.columnconfigure(1, weight=1)
         parent.rowconfigure(0, weight=1)
         self.items = tk.Listbox(parent, exportselection=False, width=22, height=len(PERMISSIONS),
-                                bg=FIELD, fg=TEXT, selectbackground=TEXT, selectforeground="#000000", relief="flat", highlightthickness=0, activestyle="none")
+                                bg=FIELD, fg=TEXT, selectbackground=TEXT, selectforeground=PANEL, relief="flat", highlightthickness=0, activestyle="none")
         self.items.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
         self.items.bind("<<ListboxSelect>>", self.select_command)
         editor = ttk.Frame(parent)
@@ -692,6 +794,7 @@ class ControlPanel:
 
 
 def main():
+    load_font()
     root = tk.Tk()
     try:
         ControlPanel(root)

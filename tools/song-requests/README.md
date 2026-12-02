@@ -18,6 +18,18 @@ Double-click **Open-Song-Requests.cmd**. For a shortcut with the music note icon
 
 If Python is missing, or was installed without Tkinter, the launcher says so, opens the Python download page and lists the steps: tick **Add python.exe to PATH** and leave **tcl/tk and IDLE** ticked. On Linux or macOS, `./start.sh` checks the same things and tells you the command to install what is missing, such as `sudo apt install python3-tk`.
 
+## Making it your own
+
+The name, icon, colours and fonts all come from `theme.json` in the app folder, so you can rebrand the app without touching any code. Edit the file, save it and open the app again.
+
+- `name` is the title in the window and the banner.
+- `icon` is a PNG in this folder, used as the window icon and beside the title. Replace `icon.png` or point this at your own picture, and replace `icon.ico` too if you want the desktop shortcut to match.
+- `colours` holds `background`, `panel`, `field`, `track`, `text`, `muted`, `accent` (the "connected to chat" line in the log), `problem` (warnings in the log) and the status light's `green`, `amber` and `red`. Each is a six-digit hex colour such as `#1a1a1a`.
+- `fonts` lists font families in order of preference, and the first one installed is used. To ship a font with the app, put the file in this folder, name it in `font_file`, and list its family first. A bundled font is loaded on Windows only, and other systems use the next family in your list.
+- `lowercase` writes every word in the app in lowercase, and `sparkles` adds the drifting sparkles in the banner.
+
+A value the app does not understand is ignored, the default is used instead, and a note at the bottom of the window says which one. If you update the app by extracting a new ZIP over this folder, keep your own `theme.json`.
+
 ## First-time account setup
 
 1. Extract the ZIP to a folder you can keep. Install [Python 3.11 or newer](https://www.python.org/downloads/windows/) if needed. The bot uses Python's standard library, so there are no packages to install.

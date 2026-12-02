@@ -1,0 +1,29 @@
+{
+  "name": "Song Requests",
+  "icon": "icon.png",
+  "fonts": [
+    "Segoe UI",
+    "SF Pro Text",
+    "Helvetica Neue",
+    "Noto Sans",
+    "Ubuntu",
+    "DejaVu Sans",
+    "Arial"
+  ],
+  "font_file": "",
+  "lowercase": false,
+  "sparkles": false,
+  "colours": {
+    "background": "#0e0e0e",
+    "panel": "#000000",
+    "field": "#222222",
+    "track": "#444444",
+    "text": "#ffffff",
+    "muted": "#a3a3a3",
+    "accent": "#9bd1ff",
+    "problem": "#ff9a9a",
+    "green": "#5fd38d",
+    "amber": "#ffc857",
+    "red": "#ff6b6b"
+  }
+}
