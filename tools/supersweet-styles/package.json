@@ -11,7 +11,8 @@
     "serve": [
       "supersweet-timer.css",
       "supersweet-info.css",
-      "supersweet-task-list.css"
+      "supersweet-task-list.css",
+      "supersweet-combined.css"
     ],
     "devTitle": "Open the style maker"
   },

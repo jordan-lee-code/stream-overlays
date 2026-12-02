@@ -1,0 +1,48 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+/* Super Sweet Bot, combined overlay: where the widgets sit, and how they are finished.
+ *
+ * Use this in the custom CSS box of the OBS browser source that shows the whole bot at once, the one whose address has /ssov/ in it.
+ * Everything you are likely to want to change is in the block marked CUSTOMISE just below. Change a value, save, and refresh the
+ * browser source in OBS.
+ *
+ * What this can and cannot do. The combined overlay is one page with the task list, the timer and the info panel inside it, each in
+ * its own frame, and a stylesheet cannot reach into a frame. So this file arranges and finishes the three widgets as a whole: how far
+ * they sit from the edges, a nudge for each, how solid they are, a shadow round them, and hiding one. It cannot change what is
+ * inside them, such as their colours, fonts and corners. For that, use supersweet-task-list.css, supersweet-timer.css and
+ * supersweet-info.css, each in a browser source of its own, or the colour schemes in Super Sweet Bot's own setup.
+ */
+
+html {
+  /* ---------------------------------------------------------------- CUSTOMISE */
+  --ss-edge: 0px;                                /* space between each widget and the edge of the source: 0px, 16px, 2vw ... */
+  --ss-opacity: 1;                               /* how solid the widgets are, 0 to 1 */
+  --ss-filter: none;                             /* an effect round every widget, such as drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45)) */
+  --ss-task-list-x: 0px;                         /* nudge the task list: right and down are bigger numbers, left and up are negative */
+  --ss-task-list-y: 0px;
+  --ss-timer-x: 0px;                             /* nudge the timer */
+  --ss-timer-y: 0px;
+  --ss-info-x: 0px;                              /* nudge the info panels */
+  --ss-info-y: 0px;
+  /* ---------------------------------------------------------- end of CUSTOMISE */
+}
+
+body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: hidden !important; }
+
+/* Every widget: how solid, and an effect round it */
+.widget-container .widget { opacity: var(--ss-opacity); filter: var(--ss-filter); margin: var(--ss-edge); }
+
+/* One nudge for each, added to wherever Super Sweet Bot's own setup has put it */
+.widget-container .widget.widget-tasklist { transform: translate(var(--ss-task-list-x), var(--ss-task-list-y)); }
+.widget-container .widget.widget-pomotimer { transform: translate(var(--ss-timer-x), var(--ss-timer-y)); }
+.widget-container .widget.widget-infopanel { transform: translate(var(--ss-info-x), var(--ss-info-y)); }
+
+/* Ideas you can switch on. Remove the slashes and stars round a rule to use it.
+
+   Hide the timer, the task list or the info panel:
+.widget-container .widget.widget-pomotimer { display: none !important; }
+.widget-container .widget.widget-tasklist { display: none !important; }
+.widget-container .widget.widget-infopanel { display: none !important; }
+
+   Round the outer edge of every widget, which also trims anything that spills out of its frame:
+.widget-container .widget { border-radius: 24px; overflow: hidden; }
+*/

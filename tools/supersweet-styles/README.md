@@ -5,6 +5,21 @@ Three stylesheets for Super Sweet Bot's browser sources: the **timer**, the **in
 - `supersweet-timer.css`
 - `supersweet-info.css`
 - `supersweet-task-list.css`
+- `supersweet-combined.css`, for the browser source that shows the whole bot at once (see below)
+
+## The whole bot in one browser source
+
+Super Sweet Bot also has one address that shows the task list, the timer and the info panel together. That page is not one widget: it holds the three in frames of their own, and a stylesheet cannot reach into a frame. So `supersweet-combined.css`, which goes in that browser source's custom CSS box in OBS, can arrange and finish the three widgets as a whole, but it cannot change what is inside them.
+
+It can:
+
+- keep every widget a set distance from the edges of the source (`--ss-edge`),
+- nudge the task list, the timer and the info panel separately, on top of the corners you chose in Super Sweet Bot's setup,
+- make the widgets a little see-through (`--ss-opacity`),
+- put a shadow or other effect round them (`--ss-filter`), and
+- hide one of them, or round their outer edge, with the ideas in the comments at the bottom of the file.
+
+It cannot change colours, fonts, corners or sparkles inside the widgets. For those, use the three stylesheets above, each in a browser source of its own, or the colour schemes in Super Sweet Bot's own setup. The style maker only fills in those three, because they are where the design lives.
 
 ## Matching your overlays
 

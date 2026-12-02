@@ -114,6 +114,17 @@ for (const notOurs of ["body { color: red }", "", "/* Super Sweet Bot, timer: x 
   ok(threw, "text that is not one of the plain stylesheets is refused: " + JSON.stringify(notOurs).slice(0, 36));
 }
 
+section("the combined overlay's stylesheet");
+const combined = fs.readFileSync(path.join(root, "supersweet-combined.css"), "utf8");
+const used = new Set(combined.match(/var\((--ss-[a-z-]+)/g).map(x => x.slice(4))), defined = new Set((combined.match(/^\s*(--ss-[a-z-]+):/gm) || []).map(x => x.trim().slice(0, -1)));
+ok([...used].every(v => defined.has(v)) && [...defined].every(v => used.has(v)), "every setting is defined and used, and nothing is left over");
+ok(combined.split("{").length === combined.split("}").length, "the braces balance");
+ok(/^\/\* Copyright \(c\) 2026 Jordan Lee/.test(combined) && !/[\u2013\u2014]/.test(combined), "it carries the licence notice and uses no em or en dashes");
+const live = combined.replace(/\/\*[\s\S]*?\*\//g, "");
+ok(/\.widget-tasklist/.test(live) && /\.widget-pomotimer/.test(live) && /\.widget-infopanel/.test(live), "it places the task list, the timer and the info panel");
+ok(!/display\s*:/.test(live), "it hides nothing unless the person switches that on");
+ok(!/sweet-widgets|channel=|prefix=|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i.test(combined), "it holds no address, channel or identifier of anyone's");
+
 section("the licence notice");
 ok(/ko-fi\.com\/journeyingjordan/.test(fs.readFileSync(path.join(root, "dev", "mapping.js"), "utf8").slice(0, 300)), "the notice is in the style maker's code");
 ok(FILES.every(f => !/[–—]/.test(css[f])) && !/[–—]/.test(fs.readFileSync(path.join(root, "README.md"), "utf8")), "the stylesheets and the README use no em or en dashes");
