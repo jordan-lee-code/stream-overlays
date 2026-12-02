@@ -1,0 +1,72 @@
+{
+  "width": 380,
+  "height": 330,
+  "fields": {
+    "animate": false
+  },
+  "script": "",
+  "setup": "window.fetch=function(){return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve({ok:true,now:{title:'Dreams',artist:'Fleetwood Mac',requested_by:'Alice',playing:true},queue:[{title:'Mr. Brightside',artist:'The Killers',requested_by:'Bea',wait_seconds:120},{title:'Running Up That Hill',artist:'Kate Bush',requested_by:'Cass',wait_seconds:390},{title:'Valerie',artist:'Amy Winehouse',requested_by:null,wait_seconds:690},{title:'Take On Me',artist:'a-ha',requested_by:'Dev',wait_seconds:930}]})}})};",
+  "pictures": [
+    {
+      "file": "default.png",
+      "width": 380,
+      "height": 330,
+      "base": "fields",
+      "fields": {
+        "animate": false
+      }
+    },
+    {
+      "file": "empty.png",
+      "width": 380,
+      "height": 210,
+      "base": "fields",
+      "fields": {
+        "animate": false
+      },
+      "setup": "window.fetch=function(){return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve({ok:true,now:{title:'Dreams',artist:'Fleetwood Mac',requested_by:'Alice',playing:true},queue:[]})}})};"
+    },
+    {
+      "file": "waiting.png",
+      "width": 380,
+      "height": 210,
+      "base": "fields",
+      "fields": {
+        "animate": false
+      },
+      "setup": "window.fetch=function(){return Promise.reject(new Error('offline'))};"
+    },
+    {
+      "file": "custom.png",
+      "width": 380,
+      "height": 330,
+      "base": "fields",
+      "fields": {
+        "animate": false,
+        "themePreset": "custom",
+        "colorPanel": "#3a1030",
+        "panelOpacity": 0.85,
+        "cText": "#FFE3F1",
+        "cAccent": "#FF8FC7",
+        "cTrack": "#7a2a5a",
+        "fontFamily": "Lobster",
+        "radius": 36,
+        "borderWidth": 3,
+        "borderColor": "#FF8FC7",
+        "title": "Song requests"
+      }
+    },
+    {
+      "file": "decorations.png",
+      "width": 380,
+      "height": 330,
+      "base": "fields",
+      "fields": {
+        "animate": false,
+        "decoration": "notes",
+        "decorationCount": 10,
+        "decorationPlacement": "edges"
+      }
+    }
+  ]
+}
