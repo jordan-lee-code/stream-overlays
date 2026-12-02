@@ -207,6 +207,13 @@ class ControlPanel:
         self.reward_title = tk.StringVar(value="Spotify Song Request")
 
         window.title("Song Requests")
+        icon = ROOT / "icon.png"
+        if icon.exists():
+            try:
+                self.icon = tk.PhotoImage(file=str(icon))  # keep a reference, or Tk drops it
+                window.iconphoto(True, self.icon)
+            except tk.TclError:
+                pass
         window.geometry("900x900")
         window.minsize(820, 860)
         window.protocol("WM_DELETE_WINDOW", self.close)
