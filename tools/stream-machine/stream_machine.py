@@ -16,6 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import extensions       # noqa: E402
 import library          # noqa: E402
 import server           # noqa: E402
 import tips             # noqa: E402
@@ -32,7 +33,8 @@ class App:
         self.library = library.Library(overlays_folder)
         self.hub = Hub(self.data)
         self.account = Account(self.data.logins)
-        self.eventsub = EventSub(self.account, self.hub)
+        self.extensions = extensions.Extensions(self.data.settings, self.data.logins, self.hub)
+        self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions)
         self.tips = {"streamelements": tips.StreamElements(self.data.logins, self.hub),
                      "streamlabs": tips.Streamlabs(self.data.logins, self.hub),
                      "kofi": tips.Kofi(self.data.logins, self.hub)}
@@ -60,6 +62,26 @@ class App:
         values = self.library.defaults(instance["overlay"])
         values.update(instance.get("settings") or {})
         return values
+
+    def live_field_data(self, instance):
+        """The settings a browser source is given. While the app reads Blerp for every overlay, an overlay that can also
+        read it for itself is told not to, or its bits would count twice."""
+        values = self.field_data(instance)
+        if "blerpBits" in values and self.extensions.blerp_settings()["on"]:
+            values["blerpBits"] = False
+        return values
+
+    def set_blerp(self, on, name):
+        self.extensions.set_blerp(on, name)
+        with self.lock:
+            every = self.instances()
+            reload = [i for i, found in every.items() if self.library.has(found.get("overlay"))
+                      and "blerpBits" in self.library.fields(found["overlay"])]
+            for ident in reload:
+                every[ident]["rev"] = secrets.token_hex(4)
+            self._keep(every)
+            for ident in reload:
+                self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
 
     def url(self, ident):
         return f"http://127.0.0.1:{self.port}/o/{ident}"
@@ -141,7 +163,10 @@ class App:
         return {"overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(),
                 "tips": {name: tip.status() for name, tip in self.tips.items()},
-                "kofi": {"port": kofi_port, "problem": self.public_problem}}
+                "kofi": {"port": kofi_port, "problem": self.public_problem},
+                "blerp": dict(self.extensions.blerp_settings(), last=self.extensions.last["blerp"]),
+                "tangia": {"url": f"http://127.0.0.1:{self.port}/tangia/{self.extensions.tangia_key()}",
+                           "path": f"/tangia/{self.extensions.tangia_key()}", "last": self.extensions.last["tangia"]}}
 
     def start(self):
         self.eventsub.start()

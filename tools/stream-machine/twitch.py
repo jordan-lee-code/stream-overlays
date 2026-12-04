@@ -18,6 +18,8 @@ HELIX = "https://api.twitch.tv/helix"
 EVENTSUB = "wss://eventsub.wss.twitch.tv/ws"
 SCOPES = ["user:read:chat", "bits:read", "moderator:read:followers", "channel:read:redemptions"]
 GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+NOT_PUBLIC = ("This Twitch application's client type is not Public, so the sign-in cannot be renewed and ends after about "
+              "four hours. Register another application with the client type set to Public, and sign in with its Client ID.")
 
 
 class TwitchError(Exception):
@@ -101,6 +103,7 @@ class Account:
                     "client_id": pending["client_id"], "scopes": " ".join(SCOPES),
                     "device_code": pending["device_code"], "grant_type": GRANT})
                 self.keep(pending["client_id"], token)
+                self.check_it_renews()
                 self.pending = None
                 self.changed.set()
                 return True
@@ -125,7 +128,16 @@ class Account:
         except TwitchError:
             pass
 
-    def refresh(self, used):
+    def check_it_renews(self):
+        """Renew once straight away. An application registered the wrong way signs in perfectly well and only fails hours
+        later, in the middle of a stream, so it is much kinder to find that out now."""
+        try:
+            self.refresh(self.saved().get("access"), keep_if_refused=True)
+        except TwitchError as error:
+            if "client secret" in error.detail.lower():
+                self.problem = NOT_PUBLIC
+
+    def refresh(self, used, keep_if_refused=False):
         """Swap an access token that has stopped working for a new one. `used` is the one that failed, so that two
         threads finding that out together only refresh once."""
         with self.lock:
@@ -138,9 +150,10 @@ class Account:
                 token = self.http(f"{AUTH}/token", "POST", form={
                     "client_id": saved["client_id"], "grant_type": "refresh_token", "refresh_token": saved["refresh"]})
             except TwitchError as error:
-                if error.status in (400, 401):
+                if error.status in (400, 401) and not keep_if_refused:
                     self.logins.set("twitch", None)
-                    self.problem = "Twitch has ended the sign-in. Please sign in again."
+                    self.problem = (NOT_PUBLIC if "client secret" in error.detail.lower()
+                                    else "Twitch has ended the sign-in. Please sign in again.")
                     self.changed.set()
                 raise
             saved.update(access=token["access_token"], refresh=token.get("refresh_token", saved["refresh"]))
@@ -157,7 +170,8 @@ class Account:
                 return self.http(f"{HELIX}/{path}", method, body=body,
                                  headers={"Authorization": f"Bearer {token}", "Client-Id": saved["client_id"]})
             except TwitchError as error:
-                if error.status != 401 or attempt == 2:
+                # A permission that was never given is also a 401, and a new token would not have it either.
+                if error.status != 401 or attempt == 2 or "scope" in error.detail.lower():
                     raise
                 token = self.refresh(token)
 
@@ -185,8 +199,9 @@ class Account:
 
 
 class EventSub:
-    def __init__(self, account, hub, connect=ws.connect, clock=time.time):
+    def __init__(self, account, hub, connect=ws.connect, clock=time.time, extensions=None):
         self.account, self.hub, self.connect, self.clock = account, hub, connect, clock
+        self.extensions = extensions
         self.state, self.detail = "off", ""
         self.kinds = {}                       # kind of event -> "" when Twitch is sending it, or why not
         self.badges = {}
@@ -236,6 +251,8 @@ class EventSub:
         if kind == "channel.chat.message":
             self.chat_ids = (self.chat_ids + [str(event.get("message_id", ""))])[-150:]
             pairs = translate.chat(event, self.badges)
+            if self.extensions:
+                pairs += self.extensions.from_chat(event)
         else:
             pairs = entry[3](event)
         if kind == "channel.follow":

@@ -39,7 +39,7 @@ def overlay_page(app, ident, preview):
     instance = app.instance(ident)
     name = instance["overlay"]
     config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
-              "fieldData": app.field_data(instance), "channel": app.channel()}
+              "fieldData": app.field_data(instance) if preview else app.live_field_data(instance), "channel": app.channel()}
     return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             f"<title>{html.escape(instance['name'])}</title>\n"
             "<style>html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }</style>\n"
@@ -48,6 +48,13 @@ def overlay_page(app, ident, preview):
             f"<script>window.__streamMachine = {embed(config)};</script>\n"
             "<script src=\"/web/shim.js\"></script>\n"
             f"<script src=\"/overlay/{name}/widget.js\"></script>\n</body>\n</html>\n")
+
+
+def tangia_page(said, query):
+    """What Tangia's alert shows: nothing, because it sits on stream, unless the address asks to see."""
+    shown = (f"<pre style=\"font:12px monospace;color:#fff;background:#000c;padding:6px;white-space:pre-wrap\">{html.escape(said)}</pre>"
+             if query.get("debug") == ["1"] else "")
+    return f"<!doctype html><meta charset=\"utf-8\"><title>Tangia</title><body style=\"margin:0;background:transparent\">{shown}"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -152,6 +159,9 @@ class Handler(BaseHTTPRequestHandler):
             if kind and (app.data.media / rest[0]).is_file():
                 return self.answer(200, (app.data.media / rest[0]).read_bytes(), kind)
             raise KeyError(rest[0])
+        if head == "tangia" and len(rest) == 1:
+            status, said = app.extensions.tangia(rest[0], urlsplit(self.path).query)
+            return self.page(tangia_page(said, query)) if status == 200 else self.answer(status)
         if head == "ws" and not rest:
             return self.socket(query)
         if head == "api":
@@ -198,6 +208,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"settings": found, "skipped": skipped})
         if len(rest) == 2 and rest[0] == "store":
             app.remember(rest[1], sent.get("value"), sent.get("from"))
+            return self.json({})
+        if rest == ["blerp"]:
+            app.set_blerp(sent.get("on", True), sent.get("name", ""))
             return self.json({})
         if rest == ["twitch", "signin"]:
             app.account.start(sent.get("clientId", ""))
@@ -267,8 +280,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class KofiHandler(BaseHTTPRequestHandler):
-    """The one address that may be opened to the internet, through a tunnel, for Ko-fi to send tips to. It takes that
-    and nothing else, and says nothing about what it is."""
+    """The one listener that may be opened to the internet, through a tunnel, for Ko-fi to send tips to, and for Tangia if
+    OBS will not let its alert reach this computer directly. Each needs its own secret, and nothing else is answered."""
     server_version = "StreamMachine"
     sys_version = ""
     timeout = 15
@@ -280,6 +293,13 @@ class KofiHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        parts = url.path.split("/")
+        if len(parts) != 3 or parts[1] != "tangia":
+            return self.finish_with(404)
+        self.finish_with(self.server.app.extensions.tangia(parts[2], url.query)[0])
 
     def do_POST(self):
         try:

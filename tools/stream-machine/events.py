@@ -94,7 +94,7 @@ def notification(event):
 
 
 def bits(event):
-    """Every use of bits, which is cheers and also Power-ups, with the exact amount."""
+    """Cheers and Power-ups, with the exact amount. Bits spent in extensions are not sent here (see extensions.py)."""
     amount = whole(event.get("bits"))
     if amount <= 0:
         return []

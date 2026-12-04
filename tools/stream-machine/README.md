@@ -1,6 +1,6 @@
 # Stream Machine
 
-Stream Machine runs on your streaming computer and serves these overlays to OBS as browser sources. Subs, gifts, bits, Power-ups, follows, raids, channel points and chat come straight from Twitch, and tips come from StreamElements, Streamlabs or Ko-fi, so there is no second service sitting between what your viewers did and what your overlays show.
+Stream Machine runs on your streaming computer and serves these overlays to OBS as browser sources. Subs, gifts, cheers, Power-ups, follows, raids, channel points and chat come straight from Twitch, and tips come from StreamElements, Streamlabs or Ko-fi, so there is no second service sitting between what your viewers did and what your overlays show.
 
 The overlays are the same ones you may already use in StreamElements, with the same settings, and nothing about them is rewritten. This is the first version, so please compare it with what you use now for a stream or two before you rely on it.
 
@@ -16,8 +16,9 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 
 1. Open the [Twitch developer console](https://dev.twitch.tv/console/apps) and register an application.
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
-3. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-4. Approve the code on Twitch's page, signed in as the channel the stream is on.
+3. The client type matters: a Confidential application signs in and then stops working after about four hours.
+4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on.
 
 There is no client secret to keep. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -46,14 +47,29 @@ Twitch has no tips of its own, so connect whichever pages you use, under **Conne
 
 - **StreamElements**: paste the JWT token from your StreamElements channel settings.
 - **Streamlabs**: paste the Socket API Token from Settings, API Settings, API Tokens.
-- **Ko-fi**: Ko-fi can only send tips to an address on the internet. Point a tunnel, such as a Cloudflare Tunnel, at `http://127.0.0.1:8921` and nothing else, give Ko-fi that address with `/kofi` on the end, and paste Ko-fi's verification token into the app.
+- **Ko-fi**: Ko-fi can only send tips to an address on the internet. Point a tunnel, such as a Cloudflare Tunnel, at `http://127.0.0.1:8921` and never at the dashboard, give Ko-fi that address with `/kofi` on the end, and paste Ko-fi's verification token into the app.
 
 Those tokens are as good as a password, so never show that page on stream.
+
+## Bits: cheers, Power-ups, Blerp and Tangia
+
+| Where the bits come from | How Stream Machine counts them |
+| --- | --- |
+| Cheers | Straight from Twitch, with the exact amount |
+| Power-ups, including custom ones | Straight from Twitch, with the exact amount, so no prices to set. A Power-up you use for free in your own channel spends nothing and is not sent |
+| Blerp | From the message Blerp says in chat, such as `Borgdorf shared 33 Max Verstappen for 100 bits (sound)` |
+| Tangia | From a Tangia alert that opens an address of the app's |
+
+Twitch leaves bits spent in extensions out of what it tells apps, which is why Blerp and Tangia need their own routes. Both are set up under **Connections**, and both then count as cheers in every overlay. While the app reads Blerp, Stream Goals is told not to read it as well, whatever its own setting says.
+
+For Tangia, make an alert triggered by a viewer using an interaction (not the plain bits cheer, which Twitch already sends), add the iFrame action, paste the address from the dashboard and give it at least 5 seconds. Tangia does not publish the names of what it adds to the address, so the dashboard shows what arrived. Use Tangia's test button, check the amount is in bits, and remember that the test counts like a real one.
+
+The Tangia route has been tested with stand-ins only. If nothing arrives, OBS may be refusing to let Tangia's page reach your computer, and the tunnel you use for Ko-fi can carry it instead.
 
 ## What Twitch does not tell anyone
 
 - A resub is only announced when the viewer shares it in chat. A renewal they say nothing about is not sent to any app, this one included.
-- Tangia and Blerp spend bits in their own ways, so they behave as each overlay's settings describe.
+- Bits spent in other extensions, such as Sound Alerts, are not counted yet.
 - 7TV, BetterTTV and FrankerFaceZ emotes are not drawn yet. Twitch's own emotes and badges are.
 
 ## Overlays that need something else too

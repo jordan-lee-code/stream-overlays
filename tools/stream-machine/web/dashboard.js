@@ -328,7 +328,29 @@
       el("p", { text: "Ko-fi sends each tip to a web address on the internet, so it needs a tunnel to this computer, such as a Cloudflare Tunnel." }),
       el("p", {}, ["Point the tunnel at ", el("code", { text: "http://127.0.0.1:" + (state.kofi.port || 8921) }), " only, never at the dashboard. In Ko-fi's webhook settings, use the tunnel's address with ", el("code", { text: "/kofi" }), " on the end, and paste the verification token shown there here."])]), "Ko-fi verification token");
 
-    refresh = function () { drawTwitch(); tipRows.forEach(function (f) { f(); }); };
+    view.appendChild(el("h2", { text: "Bits from extensions", style: "margin-top:20px" }));
+    view.appendChild(el("p", { "class": "soft", text: "Twitch tells apps about cheers and Power-ups, but not about bits spent in extensions, so Blerp and Tangia are counted these ways. Each then counts as a cheer in every overlay." }));
+    var blerpOn = el("input", { type: "checkbox", checked: state.blerp.on, id: "blerp-on" }), blerpName = el("input", { type: "text", value: state.blerp.name, "aria-label": "Blerp's account name" }), blerpLine = el("p", { "class": "soft" });
+    function saveBlerp() { api("blerp", { on: blerpOn.checked, name: blerpName.value }).then(function () { toast("Saved."); return load(); }).catch(failed); }
+    blerpOn.addEventListener("change", saveBlerp); blerpName.addEventListener("change", saveBlerp);
+    view.appendChild(el("div", { "class": "card" }, [el("h2", { text: "Blerp" }),
+      el("p", { "class": "soft", text: "Read from the message Blerp's account says in chat, which names the bits. Blerp's chat messages need to be switched on in Blerp." }),
+      el("div", { "class": "row" }, [blerpOn, el("label", { "for": "blerp-on", text: "Count Blerp, said in chat by" }), blerpName]), blerpLine]));
+    var tangiaUrl = el("input", { type: "password", "class": "url", readonly: "readonly", value: state.tangia.url, "aria-label": "Tangia alert address" }), tangiaLine = el("p", { "class": "soft" });
+    view.appendChild(el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: "Tangia" }),
+      el("ol", { "class": "soft" }, [
+        el("li", { text: "In Tangia, open Alerts and make an alert whose trigger is a viewer using an interaction. Leave the plain bits cheer trigger out, or cheers count twice." }),
+        el("li", { text: "Add the action that shows a website in an iFrame, paste this address, and give it at least 5 seconds." }),
+        el("li", { text: "Add ?debug=1 to the end while testing to see what arrived. Tangia's test button counts as a real one." })]),
+      el("div", { "class": "row" }, [tangiaUrl, button("Copy", function () { copyText(state.tangia.url); })]),
+      el("p", { "class": "soft", text: "The address holds a secret, so keep it off stream. If nothing arrives, OBS may be refusing to reach this computer from Tangia's page. Then use your tunnel's address (the one Ko-fi uses) followed by the part of this address from /tangia onwards." }),
+      tangiaLine]));
+
+    refresh = function () {
+      drawTwitch(); tipRows.forEach(function (f) { f(); });
+      blerpLine.textContent = state.blerp.last ? "Last counted: " + state.blerp.last : "Nothing from Blerp yet since the app started.";
+      tangiaLine.textContent = state.tangia.last ? "Last from Tangia: " + state.tangia.last : "Nothing from Tangia yet since the app started.";
+    };
     refresh();
   }
 
@@ -341,7 +363,7 @@
       if (e.gifted) return e.sender + " gifted a sub to " + e.name;
       return e.name + " subscribed" + (e.amount > 1 ? " for " + e.amount + " months" : "") + (e.tier === "prime" ? " with Prime" : "");
     },
-    "cheer-latest": function (e) { return e.name + " used " + e.amount + " bits" + (e.source === "powerup" ? " on a Power-up" : ""); },
+    "cheer-latest": function (e) { return e.name + " used " + e.amount + " bits" + ({ powerup: " on a Power-up", blerp: " through Blerp", tangia: " through Tangia" }[e.source] || ""); },
     "tip-latest": function (e) { return e.name + " tipped " + e.amount + " " + (e.currency || "") + " through " + (e.source || "a tip page"); },
     "raid-latest": function (e) { return e.name + " raided with " + e.amount; },
     "redemption-latest": function (e) { return e.name + " redeemed " + e.title; }

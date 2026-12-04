@@ -15,6 +15,7 @@ class FakeTwitch:
     def __init__(self):
         self.calls, self.pending, self.expired, self.refuse, self.refresh_fails = [], 0, set(), set(), False
         self.issued = 0
+        self.confidential = False
 
     def token(self):
         self.issued += 1
@@ -27,6 +28,8 @@ class FakeTwitch:
                     "verification_uri": "https://www.twitch.tv/activate?device-code=ABCD-EFGH"}
         if url.endswith("/token"):
             if form["grant_type"] == "refresh_token":
+                if self.confidential:
+                    raise twitch.TwitchError("no", 400, "missing client secret")
                 if self.refresh_fails:
                     raise twitch.TwitchError("no", 400, "Invalid refresh token")
                 return self.token()
@@ -77,16 +80,38 @@ class SignIn(helpers.Case):
             self.assertEqual(kept.logins.path.stat().st_mode & 0o777, 0o600)
 
     def test_an_expired_token_is_swapped_and_the_new_refresh_token_kept(self):
-        kept, fake, account = self.signed_in()
-        fake.expired.add("access1")
+        kept, fake, account = self.signed_in()               # which renews once, to be sure that it can
+        fake.expired.add("access2")
         account.helix("users")
-        self.assertEqual(kept.logins.get("twitch")["refresh"], "refresh2")
-        self.assertEqual(account.refresh("access1"), "access2", "a second thread refreshed again")
-        self.assertEqual(fake.issued, 2)
+        self.assertEqual(kept.logins.get("twitch")["refresh"], "refresh3")
+        self.assertEqual(account.refresh("access2"), "access3", "a second thread refreshed again")
+        self.assertEqual(fake.issued, 3)
+
+    def test_an_application_that_is_not_public_is_said_at_once_and_still_works_for_now(self):
+        kept, fake = self.data(), FakeTwitch()
+        fake.confidential = True
+        account = twitch.Account(kept.logins, http=fake)
+        self.assertTrue(account.wait_for_approval(account.start(CLIENT, background=False), wait=lambda s: None))
+        status = account.status()
+        self.assertTrue(status["signedIn"])
+        self.assertIn("not Public", status["problem"])
+
+    def test_a_permission_never_given_does_not_cost_the_sign_in(self):
+        _, fake, account = self.signed_in()
+
+        def refused(url, method="GET", headers=None, form=None, body=None, timeout=15):
+            if url.endswith("/goals"):
+                raise twitch.TwitchError("no", 401, "Missing scope: channel:read:goals")
+            return fake(url, method, headers, form, body, timeout)
+        account.http = refused
+        issued = fake.issued
+        with self.assertRaises(twitch.TwitchError):
+            account.helix("goals")
+        self.assertEqual((fake.issued, account.status()["signedIn"]), (issued, True))
 
     def test_a_sign_in_twitch_has_ended_is_forgotten_and_said(self):
         kept, fake, account = self.signed_in()
-        fake.expired.add("access1")
+        fake.expired.add("access2")
         fake.refresh_fails = True
         with self.assertRaises(twitch.TwitchError):
             account.helix("users")
