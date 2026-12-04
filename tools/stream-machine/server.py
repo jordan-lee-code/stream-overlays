@@ -1,0 +1,305 @@
+"""The app's own web server, which only this computer can reach. It serves the dashboard, one page for each overlay to be
+used as a browser source, and the WebSocket those pages listen on.
+
+Any website open in a browser can try to talk to an address on the same computer, so a request has to name this server
+as its host, and anything that changes something has to come from one of this server's own pages. Nothing here ever
+hands out a sign-in."""
+import html
+import json
+import mimetypes
+import os
+import re
+import secrets
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+import library
+import ws
+from twitch import TwitchError
+
+WEB = Path(__file__).resolve().parent / "web"
+SOUNDS = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".webm": "audio/webm"}
+BODY = 2 * 1024 * 1024
+UPLOAD = 15 * 1024 * 1024
+
+
+class Problem(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
+def embed(value):
+    """JSON that is safe inside a script element."""
+    return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
+def overlay_page(app, ident, preview):
+    instance = app.instance(ident)
+    name = instance["overlay"]
+    config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
+              "fieldData": app.field_data(instance), "channel": app.channel()}
+    return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            f"<title>{html.escape(instance['name'])}</title>\n"
+            "<style>html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }</style>\n"
+            f"<link rel=\"stylesheet\" href=\"/overlay/{name}/widget.css\">\n</head>\n<body>\n"
+            f"{app.library.read(name, 'widget.html')}\n"
+            f"<script>window.__streamMachine = {embed(config)};</script>\n"
+            "<script src=\"/web/shim.js\"></script>\n"
+            f"<script src=\"/overlay/{name}/widget.js\"></script>\n</body>\n</html>\n")
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "StreamMachine"
+    sys_version = ""
+    timeout = 30
+
+    @property
+    def app(self):
+        return self.server.app
+
+    def log_message(self, *args):
+        pass
+
+    # ---- answering -----------------------------------------------------------------------------------------------
+
+    def answer(self, status, body=b"", kind="text/plain; charset=utf-8", cache="no-store"):
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def json(self, value, status=200):
+        self.answer(status, json.dumps(value, ensure_ascii=False).encode(), "application/json")
+
+    def page(self, text):
+        self.answer(200, text.encode(), "text/html; charset=utf-8")
+
+    def ours(self):
+        port = self.server.server_address[1]
+        hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if self.headers.get("Host", "") not in hosts:
+            raise Problem(403, "Open the app at its own address.")
+        origin = self.headers.get("Origin")
+        if origin is not None and origin not in {f"http://{h}" for h in hosts}:
+            raise Problem(403, "Another website may not talk to the app.")
+
+    def body(self, limit=BODY):
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            raise Problem(411, "A length is needed.") from None
+        if not 0 <= length <= limit:
+            raise Problem(413, "That is too large.")
+        return self.rfile.read(length)
+
+    def sent(self):
+        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            raise Problem(415, "JSON is expected.")
+        try:
+            return json.loads(self.body() or b"null")
+        except ValueError:
+            raise Problem(400, "That is not JSON.") from None
+
+    def handle_one(self, work):
+        try:
+            self.ours()
+            url = urlsplit(self.path)
+            work([unquote(p) for p in url.path.split("/") if p], parse_qs(url.query))
+        except Problem as problem:
+            self.json({"error": str(problem)}, problem.status)
+        except KeyError:
+            self.json({"error": "There is nothing by that name."}, 404)
+        except (ValueError, TwitchError) as error:
+            self.json({"error": str(error)}, 400)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except OSError as error:
+            self.json({"error": f"The computer would not allow that: {error.strerror or error}"}, 500)
+
+    def do_GET(self):
+        self.handle_one(self.get)
+
+    def do_HEAD(self):
+        self.handle_one(self.get)
+
+    def do_POST(self):
+        self.handle_one(self.post)
+
+    def do_DELETE(self):
+        self.handle_one(self.delete)
+
+    # ---- reading -------------------------------------------------------------------------------------------------
+
+    def get(self, parts, query):
+        app = self.app
+        if not parts:
+            return self.file(WEB / "dashboard.html")
+        head, rest = parts[0], parts[1:]
+        if head == "web" and len(rest) == 1 and re.match(r"^[a-z]+\.(js|css)$", rest[0]):
+            return self.file(WEB / rest[0])
+        if head == "o" and len(rest) == 1:
+            return self.page(overlay_page(app, rest[0], query.get("preview") == ["1"]))
+        if head == "overlay" and len(rest) == 2 and rest[1] in library.FILES:
+            return self.answer(200, app.library.read(rest[0], rest[1]).encode(), library.FILES[rest[1]] + "; charset=utf-8")
+        if head == "media" and len(rest) == 1 and re.match(r"^[A-Za-z0-9_-]+\.[a-z0-9]+$", rest[0]):
+            kind = SOUNDS.get(Path(rest[0]).suffix)
+            if kind and (app.data.media / rest[0]).is_file():
+                return self.answer(200, (app.data.media / rest[0]).read_bytes(), kind)
+            raise KeyError(rest[0])
+        if head == "ws" and not rest:
+            return self.socket(query)
+        if head == "api":
+            if rest == ["state"]:
+                return self.json(app.state())
+            if rest == ["activity"]:
+                return self.json({"events": app.hub.recent()})
+            if len(rest) == 2 and rest[0] == "overlays":
+                instance = app.instance(rest[1])
+                return self.json({"instance": instance, "fields": app.library.fields(instance["overlay"]),
+                                  "fieldData": app.field_data(instance), "url": app.url(rest[1])})
+            if len(rest) == 2 and rest[0] == "store":
+                return self.json({"value": app.data.widgets.get(rest[1])})
+        raise KeyError(self.path)
+
+    def file(self, path):
+        kind = mimetypes.types_map.get(path.suffix, "application/octet-stream")
+        kind = {".js": "text/javascript", ".css": "text/css", ".html": "text/html"}.get(path.suffix, kind)
+        try:
+            self.answer(200, path.read_bytes(), kind + "; charset=utf-8")
+        except FileNotFoundError:
+            raise KeyError(path.name) from None
+
+    # ---- changing ------------------------------------------------------------------------------------------------
+
+    def post(self, parts, query):
+        app = self.app
+        if parts[:1] != ["api"]:
+            raise KeyError(self.path)
+        rest = parts[1:]
+        if rest == ["media"]:
+            return self.upload(query)
+        sent = self.sent()
+        sent = sent if isinstance(sent, dict) else {}
+        if rest == ["overlays"]:
+            return self.json(app.add(sent.get("overlay"), sent.get("name"), sent.get("copy")))
+        if len(rest) == 2 and rest[0] == "overlays":
+            return self.json(app.change(rest[1], sent.get("name"), sent.get("settings")))
+        if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "button":
+            return self.json({"sent": app.press(rest[1], sent.get("field"))})
+        if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "import":
+            instance = app.instance(rest[1])
+            found, skipped = library.read_import(sent.get("text", ""), app.library.fields(instance["overlay"]))
+            return self.json({"settings": found, "skipped": skipped})
+        if len(rest) == 2 and rest[0] == "store":
+            app.remember(rest[1], sent.get("value"), sent.get("from"))
+            return self.json({})
+        if rest == ["twitch", "signin"]:
+            app.account.start(sent.get("clientId", ""))
+            return self.json(app.account.status())
+        if rest == ["twitch", "signout"]:
+            app.account.sign_out()
+            return self.json(app.account.status())
+        if len(rest) == 2 and rest[0] == "tips" and rest[1] in app.tips:
+            app.tips[rest[1]].set_token(sent.get("token", ""))
+            return self.json(app.tips[rest[1]].status())
+        if rest == ["quit"]:
+            self.json({})
+            return app.quit()
+        raise KeyError(self.path)
+
+    def delete(self, parts, query):
+        if len(parts) == 3 and parts[:2] == ["api", "overlays"]:
+            self.app.remove(parts[2])
+            return self.json({})
+        raise KeyError(self.path)
+
+    def upload(self, query):
+        if self.headers.get("Content-Type") != "application/octet-stream":
+            raise Problem(415, "A file is expected.")
+        given = Path(query.get("name", [""])[0])
+        suffix = given.suffix.lower()
+        if suffix not in SOUNDS:
+            raise Problem(415, "Sounds can be mp3, wav, ogg, m4a or webm files.")
+        data = self.body(UPLOAD)
+        stem = re.sub(r"[^A-Za-z0-9_-]+", "-", given.stem).strip("-")[:40] or "sound"
+        name = f"{stem}-{secrets.token_hex(3)}{suffix}"
+        self.app.data.media.mkdir(parents=True, exist_ok=True)
+        (self.app.data.media / name).write_bytes(data)
+        self.json({"url": f"/media/{name}"})
+
+    # ---- the overlays' own connection ----------------------------------------------------------------------------
+
+    def socket(self, query):
+        ident = query.get("overlay", [""])[0]
+        instance = self.app.instance(ident)
+        key = self.headers.get("Sec-WebSocket-Key")
+        if self.headers.get("Upgrade", "").lower() != "websocket" or not key:
+            raise Problem(400, "This address is for the overlays.")
+        self.wfile.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                          f"Sec-WebSocket-Accept: {ws.accept_key(key)}\r\n\r\n").encode())
+        self.close_connection = True
+        self.connection.settimeout(None)
+        socket = ws.WebSocket(self.rfile, self.wfile, self.connection, masked=False)
+        hub = self.app.hub
+        client = hub.join(socket, ident)
+        client.send({"t": "hello", "rev": instance["rev"]})
+        try:
+            while True:
+                try:
+                    said = json.loads(socket.recv())
+                    if said.get("t") == "ready":
+                        hub.ready(client)
+                    elif said.get("t") == "done":
+                        hub.done(client, said.get("seq"))
+                except (ValueError, AttributeError):
+                    continue
+        except ws.Closed:
+            pass
+        finally:
+            hub.leave(client)
+            socket.close()
+
+
+class KofiHandler(BaseHTTPRequestHandler):
+    """The one address that may be opened to the internet, through a tunnel, for Ko-fi to send tips to. It takes that
+    and nothing else, and says nothing about what it is."""
+    server_version = "StreamMachine"
+    sys_version = ""
+    timeout = 15
+
+    def log_message(self, *args):
+        pass
+
+    def finish_with(self, status):
+        self.send_response(status)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_POST(self):
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+            if urlsplit(self.path).path != "/kofi" or not 0 < length <= 65536:
+                return self.finish_with(404)
+            form = parse_qs(self.rfile.read(length).decode("utf-8", "replace"))
+            data = json.loads(form["data"][0])
+        except (ValueError, KeyError, IndexError):
+            return self.finish_with(400)
+        self.finish_with(self.server.app.tips["kofi"].receive(data))
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = os.name != "nt"          # on Windows this would let a second copy share the port
+
+    def __init__(self, app, port, handler=Handler):
+        self.app = app
+        super().__init__(("127.0.0.1", port), handler)
+
+    def handle_error(self, request, client_address):
+        pass                                        # a browser source closing mid-answer is not news

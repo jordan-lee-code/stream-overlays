@@ -96,8 +96,19 @@ function describeTool(root, name) {
   const serve = (Array.isArray(meta.serve) ? meta.serve : []).filter(f => typeof f === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(f) && fs.existsSync(path.join(dir, f)) && fs.statSync(path.join(dir, f)).isFile());
   const dev = fs.existsSync(path.join(dir, "dev", "index.html"));
   return { name, title, description: pkg.description || "", needs: meta.needs || "", zip: meta.zip || name + ".zip", unzipsTo: meta.unzipsTo || name,
-    runs: typeof meta.runs === "string" ? meta.runs : "", serve, dev, devTitle: typeof meta.devTitle === "string" && meta.devTitle ? meta.devTitle : "Open the online tool",
+    runs: typeof meta.runs === "string" ? meta.runs : "", serve, dev, overlays: meta.overlays === true ? path.join(root, "overlays") : null, devTitle: typeof meta.devTitle === "string" && meta.devTitle ? meta.devTitle : "Open the online tool",
     readme: text.replace(/^#\s+.*\r?\n+/, ""), picture: pic ? path.join(dir, pic) : null, dir };
+}
+
+// A tool that serves the overlays itself, as Stream Machine does, takes their widget files with it in its zip, and a few words
+// about each so it can list them. Nothing else of an overlay's folder goes in.
+function overlayEntries(folder, under) {
+  return fs.readdirSync(folder).sort().filter(n => fs.existsSync(path.join(folder, n, "widget", "fields.json"))).reduce((all, name) => {
+    const about = describe(path.dirname(folder), name);
+    const words = about.description.replace(/^A StreamElements custom widget(:\s*|\s+(that|which)\s+|\s+)/, "").replace(/^./, c => c.toUpperCase());
+    const files = fs.readdirSync(path.join(folder, name, "widget")).sort().map(f => ({ name: under + name + "/widget/" + f, data: fs.readFileSync(path.join(folder, name, "widget", f)) }));
+    return all.concat(files, { name: under + name + "/overlay.json", data: Buffer.from(JSON.stringify({ title: about.title, description: words, category: about.category }) + "\n") });
+  }, []);
 }
 
 function toolCardHtml(t) {
@@ -169,7 +180,8 @@ function writeTool(t, outDir) {
   fs.mkdirSync(outDir, { recursive: true });
   const latest = latestFile(t);
   if (latest) fs.writeFileSync(path.join(outDir, "latest.json"), latest);
-  const entries = filesOf(t.dir).map(f => ({ name: t.unzipsTo + "/" + f, data: fs.readFileSync(path.join(t.dir, f)), executable: !!(fs.statSync(path.join(t.dir, f)).mode & 0o100) }));
+  let entries = filesOf(t.dir).map(f => ({ name: t.unzipsTo + "/" + f, data: fs.readFileSync(path.join(t.dir, f)), executable: !!(fs.statSync(path.join(t.dir, f)).mode & 0o100) }));
+  if (t.overlays) entries = entries.concat(overlayEntries(t.overlays, t.unzipsTo + "/overlays/"));
   fs.writeFileSync(path.join(outDir, t.zip), zip(entries));
   fs.writeFileSync(path.join(outDir, "index.html"), toolPage(t));
   t.serve.forEach(f => fs.copyFileSync(path.join(t.dir, f), path.join(outDir, f)));

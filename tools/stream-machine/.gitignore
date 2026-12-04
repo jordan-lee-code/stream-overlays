@@ -1,0 +1,4 @@
+data/
+overlays/
+__pycache__/
+*.log

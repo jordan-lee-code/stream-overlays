@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stream Machine</title>
+  <link rel="stylesheet" href="/web/dashboard.css">
+</head>
+<body>
+  <header>
+    <h1>Stream Machine</h1>
+    <span id="status" class="pill">Starting</span>
+    <button id="quit" type="button" class="quiet">Quit</button>
+  </header>
+  <div id="layout">
+    <nav aria-label="Main">
+      <button type="button" data-view="add" class="primary">Add an overlay</button>
+      <ul id="mine"></ul>
+      <button type="button" data-view="connections">Connections</button>
+      <button type="button" data-view="activity">Activity</button>
+    </nav>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/web/dashboard.js"></script>
+</body>
+</html>

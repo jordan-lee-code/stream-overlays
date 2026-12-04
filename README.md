@@ -192,6 +192,8 @@ The style presets, the contrast rules every preset has to meet, and the standard
 
 Apps that sit beside the overlays rather than inside StreamElements or Mix It Up. The website lists them below the overlays, each with a page and a zip to download.
 
+**Stream Machine.** [`tools/stream-machine`](tools/stream-machine) is a small Python app for your streaming computer that serves these overlays to OBS as browser sources, fed straight from Twitch and your StreamElements, Streamlabs or Ko-fi tips, with a dashboard that has every setting and a live preview. The overlays run in it unchanged, and your StreamElements settings can be pasted across. It is a first version.
+
 **Song request bot.** [`tools/song-requests`](tools/song-requests) is a small Python app that lets chat request songs for your Spotify queue. Viewers type `!sr` with a Spotify, YouTube, Apple Music, Deezer or SoundCloud link, or just a song name, and the bot replies in chat with roughly how long until it plays. It needs Python 3 and a Spotify Premium account, has a control panel for the limits, commands and a list of blocked songs, and installs nothing.
 
 **Super Sweet Bot styles.** [`tools/supersweet-styles`](tools/supersweet-styles) holds plain stylesheets for Super Sweet Bot's timer, info panels and task list. Every colour, font, corner and sparkle is a named setting in one block at the top of each file, so you can make them your own without reading the rest. A style maker page on the website brings in a design from your overlays and fills them in to match.

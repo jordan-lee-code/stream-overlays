@@ -17,7 +17,8 @@ const KIT = path.join(ROOT, "kit", "bin", "overlay-kit.js");
 const BOT = "song-requests";   // the Python song request bot in tools/, which is checked beside the overlays
 const asked = process.argv.slice(2);
 const STYLES = "supersweet-styles";   // the Super Sweet Bot style maker in tools/, tested with plain Node
-const wanted = asked.filter(n => n !== BOT && n !== STYLES);
+const MACHINE = "stream-machine";     // the Python app in tools/ that serves the overlays itself
+const wanted = asked.filter(n => n !== BOT && n !== STYLES && n !== MACHINE);
 const overlays = fs.readdirSync(path.join(ROOT, "overlays"))
   .filter(n => fs.statSync(path.join(ROOT, "overlays", n)).isDirectory()).sort()
   .filter(n => !asked.length || wanted.indexOf(n) !== -1);
@@ -31,8 +32,9 @@ const python = ["python3", "python"].find(cmd => {
   return r.status === 0;
 });
 const includeBot = !asked.length || asked.indexOf(BOT) !== -1;
-if (includeBot && !python && asked.indexOf(BOT) !== -1) {
-  console.error("The song request bot's tests need Python 3.8 or newer, and none was found.");
+const includeMachine = !asked.length || asked.indexOf(MACHINE) !== -1;
+if (!python && (asked.indexOf(BOT) !== -1 || asked.indexOf(MACHINE) !== -1)) {
+  console.error("The Python tools' tests need Python 3.8 or newer, and none was found.");
   process.exit(2);
 }
 
@@ -52,6 +54,11 @@ overlays.forEach(n => {
 
 if (!asked.length || asked.indexOf(STYLES) !== -1) {
   add(STYLES + " tests", "node", [path.join(ROOT, "tools", STYLES, "test", "test-mapping.js")], ROOT, STYLES, "tests");
+}
+if (includeMachine && python) {
+  add(MACHINE + " tests", python, ["-I", path.join(ROOT, "tools", MACHINE, "test", "run.py")], ROOT, MACHINE, "tests");
+} else if (includeMachine) {
+  console.log("Skipping Stream Machine's tests, because Python 3 was not found.");
 }
 if (includeBot && python) {
   add(BOT + " tests", python, ["-I", path.join(ROOT, "tools", BOT, "test", "run.py")], ROOT, BOT, "tests");

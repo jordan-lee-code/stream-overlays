@@ -1,0 +1,142 @@
+"""Finds the overlays and reads them. An overlay is used exactly as it is written for StreamElements, so nothing here
+changes one. In a downloaded copy of the app they sit in its own overlays folder, and in a copy of the whole project
+they are two folders up."""
+import json
+import os
+import re
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+FILES = {"widget.js": "text/javascript", "widget.css": "text/css"}
+
+
+def find_folder(here=HERE):
+    asked = os.environ.get("STREAM_MACHINE_OVERLAYS")
+    candidates = [Path(asked)] if asked else [here / "overlays", here.parent.parent / "overlays"]
+    for folder in candidates:
+        if folder.is_dir() and any(folder.glob("*/widget/fields.json")):
+            return folder
+    return None
+
+
+def plain(description):
+    """An overlay's description without the words that say it is for StreamElements."""
+    text = re.sub(r"^A StreamElements custom widget(:\s*|\s+(that|which)\s+|\s+)", "", description)
+    return text[:1].upper() + text[1:]
+
+
+class Library:
+    def __init__(self, folder):
+        self.folder = Path(folder) if folder else None
+
+    def names(self):
+        if not self.folder:
+            return []
+        return sorted(p.parent.parent.name for p in self.folder.glob("*/widget/fields.json")
+                      if NAME.match(p.parent.parent.name))
+
+    def has(self, name):
+        return isinstance(name, str) and name in self.names()
+
+    def read(self, name, file):
+        if not self.has(name):
+            raise KeyError(name)
+        return (self.folder / name / "widget" / file).read_text(encoding="utf-8")
+
+    def fields(self, name):
+        return json.loads(self.read(name, "fields.json"))
+
+    def describe(self, name):
+        title, description, category = name.replace("-", " ").title(), "", ""
+        try:                                             # a downloaded copy carries these already worked out
+            made = json.loads((self.folder / name / "overlay.json").read_text(encoding="utf-8"))
+            return {"name": name, "title": str(made["title"]), "description": str(made["description"]),
+                    "category": str(made["category"])}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        try:
+            package = json.loads((self.folder / name / "package.json").read_text(encoding="utf-8"))
+            description = plain(str(package.get("description", "")))
+            category = str(package.get("category", ""))
+        except (OSError, ValueError):
+            pass
+        try:
+            found = re.search(r"^#\s+(.+?)\s*$", (self.folder / name / "README.md").read_text(encoding="utf-8"), re.M)
+            if found:
+                title = re.sub(r"\s+Overlay$", "", found.group(1))
+        except OSError:
+            pass
+        return {"name": name, "title": title, "description": description, "category": category}
+
+    def all(self):
+        return [self.describe(name) for name in self.names()]
+
+    def defaults(self, name):
+        return {key: field.get("value") for key, field in self.fields(name).items()
+                if isinstance(field, dict) and field.get("type") != "button" and "value" in field}
+
+
+def changed_only(fields, values):
+    """The settings worth keeping: ones this overlay has, that differ from how it comes. Keeping only these means that an
+    overlay which gains a setting, or a better starting value, is picked up by every copy that never changed it."""
+    kept = {}
+    for key, value in (values or {}).items():
+        field = fields.get(key)
+        if not isinstance(field, dict) or field.get("type") == "button":
+            continue
+        value = fit(field, value)
+        if value is not None and value != field.get("value"):
+            kept[key] = value
+    return kept
+
+
+def fit(field, value):
+    """A value in the form its setting expects, or None when it cannot be one."""
+    kind = field.get("type")
+    if isinstance(value, (dict, list)) or value is None:
+        return None
+    if kind == "checkbox":
+        if isinstance(value, str):
+            return {"true": True, "false": False}.get(value.strip().lower())
+        return bool(value)
+    if kind in ("number", "slider"):
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        if number != number or number in (float("inf"), float("-inf")):
+            return None
+        return int(number) if number.is_integer() else number
+    if kind == "dropdown":
+        text = str(value).lower() if isinstance(value, bool) else str(value)
+        options = field.get("options") or {}
+        if text not in options:
+            return None
+        return field["value"] if str(field.get("value")) == text else value
+    return str(value)[:20000]
+
+
+def read_import(text, fields):
+    """Settings pasted from StreamElements: the widget's Data tab, a whole fields.json, or a design file from the
+    overlays' pages. Returns (settings for this overlay, how many were not used)."""
+    try:
+        data = json.loads(str(text).lstrip("﻿"))
+    except ValueError:
+        raise ValueError("That is not JSON. Paste the whole of the Data tab, or a fields.json.") from None
+    if not isinstance(data, dict):
+        raise ValueError("That is not a set of settings.")
+    if "stream-overlays-design" in data and isinstance(data.get("settings"), dict):
+        data = data["settings"]
+    found, skipped = {}, 0
+    for key, value in data.items():
+        if isinstance(value, dict) and "value" in value:
+            value = value["value"]
+        field = fields.get(key)
+        if isinstance(field, dict) and field.get("type") != "button" and fit(field, value) is not None:
+            found[key] = fit(field, value)
+        elif not (isinstance(field, dict) and field.get("type") == "button"):
+            skipped += 1
+    if not found:
+        raise ValueError("Nothing in that matches a setting of this overlay. Check you copied it from the same overlay.")
+    return found, skipped

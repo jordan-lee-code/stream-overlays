@@ -317,6 +317,25 @@ asection("the website");
     assert.ok(page.indexOf("<img src=x") === -1 && page.indexOf("<h1>The Bot</h1>") !== -1 && page.indexOf("<h2>Start</h2>") !== -1, "the page is wrong or let markup through");
     assert.ok(fs.readFileSync(path.join(out, "index.html"), "utf8").indexOf("A &lt;b&gt;bot&lt;/b&gt;") !== -1, "the card did not escape the description");
   });
+  atest("a tool that serves the overlays takes their widget files in its zip, and nothing else of theirs", () => {
+    const fake = fs.mkdtempSync(path.join(os.tmpdir(), "server-root-"));
+    const dir = path.join(fake, "tools", "host"), one = path.join(fake, "overlays", "thing");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(path.join(one, "widget"), { recursive: true });
+    fs.mkdirSync(path.join(one, "test"));
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ tool: { title: "Host", zip: "host.zip", unzipsTo: "host", overlays: true } }));
+    fs.writeFileSync(path.join(dir, ".gitignore"), "overlays/\n");
+    fs.writeFileSync(path.join(one, "package.json"), JSON.stringify({ description: "A StreamElements custom widget that shows a thing.", category: "info", repository: "SOMEWHERE" }));
+    fs.writeFileSync(path.join(one, "README.md"), "# The Thing Overlay\n");
+    fs.writeFileSync(path.join(one, "widget", "fields.json"), "{}");
+    fs.writeFileSync(path.join(one, "test", "test-widget.js"), "TESTFILE");
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), "server-out-"));
+    site.build(out, fake);
+    const zipped = fs.readFileSync(path.join(out, "tools", "host", "host.zip")).toString("latin1");
+    assert.ok(zipped.indexOf("host/overlays/thing/widget/fields.json") !== -1, "the widget is missing");
+    assert.ok(zipped.indexOf('{"title":"The Thing","description":"Shows a thing.","category":"info"}') !== -1, "the words about it are wrong");
+    assert.ok(zipped.indexOf("TESTFILE") === -1 && zipped.indexOf("SOMEWHERE") === -1, "more than the widget went in");
+  });
   atest("nothing the website serves links back to where its code is kept", () => {
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).reduce((all, e) => all.concat(e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]), []);
     // One exception, on purpose: the song request app updates itself from this repository's releases, so its updater.py, which is

@@ -1,0 +1,374 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+/* The dashboard: which overlays are set up, each one's settings with a live preview, and the connections to Twitch and the tip
+ * services. Names and messages from chat are only ever put on the page as text. */
+(function () {
+  "use strict";
+  var view = document.getElementById("view"), state = null, current = { name: "" }, leaving = null, refresh = null;
+
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v === undefined || v === null) return;
+      if (k === "text") e.textContent = v;
+      else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+      else if (k === "value" || k === "checked" || k === "disabled" || k === "selected") e[k] = v;
+      else e.setAttribute(k, v);
+    });
+    [].concat(kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function button(label, fn, cls) { return el("button", { type: "button", "class": cls, text: label, onclick: fn }); }
+  var toastTimer;
+  function toast(text, bad) {
+    var t = document.getElementById("toast");
+    t.textContent = text; t.className = bad ? "bad" : "";
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.textContent = ""; }, bad ? 7000 : 3000);
+  }
+  function api(path, body, method) {
+    var options = body === undefined ? { method: method || "GET" } : { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    return fetch("/api/" + path, options).then(function (r) {
+      return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "That did not work."); return d; });
+    }, function () { throw new Error("The app is not answering. Is it still running?"); });
+  }
+  function failed(e) { toast(e.message, true); }
+  function copyText(text) {
+    var fallback = function () { var a = el("textarea", { value: text }); document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); toast("Copied."); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Copied."); }, fallback); else fallback();
+  }
+
+  // ---- the frame around every view -----------------------------------------------------------------------------------
+  function overall() {
+    var s = document.getElementById("status"), t = state.twitch, ev = state.events;
+    var some = (ev.events || []).some(function (e) { return !e.ok; });
+    if (!t.signedIn) { s.textContent = "Not signed in to Twitch"; s.className = "pill bad"; }
+    else if (ev.state === "connected") { s.textContent = t.name + (some ? ": some events missing" : ": connected"); s.className = "pill " + (some ? "warn" : "good"); }
+    else { s.textContent = t.name + ": connecting to Twitch"; s.className = "pill warn"; }
+  }
+  function sidebar() {
+    var list = document.getElementById("mine"), focused = document.activeElement && document.activeElement.getAttribute("data-id");
+    list.textContent = "";
+    state.overlays.forEach(function (o) {
+      var b = el("button", { type: "button", "data-id": o.id, "aria-current": current.name === "overlay:" + o.id ? "page" : null, title: o.open ? "Open as a browser source" : "Not open anywhere at the moment", onclick: function () { go("overlay", o.id); } },
+        [el("span", { "class": "dot" + (o.open ? " good" : "") }), el("span", { text: o.name })]);
+      list.appendChild(el("li", {}, [b]));
+      if (focused === o.id) b.focus();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("nav > button"), function (b) {
+      if (b.getAttribute("data-view") === current.name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+  }
+  function load() { return api("state").then(function (s) { state = s; overall(); sidebar(); if (refresh) refresh(); }); }
+
+  function go(name, id) {
+    if (leaving && !leaving()) return;
+    leaving = null; refresh = null;
+    current.name = id ? name + ":" + id : name;
+    view.textContent = "";
+    sidebar();
+    if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else editorView(id);
+  }
+
+  // ---- adding ---------------------------------------------------------------------------------------------------------
+  var CATEGORIES = [["goals", "Goals and counters"], ["chat", "Chat and viewers"], ["info", "On-screen info"], ["start-end", "Stream start and end"], ["hosted", "Needs your own service"]];
+  function addView() {
+    view.appendChild(el("h2", { text: "Add an overlay" }));
+    view.appendChild(el("p", { "class": "soft", text: "Each one you add gets its own address to use as a browser source in OBS, and its own settings. Add the same overlay twice to have it two ways." }));
+    CATEGORIES.forEach(function (c) {
+      var some = state.library.filter(function (o) { return o.category === c[0] || (c[0] === "hosted" && !CATEGORIES.some(function (x) { return x[0] === o.category; })); });
+      if (!some.length) return;
+      view.appendChild(el("h3", { text: c[1] }));
+      view.appendChild(el("div", { "class": "cards" }, some.map(function (o) {
+        return el("button", { type: "button", "class": "card", onclick: function () {
+          api("overlays", { overlay: o.name }).then(function (made) { return load().then(function () { go("overlay", made.id); }); }).catch(failed);
+        } }, [el("strong", { text: o.title }), el("span", { "class": "soft", text: o.description })]);
+      })));
+    });
+  }
+
+  // ---- one overlay ----------------------------------------------------------------------------------------------------
+  var NAMES = ["Alice", "Bea", "Cass", "Dev", "Eli", "Fern", "Gus", "Hana"], turn = 0;
+  function who() { return NAMES[turn++ % NAMES.length]; }
+  var SIZES = {};
+
+  function editorView(id) {
+    api("overlays/" + encodeURIComponent(id)).then(function (d) { if (current.name === "overlay:" + id) editor(id, d); }).catch(failed);
+  }
+
+  function editor(id, d) {
+    var fields = d.fields, saved = d.fieldData, draft = JSON.parse(JSON.stringify(saved));
+    var frame = el("iframe", { title: "Preview of " + d.instance.name, src: "/o/" + encodeURIComponent(id) + "?preview=1" });
+    var save, discard, previewTimer;
+    function dirty() { return Object.keys(draft).some(function (k) { return draft[k] !== saved[k]; }); }
+    function mark() { var is = dirty(); save.disabled = !is; discard.disabled = !is; }
+    function toFrame(message) { if (frame.contentWindow) frame.contentWindow.postMessage(message, window.location.origin); }
+    function show() { clearTimeout(previewTimer); previewTimer = setTimeout(function () { toFrame({ t: "load", fieldData: draft }); }, 250); }
+    function event(listener, ev) { toFrame({ t: "event", listener: listener, event: ev }); }
+    // A preview that loads while there are unsaved changes is told about them.
+    var onReady = function (e) { if (e.origin === window.location.origin && e.source === frame.contentWindow && e.data && e.data.t === "preview-ready" && dirty()) show(); };
+    window.addEventListener("message", onReady);
+    leaving = function () {
+      if (dirty() && !window.confirm("You have changes that are not saved to the stream yet. Leave them behind?")) return false;
+      window.removeEventListener("message", onReady);
+      return true;
+    };
+
+    var name = el("input", { "class": "name", type: "text", value: d.instance.name, "aria-label": "Name", maxlength: "60", onchange: function () {
+      api("overlays/" + id, { name: name.value }).then(load).catch(failed);
+    } });
+    save = button("Save to stream", function () {
+      api("overlays/" + id, { settings: draft }).then(function () { saved = JSON.parse(JSON.stringify(draft)); rows(); mark(); toast("Saved. The browser source has been given the new settings."); }).catch(failed);
+    }, "primary");
+    discard = button("Discard changes", function () { draft = JSON.parse(JSON.stringify(saved)); rows(); mark(); show(); });
+    var url = el("input", { "class": "url", type: "text", readonly: "readonly", value: d.url, "aria-label": "Browser source address", onfocus: function () { url.select(); } });
+
+    view.appendChild(el("div", { "class": "top" }, [
+      el("div", { "class": "row" }, [name, save, discard, el("span", { "class": "grow" }),
+        button("Duplicate", function () { api("overlays", { copy: id }).then(function (made) { return load().then(function () { go("overlay", made.id); }); }).catch(failed); }),
+        button("Remove", function () {
+          if (!window.confirm("Remove " + name.value + "? Its settings are deleted, and its browser source will stop working.")) return;
+          api("overlays/" + id, undefined, "DELETE").then(function () { leaving = null; window.removeEventListener("message", onReady); return load().then(function () { go("add"); }); }).catch(failed);
+        }, "danger")]),
+      el("div", { "class": "row", style: "margin-top:8px" }, [el("span", { text: "Browser source:" }), url, button("Copy", function () { copyText(d.url); })])
+    ]));
+
+    // The settings, grouped as the overlay groups them.
+    var search = el("input", { type: "search", placeholder: "Find a setting", "aria-label": "Find a setting", style: "width:100%", oninput: function () { rows(); } });
+    var host = el("div"), openGroups = {};
+    var importBox = el("textarea", { rows: "6", style: "width:100%", "aria-label": "Settings from StreamElements", placeholder: "Paste the Data tab of the widget in StreamElements here" });
+    var importer = el("details", {}, [el("summary", { text: "Bring settings across from StreamElements" }),
+      el("p", { "class": "soft", text: "In StreamElements, open the widget's settings and choose Open Editor, then copy everything on its Data tab." }), importBox,
+      button("Read these settings", function () {
+        api("overlays/" + id + "/import", { text: importBox.value }).then(function (r) {
+          Object.keys(r.settings).forEach(function (k) { draft[k] = r.settings[k]; });
+          rows(); mark(); show();
+          toast(Object.keys(r.settings).length + " settings read" + (r.skipped ? ", " + r.skipped + " not used by this overlay" : "") + ". Check the preview, then Save to stream.");
+        }).catch(failed);
+      })]);
+
+    function set(k, v, row) { draft[k] = v; if (row) row.classList.toggle("changed", v !== fields[k].value); mark(); show(); }
+
+    function control(k, f, row) {
+      var v = draft[k], label = f.label || k, input;
+      if (f.type === "checkbox") input = el("input", { type: "checkbox", checked: v === true || v === "true", onchange: function () { set(k, input.checked, row); } });
+      else if (f.type === "dropdown") {
+        var options = f.options || {};
+        input = el("select", { onchange: function () { set(k, input.value === String(f.value) ? f.value : input.value, row); } },
+          Object.keys(options).map(function (o) { return el("option", { value: o, text: options[o], selected: String(v) === o }); }));
+      } else if (f.type === "number") {
+        input = el("input", { type: "number", value: v, min: f.min, max: f.max, step: f.step === undefined ? "any" : f.step, onchange: function () { var n = parseFloat(input.value); set(k, isNaN(n) ? f.value : n, row); } });
+      } else if (f.type === "slider") {
+        var shown = el("span", { "class": "soft", text: v });
+        input = el("input", { type: "range", value: v, min: f.min, max: f.max, step: f.step, oninput: function () { shown.textContent = input.value; set(k, parseFloat(input.value), row); } });
+        return [input, shown];
+      } else if (f.type === "colorpicker") {
+        var swatch = el("input", { type: "color", "aria-label": label + ", picker", value: /^#[0-9a-f]{6}$/i.test(v) ? v : "#000000", oninput: function () { input.value = swatch.value.toUpperCase(); set(k, input.value, row); } });
+        input = el("input", { type: "text", value: v, onchange: function () { if (/^#[0-9a-f]{6}$/i.test(input.value)) swatch.value = input.value; set(k, input.value, row); } });
+        input.setAttribute("aria-label", label);
+        return [swatch, input];
+      } else if (f.type === "sound-input") {
+        input = el("input", { type: "text", value: v || "", placeholder: "No sound", onchange: function () { set(k, input.value, row); } });
+        var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () {
+          var chosen = file.files[0];
+          if (!chosen) return;
+          fetch("/api/media?name=" + encodeURIComponent(chosen.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: chosen })
+            .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error); input.value = x.url; set(k, x.url, row); }); }).catch(failed);
+        } });
+        input.setAttribute("aria-label", label);
+        return [input, button("Choose a file", function () { file.click(); }), button("Play", function () { if (input.value) new Audio(input.value).play().catch(function () { toast("That sound could not be played.", true); }); }), file];
+      } else if (String(f.value || "").length > 70) {
+        input = el("textarea", { rows: "3", value: v, onchange: function () { set(k, input.value, row); } });
+      } else input = el("input", { type: "text", value: v === undefined || v === null ? "" : v, onchange: function () { set(k, input.value, row); } });
+      input.setAttribute("aria-label", label);
+      return [input];
+    }
+
+    function rows() {
+      var term = search.value.trim().toLowerCase(), groups = {}, order = [];
+      Array.prototype.forEach.call(host.querySelectorAll("details"), function (x) { if (!x.hasAttribute("data-searched")) openGroups[x.getAttribute("data-group")] = x.open; });
+      host.textContent = "";
+      Object.keys(fields).forEach(function (k) {
+        var f = fields[k], g = f.group || "Other";
+        if (f.type === "hidden") return;
+        if (term && (g + " " + (f.label || k)).toLowerCase().indexOf(term) === -1) return;
+        if (!groups[g]) { groups[g] = []; order.push(g); }
+        groups[g].push(k);
+      });
+      order.forEach(function (g) {
+        var box = el("details", { "data-group": g, "data-searched": term ? "1" : null }, [el("summary", { text: g })]);
+        box.open = term ? true : !!openGroups[g];
+        groups[g].forEach(function (k) {
+          var f = fields[k];
+          if (f.type === "button") {
+            box.appendChild(el("div", { "class": "field" }, [el("span", { text: f.label || k }), el("div", { "class": "control" }, [
+              button("Try in preview", function () { event("widget-button", { field: k }); }),
+              button("Press on stream", function () {
+                api("overlays/" + id + "/button", { field: k }).then(function (r) { toast(r.sent ? "Pressed on stream." : "Nothing is open to press it on. Is the browser source loaded?", !r.sent); }).catch(failed);
+              })])]));
+            return;
+          }
+          var row = el("div", { "class": "field" + (draft[k] !== f.value ? " changed" : "") + (f.type === "sound-input" || String(f.value || "").length > 70 ? " wide" : "") });
+          row.appendChild(el("label", { text: f.label || k }));
+          var holder = el("div", { "class": "control" }, control(k, f, row));
+          holder.appendChild(el("button", { type: "button", "class": "quiet", title: "Back to how it comes", "aria-label": "Reset " + (f.label || k), text: "↺", onclick: function () { draft[k] = f.value; rows(); mark(); show(); } }));
+          row.appendChild(holder);
+          box.appendChild(row);
+        });
+        host.appendChild(box);
+      });
+      if (!order.length) host.appendChild(el("p", { "class": "soft", text: "No setting matches that." }));
+    }
+
+    var settings = el("section", { "aria-label": "Settings" }, [search, importer, host,
+      el("p", { style: "margin-top:12px" }, [button("Reset every setting", function () {
+        if (!window.confirm("Put every setting back to how the overlay comes? Nothing changes on stream until you save.")) return;
+        Object.keys(fields).forEach(function (k) { if (fields[k].type !== "button") draft[k] = fields[k].value; });
+        rows(); mark(); show();
+      }, "danger")])]);
+
+    // The preview, with pretend events. None of it reaches the stream or the real counts.
+    var size = SIZES[id] || [640, 480];
+    var holder = el("div", { "class": "holder" }, [frame]), stage = el("div", { "class": "stage" }, [holder]), zoom = el("span", { "class": "soft" }), watcher;
+    // The overlay is laid out at the size the browser source will be, then shrunk to what there is room for.
+    function fit() {
+      var room = stage.clientWidth ? stage.clientWidth - 24 : size[0], tall = Math.max(240, window.innerHeight - 380);
+      var k = Math.min(1, room / size[0], tall / size[1]);
+      frame.style.width = size[0] + "px"; frame.style.height = size[1] + "px"; frame.style.transform = "scale(" + k + ")";
+      holder.style.width = size[0] * k + "px"; holder.style.height = size[1] * k + "px";
+      zoom.textContent = k < 1 ? "shown at " + Math.round(k * 100) + "%" : "";
+    }
+    function dimension(i, label) {
+      return el("input", { type: "number", min: "50", max: "3840", value: size[i], style: "width:90px", "aria-label": label, onchange: function (e) { var n = parseInt(e.target.value, 10); if (n >= 50 && n <= 3840) { size[i] = n; SIZES[id] = size; fit(); } } });
+    }
+    var said = el("input", { type: "text", "class": "grow", value: "hello chat", "aria-label": "A pretend chat message" });
+    var reward = el("input", { type: "text", value: "Hydrate", "aria-label": "A pretend reward name", style: "width:130px" });
+    function chat(role) {
+      var name = who(), badges = role ? [{ type: role, version: "1", url: "" }] : [];
+      event("message", { data: { text: said.value, nick: role === "broadcaster" ? "streamer" : name.toLowerCase(), displayName: name, userId: "u-" + name.toLowerCase(), msgId: "m" + Date.now(), badges: badges, emotes: [], tags: { mod: role ? "1" : "0" } } });
+    }
+    function sub(extra) { var n = who(), e = { type: "subscriber", name: n, amount: 1, tier: "1000", gifted: false }; Object.keys(extra || {}).forEach(function (k) { e[k] = extra[k]; }); event("subscriber-latest", e); }
+    function tests(list) { return el("div", { "class": "row tests", style: "margin-bottom:8px" }, list); }
+    var preview = el("section", { "class": "preview", "aria-label": "Preview" }, [
+      el("div", { "class": "row", style: "margin-bottom:8px" }, [el("strong", { text: "Preview" }), zoom, el("span", { "class": "grow" }), dimension(0, "Preview width"), "×", dimension(1, "Preview height"),
+        button("Start again", function () { frame.src = frame.src; })]),
+      stage,
+      el("h3", { text: "Pretend something happened (preview only)" }),
+      tests([
+        button("Follow", function () { event("follower-latest", { type: "follower", name: who() }); }),
+        button("Sub", function () { sub(); }),
+        button("Resub", function () { sub({ amount: 14, message: "still here!" }); }),
+        button("Gift a sub", function () { var g = who(); sub({ gifted: true, sender: g, name: who() }); }),
+        button("Gift 5 subs", function () { var g = who(); sub({ gifted: true, bulkGifted: true, sender: g, name: g, amount: 5 }); for (var i = 0; i < 5; i++) sub({ gifted: true, isCommunityGift: true, sender: g }); }),
+        button("100 bits", function () { event("cheer-latest", { type: "cheer", name: who(), amount: 100, message: "Cheer100" }); }),
+        button("Tip 5", function () { event("tip-latest", { type: "tip", name: who(), amount: 5, currency: "GBP", message: "for the snacks" }); }),
+        button("Raid of 20", function () { event("raid-latest", { type: "raid", name: who(), amount: 20 }); })
+      ]),
+      tests([reward, button("Redeem it", function () { event("redemption-latest", { type: "redemption", name: who(), title: reward.value, item: reward.value, amount: 500, message: "" }); })]),
+      tests([said, button("Say as a viewer", function () { chat(""); }), button("as a mod", function () { chat("moderator"); }), button("as you", function () { chat("broadcaster"); })])
+    ]);
+    view.appendChild(el("div", { "class": "editor" }, [settings, preview]));
+    fit();
+    if (window.ResizeObserver) { watcher = new ResizeObserver(function () { if (stage.isConnected) fit(); else watcher.disconnect(); }); watcher.observe(stage); }
+    rows(); mark();
+  }
+
+  // ---- connections ----------------------------------------------------------------------------------------------------
+  function connectionsView() {
+    var twitch = el("div"), eventsList = el("div");
+    var client = el("input", { type: "text", "class": "url", "aria-label": "Twitch Client ID", placeholder: "Client ID", value: state.twitch.clientId, autocomplete: "off" });
+    view.appendChild(el("h2", { text: "Connections" }));
+    view.appendChild(el("div", { "class": "card" }, [el("h2", { text: "Twitch" }), twitch, eventsList]));
+
+    function drawTwitch() {
+      var t = state.twitch, key = JSON.stringify([t.signedIn, t.name, t.code, t.problem]);
+      if (twitch.getAttribute("data-key") !== key) {
+        twitch.setAttribute("data-key", key);
+        twitch.textContent = "";
+        if (t.problem) twitch.appendChild(el("p", { style: "color:var(--bad)", text: t.problem }));
+        if (t.code) {
+          var link = /^https:\/\/(www\.)?twitch\.tv\//.test(t.code.verification_uri) ? t.code.verification_uri : "https://www.twitch.tv/activate";
+          twitch.appendChild(el("p", {}, ["Open ", el("a", { href: link, target: "_blank", rel: "noopener", text: "Twitch's approval page" }), ", sign in as the channel the stream is on, and approve this code:"]));
+          twitch.appendChild(el("p", { "class": "code", text: t.code.user_code }));
+          twitch.appendChild(button("Cancel", function () { api("twitch/signout", {}).then(load).catch(failed); }));
+        } else if (t.signedIn) {
+          twitch.appendChild(el("p", {}, ["Signed in as ", el("strong", { text: t.name }), "."]));
+          twitch.appendChild(button("Sign out", function () { api("twitch/signout", {}).then(load).catch(failed); }, "danger"));
+        } else {
+          twitch.appendChild(el("ol", {}, [
+            el("li", {}, ["Open the ", el("a", { href: "https://dev.twitch.tv/console/apps", target: "_blank", rel: "noopener", text: "Twitch developer console" }), " and register an application."]),
+            el("li", {}, ["Give it any name, put ", el("code", { text: "http://localhost" }), " as the redirect address, and set the client type to ", el("strong", { text: "Public" }), "."]),
+            el("li", { text: "Copy its Client ID into the box below." })]));
+          twitch.appendChild(el("div", { "class": "row" }, [client, button("Sign in", function () { api("twitch/signin", { clientId: client.value }).then(load).catch(failed); }, "primary")]));
+        }
+      }
+      eventsList.textContent = "";
+      if (t.signedIn && state.events.detail) eventsList.appendChild(el("p", { "class": "soft", text: "Trying again. " + state.events.detail }));
+      if ((state.events.events || []).length) eventsList.appendChild(el("table", {}, state.events.events.map(function (e) {
+        return el("tr", {}, [el("td", {}, [el("span", { "class": "dot " + (e.ok ? "good" : "bad") }), e.name]), el("td", { "class": "soft", text: e.ok ? "Coming straight from Twitch" : e.problem })]);
+      })));
+    }
+
+    var tipRows = [];
+    function tipCard(key, title, help, label) {
+      var input = el("input", { type: "password", "class": "url", "aria-label": label, autocomplete: "off" }), line = el("p", { "class": "soft" });
+      var keep = button("Save", function () { if (!input.value.trim()) return; api("tips/" + key, { token: input.value }).then(function () { input.value = ""; toast("Saved."); return load(); }).catch(failed); }, "primary");
+      var forget = button("Forget it", function () { api("tips/" + key, { token: "" }).then(load).catch(failed); }, "danger");
+      view.appendChild(el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title }), help, el("div", { "class": "row" }, [input, keep, forget]), line]));
+      tipRows.push(function () {
+        var s = state.tips[key];
+        input.placeholder = s.set ? "Saved. Paste a new one to replace it" : label;
+        forget.disabled = !s.set;
+        if (key === "kofi") line.textContent = state.kofi.problem || s.detail || (s.set ? "Waiting for Ko-fi to send something." : "Not set up.");
+        else line.textContent = !s.set ? "Not set up." : s.state === "connected" ? "Connected. Tips will arrive." : s.state === "retrying" ? "Trying again. " + s.detail : "Connecting.";
+      });
+    }
+    tipCard("streamelements", "StreamElements tips", el("p", { "class": "soft", text: "From your StreamElements dashboard, open your channel settings, show the JWT token and paste it here. It gives access to your StreamElements account, so never show it on stream." }), "StreamElements JWT token");
+    tipCard("streamlabs", "Streamlabs tips", el("p", { "class": "soft", text: "In Streamlabs, open Settings, API Settings, API Tokens, and paste your Socket API Token here. Never show it on stream." }), "Streamlabs Socket API Token");
+    tipCard("kofi", "Ko-fi", el("div", { "class": "soft" }, [
+      el("p", { text: "Ko-fi sends each tip to a web address on the internet, so it needs a tunnel to this computer, such as a Cloudflare Tunnel." }),
+      el("p", {}, ["Point the tunnel at ", el("code", { text: "http://127.0.0.1:" + (state.kofi.port || 8921) }), " only, never at the dashboard. In Ko-fi's webhook settings, use the tunnel's address with ", el("code", { text: "/kofi" }), " on the end, and paste the verification token shown there here."])]), "Ko-fi verification token");
+
+    refresh = function () { drawTwitch(); tipRows.forEach(function (f) { f(); }); };
+    refresh();
+  }
+
+  // ---- activity -------------------------------------------------------------------------------------------------------
+  var SAID = {
+    "follower-latest": function (e) { return e.name + " followed"; },
+    "subscriber-latest": function (e) {
+      if (e.bulkGifted) return e.sender + " gifted " + e.amount + " subs";
+      if (e.isCommunityGift) return e.name + " received one of " + e.sender + "'s gifts";
+      if (e.gifted) return e.sender + " gifted a sub to " + e.name;
+      return e.name + " subscribed" + (e.amount > 1 ? " for " + e.amount + " months" : "") + (e.tier === "prime" ? " with Prime" : "");
+    },
+    "cheer-latest": function (e) { return e.name + " used " + e.amount + " bits" + (e.source === "powerup" ? " on a Power-up" : ""); },
+    "tip-latest": function (e) { return e.name + " tipped " + e.amount + " " + (e.currency || "") + " through " + (e.source || "a tip page"); },
+    "raid-latest": function (e) { return e.name + " raided with " + e.amount; },
+    "redemption-latest": function (e) { return e.name + " redeemed " + e.title; }
+  };
+  function activityView() {
+    view.appendChild(el("h2", { text: "Activity" }));
+    view.appendChild(el("p", { "class": "soft", text: "What has arrived, newest first, with the time it reached this computer. Chat is not kept." }));
+    var table = el("table"); view.appendChild(table);
+    refresh = function () {
+      api("activity").then(function (d) {
+        table.textContent = "";
+        if (!d.events.length) table.appendChild(el("tr", {}, [el("td", { "class": "soft", text: "Nothing yet." })]));
+        d.events.forEach(function (x) {
+          table.appendChild(el("tr", {}, [el("td", { "class": "soft", text: new Date(x.at * 1000).toLocaleString() }), el("td", { text: SAID[x.listener] ? SAID[x.listener](x.event) : x.listener })]));
+        });
+      }).catch(function () {});
+    };
+    refresh();
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll("nav > button"), function (b) { b.addEventListener("click", function () { go(b.getAttribute("data-view")); }); });
+  document.getElementById("quit").addEventListener("click", function () {
+    if (!window.confirm("Stop Stream Machine? The overlays stop updating until it is opened again.")) return;
+    api("quit", {}).then(function () { clearInterval(poll); document.body.textContent = "Stream Machine has stopped. You can close this tab."; }).catch(failed);
+  });
+  window.addEventListener("beforeunload", function (e) { if (view.querySelector(".top button.primary:not(:disabled)")) { e.preventDefault(); e.returnValue = ""; } });
+  var poll;
+  load().then(function () { go(state.overlays.length ? "overlay" : state.twitch.signedIn ? "add" : "connections", state.overlays.length ? state.overlays[0].id : undefined); }).catch(failed);
+  poll = setInterval(function () { if (state) load().catch(function () { document.getElementById("status").textContent = "The app is not running"; document.getElementById("status").className = "pill bad"; }); }, 2000);
+}());
