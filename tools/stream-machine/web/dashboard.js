@@ -90,7 +90,10 @@
       view.appendChild(el("h3", { text: c[1] }));
       view.appendChild(el("div", { "class": "cards" }, some.map(function (o) {
         return el("button", { type: "button", "class": "card", onclick: function () {
-          api("overlays", { overlay: o.name }).then(function (made) { return load().then(function () { go("overlay", made.id); }); }).catch(failed);
+          api("overlays", { overlay: o.name }).then(function (made) {
+            return dressNew(made.id).catch(function (e) { toast("Added, though the default theme could not be put on it. " + e.message, true); })
+              .then(load).then(function () { go("overlay", made.id); });
+          }).catch(failed);
         } }, [el("strong", { text: o.title }), el("span", { "class": "soft", text: o.description })]);
       })));
     });
@@ -220,7 +223,11 @@
       if (!wanted) { toast("Give the theme a name first.", true); name.focus(); return; }
       if (wanted !== original && every[wanted] && !window.confirm("There is already a theme called " + wanted + ". Replace it?")) return;
       keepTheme(wanted, draft).then(function () {
-        var renamed = original && original !== wanted ? api("themes/" + encodeURIComponent(original), undefined, "DELETE") : Promise.resolve();
+        // A renamed default stays the default under its new name.
+        var renamed = original && original !== wanted ? api("themes").then(function (a) {
+          return (a["default"] === original ? api("themes/default", { name: wanted }) : Promise.resolve())
+            .then(function () { return api("themes/" + encodeURIComponent(original), undefined, "DELETE"); });
+        }) : Promise.resolve();
         return renamed.then(themeList).then(function (list) {
           every = list; original = wanted; name.value = wanted; clean = true; save.disabled = true;
           if (then) then(list[wanted]); else toast("Saved " + wanted + ". Overlays change when you put it on them.");
@@ -261,6 +268,10 @@
     return { values: D.merge(fit.values, parts), used: Object.keys(said.values).length, skipped: said.skipped };
   }
   function themeList() { return api("themes").then(function (d) { return d.themes; }); }
+  // A newly added overlay is given the default theme, when there is one.
+  function dressNew(id) {
+    return api("themes").then(function (d) { return d["default"] && d.themes[d["default"]] ? putOn(id, d.themes[d["default"]]) : false; });
+  }
   // Keeps each chosen file as a theme named after it. Gives back the names that were read.
   function readThemeFiles(files) {
     var names = [];
@@ -293,17 +304,26 @@
   function themesView() {
     view.appendChild(el("h2", { text: "Themes" }));
     view.appendChild(el("p", { "class": "soft", text: "A theme is a look: the style preset, font, colours, shape, frame and decorations. Load the profile or design.json files saved from the overlays' dev pages. Wording, goals and commands are left as they are." }));
+    view.appendChild(el("p", { "class": "soft", text: "The default theme goes on every overlay you add from then on. The ones you already have keep their look until you put it on them." }));
     var host = el("div"), name = el("input", { type: "text", "aria-label": "Name for the pasted theme", placeholder: "Name" });
     var pasted = el("textarea", { rows: "5", style: "width:100%", "aria-label": "A pasted theme", placeholder: "Or paste the text from Copy design here" });
     function draw() {
-      themeList().then(function (every) {
+      api("themes").then(function (answer) {
+        var every = answer.themes, usual = answer["default"];
         host.textContent = "";
         var names = Object.keys(every).sort();
         if (!names.length) host.appendChild(el("p", { "class": "soft", text: "No themes loaded yet." }));
         names.forEach(function (n) {
-          var look = every[n].settings;
-          host.appendChild(el("div", { "class": "card", style: "margin-top:10px" }, [el("div", { "class": "row" }, [
-            el("strong", { text: n }), el("span", { "class": "soft grow", text: [look.themePreset, look.fontFamily].filter(Boolean).join(", ") }),
+          var look = every[n].settings, chosen = n === usual;
+          host.appendChild(el("div", { "class": "card" + (chosen ? " default" : ""), style: "margin-top:10px" }, [el("div", { "class": "row" }, [
+            el("strong", { text: n }), chosen ? el("span", { "class": "pill good", text: "Default" }) : null,
+            el("span", { "class": "soft grow", text: [look.themePreset, look.fontFamily].filter(Boolean).join(", ") }),
+            button(chosen ? "Stop using as default" : "Set as default", function () {
+              api("themes/default", { name: chosen ? "" : n }).then(function () {
+                toast(chosen ? "New overlays now start as they come." : n + " is the default. Overlays you add from now on start with it.");
+                draw();
+              }).catch(failed);
+            }, chosen ? undefined : "primary"),
             button("Put on every overlay", function () {
               if (!window.confirm("Put " + n + " on every overlay you have added? It changes what is on stream straight away.")) return;
               putOnAll(n, every[n]);

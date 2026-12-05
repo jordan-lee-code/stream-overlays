@@ -46,8 +46,21 @@ class Themes:
         self.settings.set("themes", every)
         return name
 
+    def default(self):
+        """The theme a newly added overlay is given, or nothing."""
+        name = self.settings.get("default_theme", "")
+        return name if name in self.all() else ""
+
+    def set_default(self, name):
+        name = str(name or "")
+        if name and name not in self.all():
+            raise KeyError(name)
+        self.settings.set("default_theme", name or None)
+
     def remove(self, name):
         every = dict(self.all())
         if every.pop(name, None) is None:
             raise KeyError(name)
+        if self.settings.get("default_theme") == name:
+            self.settings.set("default_theme", None)
         self.settings.set("themes", every)

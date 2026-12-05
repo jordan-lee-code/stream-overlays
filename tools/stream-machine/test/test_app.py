@@ -80,6 +80,20 @@ class Themes(AppCase):
         self.assertEqual(self.ask("/api/themes/Kateooo_", method="DELETE")[0], 200)
         self.assertEqual(self.ask("/api/themes")[1]["themes"], {})
 
+    def test_one_theme_can_be_the_default_until_it_is_removed(self):
+        design = json.dumps({"stream-overlays-design": 1, "settings": {"themePreset": "midnight"}})
+        self.ask("/api/themes", {"name": "A", "text": design})
+        self.assertEqual(self.ask("/api/themes")[1]["default"], "")
+        self.assertEqual(self.ask("/api/themes/default", {"name": "nobody"})[0], 404)
+        self.assertEqual(self.ask("/api/themes/default", {"name": "A"})[0], 200)
+        self.assertEqual(self.ask("/api/themes")[1]["default"], "A")
+        self.ask("/api/themes/default", {"name": ""})
+        self.assertEqual(self.ask("/api/themes")[1]["default"], "")
+        self.ask("/api/themes/default", {"name": "A"})
+        self.ask("/api/themes/A", method="DELETE")
+        self.ask("/api/themes", {"name": "A", "text": design})
+        self.assertEqual(self.ask("/api/themes")[1]["default"], "", "a new theme took over an old default")
+
     def test_what_is_not_a_design_is_refused(self):
         empty = json.dumps({"stream-overlays-design": 1, "settings": {}})
         for name, text in (("a", "not json"), ("a", '{"themePreset": "x"}'), ("a", empty), ("...", empty)):

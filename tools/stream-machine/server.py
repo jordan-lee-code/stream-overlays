@@ -205,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(rest) == 2 and rest[0] == "fields":
                 return self.json({"fields": app.library.fields(rest[1])})
             if rest == ["themes"]:
-                return self.json({"themes": app.themes.all()})
+                return self.json({"themes": app.themes.all(), "default": app.themes.default()})
             simple = {"control": app.control, "chatbot": app.chatbot.status, "history": app.history.summary,
                       "actions": lambda: {"rules": app.actions.rules(), "problem": app.actions.problem},
                       "obs": lambda: {"address": app.obs.address(), "password": bool(app.data.logins.get("obs", {}))},
@@ -263,6 +263,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({})
         if rest == ["themes"]:
             return self.json({"name": app.themes.add(sent.get("name"), sent.get("text", ""))})
+        if rest == ["themes", "default"]:
+            app.themes.set_default(sent.get("name", ""))
+            return self.json({})
         if rest[:1] == ["control"] and len(rest) == 2:
             if rest[1] == "press":
                 return self.json({"sent": app.press(sent.get("id"), sent.get("field"))})
