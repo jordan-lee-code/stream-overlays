@@ -273,6 +273,9 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Run by an app such as Stream Machine, the server goes when the app does, even one closed without saying goodbye.
+if (process.env.LIE_APP) { process.stdin.on("end", () => process.exit(0)); process.stdin.resume(); }
+
 loadOrder();
 server.listen(PORT, HOST, () => {
   console.log("Answers on http://" + HOST + ":" + server.address().port + "  (" + rows.length + " people loaded)");

@@ -11,6 +11,8 @@ You will need:
 
 The service has automated tests against pretend versions of Twitch and StreamElements. On a Raspberry Pi it has signed in to the real Twitch, joined a channel's chat, been allowed to see its followers, and taken a real entry and drawn it. A reply from its bot has reached real chat through StreamElements, though not every command and reply has been tried there. **These steps have not been followed from start to finish on a fresh machine.** If something does not match what you see, trust the tool's own documentation, and try everything with a friend before a real giveaway.
 
+If you use [Stream Machine](../../../tools/stream-machine/README.md), its **Games** page runs this service on your own computer, and none of the hosting below is needed.
+
 ## 1. Copy the files across
 
 On your computer, open a terminal in the folder with these files: `wheel-server` if you unzipped the download, or `server` if you have the whole repository. Replace `YOURNAME@raspberrypi.local` with your own login:

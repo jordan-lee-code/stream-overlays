@@ -49,7 +49,7 @@
     else { s.textContent = t.name + ": connecting to Twitch"; s.className = "pill warn"; }
     // A moderator with full access has the streamer's dashboard, without the parts that are the streamer's alone.
     if (state.remote) {
-      ["connections", "obs"].forEach(function (v) { var b = document.querySelector('nav [data-view="' + v + '"]'); if (b) b.hidden = true; });
+      ["connections", "obs", "games"].forEach(function (v) { var b = document.querySelector('nav [data-view="' + v + '"]'); if (b) b.hidden = true; });
       document.getElementById("settings").hidden = true; document.getElementById("quit").hidden = true;
       s.textContent = "Moderating for " + t.name; s.className = "pill " + (ev.state === "connected" ? "good" : "warn");
     }

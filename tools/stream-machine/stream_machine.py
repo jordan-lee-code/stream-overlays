@@ -31,6 +31,7 @@ import dock             # noqa: E402
 import emotes           # noqa: E402
 import extensions       # noqa: E402
 import goals            # noqa: E402
+import games            # noqa: E402
 import history          # noqa: E402
 import library          # noqa: E402
 import obs              # noqa: E402
@@ -94,6 +95,9 @@ class App:
         self.lock = threading.RLock()
         self.goals.tell()
         self.songs = songs.Songs(data_folder, self.account)
+        self.games = games.Games(HERE, data_folder, self.library, self.data.settings, self.data.logins, self.account,
+                                 lambda: self.port, self.chatbot.say,
+                                 lambda wanted: self.reload(lambda overlay: overlay == wanted))
         self.exit_code = 0
         self.dashboard_seen = 0.0
         self.window = window.Window(self.data.folder / "window", self.on_close, self.quit, self.to_taskbar,
@@ -124,8 +128,12 @@ class App:
         return values
 
     def pointed(self, instance, values):
-        """Once song requests have been used here, a Song Queue left as it comes reads its queue from this app. Stopping the
-        bot for a while leaves it where it is, so nothing on stream has to load again."""
+        """Overlays left as they come are pointed at what this app runs for them: the Giveaway Wheel and Two Truths at their
+        services while those are on, and the Song Queue at the queue once song requests have been used here."""
+        if instance["overlay"] == "giveaway-wheel" and self.games.config("wheel")["on"] and not values.get("serverUrl"):
+            values["serverUrl"] = self.games.address("wheel")
+        if instance["overlay"] == "spot-the-lie" and self.games.config("lie")["on"] and not values.get("serverUrl"):
+            values.update(serverUrl=self.games.address("lie"), serverKey=self.games.secret())
         if instance["overlay"] == "song-queue" and self.songs.used() and values.get("feedUrl") == QUEUE_FEED:
             values["feedUrl"] = f"http://127.0.0.1:{self.port}/queue.json"
         return values
@@ -171,6 +179,7 @@ class App:
                 self.history.chat(event)
             if self.points.config()["on"] and event.get("message_id") not in self.chatbot.sent:
                 self.points.chat(event)
+            self.games.chat(event)
             self.chatbot.chat(event)
         elif kind == "channel.chat.notification":
             self.points.subscribed(event)
@@ -684,6 +693,7 @@ class App:
         self.chatbot.start()
         self.autobackup.start()
         self.points.start()
+        self.games.begin()
         self.watch_viewers()
         self.emotes.start()
         self.remote_open()
@@ -711,6 +721,7 @@ class App:
         self.chatbot.stopped.set()
         self.autobackup.stopped.set()
         self.points.stopped.set()
+        self.games.close()
         self.points.save()
         for one in self.tunnels.values():
             one.stop()

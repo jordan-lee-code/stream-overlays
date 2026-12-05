@@ -215,6 +215,10 @@ class Handler(BaseHTTPRequestHandler):
                       "ready": app.ready}
             if len(rest) == 1 and rest[0] in simple:
                 return self.json({"found": simple[rest[0]]()})
+            if rest == ["games"]:
+                return self.json(app.games.status())
+            if rest == ["games", "order"]:
+                return self.json({"rows": app.games.order()})
             if rest == ["speech"]:
                 return self.json(app.speech.status())
             if rest == ["points"]:
@@ -247,6 +251,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def post(self, parts, query):
         app = self.app
+        if parts[:1] == ["service"] and len(parts) == 2:
+            # Asked by a service the app is running itself, which shows the key it was started with.
+            if not app.games.allowed(self.headers.get("X-Service-Key", "")):
+                raise Problem(403, "That is not for you.")
+            sent = self.sent()
+            if parts[1] == "token":
+                return self.json(app.games.token(str(sent.get("stale", ""))))
+            if parts[1] == "say":
+                app.games.speak(sent.get("message", ""))
+                return self.json({})
+            raise KeyError(parts[1])
         if parts[:1] != ["api"]:
             raise KeyError(self.path)
         rest = parts[1:]
@@ -355,6 +370,19 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["mod", "newkey"]:
             app.new_links()
             return self.json(app.remote_status())
+        if rest == ["games", "order"]:
+            app.games.save_order(sent.get("rows"))
+            return self.json({"rows": app.games.order()})
+        if rest == ["games", "lie", "command"]:
+            if sent.get("what") not in ("step", "prev", "next", "reset", "refresh"):
+                raise KeyError("command")
+            return self.json({"said": app.games.lie_command(sent["what"]) or "The service did not answer."})
+        if rest[:1] == ["games"] and len(rest) == 3 and rest[2] == "on":
+            app.games.turn(rest[1], sent.get("on") is True)
+            return self.json(app.games.status())
+        if rest[:1] == ["games"] and len(rest) == 2:
+            app.games.save(rest[1], sent)
+            return self.json(app.games.status())
         if rest == ["speech"]:
             app.speech.save(sent)
             return self.json(app.speech.status())
