@@ -251,13 +251,15 @@ The [Unified Bar](../../overlays/unified-bar) has a **Cards** board above its se
 
 ## Walk-ons
 
-On the **Walk-ons** page, a **Tier 2** or **Tier 3** subscriber can make an entrance with their first message of a stream. Switch on either tier or both. Each has a walk-on of its own and a list of people with personal ones, so somebody can arrive one way on Tier 2 and another on Tier 3 (**Copy to Tier 3** saves starting again).
+On the **Walk-ons** page you give people an entrance of their own, played with their first message of a stream. Every walk-on belongs to a person. **Who gets walk-ons**, at the top, is either Tier 3 subscribers only or Tier 2 and Tier 3, and a walk-on goes with its owner as their subscription goes up or down. Somebody below that tier keeps theirs on the page, ready for when they are back.
+
+Each one can have:
 
 - **A track** from your computer, played from any point for as long as you say, with a gentle fade.
 - **A video or picture**, filling the screen or placed and sized, **an effect** (confetti, sparkles, rising hearts or a spotlight), **a layer** (one of your canvases or overlays, shown as it is set up) and **words** on stream.
 - Optionally **a line in chat** and **a shoutout**, which says what they were last streaming and gives Twitch's own `/shoutout` when it can.
 
-They play on the **stage** browser source, one at a time. Nobody walks on twice in a stream, even if the app is restarted, and **Hold walk-ons** in the OBS dock stops them. Before anything plays, the app asks Twitch what that person is subscribed at right then, so a walk-on stops when a subscription ends and follows an upgrade; a personal walk-on needs the subscription too. This needs you to sign in to Twitch again once, and until the app can check, no walk-on plays.
+They play on the **stage** browser source, one at a time. Nobody walks on twice in a stream, even if the app is restarted, and **Hold walk-ons** in the OBS dock stops them. Before anything plays, the app asks Twitch what that person is subscribed at right then, so a walk-on stops when a subscription ends or drops below the tier you chose, and starts again when it comes back. This needs you to sign in to Twitch again once, and until the app can check, no walk-on plays.
 
 ## Games
 

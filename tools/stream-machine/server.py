@@ -368,7 +368,7 @@ class Handler(BaseHTTPRequestHandler):
             app.walkons.save(sent)
             return self.json(app.walkons.status())
         if rest == ["walkons", "test"]:
-            app.walkons.test(str(sent.get("tier", "")), str(sent.get("login", "")))
+            app.walkons.test(str(sent.get("login", "")))
             return self.json(app.walkons.status())
         if rest == ["walkons", "again"]:
             app.walkons.again()

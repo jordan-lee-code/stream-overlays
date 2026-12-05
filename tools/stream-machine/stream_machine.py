@@ -347,7 +347,7 @@ class App:
                 "hypetrain": dict(self.hypetrain.status(), words=self.hypetrain.words()),
                 "sounds": {"on": self.sounds.config()["on"], "names": [s["name"] for s in self.sounds.board() if s["on"]],
                            "open": counts.get("stage", 0)},
-                "walkons": {"on": self.walkons.config()["on"], "set": any(t["on"] for t in self.walkons.config()["tiers"].values())},
+                "walkons": {"on": self.walkons.config()["on"], "set": any(p["on"] for p in self.walkons.config()["people"])},
                 "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
                 "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
                 "overlays": found, "sections": self.dock.sections(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),

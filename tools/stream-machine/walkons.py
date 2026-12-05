@@ -1,12 +1,12 @@
-"""Walk-ons: when a Tier 2 or Tier 3 subscriber says their first thing in a stream, they get an entrance: a snippet of a
+"""Walk-ons: when a subscriber who has been given one says their first thing in a stream, they get an entrance: a snippet of a
 track, a video or picture, an effect or a layer of their own on stream, and if wanted a line in chat and a shoutout.
 
-Each tier is switched on by itself, and has a walk-on of its own and a list of people with personal ones, so the same
-person can arrive differently on Tier 2 and on Tier 3. Nobody walks on twice in a stream, even if the app is closed and
-opened again.
+Every walk-on belongs to a person. One setting says who may use theirs: Tier 3 subscribers only, or Tier 2 as well. It goes
+with them as their subscription goes up or down, so there is nothing to copy or move. Nobody walks on twice in a stream,
+even if the app is closed and opened again.
 
-A chat badge only suggests who might be subscribed. Twitch is asked what somebody's subscription is at that moment before
-anything plays, so that a walk-on ends when the subscription does."""
+Twitch is asked what somebody's subscription is at that moment before anything plays, so that a walk-on ends when the
+subscription does."""
 import re
 import threading
 import time
@@ -15,7 +15,6 @@ from actions import MEDIA
 from chatbot import fill
 from twitch import TwitchError
 
-TIERS = ("2", "3")
 PLACES = ("full", "centre", "bottom", "top", "bottom-left", "bottom-right", "top-left", "top-right")
 EFFECTS = ("none", "confetti", "sparkles", "hearts", "spotlight")
 LOGIN = re.compile(r"^[a-z0-9_]{1,25}$")
@@ -63,6 +62,17 @@ def shows(walk):
     return bool(walk["sound"] or walk["picture"] or walk["words"] or walk["layer"] or walk["effect"] != "none")
 
 
+def carried(found):
+    """Settings from when each tier had a walk-on and a list of its own. Everybody named keeps one walk-on, their Tier 3 one
+    where they had two. The ones that belonged to a tier rather than a person are left behind."""
+    tiers, people = found.get("tiers") or {}, {}
+    for t in ("2", "3"):
+        for person in (tiers.get(t) or {}).get("people", []):
+            people[person.get("login")] = person
+    return {"on": found.get("on") is True, "liveOnly": found.get("liveOnly"), "tier2": (tiers.get("2") or {}).get("on") is True,
+            "people": list(people.values())}
+
+
 class WalkOns:
     def __init__(self, settings, hub, account, history, say, shout, layer_exists, clock=time.time):
         self.settings, self.hub, self.account, self.history = settings, hub, account, history
@@ -77,39 +87,34 @@ class WalkOns:
 
     def config(self):
         found = self.settings.get("walkons", {})
-        tiers = {}
-        for t in TIERS:
-            kept = found.get("tiers", {}).get(t, {})
-            tiers[t] = {**USUAL, "on": False, **kept, "people": [{**USUAL, "on": True, **p} for p in kept.get("people", [])]}
-        return {"on": found.get("on") is True, "liveOnly": found.get("liveOnly") is not False, "tiers": tiers}
+        if "tiers" in found:                                 # as it was kept when each tier had its own
+            found = carried(found)
+        return {"on": found.get("on") is True, "liveOnly": found.get("liveOnly") is not False, "tier2": found.get("tier2") is True,
+                "people": [{**USUAL, "on": True, **p} for p in found.get("people", [])]}
 
-    def people(self, rows, tier):
-        """The personal walk-ons under one tier, checked."""
+    def people(self, rows):
+        """Everybody's walk-ons, checked."""
         if not isinstance(rows, list) or len(rows) > MOST_PEOPLE:
-            raise ValueError(f"Up to {MOST_PEOPLE} people on a tier can have a walk-on of their own.")
+            raise ValueError(f"Up to {MOST_PEOPLE} people can have a walk-on.")
         kept, seen = [], set()
         for row in rows:
             login = str(row.get("login", "") if isinstance(row, dict) else "").strip().lstrip("@").lower()
             if not LOGIN.match(login):
-                raise ValueError(f"Tier {tier}: give each person their Twitch name.")
+                raise ValueError("Give each person their Twitch name.")
             if login in seen:
-                raise ValueError(f"Tier {tier}: {login} is there twice.")
+                raise ValueError(f"{login} is there twice.")
             seen.add(login)
-            kept.append(dict(entrance(row, self.layer_exists, f"{login} on Tier {tier}"), login=login))
+            kept.append(dict(entrance(row, self.layer_exists, login), login=login))
         return kept
 
     def save(self, sent):
         if not isinstance(sent, dict):
             raise ValueError("Those are not walk-ons.")
-        tiers = sent.get("tiers") if isinstance(sent.get("tiers"), dict) else {}
-        kept = {}
-        for t in TIERS:
-            row = tiers.get(t) or {}
-            kept[t] = dict(entrance(row, self.layer_exists, f"Tier {t}"), people=self.people(row.get("people") or [], t))
-        self.settings.set("walkons", {"on": sent.get("on") is True, "liveOnly": sent.get("liveOnly") is not False, "tiers": kept})
+        self.settings.set("walkons", {"on": sent.get("on") is True, "liveOnly": sent.get("liveOnly") is not False,
+                                      "tier2": sent.get("tier2") is True, "people": self.people(sent.get("people") or [])})
 
     def turn(self, on):
-        found = self.settings.get("walkons", {})
+        found = self.config()
         found["on"] = bool(on)
         self.settings.set("walkons", found)
 
@@ -140,30 +145,17 @@ class WalkOns:
 
     # ---- chat ----------------------------------------------------------------------------------------------------------
 
-    @staticmethod
-    def badge_tier(badges):
-        """What a chat badge suggests: Twitch numbers Tier 2 badges from 2000 and Tier 3 from 3000. "founder" means the
-        badge hides it, and None that no badge speaks of a subscription."""
-        for badge in badges:
-            if badge.get("set_id") == "subscriber":
-                number = str(badge.get("id", ""))
-                if number.isdigit():
-                    return "3" if int(number) >= 3000 else "2" if int(number) >= 2000 else "1"
-        return "founder" if any(b.get("set_id") == "founder" for b in badges) else None
-
     def chat(self, event, background=True):
         config = self.config()
-        if not config["on"] or not any(config["tiers"][t]["on"] for t in TIERS):
+        if not config["on"]:
             return False
         source = event.get("source_broadcaster_user_id")
         ident = str(event.get("chatter_user_id") or "")
         if (source and source != event.get("broadcaster_user_id")) or not ident or ident == event.get("broadcaster_user_id"):
             return False
         login = str(event.get("chatter_user_login") or "").lower()
-        # Worth asking about: anybody with a badge that speaks of a subscription, and anybody named on a tier that is on, who
-        # may be showing a different badge.
-        named = any(config["tiers"][t]["on"] and self.own(config, t, login) for t in TIERS)
-        if self.badge_tier(event.get("badges") or []) is None and not named:
+        own = self.own(config, login)
+        if not own or not own["on"]:                         # only somebody with a walk-on is worth asking Twitch about
             return False
         stream = self.stream()
         if not stream or ident in self.walked(stream):
@@ -176,7 +168,7 @@ class WalkOns:
         def check():
             try:
                 tier = self.subscription(ident)
-                if tier in TIERS:
+                if tier in self.allowed(self.config()):
                     self.enter(stream, ident, login, str(event.get("chatter_user_name") or ""), tier)
             finally:
                 with self.lock:
@@ -228,17 +220,21 @@ class WalkOns:
             self.trouble(error)
 
     @staticmethod
-    def own(config, tier, login):
-        return next((p for p in config["tiers"][tier]["people"] if p["login"] == login), None)
+    def own(config, login):
+        return next((p for p in config["people"] if p["login"] == login), None)
+
+    @staticmethod
+    def allowed(config):
+        """The tiers whose subscribers may use their walk-on."""
+        return ("2", "3") if config["tier2"] else ("3",)
 
     def pick(self, login, tier):
-        """The walk-on somebody of this tier gets: their own under that tier if they have one switched on, else the tier's."""
+        """Somebody's walk-on, if they have one switched on and their tier gets them."""
         config = self.config()
-        if tier not in TIERS or not config["tiers"][tier]["on"]:
+        own = self.own(config, login)
+        if tier not in self.allowed(config) or not own or not own["on"]:
             return None
-        own = self.own(config, tier, login)
-        walk = own if own and own["on"] else config["tiers"][tier]
-        return walk if shows(walk) or walk["message"] or walk["shoutout"] else None
+        return own if shows(own) or own["message"] or own["shoutout"] else None
 
     def enter(self, stream, ident, login, name, tier):
         walk = self.pick(login, tier)
@@ -258,17 +254,14 @@ class WalkOns:
         if walk["shoutout"] and LOGIN.match(login):
             threading.Thread(target=self.shout, args=(login,), daemon=True).start()
 
-    def test(self, tier, login=""):
-        """Show a tier's walk-on, or somebody's own under it, saying nothing in chat and counting nobody as walked on."""
-        if tier not in TIERS:
-            raise ValueError("Choose Tier 2 or Tier 3.")
-        config = self.config()
-        walk = self.own(config, tier, login) if login else config["tiers"][tier]
+    def test(self, login):
+        """Show somebody's walk-on, saying nothing in chat and counting nobody as walked on."""
+        walk = self.own(self.config(), str(login).lower())
         if not walk:
             raise ValueError("Save it first.")
         if not shows(walk):
             raise ValueError("There is nothing to see or hear in it yet.")
-        self.play(walk, login or "alice", login or "Alice", tier, chat=False)
+        self.play(walk, walk["login"], walk["login"], "3", chat=False)
 
     def status(self):
         self.can_check()
