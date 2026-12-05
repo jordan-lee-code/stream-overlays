@@ -386,6 +386,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.updates.status())
         if rest == ["shortcut"]:
             return self.json({"said": app.shortcut(sent.get("action"), sent.get("kind"))})
+        if rest == ["startup"]:
+            app.set_startup(sent.get("on") is True)
+            return self.json(app.startup_status())
+        if rest == ["startup", "obs"]:
+            return self.json({"path": app.write_obs_script()})
+        if rest[:1] == ["tunnel"] and len(rest) == 2 and rest[1] in app.tunnels:
+            app.run_tunnel(rest[1], sent.get("on") is True)
+            return self.json(app.tunnels[rest[1]].status())
         if rest == ["window"]:
             if "close" in sent:
                 app.data.settings.set("window", {"close": "quit" if sent["close"] == "quit" else "taskbar"})

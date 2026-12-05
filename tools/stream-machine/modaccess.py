@@ -73,6 +73,8 @@ def state(full):
     out["mod"] = {"on": False}
     out["window"] = {"close": "taskbar", "own": False, "taskbar": False}
     out["shortcuts"] = {"desktop": None, "menu": None}
+    out["startup"] = {"on": False, "script": ""}
+    out["tunnels"] = {}
     out["remote"] = True
     return out
 

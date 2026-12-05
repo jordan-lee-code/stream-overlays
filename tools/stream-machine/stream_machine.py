@@ -37,8 +37,10 @@ import obs              # noqa: E402
 import selfupdate       # noqa: E402
 import songs            # noqa: E402
 import server           # noqa: E402
+import startup          # noqa: E402
 import themes           # noqa: E402
 import tips             # noqa: E402
+import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
 import window           # noqa: E402
 from hub import Hub     # noqa: E402
@@ -77,6 +79,7 @@ class App:
         self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals, watch=self.heard,
                                  decorate=self.emotes.add_to)
         self.remote, self.remote_problem = None, ""
+        self.tunnels = {"mod": tunnel.Tunnel(self.data.folder, self.tunnel_found), "kofi": tunnel.Tunnel(self.data.folder)}
         self.counted, self.counted_at = None, -1e9
         self.remote_port = self.data.settings.get("ports", {}).get("mod", MOD_PORT)
         self.tips = {"streamelements": tips.StreamElements(self.data.logins, self.hub),
@@ -355,9 +358,53 @@ class App:
             found.shutdown()
             found.server_close()
 
+    def tunnel_found(self, address):
+        """The moderators' tunnel has its address, so whole links can be copied straight away."""
+        self.set_remote_address(address)
+
+    def run_tunnel(self, which, on):
+        found = self.tunnels[which]
+        if not on:
+            found.stop()
+            if which == "mod":
+                self.set_remote_address("")               # a quick tunnel's address is never used again
+            return
+        if which == "mod":
+            if not self.remote:
+                raise ValueError("Switch the moderators' page on first.")
+            found.start(self.remote.server_address[1])
+        else:
+            if not self.public:
+                raise ValueError(self.public_problem or "The Ko-fi address is not open.")
+            found.start(self.public.server_address[1])
+
+    # ---- starting by itself ------------------------------------------------------------------------------------------
+
+    def startup_status(self):
+        return {"on": startup.on(), "script": str((self.data.folder / "start-with-obs.lua").resolve())}
+
+    def set_startup(self, on):
+        try:
+            startup.turn(bool(on), HERE)
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ValueError(f"That could not be changed. {error}") from None
+
+    def write_obs_script(self):
+        path = self.data.folder / "start-with-obs.lua"
+        try:
+            path.write_text(startup.obs_script(HERE), encoding="utf-8")
+        except OSError as error:
+            raise ValueError(f"The script could not be written. {error.strerror or error}") from None
+        return str(path.resolve())
+
     def set_remote(self, on):
         self.data.settings.set("mod", dict(self.data.settings.get("mod", {}), on=bool(on)))
-        self.remote_open() if on else self.remote_close()
+        if on:
+            self.remote_open()
+        else:
+            if self.tunnels["mod"].running():
+                self.run_tunnel("mod", False)
+            self.remote_close()
 
     def remote_status(self):
         port = self.remote.server_address[1] if self.remote else self.remote_port
@@ -609,7 +656,8 @@ class App:
         return {"overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
-                "report": self.unseen_report(), "shortcuts": self.shortcuts(),
+                "report": self.unseen_report(), "shortcuts": self.shortcuts(), "startup": self.startup_status(),
+                "tunnels": {name: one.status() for name, one in self.tunnels.items()},
                 "window": {"close": self.close_choice(), "own": self.window.process is not None, "taskbar": self.has_taskbar()},
                 "port": self.port, "mod": self.remote_status(), "emotes": self.emotes.status(), "restored": self.restored,
                 "stage": {"url": self.stage_url(), "open": counts.get("stage", 0)},
@@ -651,6 +699,8 @@ class App:
         self.songs.close()
         self.chatbot.stopped.set()
         self.autobackup.stopped.set()
+        for one in self.tunnels.values():
+            one.stop()
         self.emotes.stopped.set()
         self.remote_close()
         for name in ("streamelements", "streamlabs"):
@@ -719,6 +769,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Stream overlays served from your own computer.")
     parser.add_argument("--no-browser", action="store_true", help="do not open the dashboard")
     parser.add_argument("--browser", action="store_true", help="open the dashboard as a tab in your usual browser")
+    parser.add_argument("--background", action="store_true", help="start quietly, in the taskbar, with no window")
     parser.add_argument("--port", type=int, default=int(os.environ.get("STREAM_MACHINE_PORT", 0)),
                         help="the port for the dashboard and overlays. It is remembered")
     parser.add_argument("--kofi-port", type=int, default=int(os.environ.get("STREAM_MACHINE_KOFI_PORT", 0)))
@@ -737,7 +788,7 @@ def main(argv=None):
     address = f"http://127.0.0.1:{port}/"
     if already_running(port):
         print(f"Stream Machine is already running at {address}")
-        if not args.no_browser and (args.browser or not show_running(port)):
+        if not (args.no_browser or args.background) and (args.browser or not show_running(port)):
             webbrowser.open(address)
         return 0
     try:
@@ -752,7 +803,9 @@ def main(argv=None):
     app.start()
     print(f"Stream Machine is running. The dashboard is at {address}")
     print("Close the app's window, or press Quit on it, to stop. While you are live it carries on until you press Quit.")
-    if not args.no_browser:
+    if args.background:
+        app.window.parked = app.to_taskbar()
+    elif not args.no_browser:
         threading.Timer(0.5, webbrowser.open if args.browser else (lambda _: app.open_window()), [address]).start()
     try:
         app.serve()

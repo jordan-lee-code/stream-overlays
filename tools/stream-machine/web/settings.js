@@ -30,6 +30,12 @@
           soft("While you are live, closing always goes to the taskbar, so your overlays stay up. The window's own minimise button works as usual, and Quit at the top stops everything."),
           s.window.taskbar ? null : soft("This Python has no Tkinter, so there is no taskbar entry: the app carries on out of sight, and opening it again brings the window back. On Linux install python3-tk, or on a Mac use Python from python.org."),
           soft("Sharing a single game or window does not include Stream Machine, but sharing your whole screen does, so minimise it first.")]));
+        var auto = tick("Start Stream Machine when this computer is signed in to", s.startup.on), script = el("p", { "class": "soft" });
+        auto.box.addEventListener("change", function () { api("startup", { on: auto.box.checked }).then(function () { ui.toast("Saved."); return ui.load(); }).catch(function (e) { auto.box.checked = !auto.box.checked; ui.failed(e); }); });
+        body.appendChild(card("Starting by itself", [auto.node, soft("It starts quietly in the taskbar, with no window."),
+          row([button("Make a script that starts it with OBS", function () {
+            api("startup/obs", {}).then(function (r) { script.textContent = "In OBS, open Tools, then Scripts, press +, and choose " + r.path; }).catch(ui.failed);
+          })]), script]));
         body.appendChild(card("Addresses", [soft("Your overlays are at http://127.0.0.1:" + s.port + "/o/ followed by their names. The port is remembered and never changes by itself, so OBS does not need setting up again, even after an update or a restore. If something else takes it, the app says so and does not move.")]));
         return function (now) {
           var there = now.shortcuts, words = [];
@@ -75,6 +81,16 @@
       },
       "Moderators": function (s) {
         var mod = tick("Let moderators open a control page", s.mod.on), host = el("div"), drawn = "";
+        function tunnelRow(which) {
+          var t = ui.state().tunnels[which], line = soft(""), start = button("Start a tunnel for me", function () { run(true); }, "primary"), stop = button("Stop the tunnel", function () { run(false); });
+          function run(on) {
+            api("tunnel/" + which, { on: on }).then(function () { ui.toast(on ? "Starting the tunnel." : "Stopped."); setTimeout(function () { ui.load().then(function () { drawn = ""; draw(ui.state().mod); }); }, on ? 6000 : 300); }).catch(ui.failed);
+          }
+          start.hidden = t.running; stop.hidden = !t.running; start.disabled = !t.installed;
+          line.textContent = !t.installed ? "To have the app start the tunnel, install Cloudflare's cloudflared. " + t.how
+            : t.running ? (t.address || t.note) : "A quick tunnel needs no account, and gets a new address each time it is started.";
+          return el("div", {}, [row([start, stop]), line]);
+        }
         function change(sent) { return api("mod", sent).then(function (m) { draw(m); return ui.load(); }).catch(ui.failed); }
         function linkRow(m, label, whole, ending) {
           var box = text(whole || ending, label, { type: "password", readonly: "readonly" });
@@ -93,6 +109,7 @@
           if (!m.on) return;
           if (m.problem) host.appendChild(el("p", { style: "color:var(--bad)", text: m.problem }));
           var address = text(m.address, "Your tunnel's address", { placeholder: "https://example.trycloudflare.com" });
+          host.appendChild(tunnelRow("mod"));
           host.appendChild(el("ol", { "class": "soft" }, [el("li", {}, [el("span", { text: "Point a tunnel, such as a Cloudflare Tunnel, at " }), el("code", { text: "http://127.0.0.1:" + m.port }), el("span", { text: " only." })]),
             el("li", { text: "Put the tunnel's address in the box below and save it." }),
             el("li", { text: "Copy a whole link and send it to your moderator privately." })]));

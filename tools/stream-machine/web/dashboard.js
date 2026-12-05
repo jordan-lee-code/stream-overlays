@@ -657,6 +657,10 @@
 
     view.appendChild(el("h2", { text: "Bits from extensions", style: "margin-top:20px" }));
     view.appendChild(el("p", { "class": "soft", text: "Twitch tells apps about cheers and Power-ups, but not about bits spent in extensions, so Blerp and Tangia are counted these ways. Each then counts as a cheer in every overlay." }));
+    var tunnelLine = el("p", { "class": "soft" });
+    function runTunnel(on) { api("tunnel/kofi", { on: on }).then(function () { toast(on ? "Starting the tunnel." : "Stopped."); setTimeout(load, 6000); }).catch(failed); }
+    var tunnelStart = button("Start a tunnel for Ko-fi", function () { runTunnel(true); }), tunnelStop = button("Stop it", function () { runTunnel(false); });
+    view.appendChild(el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: "A tunnel for Ko-fi" }), el("div", { "class": "row" }, [tunnelStart, tunnelStop]), tunnelLine]));
     var blerpOn = el("input", { type: "checkbox", checked: state.blerp.on, id: "blerp-on" }), blerpName = el("input", { type: "text", value: state.blerp.name, "aria-label": "Blerp's account name" }), blerpLine = el("p", { "class": "soft" });
     function saveBlerp() { api("blerp", { on: blerpOn.checked, name: blerpName.value }).then(function () { toast("Saved."); return load(); }).catch(failed); }
     blerpOn.addEventListener("change", saveBlerp); blerpName.addEventListener("change", saveBlerp);
@@ -675,6 +679,10 @@
 
     refresh = function () {
       drawTwitch(); tipRows.forEach(function (f) { f(); });
+      var tk = state.tunnels.kofi;
+      tunnelStart.hidden = tk.running; tunnelStop.hidden = !tk.running; tunnelStart.disabled = !tk.installed;
+      tunnelLine.textContent = !tk.installed ? "Install Cloudflare's cloudflared to have the app do this. " + tk.how
+        : tk.running ? (tk.address ? "In Ko-fi's webhook settings use " + tk.address + "/kofi. The address changes each time, so update Ko-fi when it does." : tk.note) : "Gives Ko-fi a way in without setting a tunnel up yourself.";
       blerpLine.textContent = state.blerp.last ? "Last counted: " + state.blerp.last : "Nothing from Blerp yet since the app started.";
       tangiaLine.textContent = state.tangia.last ? "Last from Tangia: " + state.tangia.last : "Nothing from Tangia yet since the app started.";
     };

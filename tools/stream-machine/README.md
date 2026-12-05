@@ -117,6 +117,10 @@ Under **Rewards**, a channel point reward can play a sound, show a picture and w
 
 Viewers are counted once a minute. For chat, only who spoke and when is kept, never what they said, and all of it stays on this computer. Anything that happened while the app was closed is not in the report. Each stream also downloads as a spreadsheet.
 
+## Tunnels
+
+A moderator's link and Ko-fi need a way in from the internet. With Cloudflare's `cloudflared` installed, **Start a tunnel for me** under **Settings**, **Moderators**, or **Start a tunnel for Ko-fi** under **Connections**, runs a quick tunnel to that one address and fills it in. Quick tunnels need no account and get a new address each time, so Ko-fi has to be told again; a named tunnel of your own stays put. The app does not install `cloudflared` for you.
+
 ## Moderators
 
 Under **Settings**, **Moderators**, put your tunnel's address in and **Copy the whole link**.
@@ -208,6 +212,10 @@ Twitch describes that goal as counting the bits used on your channel. Whether th
 - **Giveaway Wheel** and **Two Truths and a Lie** still use the services you host for them, set in their settings as before.
 - **Song Queue** needs song requests switched on, as above.
 - **Now Playing** with Spotify asks you to sign in again, because the overlay is at a new address.
+
+## Starting by itself
+
+Under **Settings**, **General**, Stream Machine can start when you sign in to the computer, quietly in the taskbar. For starting with OBS instead, it writes a small script to add under **Tools**, **Scripts** in OBS.
 
 ## Updates
 
