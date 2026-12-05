@@ -1,6 +1,8 @@
 # Starts the copy of Stream Machine in a folder, with its own Python, asks it a few things, and stops it again.
 param([Parameter(Mandatory)][string]$App)
 $ErrorActionPreference = "Stop"
+# The laid out copy is what the installer is made from, so trying it must leave nothing behind in it.
+$env:PYTHONDONTWRITEBYTECODE = "1"
 $python = Join-Path $App "python\python.exe"
 & $python -c "import tkinter, ssl, zipfile"
 if ($LASTEXITCODE -ne 0) { throw "The Python beside the app is missing something it needs." }
