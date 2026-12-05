@@ -334,6 +334,82 @@ class Running(AppCase):
         self.ask("/api/shortcut", {"action": "remove"})
         self.assertEqual(there(), {"desktop": False, "menu": False})
 
+    def full(self):
+        self.app.remote_port = 0
+        self.ask("/api/mod", {"on": True, "address": "https://abc.trycloudflare.com/"})
+        self.addCleanup(self.app.remote_close)
+        self.ask("/api/mod", {"full": True})
+        server.ModHandler.wrong.clear()
+        port = self.app.remote.server_address[1]
+        key = self.app.remote_key(full=True)
+        cookie = {"Cookie": f"sm_full={key}", "Host": "abc.trycloudflare.com"}
+
+        def mod(path, body=None, method=None, headers=cookie):
+            return self.ask(path, body, method=method, headers=headers, port=port)
+        return mod, key, port
+
+    def test_whole_links_can_be_copied_once_the_tunnel_is_known(self):
+        mod, key, _ = self.full()
+        seen = self.ask("/api/state")[1]["mod"]
+        self.assertEqual(seen["fullLink"], f"https://abc.trycloudflare.com/full#{key}")
+        self.assertEqual(seen["link"], f"https://abc.trycloudflare.com/#{self.app.remote_key()}")
+        self.assertNotEqual(key, self.app.remote_key())
+        self.assertEqual(self.ask("/api/mod", {"address": "https://x.test/path?q=1"})[0], 400)
+
+    def test_full_access_signs_in_by_its_own_secret_and_ends_when_switched_off(self):
+        mod, key, port = self.full()
+        stranger = {"Host": "abc.trycloudflare.com"}
+        for path in ("/app", "/api/state", "/dock"):
+            self.assertEqual(mod(path, headers=stranger)[0], 404, path)
+        self.assertEqual(mod("/api/mod/login", {"key": self.app.remote_key()}, headers=stranger)[0], 403)
+        self.assertEqual(mod("/api/mod/login", {"key": key}, headers=stranger)[0], 200)
+        self.assertEqual(mod("/app")[0], 200)
+        self.assertEqual(mod("/api/state")[1]["remote"], True)
+        self.ask("/api/mod", {"full": False})
+        self.assertEqual((mod("/app")[0], mod("/api/mod/login", {"key": key}, headers=stranger)[0]), (404, 404))
+        self.ask("/api/mod", {"full": True})
+        self.assertEqual(mod("/app")[0], 404, "an old link came back to life")
+
+    def test_a_moderator_can_set_up_overlays_but_never_sees_or_loses_a_private_key(self):
+        playing = self.add("now-playing")
+        self.ask(f"/api/overlays/{playing}", {"settings": {"spotifyRefreshToken": "TOPSECRET", "lastfmKey": "ALSOSECRET"}})
+        self.app.data.widgets.set("nowplaying_v1", {"hidden": False, "spotify": {"token": "ROTATED"}})
+        self.app.account.logins.set("twitch", {"access": "SIGNIN", "user_id": "1", "login": "s", "name": "S", "client_id": "CLIENT"})
+        mod, key, _ = self.full()
+        seen = []
+        for path in ("/api/state", f"/api/overlays/{playing}", f"/o/{playing}?preview=1", "/api/songs", "/api/control",
+                     "/api/store/nowplaying_v1", "/api/themes", "/api/chatbot", "/api/actions", "/api/ready"):
+            status, said = mod(path)
+            self.assertEqual(status, 200, path)
+            seen.append(said.decode() if isinstance(said, bytes) else json.dumps(said))
+        everything = " ".join(seen)
+        for secret in ("TOPSECRET", "ALSOSECRET", "ROTATED", "SIGNIN", "CLIENT", self.app.remote_key(), key,
+                       self.app.extensions.tangia_key()):
+            self.assertNotIn(secret, everything)
+        status, _ = mod(f"/api/overlays/{playing}", {"settings": {"themePreset": "midnight", "spotifyRefreshToken": "mine", "lastfmKey": ""}})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.app.instance(playing)["settings"], {"themePreset": "midnight", "spotifyRefreshToken": "TOPSECRET", "lastfmKey": "ALSOSECRET"})
+        self.assertEqual(mod("/api/overlays", {"overlay": "alert-box"})[0], 200)
+
+    def test_what_stays_the_streamers_alone(self):
+        ident = self.add()
+        mod, _, _ = self.full()
+        for path, body, method in (("/api/twitch/signout", {}, None), ("/api/twitch/signin", {"clientId": "x" * 20}, None),
+                                   ("/api/tips/streamlabs", {"token": "t"}, None), ("/api/mod", {"on": False}, None),
+                                   ("/api/mod/newkey", {}, None), ("/api/obs", {}, None), ("/api/obs/add", {}, None),
+                                   ("/api/backup", {}, None), ("/api/quit", {}, None), ("/api/window", {"gone": True}, None),
+                                   ("/api/update/now", {}, None), ("/api/shortcut", {}, None), ("/api/emotes", {}, None),
+                                   ("/api/blerp", {}, None), ("/api/restore", {}, None), ("/api/media", {}, None),
+                                   (f"/api/overlays/{ident}", None, "DELETE"), ("/api/control/dock", {"reset": True}, None)):
+            self.assertIn(mod(path, body, method)[0], (403, 404), path)
+        for path in (f"/o/{ident}", "/api/obs", "/api/mod/state2", "/overlay/../../logins.json", "/web/../logins.json"):
+            self.assertIn(mod(path)[0], (403, 404), path)
+        self.assertEqual(mod("/api/control/say", {"text": "hi"}, headers={"Cookie": f"sm_full={self.app.remote_key(full=True)}", "Host": "abc.trycloudflare.com", "Origin": "https://evil.example"})[0], 403)
+        self.assertTrue(self.app.account.saved() == {} and ident in self.app.instances() and self.app.remote_settings())
+        self.ask("/api/songs/settings", {"clientId": "s" * 32})
+        mod("/api/songs/settings", {"clientId": "n" * 32, "limits": {"max_pending_vip": 2}})
+        self.assertEqual((self.app.songs.config()["spotify_client_id"], self.app.songs.config()["limits"]), ("s" * 32, {"max_pending_vip": 2}))
+
     def test_ready_says_what_is_not_open(self):
         ident = self.add("alert-box")
         found = {x["name"]: x["state"] for x in self.ask("/api/ready")[1]["found"]}

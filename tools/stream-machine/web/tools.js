@@ -43,6 +43,7 @@
     var el = ui.el, button = ui.button, view = ui.view, p = parts(ui);
     var address = "http://127.0.0.1:" + ui.state().port + "/dock";
     view.appendChild(el("h2", { text: "Control" }));
+    if (ui.state().remote) { view.appendChild(el("iframe", { src: "/dock", title: "Control", style: "width:100%;max-width:640px;height:75vh;border:1px solid var(--rule);border-radius:12px" })); return; }
     view.appendChild(p.soft("Press Settings at its top to choose what it shows. This is also an OBS dock. In OBS, open Docks, then Custom Browser Docks, give it a name, paste this address and press Apply."));
     view.appendChild(p.row([p.text(address, "OBS dock address", { readonly: "readonly", "class": "url" }), button("Copy", function () { ui.copyText(address); })]));
     view.appendChild(el("iframe", { src: "/dock", title: "Control", style: "margin-top:12px;width:100%;max-width:640px;height:70vh;border:1px solid var(--rule);border-radius:12px" }));

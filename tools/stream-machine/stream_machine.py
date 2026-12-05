@@ -9,6 +9,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -305,12 +306,34 @@ class App:
     def remote_settings(self):
         return self.data.settings.get("mod", {}).get("on") is True
 
-    def remote_key(self, new=False):
-        key = self.data.logins.get("mod", {}).get("key", "")
-        if new or not key:
-            key = secrets.token_urlsafe(24)
-            self.data.logins.set("mod", {"key": key})
-        return key
+    def remote_key(self, new=False, full=False):
+        """The secret on the end of a moderators' link. Full access has one of its own."""
+        name = "full" if full else "key"
+        saved = self.data.logins.get("mod", {})
+        if new or not saved.get(name):
+            saved[name] = secrets.token_urlsafe(24)
+            self.data.logins.set("mod", saved)
+        return saved[name]
+
+    def new_links(self):
+        for full in (False, True):
+            self.remote_key(new=True, full=full)
+
+    def full_access(self):
+        found = self.data.settings.get("mod", {})
+        return found.get("on") is True and found.get("full") is True
+
+    def set_full_access(self, on):
+        if on:
+            self.remote_key(new=True, full=True)          # each time it is switched on, so an old link stays dead
+        self.data.settings.set("mod", dict(self.data.settings.get("mod", {}), full=bool(on)))
+
+    def set_remote_address(self, address):
+        """The tunnel's address, kept so that a whole link can be copied in one go."""
+        address = str(address or "").strip().rstrip("/")
+        if address and not re.match(r"^https?://[A-Za-z0-9.-]+(:\d{1,5})?$", address):
+            raise ValueError("That is the tunnel's address on its own, such as https://example.trycloudflare.com")
+        self.data.settings.set("mod", dict(self.data.settings.get("mod", {}), address=address))
 
     def remote_open(self):
         if self.remote or not self.remote_settings():
@@ -329,13 +352,17 @@ class App:
             found.server_close()
 
     def set_remote(self, on):
-        self.data.settings.set("mod", {"on": bool(on)})
+        self.data.settings.set("mod", dict(self.data.settings.get("mod", {}), on=bool(on)))
         self.remote_open() if on else self.remote_close()
 
     def remote_status(self):
         port = self.remote.server_address[1] if self.remote else self.remote_port
-        return {"on": self.remote_settings(), "port": port, "problem": self.remote_problem,
-                "path": f"/#{self.remote_key()}" if self.remote_settings() else ""}
+        address = self.data.settings.get("mod", {}).get("address", "")
+        path = f"/#{self.remote_key()}" if self.remote_settings() else ""
+        full = f"/full#{self.remote_key(full=True)}" if self.full_access() else ""
+        return {"on": self.remote_settings(), "port": port, "problem": self.remote_problem, "address": address,
+                "path": path, "link": address + path if address and path else "",
+                "full": self.full_access(), "fullPath": full, "fullLink": address + full if address and full else ""}
 
     def remote_view(self):
         seen = self.control()

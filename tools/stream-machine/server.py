@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import backup
 import library
+import modaccess
 import window
 import ws
 from twitch import TwitchError
@@ -45,12 +46,14 @@ def embed(value):
     return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
-def overlay_page(app, ident, preview, instance=None):
+def overlay_page(app, ident, preview, instance=None, guest=False):
     instance = instance or app.instance(ident)
     name = instance["overlay"]
     config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
               "fieldData": app.pointed(instance, app.field_data(instance) if preview else app.live_field_data(instance)),
               "channel": app.channel()}
+    if guest:
+        config["fieldData"] = modaccess.without_secrets(config["fieldData"])
     return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             f"<title>{html.escape(instance['name'])}</title>\n"
             "<style>html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }</style>\n"
@@ -319,10 +322,15 @@ class Handler(BaseHTTPRequestHandler):
             app.emotes.choose(sent)
             return self.json({})
         if rest == ["mod"]:
-            app.set_remote(sent.get("on") is True)
+            if "full" in sent:
+                app.set_full_access(sent.get("full") is True)
+            if "address" in sent:
+                app.set_remote_address(sent.get("address", ""))
+            if "on" in sent:
+                app.set_remote(sent.get("on") is True)
             return self.json(app.remote_status())
         if rest == ["mod", "newkey"]:
-            app.remote_key(new=True)
+            app.new_links()
             return self.json(app.remote_status())
         if rest == ["backup"]:
             return self.answer(200, backup.make(app.data.folder), "application/zip")
@@ -503,69 +511,170 @@ class KofiHandler(BaseHTTPRequestHandler):
         self.finish_with(self.server.app.tips["kofi"].receive(data))
 
 
-class ModHandler(BaseHTTPRequestHandler):
-    """The moderators' page, which may be opened to the internet through a tunnel. It shows what is happening and does a
-    short list of harmless things, and only for somebody holding the link's secret. It knows nothing of the dashboard."""
+class ModHandler(Handler):
+    """The moderators' address, which may be opened to the internet through a tunnel. Nobody gets anything without a secret.
+
+    The ordinary link shows what is happening and does a short list of harmless things. The full access link, which the
+    streamer has to switch on separately, signs a browser in to the dashboard with the private parts left out: see
+    modaccess.py for exactly what it may do."""
     server_version = "StreamMachine"
     sys_version = ""
     timeout = 20
     PAGES = {"/": ("control.html", "text/html"), "/web/control.js": ("control.js", "text/javascript"),
-             "/web/control.css": ("control.css", "text/css")}
+             "/web/control.css": ("control.css", "text/css"), "/web/modlogin.js": ("modlogin.js", "text/javascript")}
     wrong = []                       # when a wrong key was last tried
 
-    def log_message(self, *args):
-        pass
-
-    def answer(self, status, body=b"", kind="application/json"):
+    def answer(self, status, body=b"", kind="text/plain; charset=utf-8", cache="no-store", cookie=""):
         self.send_response(status)
-        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")          # the dashboard frames its own previews, nobody else
         self.send_header("Referrer-Policy", "no-referrer")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
-    def json(self, value, status=200):
-        self.answer(status, json.dumps(value, ensure_ascii=False).encode())
+    def ours(self):
+        """The address is a tunnel's, which the app cannot know. What it can insist on is that a page asking for a change
+        is one this address served."""
+        origin = self.headers.get("Origin")
+        if origin is not None and urlsplit(origin).netloc != self.headers.get("Host", ""):
+            raise Problem(403, "Another website may not talk to the app.")
 
-    def allowed(self):
+    def right(self, given, key):
+        """Whether a secret that was offered is the right one, slowing down anybody who guesses."""
         now = time.monotonic()
         self.wrong[:] = [at for at in self.wrong if now - at < 60]
         if len(self.wrong) >= 20:
             self.json({"error": "Too many wrong tries. Wait a minute."}, 429)
             return False
-        if not hmac.compare_digest(self.headers.get("X-Mod-Key", "").encode(), self.server.app.remote_key().encode()):
+        if not key or not hmac.compare_digest(str(given).encode(), key.encode()):
             self.wrong.append(now)
             self.json({"error": "That link is not right any more. Ask the streamer for the new one."}, 403)
             return False
         return True
 
+    def allowed(self):
+        return self.right(self.headers.get("X-Mod-Key", ""), self.server.app.remote_key())
+
+    def signed_in(self):
+        """Whether this browser came in by the full access link, and full access is still switched on."""
+        app = self.server.app
+        found = re.search(r"(?:^|;\s*)sm_full=([A-Za-z0-9_-]+)", self.headers.get("Cookie", ""))
+        return bool(found and app.full_access() and hmac.compare_digest(found.group(1).encode(), app.remote_key(full=True).encode()))
+
+    def nothing(self):
+        self.json({"error": "There is nothing here."}, 404)
+
+    def do_HEAD(self):
+        self.nothing()
+
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in self.PAGES:
+        if path in self.PAGES and not (self.signed_in() and path != "/"):
             name, kind = self.PAGES[path]
-            return self.answer(200, (WEB / name).read_bytes(), kind)
-        if path != "/api/mod/state":
-            return self.json({"error": "There is nothing here."}, 404)
-        if self.allowed():
-            self.json({"found": self.server.app.remote_view()})
+            return self.answer(200, (WEB / name).read_bytes(), kind + "; charset=utf-8")
+        if path == "/full" and self.server.app.full_access():
+            return self.page(modaccess.LOGIN)
+        if path == "/api/mod/state":
+            return self.json({"found": self.server.app.remote_view()}) if self.allowed() else None
+        if not self.signed_in():
+            return self.nothing()
+        self.handle_one(self.full_get)
 
     def do_POST(self):
+        path = urlsplit(self.path).path
+        if path in ("/api/mod/do", "/api/mod/login"):
+            return self.limited(path)
+        if not self.signed_in():
+            return self.nothing()
+        self.handle_one(self.full_post)
+
+    def do_DELETE(self):
+        if not self.signed_in():
+            return self.nothing()
+        self.handle_one(self.full_delete)
+
+    def limited(self, path):
         try:
+            self.ours()
             length = int(self.headers.get("Content-Length", ""))
-            if urlsplit(self.path).path != "/api/mod/do" or not 0 < length <= 4096:
-                return self.json({"error": "There is nothing here."}, 404)
-            raw = self.rfile.read(length)
+            if not 0 < length <= 4096:
+                return self.nothing()
+            sent = json.loads(self.rfile.read(length))
+            sent = sent if isinstance(sent, dict) else {}
+            app = self.server.app
+            if path == "/api/mod/login":
+                if not app.full_access():
+                    return self.nothing()
+                if not self.right(sent.get("key", ""), app.remote_key(full=True)):
+                    return
+                secure = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+                return self.answer(200, b"{}", "application/json", cookie=(
+                    f"sm_full={app.remote_key(full=True)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=43200{secure}"))
             if not self.allowed():
                 return
-            sent = json.loads(raw)
-            self.json(self.server.app.remote_do(sent if isinstance(sent, dict) else {}))
+            self.json(app.remote_do(sent))
+        except Problem as problem:
+            self.json({"error": str(problem)}, problem.status)
         except KeyError:
             self.json({"error": "There is nothing by that name."}, 404)
         except (ValueError, TwitchError) as error:
             self.json({"error": str(error)}, 400)
+
+    # ---- full access ---------------------------------------------------------------------------------------------
+
+    def full_get(self, parts, query):
+        app = self.app
+        if parts == ["app"]:
+            return self.file(WEB / "dashboard.html")
+        if not modaccess.allows(modaccess.GET, parts):
+            raise Problem(404, "That is not something a moderator can see.")
+        if parts == ["api", "state"]:
+            return self.json(modaccess.state(app.state()))
+        if parts == ["api", "songs"]:
+            return self.json(dict(app.songs.everything(), clientId="", rewardId=""))
+        if parts == ["api", "control"]:
+            return self.json({"found": dict(app.control(), remote=True)})
+        if parts[:2] == ["api", "overlays"]:
+            instance = app.instance(parts[2])
+            instance["settings"] = modaccess.without_secrets(instance.get("settings"))
+            return self.json({"instance": instance, "url": app.url(parts[2]),
+                              "fields": modaccess.hidden_fields(app.library.fields(instance["overlay"])),
+                              "fieldData": modaccess.without_secrets(app.field_data(app.instance(parts[2])))})
+        if parts[:2] == ["api", "store"]:
+            return self.json({"value": modaccess.scrubbed(app.data.widgets.get(parts[2]))})
+        if parts[0] == "o":
+            if query.get("preview") != ["1"]:
+                raise Problem(404, "Only the preview of an overlay can be seen from here.")
+            return self.page(overlay_page(app, parts[1], True, guest=True))
+        return self.get(parts, query)
+
+    def full_post(self, parts, query):
+        app = self.app
+        if not modaccess.allows(modaccess.POST, parts):
+            raise Problem(403, "That is for the streamer to do, on their own computer.")
+        sent = self.sent()
+        sent = dict(sent) if isinstance(sent, dict) else {}
+        if parts[:2] == ["api", "overlays"] and len(parts) == 3 and isinstance(sent.get("settings"), dict):
+            sent["settings"] = modaccess.keeping_secrets(sent["settings"], app.instance(parts[2]).get("settings"))
+        if parts == ["api", "songs", "settings"]:
+            sent = {k: v for k, v in sent.items() if k in modaccess.SONG_SETTINGS}
+        if parts[:2] == ["api", "overlays"] and parts[-1] == "import" and len(parts) == 4:
+            instance = app.instance(parts[2])
+            found, skipped = library.read_import(sent.get("text", ""), app.library.fields(instance["overlay"]))
+            return self.json({"settings": modaccess.without_secrets(found), "skipped": skipped})
+        self.sent = lambda: sent
+        return self.post(parts, query)
+
+    def full_delete(self, parts, query):
+        if not modaccess.allows(modaccess.DELETE, parts):
+            raise Problem(403, "That is for the streamer to do, on their own computer.")
+        return self.delete(parts, query)
 
 
 class Server(ThreadingHTTPServer):

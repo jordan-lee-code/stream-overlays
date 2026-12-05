@@ -22,6 +22,7 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--btn); border-color: var(--btn); color: #fff; font-weight: 700; }
 button.quiet { background: none; }
+button[hidden] { display: none !important; }
 button[aria-pressed="true"] { border-color: var(--accent); background: var(--btn); color: #fff; }
 header button.pill { margin-left: 0; font-size: 12px; padding: 2px 12px; border-radius: 999px; }
 [hidden] { display: none !important; }

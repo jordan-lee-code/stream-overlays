@@ -41,12 +41,18 @@
   function overall() {
     var found = state.update, newer = found.state === "ready" || found.state === "available", note = document.getElementById("update");
     document.getElementById("report").hidden = !state.report;
-    note.hidden = !newer; note.textContent = newer ? "Version " + found.latest + " is ready" : "";
+    note.hidden = !newer || state.remote; note.textContent = newer ? "Version " + found.latest + " is ready" : "";
     var s = document.getElementById("status"), t = state.twitch, ev = state.events;
     var some = (ev.events || []).some(function (e) { return !e.ok; });
     if (!t.signedIn) { s.textContent = "Not signed in to Twitch"; s.className = "pill bad"; }
     else if (ev.state === "connected") { s.textContent = t.name + (some ? ": some events missing" : ": connected"); s.className = "pill " + (some ? "warn" : "good"); }
     else { s.textContent = t.name + ": connecting to Twitch"; s.className = "pill warn"; }
+    // A moderator with full access has the streamer's dashboard, without the parts that are the streamer's alone.
+    if (state.remote) {
+      ["connections", "obs"].forEach(function (v) { var b = document.querySelector('nav [data-view="' + v + '"]'); if (b) b.hidden = true; });
+      document.getElementById("settings").hidden = true; document.getElementById("quit").hidden = true;
+      s.textContent = "Moderating for " + t.name; s.className = "pill " + (ev.state === "connected" ? "good" : "warn");
+    }
   }
   function sidebar() {
     document.getElementById("settings").setAttribute("aria-pressed", String(current.name === "app"));
@@ -420,8 +426,8 @@
         button("Remove", function () {
           if (!window.confirm("Remove " + name.value + "? Its settings are deleted, and its browser source will stop working.")) return;
           api("overlays/" + id, undefined, "DELETE").then(function () { leaving = null; window.removeEventListener("message", onReady); return load().then(function () { go("add"); }); }).catch(failed);
-        }, "danger")]),
-      el("div", { "class": "row", style: "margin-top:8px" }, [el("span", { text: "Browser source:" }), url, button("Copy", function () { copyText(d.url); }),
+        }, "danger")].filter(function (b) { return !(state.remote && b.textContent === "Remove"); })),
+      state.remote ? null : el("div", { "class": "row", style: "margin-top:8px" }, [el("span", { text: "Browser source:" }), url, button("Copy", function () { copyText(d.url); }),
         button("Add to OBS", function () { var s = SIZES[id] || [640, 480]; ui.addToObs(id, s[0], s[1]); })])
     ]));
 
@@ -727,6 +733,6 @@
   });
   window.addEventListener("beforeunload", function (e) { if (view.querySelector(".top button.primary:not(:disabled)")) { e.preventDefault(); e.returnValue = ""; } });
   var poll;
-  load().then(function () { if (state.report) return ui.openReport(state.report); go(state.overlays.length ? "overlay" : state.twitch.signedIn ? "add" : "connections", state.overlays.length ? state.overlays[0].id : undefined); }).catch(failed);
+  load().then(function () { if (state.report) return ui.openReport(state.report); go(state.overlays.length ? "overlay" : state.twitch.signedIn || state.remote ? "add" : "connections", state.overlays.length ? state.overlays[0].id : undefined); }).catch(failed);
   poll = setInterval(function () { if (state) load().catch(function () { document.getElementById("status").textContent = "The app is not running"; document.getElementById("status").className = "pill bad"; }); }, 2000);
 }());

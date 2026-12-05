@@ -5,6 +5,7 @@
   var tab = "Setup";
 
   function songs(ui) {
+    if (ui.state().remote && tab === "Setup") tab = "Queue";
     var el = ui.el, button = ui.button, api = ui.api, view = ui.view;
     var heading = el("p", { "class": "soft" }), body = el("div"), update = null, first = true;
     var tabs = el("div", { "class": "row", style: "margin-bottom:12px" });
@@ -13,7 +14,7 @@
     view.appendChild(tabs);
     view.appendChild(body);
     var WORDS = { off: "Off.", waiting: "Not running yet.", starting: "Starting.", connected: "Listening to chat.", retrying: "Trying to reach chat again.", problem: "Stopped by a problem." };
-    function say(d) { heading.textContent = !d.on ? "Song requests are off. Turn them on under Setup." : (WORDS[d.state] || d.state) + (d.detail ? " " + d.detail : ""); }
+    function say(d) { heading.textContent = !d.on ? (ui.state().remote ? "Song requests are off. Start the song bot from Control." : "Song requests are off. Turn them on under Setup.") : (WORDS[d.state] || d.state) + (d.detail ? " " + d.detail : ""); }
     function post(what, sent, words) { return api("songs/" + what, sent || {}).then(function (r) { if (words) ui.toast(words); redraw(); return r; }).catch(ui.failed); }
     function redraw() { first = true; refresh(); }
     function card(title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); }
@@ -128,7 +129,7 @@
         if (update) update(d);
       }).catch(function (e) { heading.textContent = e.message; });
     }
-    Object.keys(pages).forEach(function (name) {
+    Object.keys(pages).filter(function (name) { return !(ui.state().remote && name === "Setup"); }).forEach(function (name) {
       tabs.appendChild(el("button", { type: "button", text: name, "aria-pressed": String(name === tab), onclick: function (e) {
         tab = name;
         Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute("aria-pressed", String(b === e.target)); });

@@ -88,6 +88,11 @@ Viewers are counted once a minute. For chat, only who spoke and when is kept, ne
 
 ## Moderators
 
+Under **Settings**, **Moderators**, put your tunnel's address in and **Copy the whole link**.
+
+**Full access** is a second link, off until you switch it on, for a moderator you trust to set things up and help while you are live. Whoever has it gets your dashboard with the private parts left out: they can change overlays and themes and save them to your stream, run the bots, the song queue, the chat bot and rewards, and **write in chat as you**. They cannot see or change sign-ins, keys or tokens, connect accounts, reach OBS setup, upload files, remove overlays, make backups, update or quit the app, or change who has access. Switching it off ends their access at once.
+
+
 Off unless you turn it on under **Settings**. It opens a second address, port `8922`, to point a tunnel at. Whoever has the link, which holds a secret, can see the song queue and what just happened, skip and remove songs, replay an alert, and skip, hold or clear alerts. They cannot change settings, send commands or reach the dashboard. Send the link privately, and make a new one if it gets out.
 
 ## Extra emotes

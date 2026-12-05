@@ -202,6 +202,8 @@
       status.textContent = good ? "Connected" : s.twitch.signedIn ? "Connecting to Twitch" : "Not signed in to Twitch";
       status.className = "dot " + (good ? "good" : s.twitch.signedIn ? "warn" : "bad");
       document.getElementById("live").hidden = !s.live;
+      guest = s.remote === true;
+      gear.hidden = mod || guest;
       var show = {};
       s.sections.forEach(function (x) { show[x.key] = x.show; });
       document.getElementById("main").hidden = choosing;
@@ -218,6 +220,7 @@
   }
   var gear = document.getElementById("gear");
   gear.hidden = mod;
+  var guest = false;                     // a moderator with full access: what the dock shows stays the streamer's choice
   gear.addEventListener("click", function () {
     choosing = !choosing;
     gear.textContent = choosing ? "Done" : "Settings";

@@ -74,20 +74,49 @@
         };
       },
       "Moderators": function (s) {
-        var mod = tick("Let moderators open a control page", s.mod.on), host = el("div");
+        var mod = tick("Let moderators open a control page", s.mod.on), host = el("div"), drawn = "";
+        function change(sent) { return api("mod", sent).then(function (m) { draw(m); return ui.load(); }).catch(ui.failed); }
+        function linkRow(m, label, whole, ending) {
+          var box = text(whole || ending, label, { type: "password", readonly: "readonly" });
+          return row([el("span", { text: label }), box,
+            button("Copy the whole link", function () {
+              if (!whole) { ui.toast("Put your tunnel's address in above first, and the whole link can be copied.", true); return; }
+              ui.copyText(whole);
+            }, "primary"),
+            button("Copy the ending only", function () { ui.copyText(ending); })]);
+        }
         function draw(m) {
+          var now = JSON.stringify(m);
+          if (now === drawn) return;
+          drawn = now;
           host.textContent = "";
           if (!m.on) return;
           if (m.problem) host.appendChild(el("p", { style: "color:var(--bad)", text: m.problem }));
-          var link = text(m.path, "Moderator link ending", { type: "password", readonly: "readonly" });
+          var address = text(m.address, "Your tunnel's address", { placeholder: "https://example.trycloudflare.com" });
           host.appendChild(el("ol", { "class": "soft" }, [el("li", {}, [el("span", { text: "Point a tunnel, such as a Cloudflare Tunnel, at " }), el("code", { text: "http://127.0.0.1:" + m.port }), el("span", { text: " only." })]),
-            el("li", { text: "Send your moderator the tunnel's address with this ending on it, privately." })]));
-          host.appendChild(row([link, button("Copy the ending", function () { ui.copyText(m.path); }), button("Make a new link", function () {
-            if (window.confirm("Make a new link? The old one stops working.")) api("mod/newkey", {}).then(draw).catch(ui.failed);
+            el("li", { text: "Put the tunnel's address in the box below and save it." }),
+            el("li", { text: "Copy a whole link and send it to your moderator privately." })]));
+          host.appendChild(row([el("span", { text: "Tunnel address" }), address, button("Save", function () { change({ address: address.value }).then(function () { ui.toast("Saved."); }); })]));
+          host.appendChild(el("h3", { text: "Control page" }));
+          host.appendChild(linkRow(m, "Link", m.link, m.path));
+          host.appendChild(soft("The song queue and what just happened, skipping and removing songs, replaying an alert, and skipping, holding or clearing alerts. Nothing else."));
+          host.appendChild(el("h3", { text: "Full access" }));
+          var full = tick("Also give a full access link, for a moderator you would trust with your stream", m.full);
+          full.box.addEventListener("change", function () {
+            if (full.box.checked && !window.confirm("Full access lets whoever has the link change your overlays, run the bots and write in chat as you. Switch it on?")) { full.box.checked = false; return; }
+            change({ full: full.box.checked });
+          });
+          host.appendChild(full.node);
+          if (m.full) {
+            host.appendChild(linkRow(m, "Full access link", m.fullLink, m.fullPath));
+            host.appendChild(soft("They can add and change overlays and themes and save them to your stream, press overlay buttons and send commands, start and stop the bots, run the song queue and its commands and limits, edit the chat bot and rewards, write in chat and shout out as you, make clips and markers, and read your stream reports."));
+            host.appendChild(soft("They cannot see or change any sign-in, key or token, connect or disconnect accounts, reach OBS setup, update, restart or quit the app, make or restore backups, upload files, remove overlays, or change who has access. Switching this off ends their access at once, and switching it on again makes a new link."));
+          }
+          host.appendChild(row([button("Make new links", function () {
+            if (window.confirm("Make new links? The old ones stop working.")) api("mod/newkey", {}).then(draw).catch(ui.failed);
           }, "danger")]));
-          host.appendChild(soft("With the link they can see the song queue and what just happened, skip and remove songs, replay an alert, and skip, hold or clear alerts. Nothing else."));
         }
-        mod.box.addEventListener("change", function () { api("mod", { on: mod.box.checked }).then(function (m) { draw(m); return ui.load(); }).catch(ui.failed); });
+        mod.box.addEventListener("change", function () { change({ on: mod.box.checked }); });
         body.appendChild(card("Moderators", [mod.node, host]));
         draw(s.mod);
       },
