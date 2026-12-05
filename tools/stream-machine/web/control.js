@@ -73,10 +73,11 @@
       host.appendChild(el("div", { "class": "one" }, c));
     });
   }
-  function quick(a, show) {
+  function quick(a, show, walk) {
     if (!part("quick", show.quick)) return;
-    draw("quick", a, function (host) {
+    draw("quick", [a, walk], function (host) {
       var row = el("div", { "class": "row" });
+      if (walk && walk.set) row.appendChild(toggle(walk.on, "Let walk-ons play", "Hold walk-ons", function () { act("walkons", { on: !walk.on }, walk.on ? "Walk-ons are held." : "Walk-ons will play."); }));
       if (a.boxes) row.appendChild(toggle(!a.held, "Let alerts show", "Hold all alerts", function () { act("alerts", { hold: !a.held }, a.held ? "Alerts are showing again." : "Alerts are held."); }));
       row.appendChild(button("Mark this moment", function () { act("marker", {}, "Marked."); }));
       row.appendChild(button("Make a clip", function () {
@@ -282,7 +283,7 @@
       s.sections.forEach(function (x) { show[x.key] = x.show; });
       document.getElementById("main").hidden = choosing;
       document.getElementById("settings").hidden = !choosing;
-      if (!mod) { after(s.report, show); bots(s.bots, show); quick(s.alerts, show); rewards(s.rewards, show); moderators(s.mod, show); }
+      if (!mod) { after(s.report, show); bots(s.bots, show); quick(s.alerts, show, s.walkons); rewards(s.rewards, show); moderators(s.mod, show); }
       else ["after", "bots", "quick", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
       numbers(s.numbers, show);
       if (!mod) twitchParts(show, s.twitch.signedIn); else ["stream", "polls", "ads"].forEach(function (id) { document.getElementById(id).hidden = true; });

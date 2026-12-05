@@ -21,7 +21,7 @@ EVENTSUB = "wss://eventsub.wss.twitch.tv/ws"
 SCOPES = ["user:read:chat", "bits:read", "moderator:read:followers", "channel:manage:redemptions", "channel:read:goals",
           "chat:read", "chat:edit",
           "user:write:chat", "moderator:manage:shoutouts", "moderator:manage:announcements",
-          "channel:manage:polls", "channel:manage:predictions", "channel:edit:commercial", "moderator:read:chatters", "clips:edit", "channel:manage:broadcast"]
+          "channel:manage:polls", "channel:manage:predictions", "channel:edit:commercial", "moderator:read:chatters", "channel:read:subscriptions", "clips:edit", "channel:manage:broadcast"]
 GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 NOT_PUBLIC = ("This Twitch application's client type is not Public, so without its client secret the sign-in cannot be "
               "renewed and ends after about four hours. Sign in again with the client secret filled in, or use an application "

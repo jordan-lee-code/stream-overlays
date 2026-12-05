@@ -47,6 +47,7 @@ import speech           # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
+import walkons          # noqa: E402
 import window           # noqa: E402
 from hub import Hub     # noqa: E402
 from store import Data, load_json  # noqa: E402
@@ -86,6 +87,8 @@ class App:
         self.obs = obs.Obs(self.data.settings, self.data.logins)
         self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
         self.beat = beat.Beat(self.data.settings, self.obs, self.hub, self.instances)
+        self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.say, self.chatbot.shout,
+                                       lambda ident: self.canvases.has(ident) or ident in self.instances())
         self.emotes = emotes.Emotes(self.data.settings, self.account)
         self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals, watch=self.heard,
                                  decorate=self.emotes.add_to)
@@ -229,6 +232,8 @@ class App:
                 self.points.chat(event)
             self.games.chat(event)
             self.chatbot.chat(event)
+            if event.get("message_id") not in self.chatbot.sent:
+                self.walkons.chat(event)
         elif kind == "channel.chat.notification":
             self.points.subscribed(event)
         elif kind == "channel.raid":
@@ -281,6 +286,7 @@ class App:
         return {"bots": {"song": self.songs.controls(),
                          "chat": {"on": self.chatbot.on(), "problem": self.chatbot.problem}},
                 "alerts": {"boxes": len(boxes), "held": held},
+                "walkons": {"on": self.walkons.config()["on"], "set": any(t["on"] for t in self.walkons.config()["tiers"].values())},
                 "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
                 "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
                 "overlays": found, "sections": self.dock.sections(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),
@@ -330,6 +336,8 @@ class App:
             field = "btnPause" if sent.get("hold") is True else "btnResume"
             boxes = [i for i, f in self.instances().items() if f.get("overlay") == "alert-box"]
             return {"sent": sum(self.press(ident, field) for ident in boxes)}
+        elif what == "walkons":
+            self.walkons.turn(sent.get("on") is True)
         elif what in ("marker", "clip"):
             if not user:
                 raise ValueError("Sign in to Twitch first.")
@@ -554,9 +562,12 @@ class App:
             say(one["name"], "good" if many == 1 else "warn",
                 "Open." if many == 1 else f"Running {many} times over. If it is on a canvas and also a source of its own, or on two canvases, it only needs one."
                 if many else "Not open anywhere. Is its browser source in OBS, and showing?")
-        if self.actions.rules():
-            say("Reward stage", "good" if counts.get("stage") else "warn",
-                "Open." if counts.get("stage") else "The stage is not open, so reward sounds and pictures will not play.")
+        walking = self.walkons.config()["on"]
+        if self.actions.rules() or walking:
+            say("Stage", "good" if counts.get("stage") else "warn",
+                "Open." if counts.get("stage") else "The stage is not open, so reward sounds, pictures and walk-ons will not play.")
+        if walking and self.walkons.problem:
+            say("Walk-ons", "warn", self.walkons.problem)
         for name, problem in (("Chat bot", self.chatbot.problem), ("Reward actions", self.actions.problem),
                               ("Emotes", self.emotes.note), ("Moderators' page", self.remote_problem)):
             if problem:

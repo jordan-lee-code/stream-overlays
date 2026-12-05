@@ -101,8 +101,10 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- answering -----------------------------------------------------------------------------------------------
 
-    def answer(self, status, body=b"", kind="text/plain; charset=utf-8", cache="no-store"):
+    def answer(self, status, body=b"", kind="text/plain; charset=utf-8", cache="no-store", extra=None):
         self.send_response(status)
+        for name, value in (extra or {}).items():
+            self.send_header(name, value)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
@@ -206,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
         if head == "media" and len(rest) == 1 and re.match(r"^[A-Za-z0-9_-]+\.[a-z0-9]+$", rest[0]):
             kind = MEDIA.get(Path(rest[0]).suffix)
             if kind and (app.data.media / rest[0]).is_file():
-                return self.answer(200, (app.data.media / rest[0]).read_bytes(), kind)
+                return self.media((app.data.media / rest[0]).read_bytes(), kind)
             raise KeyError(rest[0])
         if head == "tangia" and len(rest) == 1:
             status, said = app.extensions.tangia(rest[0], urlsplit(self.path).query)
@@ -258,6 +260,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.speech.status())
             if rest == ["beat"]:
                 return self.json(app.beat.status())
+            if rest == ["walkons"]:
+                return self.json(app.walkons.status())
             if rest == ["points"]:
                 return self.json(app.points.status())
             if rest == ["stream"]:
@@ -275,6 +279,19 @@ class Handler(BaseHTTPRequestHandler):
             if len(rest) == 2 and rest[0] == "store":
                 return self.json({"value": app.data.widgets.get(rest[1])})
         raise KeyError(self.path)
+
+    def media(self, data, kind):
+        """A sound, picture or video. A player that asks for one part of it, to start partway in, is given that part."""
+        wanted = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+        if not wanted or not (wanted[1] or wanted[2]):
+            return self.answer(200, data, kind, extra={"Accept-Ranges": "bytes"})
+        if wanted[1]:
+            first, last = int(wanted[1]), min(int(wanted[2]) if wanted[2] else len(data) - 1, len(data) - 1)
+        else:                                              # the last so many bytes
+            first, last = max(0, len(data) - int(wanted[2])), len(data) - 1
+        if first > last:
+            return self.answer(416, extra={"Content-Range": f"bytes */{len(data)}"})
+        self.answer(206, data[first:last + 1], kind, extra={"Accept-Ranges": "bytes", "Content-Range": f"bytes {first}-{last}/{len(data)}"})
 
     def file(self, path):
         kind = mimetypes.types_map.get(path.suffix, "application/octet-stream")
@@ -305,6 +322,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.add(sent.get("overlay"), sent.get("name"), sent.get("copy")))
         if len(rest) == 2 and rest[0] == "overlays":
             return self.json(app.change(rest[1], sent.get("name"), sent.get("settings")))
+        if rest == ["walkons"]:
+            app.walkons.save(sent)
+            return self.json(app.walkons.status())
+        if rest == ["walkons", "test"]:
+            app.walkons.test(str(sent.get("who", "")))
+            return self.json(app.walkons.status())
+        if rest == ["walkons", "again"]:
+            app.walkons.again()
+            return self.json(app.walkons.status())
         if rest == ["beat"]:
             app.beat.save(sent)
             return self.json(app.beat.status())
@@ -330,7 +356,7 @@ class Handler(BaseHTTPRequestHandler):
         if rest[:1] == ["control"] and len(rest) == 2:
             if rest[1] == "press":
                 return self.json({"sent": app.press(sent.get("id"), sent.get("field"))})
-            if rest[1] in ("songbot", "requests", "music", "chatbot", "alerts", "marker", "clip", "reward"):
+            if rest[1] in ("songbot", "requests", "music", "chatbot", "alerts", "walkons", "marker", "clip", "reward"):
                 return self.json(app.quick(rest[1], sent))
             if rest[1] == "dock":
                 if sent.get("reset") is True:
@@ -684,8 +710,10 @@ class ModHandler(Handler):
              "/web/control.css": ("control.css", "text/css"), "/web/modlogin.js": ("modlogin.js", "text/javascript")}
     wrong = []                       # when a wrong key was last tried
 
-    def answer(self, status, body=b"", kind="text/plain; charset=utf-8", cache="no-store", cookie=""):
+    def answer(self, status, body=b"", kind="text/plain; charset=utf-8", cache="no-store", cookie="", extra=None):
         self.send_response(status)
+        for name, value in (extra or {}).items():
+            self.send_header(name, value)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
