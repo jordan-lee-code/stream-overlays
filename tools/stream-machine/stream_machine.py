@@ -65,6 +65,10 @@ MOD_BUTTONS = {"alert-box": ("btnSkip", "btnReplay", "btnPause", "btnResume", "b
 RESTART = 75            # how the app tells its launcher to open it again
 NAME = "Stream Machine"
 QUEUE_FEED = "http://127.0.0.1:8784/queue.json"          # where the Song Queue overlay looks unless told otherwise
+# An overlay offered a second time under another name, with some settings already chosen: its own name, whose it is,
+# what it is called and described as, those settings, and its picture among that overlay's docs.
+VARIANTS = {"unified-column": {"overlay": "unified-bar", "title": "Unified Column", "settings": {"direction": "down"}, "picture": "column.png",
+                               "description": "The Unified Bar stood on end: its parts stacked in a column for the side of the screen."}}
 FOLLOWS = {"stream-goals": "bits", "unified-bar": "bits"}     # the overlays that can count from a goal set on Twitch, and which of their goals it is
 
 
@@ -746,6 +750,9 @@ class App:
     def add(self, overlay, name=None, copy=None):
         with self.lock:
             settings, follow = {}, False
+            if overlay in VARIANTS and not copy:
+                variant = VARIANTS[overlay]
+                overlay, settings, name = variant["overlay"], dict(variant["settings"]), name or variant["title"]
             if copy:
                 original = self.instance(copy)
                 overlay, settings = original["overlay"], original.get("settings") or {}
@@ -811,6 +818,19 @@ class App:
 
     # ---- the whole app ---------------------------------------------------------------------------------------------
 
+    def variants(self):
+        """The other forms an overlay is offered in. Adding one by its name makes that overlay, already set up."""
+        return [dict(self.library.describe(v["overlay"]), name=name, title=v["title"], description=v["description"], of=v["overlay"])
+                for name, v in VARIANTS.items() if self.library.has(v["overlay"])]
+
+    def card_picture(self, name):
+        """The picture shown for an overlay, or one of its other forms, in the list of what can be added."""
+        file = "card.png"
+        if name in VARIANTS:
+            name, file = VARIANTS[name]["overlay"], VARIANTS[name]["picture"]
+        picture = self.library.folder / name / "docs" / file if self.library.has(name) else None
+        return picture if picture and picture.is_file() else None
+
     def state(self):
         counts = self.hub.open_counts()
         overlays = []
@@ -818,13 +838,14 @@ class App:
             if self.library.has(found.get("overlay")):
                 overlays.append({"id": ident, "name": found["name"], "overlay": found["overlay"],
                                  "url": self.url(ident), "open": counts.get(ident, 0),
-                                 "followable": found["overlay"] in FOLLOWS, "follow": bool(found.get("follow"))})
+                                 "followable": found["overlay"] in FOLLOWS, "follow": bool(found.get("follow")),
+                                 "down": (found.get("settings") or {}).get("direction") == "down"})
         kofi_port = self.public.server_address[1] if self.public else None
         fresh = not overlays and not self.account.saved() and not self.data.settings.get("setup_done", False)
         boards = [{"id": ident, "name": c["name"], "width": c["width"], "height": c["height"], "open": counts.get(ident, 0),
                    "items": [i["overlay"] for i in c["items"]]} for ident, c in self.canvases.all().items()]
         return {"setup": {"offer": fresh}, "games": {name: self.games.config(name)["on"] for name in ("wheel", "lie")},
-                "canvases": boards, "overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
+                "canvases": boards, "overlays": overlays, "library": self.library.all(), "variants": self.variants(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
                 "report": self.unseen_report(), "shortcuts": self.shortcuts(), "startup": self.startup_status(),

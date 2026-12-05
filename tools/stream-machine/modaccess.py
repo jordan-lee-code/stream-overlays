@@ -70,7 +70,7 @@ def keeping_secrets(sent, current):
 
 def state(full):
     """The app's state with everything private left out."""
-    out = {key: full[key] for key in ("overlays", "library", "events", "songs", "goal", "live", "report", "port",
+    out = {key: full[key] for key in ("overlays", "library", "variants", "events", "songs", "goal", "live", "report", "port",
                                       "emotes", "stage", "menu", "restored") if key in full}
     twitch = full["twitch"]
     out["twitch"] = {"signedIn": twitch["signedIn"], "name": twitch["name"], "login": twitch.get("login", ""),

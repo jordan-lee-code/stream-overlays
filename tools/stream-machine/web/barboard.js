@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The Cards board of a Unified Bar: its six parts side by side, with the cards in each. Cards are dragged between parts, or moved
+/* The Cards board of a Unified Bar: its six parts, side by side or stacked as the bar itself runs, with the cards in each. Cards are dragged between parts, or moved
  * with their arrows, added from the list and taken out. It edits the bar's own settings, so the preview follows at once and nothing
  * reaches the stream until it is saved. */
 (function () {
@@ -40,19 +40,19 @@
     }
     function small(text, name, press, off) { var b = el("button", { type: "button", "class": "quiet", text: text, title: name, "aria-label": name, onclick: press }); b.disabled = !!off; return b; }
     function draw() {
-      var lists = read();
+      var lists = read(), down = draft().direction === "down", back = down ? "above" : "before", on = down ? "below" : "after";
       node.textContent = "";
       node.appendChild(el("h2", { text: "Cards" }));
-      node.appendChild(el("p", { "class": "soft", text: "Drag cards between the parts of the bar, or use their arrows. Cards sharing a part take turns, and an empty part is left off the bar. Save to stream when the preview looks right." }));
-      var grid = el("div", { "class": "bar-parts" });
+      node.appendChild(el("p", { "class": "soft", text: "Drag cards between the parts of the " + (down ? "column, which run from the top down" : "bar, which run from left to right") + ", or use their arrows. Cards sharing a part take turns, and an empty part is left off. Save to stream when the preview looks right." }));
+      var grid = el("div", { "class": "bar-parts" + (down ? " down" : "") });
       lists.forEach(function (list, i) {
         var column = el("div", { "class": "bar-part", "data-part": i + 1 }, [el("strong", { text: "Part " + (i + 1) })]);
         drop(column, i);
         list.forEach(function (card, at) {
           var chip = el("div", { "class": "bar-chip", draggable: "true" }, [el("span", { "class": "grow", text: label(card) }),
-            small("◀", "Move " + label(card) + " to the part before", function () { move(i, at, i - 1); }, i === 0),
-            small("▲", "Show " + label(card) + " earlier", function () { move(i, at, i, at - 1); }, at === 0),
-            small("▶", "Move " + label(card) + " to the part after", function () { move(i, at, i + 1); }, i === PARTS - 1),
+            small(down ? "▲" : "◀", "Move " + label(card) + " to the part " + back, function () { move(i, at, i - 1); }, i === 0),
+            small(down ? "◀" : "▲", "Show " + label(card) + " earlier", function () { move(i, at, i, at - 1); }, at === 0),
+            small(down ? "▼" : "▶", "Move " + label(card) + " to the part " + on, function () { move(i, at, i + 1); }, i === PARTS - 1),
             small("✕", "Take " + label(card) + " out", function () { var l = read(); l[i].splice(at, 1); write(l); })]);
           chip.addEventListener("dragstart", function (e) { dragged = [i, at]; if (e.dataTransfer) e.dataTransfer.setData("text/plain", card); });
           chip.addEventListener("dragend", function () { dragged = null; });

@@ -206,8 +206,8 @@ class Handler(BaseHTTPRequestHandler):
         if head == "speech" and len(rest) == 1:
             return self.answer(200, app.speech.sound(rest[0]), "audio/wav")
         if head == "card" and len(rest) == 1 and re.fullmatch(r"[a-z0-9-]+\.png", rest[0]):
-            picture = app.library.folder / rest[0][:-4] / "docs" / "card.png"
-            if not app.library.has(rest[0][:-4]) or not picture.is_file():
+            picture = app.card_picture(rest[0][:-4])
+            if not picture:
                 raise KeyError(rest[0])
             return self.answer(200, picture.read_bytes(), "image/png")
         if head == "media" and len(rest) == 1 and re.match(r"^[A-Za-z0-9_-]+\.[a-z0-9]+$", rest[0]):

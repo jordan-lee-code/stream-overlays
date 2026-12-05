@@ -105,6 +105,10 @@
 
   // ---- adding ---------------------------------------------------------------------------------------------------------
   var CATEGORIES = [["goals", "Goals and counters"], ["chat", "Chat and viewers"], ["info", "On-screen info"], ["start-end", "Stream start and end"], ["hosted", "Needs your own service"]];
+  // Everything there is to add: each overlay, with its other forms straight after it.
+  function offered(s) {
+    return s.library.reduce(function (all, o) { return all.concat([o], (s.variants || []).filter(function (v) { return v.of === o.name; })); }, []);
+  }
   function addView() {
     view.appendChild(el("h2", { text: "Add an overlay" }));
     view.appendChild(el("p", { "class": "soft", text: "Each one you add gets its own address to use as a browser source in OBS, and its own settings. Add the same overlay twice to have it two ways." }));
@@ -116,7 +120,7 @@
     var term = find.value.trim().toLowerCase();
     host.textContent = "";
     CATEGORIES.forEach(function (c) {
-      var some = state.library.filter(function (o) { return o.category === c[0] || (c[0] === "hosted" && !CATEGORIES.some(function (x) { return x[0] === o.category; })); })
+      var some = offered(state).filter(function (o) { return o.category === c[0] || (c[0] === "hosted" && !CATEGORIES.some(function (x) { return x[0] === o.category; })); })
         .filter(function (o) { return !term || (o.title + " " + o.description).toLowerCase().indexOf(term) !== -1; });
       if (!some.length) return;
       host.appendChild(el("h3", { text: c[1] }));
@@ -394,7 +398,9 @@
   function who() { return NAMES[turn++ % NAMES.length]; }
   var SIZES = {};
   var SHAPES = { "unified-bar": [1920, 120], "hype-train": [600, 200], "tier3-spotlight": [420, 200] };
-  function sizeOf(id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return SIZES[id] || (o && SHAPES[o.overlay] ? SHAPES[o.overlay].slice() : [640, 480]); }
+  var COLUMN = [480, 600];      // a Unified Bar set to run down
+  function shapeOf(overlay, down) { return overlay === "unified-bar" && down ? COLUMN.slice() : SHAPES[overlay] ? SHAPES[overlay].slice() : [640, 480]; }
+  function sizeOf(id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return SIZES[id] || (o ? shapeOf(o.overlay, o.down) : [640, 480]); }
 
   function editorView(id) {
     api("overlays/" + encodeURIComponent(id)).then(function (d) { if (current.name === "overlay:" + id) editor(id, d); }).catch(failed);
@@ -648,6 +654,7 @@
       var started = leavingPreset(draft, k, v, d.instance.overlay, fields);
       draft[k] = v; if (row) row.classList.toggle("changed", v !== fields[k].value); mark(); show();
       if (started) { toast("This is now a Custom look, starting from " + started + "."); rows(); }
+      if (k === "direction") reshape(v === "down");
     }
 
     function rows() {
@@ -709,8 +716,11 @@
       holder.style.width = size[0] * k + "px"; holder.style.height = size[1] * k + "px";
       zoom.textContent = k < 1 ? "shown at " + Math.round(k * 100) + "%" : "";
     }
+    var sides = [];
+    // Turned on its side, a bar wants a box of another shape, and its board turns with it.
+    function reshape(down) { delete SIZES[id]; size = shapeOf(d.instance.overlay, down); sides.forEach(function (box, i) { box.value = size[i]; }); fit(); if (cards) cards.draw(); }
     function dimension(i, label) {
-      return el("input", { type: "number", min: "50", max: "3840", value: size[i], style: "width:90px", "aria-label": label, onchange: function (e) { var n = parseInt(e.target.value, 10); if (n >= 50 && n <= 3840) { size[i] = n; SIZES[id] = size; fit(); } } });
+      return (sides[i] = el("input", { type: "number", min: "50", max: "3840", value: size[i], style: "width:90px", "aria-label": label, onchange: function (e) { var n = parseInt(e.target.value, 10); if (n >= 50 && n <= 3840) { size[i] = n; SIZES[id] = size; fit(); } } }));
     }
     var said = el("input", { type: "text", "class": "grow", value: "hello chat", "aria-label": "A pretend chat message" });
     function chat(role) {
@@ -875,7 +885,7 @@
       return api("obs/add", { id: id, scene: seen.current, width: width || seen.width, height: height || seen.height });
     }).then(function (r) { toast(r.said); }).catch(function (e) { toast(e.message + " See the OBS page.", true); });
   }
-  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, addToObs: addToObs,
+  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, addToObs: addToObs, shape: function (id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return o && SHAPES[o.overlay] ? sizeOf(id) : null; },
     state: function () { return state; }, onRefresh: function (fn) { refresh = fn; } };
   var wantedReport = null, wantedTab = "";
   ui.go = go;

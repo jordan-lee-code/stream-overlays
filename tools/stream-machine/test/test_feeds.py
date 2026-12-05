@@ -56,6 +56,17 @@ class Fed(AppCase):
         self.assertEqual(self.stood(bar, "bar-music"), {"playing": True, "title": "Song", "artist": "A, B", "at": 3.0, "length": 9.0})
         self.assertEqual(set(self.app.hub.standing[bar]), {"bar-music", "tier3-roster", "hype-train"})
 
+    def test_a_unified_column_is_a_bar_already_turned_on_its_side(self):
+        offered = [v["name"] for v in self.ask("/api/state")[1]["variants"]]
+        self.assertIn("unified-column", offered)
+        self.assertEqual(self.ask("/card/unified-column.png")[0], 200)
+        column = self.ask("/api/overlays", {"overlay": "unified-column"})[1]["id"]
+        found = self.app.instance(column)
+        self.assertEqual((found["overlay"], found["name"], found["settings"]), ("unified-bar", "Unified Column", {"direction": "down"}))
+        self.assertTrue(next(o for o in self.ask("/api/state")[1]["overlays"] if o["id"] == column)["down"])
+        copy = self.ask("/api/overlays", {"copy": column})[1]["id"]
+        self.assertEqual(self.app.instance(copy)["settings"], {"direction": "down"})
+
     def test_the_bar_can_count_from_the_twitch_goal(self):
         bar = self.ask("/api/overlays", {"overlay": "unified-bar"})[1]["id"]
         self.assertEqual(self.ask(f"/api/overlays/{bar}/follow", {"on": True})[0], 200)

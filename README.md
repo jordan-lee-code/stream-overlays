@@ -36,7 +36,7 @@ A set of overlays for Twitch streams, for StreamElements and Mix It Up. Each is 
 | [Rotating Panel](overlays/rotating-panel) | One panel that takes turns showing your socials and chat commands. |
 | [Task List and Schedule](overlays/task-list) | A task list you tick off from chat, or a weekly schedule with today's slot highlighted. |
 | [Tier 3 Spotlight](overlays/tier3-spotlight) | Takes turns showing your Tier 3 subscribers, and welcomes each new one. |
-| [Unified Bar](overlays/unified-bar) | One bar of up to six parts, where cards and other overlays drop in, drop out and take turns. |
+| [Unified Bar](overlays/unified-bar) | One bar, or column, of up to six parts, where cards and other overlays drop in, drop out and take turns. |
 | [Hype Train](overlays/hype-train) | Whether a Twitch Hype Train can start, how close chat is to one, and the level it reaches. Needs Stream Machine. |
 | [Local Time](overlays/local-time) | The time in any timezone, with a line above it such as Local timezone: GMT. |
 | [Socials Bar](overlays/socials-bar) | A horizontal bar of your social logos and handles, rotating on the left, with Ko-fi on the right. |

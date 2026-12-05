@@ -224,6 +224,8 @@ Both are overlays on the **Overlays** page. The app reads your subscriber list e
 
 The [Unified Bar](../../overlays/unified-bar) has a **Cards** board above its settings for dropping cards and other overlays into its parts. To count bits from your Twitch bits goal, tick that on the bar's page, as for Stream Goals.
 
+**Unified Column** is the same overlay with its parts stacked, for the side of the screen. Add it to OBS at about 480 by 600.
+
 ## Walk-ons
 
 On the **Walk-ons** page, a **Tier 2** or **Tier 3** subscriber can make an entrance with their first message of a stream. Switch on either tier or both. Each has a walk-on of its own and a list of people with personal ones, so somebody can arrive one way on Tier 2 and another on Tier 3 (**Copy to Tier 3** saves starting again).

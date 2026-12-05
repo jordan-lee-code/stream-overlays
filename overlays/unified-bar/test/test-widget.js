@@ -100,6 +100,15 @@ const only = (list, more) => Object.assign({ slot1: list, slot2: "", slot3: "", 
   const v = w.vars("ub-app");
   ok(v["--ub-size"] === "0.5cqw" && v["--ub-head"] === 4 && v["--ub-line"] === 0.3, "sizes are settings, within limits");
 
+  section("as a column");
+  await fresh({ direction: "down" });
+  ok(E("ub-app").classList.contains("column") && w.vars("ub-app")["--ub-size"] === "4.6cqw", "the parts run down, with text to suit the narrower box (" + w.vars("ub-app")["--ub-size"] + ")");
+  se("cheer-latest", { name: "dogs", amount: 2000 });
+  ok(JSON.stringify(texts()) === JSON.stringify(["2000/5000", "dogs"]), "and hold the same cards (" + texts() + ")");
+  ok(subOf(1) === "Top Bits supporter \u00b7 2,000 Bits", "with the longest lines kept short enough to read (" + subOf(1) + ")");
+  await fresh({ direction: "sideways" });
+  ok(!E("ub-app").classList.contains("column") && w.vars("ub-app")["--ub-size"] === "1.15cqw", "anything else is a bar");
+
   section("looks");
   await load({ animate: false }); ok(env.E("ub-root").classList.contains("no-motion"), "Animate off stops motion");
   await env.checkPresets("ub-app");

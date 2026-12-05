@@ -465,6 +465,8 @@
     c.messageLine = txt(f.messageLine, "Grab a drink and get comfy");
     c.hour24 = bool(f.hour24, true);
     c.textSize = Math.max(0.5, num(f.textSize, 1.15));
+    c.column = f.direction === "down";
+    c.column = f.direction === "down";
     c.headScale = clamp(num(f.headScale, 1.5), 0.5, 4);
     c.lineScale = clamp(num(f.lineScale, 0.9), 0.3, 3);
     return c;
@@ -551,14 +553,17 @@
     return { icon: "train", badge: badge, head: "Hype Train Ready", sub: sub };
   }
 
+  // A column is too narrow to say this as well without the line being cut short.
+  function thisStream() { return cfg.column ? "" : " · This stream"; }
+
   function card(name, slot) {
     var s = state.session, top, e;
     if (name === "hype") return hypeCard();
     if (name === "goal") return { icon: "gem", head: Math.floor(state.bits) + "/" + Math.floor(state.bitsTarget), sub: commas(s.bits) + " Bits today · Subs " + Math.floor(state.subs) + "/" + Math.floor(state.subsTarget), fill: clamp(state.bits / state.bitsTarget, 0, 1) };
     if (name === "bitgoal") return { icon: "gem", head: Math.floor(state.bits) + "/" + Math.floor(state.bitsTarget), sub: "Bits goal", fill: clamp(state.bits / state.bitsTarget, 0, 1) };
     if (name === "subgoal") return { icon: "star", head: Math.floor(state.subs) + "/" + Math.floor(state.subsTarget), sub: "Sub goal", fill: clamp(state.subs / state.subsTarget, 0, 1) };
-    if (name === "topbits") { top = leader(s.cheers); return top ? { icon: "circles", head: top.name, sub: "Top Bits supporter · " + commas(top.total) + " Bits · This stream" } : null; }
-    if (name === "topgifter") { top = leader(s.gifts); return top ? { icon: "gift", head: top.name, sub: "Top gifter · " + commas(top.total) + (top.total === 1 ? " sub" : " subs") + " · This stream" } : null; }
+    if (name === "topbits") { top = leader(s.cheers); return top ? { icon: "circles", head: top.name, sub: "Top Bits supporter · " + commas(top.total) + " Bits" + thisStream() } : null; }
+    if (name === "topgifter") { top = leader(s.gifts); return top ? { icon: "gift", head: top.name, sub: "Top gifter · " + commas(top.total) + (top.total === 1 ? " sub" : " subs") + thisStream() } : null; }
     if (name === "latest") { e = s.latest; return e ? { icon: "heart", head: e.name, sub: e.what } : null; }
     if (name === "tier3") {
       var people = tier3People();
@@ -780,7 +785,9 @@
   function applyLook() {
     applyCommonTheme(cfg, el.root, el.app, "ub-font-link");
     var s = el.app.style;
-    s.setProperty("--ub-size", cfg.textSize + "cqw");
+    // Sizes are shares of the width, and a column is about a quarter as wide as a bar.
+    s.setProperty("--ub-size", Math.round(cfg.textSize * (cfg.column ? 4 : 1) * 1000) / 1000 + "cqw");
+    el.app.classList.toggle("column", cfg.column);
     s.setProperty("--ub-head", cfg.headScale);
     s.setProperty("--ub-line", cfg.lineScale);
     // A bar is wide and low, so the frame that grows with the box would be far too heavy on it unless a thickness has been asked for.

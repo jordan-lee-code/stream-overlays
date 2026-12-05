@@ -94,11 +94,12 @@
         var mine = s.overlays.filter(function (o) { return !on[o.id] && !taken[o.name.toLowerCase()]; });
         if (mine.length) adding.appendChild(el("optgroup", { label: "Overlays you have" }, mine.map(function (o) { return el("option", { value: "have:" + o.id, text: o.name }); })));
         // One you already have by the usual name is used again, not made a second time.
-        var fresh = s.library.filter(function (l) { return !s.overlays.some(function (o) { return o.overlay === l.name && o.name === l.title; }); });
+        var fresh = s.library.concat(s.variants || []).filter(function (l) { return !s.overlays.some(function (o) { return o.overlay === (l.of || l.name) && o.name === l.title; }); });
         adding.appendChild(el("optgroup", { label: "A new one" }, fresh.map(function (l) { return el("option", { value: "new:" + l.name, text: l.title }); })));
       }
       function place(ident) {
-        var w = Math.min(640, draft.width), h = Math.min(360, draft.height), step = (draft.items.length % 8) * 30;
+        // An overlay with a shape of its own, such as a bar or a column, arrives in it.
+        var shape = ui.shape(ident) || [640, 360], w = Math.min(shape[0], draft.width), h = Math.min(shape[1], draft.height), step = (draft.items.length % 8) * 30;
         draft.items.push({ overlay: ident, x: step, y: step, w: w, h: h });
         chosen = ident; all();
       }

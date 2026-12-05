@@ -42,6 +42,40 @@
         "themePreset": "pastelpink",
         "slot4": "clock"
       }
+    },
+    {
+      "file": "column.png",
+      "width": 480,
+      "height": 600,
+      "base": "scene",
+      "fields": {
+        "animate": false,
+        "rotateSeconds": 600,
+        "urgentSeconds": 0,
+        "subsTarget": 300,
+        "subsStep": 0,
+        "slot3": "topbits",
+        "themePreset": "midnight",
+        "direction": "down"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "label": "as a column",
+      "fields": {
+        "direction": "down"
+      }
+    },
+    {
+      "label": "as a column, six parts, as tall as its cards",
+      "fields": {
+        "direction": "down",
+        "fillBox": false,
+        "slot4": "music",
+        "slot5": "clock",
+        "slot6": "message"
+      }
     }
   ]
 }

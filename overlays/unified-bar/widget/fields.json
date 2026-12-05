@@ -15,6 +15,16 @@
     },
     "group": "Commands"
   },
+  "direction": {
+    "type": "dropdown",
+    "label": "Which way the parts run",
+    "value": "across",
+    "options": {
+      "across": "Across, as a bar",
+      "down": "Down, as a column"
+    },
+    "group": "Cards"
+  },
   "slot1": {
     "type": "text",
     "label": "Cards in part 1 of the bar, separated by commas: hype, goal, bitgoal, subgoal, topbits, topgifter, latest, tier3, music, clock, message, or overlay:its-address-ending",
@@ -170,7 +180,7 @@
   },
   "textSize": {
     "type": "number",
-    "label": "Text size, as a percent of the bar's width",
+    "label": "Text size, as a percent of a bar's width (a column makes it four times that, so the same number suits both)",
     "value": 1.15,
     "group": "Size",
     "min": 0.5,

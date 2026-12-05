@@ -20,6 +20,14 @@ One bar in place of a screen full of cards. It is split into up to six parts, an
 
 A card with nothing to show, such as a top supporter before anyone has cheered, is passed over. A part with nothing at all leaves the bar, and the others share its room.
 
+## As a column
+
+Set **Which way the parts run** to **Down** and the parts stack from the top, for the side of the screen. In Stream Machine, **Unified Column** under **Add an overlay** is the bar already set up that way. It holds the same cards, takes the same commands and uses the same text size number.
+
+<p align="center"><img src="docs/column.png" alt="A tall dark column with four parts stacked: Hype Train Ready, a bits goal of 2000 out of 5000, the top bits supporter, and No music playing" width="360"></p>
+
+If you want both a bar and a column, give one of them another `Chat command`, such as `!column`, so that you can change them separately from chat.
+
 ## Changing it
 
 In Stream Machine, the bar has a **Cards** board above its settings: add cards to a part, drag them between parts and take them out, watch the preview, then **Save to stream**. In StreamElements, type the card names into the six **Cards** settings.
@@ -42,7 +50,7 @@ It is shown as it is set up, in the room one part gives it, so give it a plain l
 
 ## Size
 
-A box about 1920 by 120 suits four parts.
+A box about 1920 by 120 suits four parts across, and about 480 by 600 suits them stacked.
 
 ## Every preset
 

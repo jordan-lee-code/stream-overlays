@@ -60,8 +60,16 @@
 /* The words start at the left, so that the title stays where it is as the clock beside it comes and goes. */
 /* The bar is a row of parts, each as wide as the others. A part with nothing to say leaves, and the rest share its room. */
 #ub-root #ub-app.ub-app, #ub-root.fill #ub-app.ub-app { display: flex; flex-direction: row; align-items: center; justify-content: center; text-align: left; }
+/* A column stacks the parts. Filling the box, they share its height; otherwise each is as tall as its card. */
+#ub-root #ub-app.ub-app.column, #ub-root.fill #ub-app.ub-app.column { flex-direction: column; align-items: stretch; }
 .ub-slot { position: relative; flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 0 0.7em; }
 .ub-app.lines .ub-slot + .ub-slot::before { content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: 1px; background: var(--w-text); opacity: 0.22; }
+.ub-app.column .ub-slot { flex: 0 0 auto; padding: 0.55em 0; }
+#ub-root.fill .ub-app.column .ub-slot { flex: 1 0 auto; }
+.ub-app.column.lines .ub-slot + .ub-slot::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 1px; }
+.ub-app.column .ub-body { text-align: left; }
+.ub-app.column .ub-frame { height: 8em; }
+#ub-root.fill .ub-app.column .ub-frame { height: 100%; }
 .ub-card { display: flex; align-items: center; gap: 0.7em; min-width: 0; }
 .ub-slot.in .ub-card, .ub-slot.in .ub-frame { animation: ub-in 0.5s ease both; }
 @keyframes ub-in { from { opacity: 0; transform: translateY(0.4em); } }
