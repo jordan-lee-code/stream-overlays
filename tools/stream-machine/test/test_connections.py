@@ -118,6 +118,32 @@ class SignIn(helpers.Case):
         self.assertFalse(account.status()["signedIn"])
         self.assertIn("sign in again", account.status()["problem"])
 
+    def test_a_confidential_application_works_with_its_secret(self):
+        kept, fake = self.data(), FakeTwitch()
+        fake.confidential = True
+        forms = []
+
+        def http(url, method="GET", headers=None, form=None, body=None, timeout=15):
+            if url.endswith("/token"):
+                forms.append(form)
+                if form.get("client_secret") == "rightsecret123":
+                    return fake.token()
+                if form["grant_type"] == "refresh_token":
+                    raise twitch.TwitchError("no", 403, "invalid client secret" if form.get("client_secret") else "missing client secret")
+            return fake(url, method, headers, form, body, timeout)
+        account = twitch.Account(kept.logins, http=http)
+        pending = account.start(CLIENT, background=False, secret=" rightsecret123 ")
+        self.assertTrue(account.wait_for_approval(pending, wait=lambda s: None))
+        self.assertEqual((account.problem, [f["client_secret"] for f in forms]), ("", ["rightsecret123"] * 2))
+        self.assertNotIn("rightsecret123", json.dumps(account.status()))
+        account.refresh(account.saved()["access"])
+        self.assertTrue(account.status()["signedIn"])
+        pending = account.start(CLIENT, background=False, secret="wrongsecret123")
+        account.wait_for_approval(pending, wait=lambda s: None)
+        self.assertEqual(account.problem, twitch.WRONG_SECRET)
+        with self.assertRaises(twitch.TwitchError):
+            account.start(CLIENT, background=False, secret="has spaces")
+
     def test_nonsense_for_a_client_id(self):
         account = twitch.Account(self.data().logins, http=FakeTwitch())
         for bad in ("", "short", "has spaces in it ok", "a" * 90):

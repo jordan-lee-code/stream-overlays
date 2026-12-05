@@ -591,7 +591,11 @@
             el("li", {}, ["Open the ", el("a", { href: "https://dev.twitch.tv/console/apps", target: "_blank", rel: "noopener", text: "Twitch developer console" }), " and register an application."]),
             el("li", {}, ["Give it any name, put ", el("code", { text: "http://localhost" }), " as the redirect address, and set the client type to ", el("strong", { text: "Public" }), "."]),
             el("li", { text: "Copy its Client ID into the box below." })]));
-          twitch.appendChild(el("div", { "class": "row" }, [client, button("Sign in", function () { api("twitch/signin", { clientId: client.value }).then(load).catch(failed); }, "primary")]));
+          var secret = el("input", { type: "password", "class": "url", "aria-label": "Client secret, only for a Confidential application", placeholder: "Client secret (only if the type is Confidential)", autocomplete: "off" });
+          function signIn(sent) { api("twitch/signin", sent).then(function () { secret.value = ""; return load(); }).catch(failed); }
+          twitch.appendChild(el("div", { "class": "row" }, [client, secret, button("Sign in", function () { signIn({ clientId: client.value, clientSecret: secret.value }); }, "primary")]));
+          var botFile = el("input", { type: "file", accept: ".json", style: "display:none", onchange: function () { if (botFile.files[0]) botFile.files[0].text().then(function (t) { signIn({ botConfig: t }); }); } });
+          twitch.appendChild(el("div", { "class": "row", style: "margin-top:8px" }, [el("span", { "class": "soft", text: "Or use the application your Song Request Bot already has:" }), button("Choose its config.json", function () { botFile.click(); }), botFile]));
         }
       }
       eventsList.textContent = "";

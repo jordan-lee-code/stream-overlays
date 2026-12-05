@@ -16,11 +16,11 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 
 1. Open the [Twitch developer console](https://dev.twitch.tv/console/apps) and register an application.
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
-3. The client type matters: a Confidential application signs in and then stops working after about four hours.
+3. The client type matters: a Confidential application without its secret signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
 5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to give shoutouts, to manage channel point rewards, and to make clips and stream markers.
 
-There is no client secret to keep. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
+With a **Public** application there is no client secret to keep. If you already have a **Confidential** one, such as the Song Request Bot's, you can use it instead: choose the bot's `config.json` under **Connections**, or paste the Client ID and client secret. The secret is then kept in `logins.json` with the sign-in. Either way you approve a new code, since Stream Machine asks for more permissions than the bot did. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
 ## Adding an overlay
 

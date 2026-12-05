@@ -337,7 +337,14 @@ class Handler(BaseHTTPRequestHandler):
             app.set_blerp(sent.get("on", True), sent.get("name", ""))
             return self.json({})
         if rest == ["twitch", "signin"]:
-            app.account.start(sent.get("clientId", ""))
+            client, secret = sent.get("clientId", ""), sent.get("clientSecret", "")
+            if sent.get("botConfig"):                       # the Song Request Bot's config.json, which holds both
+                try:
+                    found = json.loads(str(sent["botConfig"]).lstrip("\ufeff"))
+                    client, secret = found["twitch_client_id"], found["twitch_client_secret"]
+                except (ValueError, KeyError, TypeError):
+                    raise Problem(400, "That file holds no Twitch application. Choose the Song Request Bot's config.json.") from None
+            app.account.start(client, secret=secret)
             return self.json(app.account.status())
         if rest == ["twitch", "signout"]:
             app.account.sign_out()

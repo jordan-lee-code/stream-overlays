@@ -1,8 +1,9 @@
 """The connection to Twitch: signing in, asking Helix for things, and the EventSub WebSocket that delivers chat, subs,
 bits, follows, raids and redemptions as they happen.
 
-Signing in uses Twitch's device code flow, for an app registered as a public client, so there is no secret to keep and
-nothing to paste back: the person approves a short code on Twitch's own page."""
+Signing in uses Twitch's device code flow: the person approves a short code on Twitch's own page. With an application
+registered as a public client there is no secret to keep. One registered as confidential, such as the application the Song
+Request Bot uses, works too when its client secret is given, which is then kept with the sign-in."""
 import json
 import threading
 import time
@@ -21,8 +22,10 @@ SCOPES = ["user:read:chat", "bits:read", "moderator:read:followers", "channel:ma
           "chat:read", "chat:edit",
           "user:write:chat", "moderator:manage:shoutouts", "clips:edit", "channel:manage:broadcast"]
 GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-NOT_PUBLIC = ("This Twitch application's client type is not Public, so the sign-in cannot be renewed and ends after about "
-              "four hours. Register another application with the client type set to Public, and sign in with its Client ID.")
+NOT_PUBLIC = ("This Twitch application's client type is not Public, so without its client secret the sign-in cannot be "
+              "renewed and ends after about four hours. Sign in again with the client secret filled in, or use an application "
+              "with the client type set to Public.")
+WRONG_SECRET = "Twitch did not accept that client secret. Copy it again from your application, and sign in again."
 
 
 class TwitchError(Exception):
@@ -76,15 +79,21 @@ class Account:
                 "code": {k: self.pending[k] for k in ("user_code", "verification_uri")} if self.pending else None,
                 "problem": self.problem}
 
-    def start(self, client_id, wait=time.sleep, background=True):
-        client_id = str(client_id).strip()
+    @staticmethod
+    def with_secret(form, secret):
+        return dict(form, client_secret=secret) if secret else form
+
+    def start(self, client_id, wait=time.sleep, background=True, secret=""):
+        client_id, secret = str(client_id).strip(), str(secret or "").strip()
+        if secret and not (secret.isalnum() and 10 <= len(secret) <= 64):
+            raise TwitchError("That does not look like a client secret.")
         if not client_id.isalnum() or not 10 <= len(client_id) <= 64:
             raise TwitchError("That does not look like a Client ID. Copy it from your app in the Twitch developer console.")
         try:
             answer = self.http(f"{AUTH}/device", "POST", form={"client_id": client_id, "scopes": " ".join(SCOPES)})
         except TwitchError as error:
             raise TwitchError(f"{error} Check the Client ID, and that the app's client type is Public.") from None
-        pending = {"client_id": client_id, "device_code": answer["device_code"], "user_code": answer["user_code"],
+        pending = {"client_id": client_id, "secret": secret, "device_code": answer["device_code"], "user_code": answer["user_code"],
                    "verification_uri": answer["verification_uri"], "interval": max(1, int(answer.get("interval", 5))),
                    "until": self.clock() + int(answer.get("expires_in", 1800))}
         with self.lock:
@@ -102,10 +111,10 @@ class Account:
             if self.pending is not pending:
                 return False
             try:
-                token = self.http(f"{AUTH}/token", "POST", form={
+                token = self.http(f"{AUTH}/token", "POST", form=self.with_secret({
                     "client_id": pending["client_id"], "scopes": " ".join(SCOPES),
-                    "device_code": pending["device_code"], "grant_type": GRANT})
-                self.keep(pending["client_id"], token)
+                    "device_code": pending["device_code"], "grant_type": GRANT}, pending.get("secret")))
+                self.keep(pending["client_id"], token, pending.get("secret", ""))
                 self.check_it_renews()
                 self.pending = None
                 self.changed.set()
@@ -116,11 +125,11 @@ class Account:
                 self.problem, self.pending = f"Signing in did not finish. {error}", None
         return False
 
-    def keep(self, client_id, token):
+    def keep(self, client_id, token, secret=""):
         who = self.http(f"{AUTH}/validate", headers={"Authorization": f"OAuth {token['access_token']}"})
         with self.lock:
             saved = {"client_id": client_id, "access": token["access_token"], "refresh": token.get("refresh_token", ""),
-                     "user_id": who["user_id"], "login": who["login"], "name": who["login"]}
+                     "user_id": who["user_id"], "login": who["login"], "name": who["login"], "secret": secret}
             self.logins.set("twitch", saved)
         try:
             people = self.helix("users").get("data") or []
@@ -138,7 +147,10 @@ class Account:
             self.refresh(self.saved().get("access"), keep_if_refused=True)
         except TwitchError as error:
             if "client secret" in error.detail.lower():
-                self.problem = NOT_PUBLIC
+                self.problem = self.secret_trouble()
+
+    def secret_trouble(self):
+        return WRONG_SECRET if self.saved().get("secret") else NOT_PUBLIC
 
     def refresh(self, used, keep_if_refused=False):
         """Swap an access token that has stopped working for a new one. `used` is the one that failed, so that two
@@ -150,12 +162,16 @@ class Account:
             if saved["access"] != used:
                 return saved["access"]
             try:
-                token = self.http(f"{AUTH}/token", "POST", form={
-                    "client_id": saved["client_id"], "grant_type": "refresh_token", "refresh_token": saved["refresh"]})
+                token = self.http(f"{AUTH}/token", "POST", form=self.with_secret({
+                    "client_id": saved["client_id"], "grant_type": "refresh_token", "refresh_token": saved["refresh"]},
+                    saved.get("secret")))
             except TwitchError as error:
-                if error.status in (400, 401) and not keep_if_refused:
+                # Twitch answers 403 to a wrong secret, and 400 or 401 to the rest.
+                secret_refused = "client secret" in error.detail.lower()
+                if (error.status in (400, 401) or secret_refused) and not keep_if_refused:
+                    trouble = self.secret_trouble()
                     self.logins.set("twitch", None)
-                    self.problem = (NOT_PUBLIC if "client secret" in error.detail.lower()
+                    self.problem = (trouble if secret_refused
                                     else "Twitch has ended the sign-in. Please sign in again.")
                     self.changed.set()
                 raise
