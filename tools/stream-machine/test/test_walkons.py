@@ -23,9 +23,11 @@ class Walking(AppCase):
         self.app.history.began()
 
     def save(self, **more):
-        sent = {"on": True, "tiers": {"2": {"on": True, "words": "Tier {tier}: {user}!", "message": "Welcome {user}"}, "3": {"on": False, "words": "Three"}},
-                "people": [{"login": "@Bea", "on": True, "sound": "/media/bea-1.mp3", "start": 12.5, "seconds": 6, "shoutout": True},
-                           {"login": "cal", "on": False, "words": "never"}]}
+        sent = {"on": True, "tiers": {
+            "2": {"on": True, "words": "Tier {tier}: {user}!", "message": "Welcome {user}",
+                  "people": [{"login": "@Bea", "on": True, "sound": "/media/bea-1.mp3", "start": 12.5, "seconds": 6, "shoutout": True},
+                             {"login": "cal", "on": False, "words": "never"}]},
+            "3": {"on": False, "words": "Three", "people": [{"login": "bea", "on": True, "words": "Bea on three"}]}}}
         sent.update(more)
         status, found = self.ask("/api/walkons", sent)
         self.assertEqual(status, 200, found)
@@ -59,6 +61,19 @@ class Walking(AppCase):
                 break
             __import__("time").sleep(0.01)
         self.assertEqual(self.shouted, ["bea"])
+
+    def test_somebody_arrives_differently_on_each_tier(self):
+        tiers = self.save()["tiers"]
+        tiers["3"]["on"] = True
+        self.ask("/api/walkons", {"on": True, "tiers": tiers})
+        self.walk.chat(chat("50", "bea"))
+        self.walk.chat(chat("51", "bea", badges=(("subscriber", "3001"),)))
+        self.walk.chat(chat("52", "dee", badges=(("subscriber", "3001"),)))
+        self.assertEqual([(m["sound"], m["words"]) for _, m in self.told], [("/media/bea-1.mp3", ""), ("", "Bea on three"), ("", "Three")])
+        self.told.clear()
+        self.assertEqual(self.ask("/api/walkons/test", {"tier": "3", "login": "bea"})[0], 200)
+        self.assertEqual(self.told[0][1]["words"], "Bea on three")
+        self.assertEqual(self.ask("/api/walkons/test", {"tier": "3", "login": "cal"})[0], 400)
 
     def test_not_off_air_not_while_held_and_not_twice_after_a_restart(self):
         self.save()
@@ -96,13 +111,13 @@ class Walking(AppCase):
 
     def test_what_is_saved_is_checked_and_a_test_says_nothing_in_chat(self):
         self.save()
-        for bad in ({"tiers": {"2": {"seconds": 600}}}, {"people": [{"login": "no spaces here"}]}, {"people": [{"login": "a"}, {"login": "A"}]},
+        for bad in ({"tiers": {"2": {"seconds": 600}}}, {"tiers": {"2": {"people": [{"login": "no spaces here"}]}}}, {"tiers": {"3": {"people": [{"login": "a"}, {"login": "A"}]}}},
                     {"tiers": {"2": {"layer": "canvas-gone"}}}, {"tiers": {"2": {"sound": "file:///etc/passwd"}}}, {"tiers": {"3": {"effect": "fire"}}}):
             self.assertEqual(self.ask("/api/walkons", dict({"on": True}, **bad))[0], 400, bad)
         self.save()
-        self.assertEqual(self.ask("/api/walkons/test", {"who": "2"})[0], 200)
+        self.assertEqual(self.ask("/api/walkons/test", {"tier": "2"})[0], 200)
         self.assertEqual((len(self.told), self.said), (1, []))
-        self.assertEqual(self.ask("/api/walkons/test", {"who": "nobody"})[0], 400)
+        self.assertEqual(self.ask("/api/walkons/test", {"tier": "2", "login": "nobody"})[0], 400)
         self.assertTrue(modaccess.allows(modaccess.POST, ["api", "walkons", "test"]))
 
 

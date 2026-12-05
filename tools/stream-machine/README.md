@@ -178,7 +178,7 @@ An overlay on a canvas is the same overlay everywhere, with one set of settings 
 
 ## Walk-ons
 
-On the **Walk-ons** page, a **Tier 2** or **Tier 3** subscriber can make an entrance with their first message of a stream. Switch on either tier or both, and give each a walk-on; anybody you name can have a personal one instead.
+On the **Walk-ons** page, a **Tier 2** or **Tier 3** subscriber can make an entrance with their first message of a stream. Switch on either tier or both. Each has a walk-on of its own and a list of people with personal ones, so somebody can arrive one way on Tier 2 and another on Tier 3 (**Copy to Tier 3** saves starting again).
 
 - **A track** from your computer, played from any point for as long as you say, with a gentle fade.
 - **A video or picture**, filling the screen or placed and sized, **an effect** (confetti, sparkles, rising hearts or a spotlight), **a layer** (one of your canvases or overlays, shown as it is set up) and **words** on stream.
