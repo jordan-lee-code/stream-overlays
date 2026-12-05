@@ -431,16 +431,36 @@
   }
 
   // Moving with the music is the app's own addition to the music overlays. It is saved as it is changed.
+  var MOVES = [["On the beat", [["art", "Pulse the cover or song"], ["title", "Pop the title"], ["card", "Bounce the card"], ["sway", "Sway the card"], ["glow", "Glow"], ["ripple", "Rings from the cover"], ["sparks", "Rising sparks"], ["flash", "Soft wash of colour"], ["hue", "Shift the colours"], ["progress", "Pulse the progress bar", "now-playing"]]],
+    ["All the while", [["bars", "Level bars"], ["wave", "Flowing wave"], ["spin", "Turn the cover like a record", "now-playing"]]]];
+  var MOODS = [["Calm", { art: true, glow: true, strength: 30, every: 2 }], ["Lively", { art: true, glow: true, bars: true, title: true, strength: 60 }],
+    ["Record player", { spin: true, ripple: true, glow: true, wave: true, strength: 50 }], ["Party", { art: true, glow: true, bars: true, card: true, sway: true, ripple: true, sparks: true, flash: true, hue: true, progress: true, colour: "rainbow", strength: 85 }]];
   function beatCard(id, instance, frame) {
-    var kept = Object.assign({ on: false, strength: 60, art: true, glow: true, card: false, bars: true }, instance.beat);
+    var plain = { art: false, title: false, card: false, sway: false, glow: false, ripple: false, sparks: false, flash: false, hue: false, progress: false, bars: false, wave: false, spin: false, barStyle: "mirror", colour: "theme", every: 1 };
+    var kept = Object.assign({}, plain, { on: false, strength: 60, art: true, glow: true, bars: true }, instance.beat), shown = [];
     function toPreview(message) { if (frame.contentWindow) frame.contentWindow.postMessage(message, window.location.origin); }
-    function change(sent) { return api("overlays/" + encodeURIComponent(id) + "/beat", sent).then(function (r) { kept = r.beat; toPreview({ t: "beat-config", beat: kept }); }).catch(failed); }
+    function draw() { shown.forEach(function (fn) { fn(); }); }
+    function change(sent) { return api("overlays/" + encodeURIComponent(id) + "/beat", sent).then(function (r) { kept = r.beat; draw(); toPreview({ t: "beat-config", beat: kept }); }).catch(failed); }
+    function demo() { toPreview({ t: "beat-demo", beat: Object.assign({}, kept, { on: true }) }); }
     function tick(key, label) {
       var box = el("input", { type: "checkbox", checked: kept[key] });
       box.addEventListener("change", function () { var sent = {}; sent[key] = box.checked; change(sent); });
+      shown.push(function () { box.checked = kept[key] === true; });
       return el("label", { "class": "row" }, [box, el("span", { text: label })]);
     }
+    function pick(key, label, choices) {
+      var box = el("select", { "aria-label": label }, choices.map(function (c) { return el("option", { value: c[0], text: c[1], selected: kept[key] === c[0] }); }));
+      box.addEventListener("change", function () { var sent = {}; sent[key] = typeof choices[0][0] === "number" ? Number(box.value) : box.value; change(sent); });
+      shown.push(function () { box.value = String(kept[key]); });
+      return el("label", { "class": "row" }, [el("span", { text: label }), box]);
+    }
     function line(kids) { return el("div", { "class": "row", style: "margin-top:6px" }, kids); }
+    var moves = MOVES.map(function (group) {
+      return el("div", {}, [el("h3", { text: group[0] }), line(group[1].filter(function (m) { return !m[2] || m[2] === instance.overlay; }).map(function (m) { return tick(m[0], m[1]); }))]);
+    });
+    var moods = line([el("span", { text: "Start from a mood" })].concat(MOODS.map(function (m) {
+      return button(m[0], function () { change(Object.assign({}, plain, m[1])).then(demo); });
+    })));
     var strength = el("input", { type: "range", min: "5", max: "100", value: kept.strength, "aria-label": "How strongly it moves", onchange: function () { change({ strength: parseInt(strength.value, 10) }); } });
     var source = el("select", { "aria-label": "The audio source in OBS that plays your music" });
     var offset = el("input", { type: "number", min: "-300", max: "300", step: "10", value: 0, "aria-label": "Timing in milliseconds", style: "width:90px" });
@@ -453,10 +473,14 @@
       el("h2", { text: "Move with the music" }),
       tick("on", "Move this overlay in time with the music"),
       line([el("span", { text: "Listen to" }), source, meter, said]),
-      line([tick("art", "Pulse the cover or song"), tick("glow", "Glow on the beat"), tick("bars", "Level bars"), tick("card", "Bounce the card")]),
+      moods]
+      .concat(moves, [
+      line([pick("every", "React to", [[1, "every beat"], [2, "every other beat"], [4, "every fourth beat"]]), pick("barStyle", "Bars", [["mirror", "from the middle"], ["row", "from the right"], ["dots", "as dots"]]), pick("colour", "Colour", [["theme", "the overlay's accent"], ["rainbow", "rainbow"]])]),
       line([el("span", { text: "Strength" }), strength, el("span", { text: "Beat earlier (+) or later (-), ms" }), offset,
-        button("Try it in the preview", function () { toPreview({ t: "beat-demo", beat: Object.assign({}, kept, { on: true }) }); })]),
-      el("p", { "class": "soft", style: "margin:8px 0 0", text: "It listens through OBS, so OBS has to be open with its WebSocket server on (see the OBS page). Pick the source that plays only your music if you can: with all your desktop audio, game sounds set it off too." })]);
+        button("Try it in the preview", demo)]),
+      el("p", { "class": "soft", style: "margin:8px 0 0", text: "Flashing and fast colour changes can be uncomfortable, or unsafe, for some viewers, so use the wash of colour and the colour shift with care." }),
+      el("p", { "class": "soft", style: "margin:8px 0 0", text: "It listens through OBS, so OBS has to be open with its WebSocket server on (see the OBS page). Pick the source that plays only your music if you can: with all your desktop audio, game sounds set it off too." })]));
+    shown.push(function () { strength.value = kept.strength; });
     var first = true;
     function poll() {
       if (!first && !box.isConnected) return;

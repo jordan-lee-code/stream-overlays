@@ -125,6 +125,15 @@ class InTheApp(AppCase):
             found.hear([{"inputName": "Music", "inputLevelsMul": [[0, 0, 0]]}])
         self.assertEqual(len(told), 1, "silence is said once")
 
+    def test_the_choices_are_checked_and_kept(self):
+        ident = self.add("now-playing")
+        kept = self.ask(f"/api/overlays/{ident}/beat", {"spin": True, "sparks": True, "every": 4, "barStyle": "dots", "colour": "rainbow"})[1]["beat"]
+        self.assertEqual((kept["spin"], kept["sparks"], kept["every"], kept["barStyle"], kept["flash"]), (True, True, 4, "dots", False))
+        for bad in ({"every": 3}, {"every": True}, {"barStyle": "spiral"}, {"colour": "x"}):
+            self.assertEqual(self.ask(f"/api/overlays/{ident}/beat", bad)[0], 400, bad)
+        older = beat.tidy({}, {"on": True, "art": False, "strength": 40})
+        self.assertEqual((older["art"], older["ripple"], older["every"]), (False, False, 1))
+
     def test_the_overlay_is_given_the_movement_and_no_other_is(self):
         ident, counter = self.add("now-playing"), self.add("counter")
         self.ask(f"/api/overlays/{ident}/beat", {"on": True})

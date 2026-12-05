@@ -17,7 +17,10 @@ SILENT = 0.002
 SURE = 0.22                 # how alike the loudness has to be a beat apart before the tempo is trusted
 APART = 0.25                # seconds: no two beats closer than this
 SUPPORTED = ("now-playing", "song-queue")
-EFFECTS = {"art": True, "glow": True, "card": False, "bars": True}
+# What can move, and whether it does until chosen otherwise
+EFFECTS = {"art": True, "glow": True, "card": False, "bars": True, "spin": False, "ripple": False, "title": False, "sway": False,
+           "wave": False, "sparks": False, "flash": False, "hue": False, "progress": False}
+CHOICES = {"barStyle": ("mirror", "row", "dots"), "colour": ("theme", "rainbow"), "every": (1, 2, 4)}
 
 
 class Tracker:
@@ -163,11 +166,16 @@ class Tracker:
 
 
 def tidy(sent, before):
-    kept = dict({"on": False, "strength": 60}, **EFFECTS)
+    kept = dict({"on": False, "strength": 60}, **EFFECTS, **{key: allowed[0] for key, allowed in CHOICES.items()})
     kept.update(before or {})
     for key in ("on",) + tuple(EFFECTS):
         if key in sent:
             kept[key] = sent[key] is True
+    for key, allowed in CHOICES.items():
+        if key in sent:
+            if sent[key] not in allowed or isinstance(sent[key], bool):
+                raise ValueError(f"{key}: choose one of {', '.join(map(str, allowed))}.")
+            kept[key] = sent[key]
     if "strength" in sent:
         value = sent["strength"]
         if not isinstance(value, int) or isinstance(value, bool) or not 5 <= value <= 100:
@@ -225,7 +233,7 @@ class Beat:
         if shown == 0.0 and self.told_quiet:
             return
         self.told_quiet = shown == 0.0
-        message = {"t": "beat", "l": round(shown, 3), "h": hit}
+        message = {"t": "beat", "l": round(shown, 3), "h": hit, "b": self.tracker.bpm()}
         for ident in self.moving():
             self.hub.tell(message, instance=ident)
 

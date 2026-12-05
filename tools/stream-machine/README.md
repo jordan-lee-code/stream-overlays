@@ -162,7 +162,7 @@ Once Spotify is connected on the **Song requests** page, a **Now Playing** overl
 
 ## Moving with the music
 
-The **Now Playing** and **Song Queue** overlays can move in time with what is playing: the cover or song pulsing, a glow, level bars, and a bounce of the card. Open one, and under **Move with the music** switch it on and choose the audio source in OBS that plays your music.
+The **Now Playing** and **Song Queue** overlays can move in time with what is playing. On the beat: the cover and title pulsing, the card bouncing or swaying, a glow, rings spreading from the cover, rising sparks, a soft wash of colour, shifting colours and a pulsing progress bar. All the while: level bars (from the middle, from the right, or as dots), a flowing wave, and the cover turning like a record. Choose a starting mood (Calm, Lively, Record player or Party), react to every beat or every second or fourth, and use the overlay's accent colour or a rainbow. Flashing effects can be unsafe for some viewers; the wash never exceeds three a second, and is off until you choose it. Open one, and under **Move with the music** switch it on and choose the audio source in OBS that plays your music.
 
 It works the same on Windows, macOS and Linux, because OBS does the listening: it needs OBS open with its WebSocket server on. The app works out the tempo and keeps time from it, which takes a few seconds with each new song, and falls back to following loud moments where a song has no steady beat. It knows how loud the music is, not its separate notes, so the bars follow loudness and are not a true equaliser. Choose a source that carries only your music if you can. It is Stream Machine's own addition, so the overlays used elsewhere are unchanged.
 
