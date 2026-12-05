@@ -1,5 +1,6 @@
 """The dashboard's own window: how it is opened, and when closing it stops the app."""
 import helpers
+import launcher
 import songs
 import stream_machine
 import window
@@ -114,6 +115,18 @@ class OnEachSystem(helpers.Case):
 
     def test_the_taskbar_entry_is_a_program_of_its_own(self):
         compile((helpers.APP / "taskbar.py").read_text(), "taskbar.py", "exec")
+
+
+class ChoosingPython(helpers.Case):
+    def test_a_python_with_tkinter_is_preferred_and_none_is_no_obstacle(self):
+        import os
+        import sys
+        self.assertEqual(launcher.python_for_app(here=True), sys.executable)
+        if os.name == "nt":
+            return
+        found = launcher.python_for_app(here=False, which=lambda c: c, run=lambda c, **_: 0 if c[0] == "/usr/local/bin/python3" else 1)
+        self.assertEqual(found, "/usr/local/bin/python3")
+        self.assertEqual(launcher.python_for_app(here=False, which=lambda c: None), sys.executable)
 
 
 class Closing(AppCase):
