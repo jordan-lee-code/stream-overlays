@@ -8,6 +8,7 @@ import zipfile
 import helpers
 import actions
 import backup
+import dock
 import emotes
 import obs
 import server
@@ -207,6 +208,25 @@ class Running(AppCase):
         self.assertEqual(len(goal.got), before, "the goal would have counted it twice")
         view = self.ask("/api/control")[1]["found"]
         self.assertEqual({o["id"] for o in view["overlays"]}, {boxes, goals})
+
+    def test_the_dock_starts_with_little_never_offers_trials_and_remembers_choices(self):
+        boxes, goals = self.add("alert-box"), self.add("stream-goals")
+        look = lambda: {o["id"]: o for o in self.ask("/api/control")[1]["found"]["overlays"]}
+        on = lambda ident: {b["field"] for b in look()[ident]["buttons"] if b["show"]}
+        self.assertEqual((on(boxes), on(goals)), ({"btnSkip", "btnPause", "btnResume"}, {"btnPause", "btnResume"}))
+        self.assertFalse(look()[goals]["showCommand"])
+        for kind in self.app.library.names():
+            offered = dock.buttons(self.app.library.fields(kind))
+            self.assertFalse([k for k, label in offered if "test" in (k + label).lower() or "demo" in k.lower()], kind)
+            self.assertTrue(set(dock.FIRST.get(kind, ())) <= {k for k, _ in offered}, kind)
+        sections = lambda: {s["key"]: s["show"] for s in self.ask("/api/control")[1]["found"]["sections"]}
+        self.assertFalse(sections()["chat"])
+        for key in ("section:chat", f"button:{goals}:btnReset", f"command:{goals}"):
+            self.assertEqual(self.ask("/api/control/dock", {"key": key, "on": True})[0], 200)
+        self.assertEqual((sections()["chat"], "btnReset" in on(goals), look()[goals]["showCommand"]), (True, True, True))
+        self.assertEqual(self.ask("/api/control/dock", {"key": "overlays", "on": True})[0], 400)
+        self.ask("/api/control/dock", {"reset": True})
+        self.assertEqual((sections()["chat"], "btnReset" in on(goals)), (False, False))
 
     def test_the_moderators_page_needs_the_secret_and_allows_very_little(self):
         boxes, goals = self.add("alert-box"), self.add("stream-goals")

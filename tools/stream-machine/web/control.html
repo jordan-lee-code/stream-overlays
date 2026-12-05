@@ -8,12 +8,15 @@
   <link rel="stylesheet" href="/web/control.css">
 </head>
 <body>
-  <header><span id="status" class="dot">Starting</span><span id="live" hidden>LIVE</span></header>
+  <header><span id="status" class="dot">Starting</span><span class="grow"></span><span id="live" hidden>LIVE</span><button id="gear" type="button" aria-expanded="false" hidden>Settings</button></header>
   <p id="said" role="status" aria-live="polite"></p>
+  <div id="settings" hidden><div></div></div>
+  <div id="main">
   <details id="songs" open><summary>Song requests</summary><div></div></details>
   <details id="alerts" open><summary>Alerts and overlays</summary><div></div></details>
   <details id="chat"><summary>Chat</summary><div></div></details>
   <details id="recent" open><summary>Just happened</summary><div></div></details>
+  </div>
   <script src="/web/control.js"></script>
 </body>
 </html>

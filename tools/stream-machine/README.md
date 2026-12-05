@@ -54,6 +54,8 @@ Add **Alert Box** for follows, subs, resubs, gifts, bits, tips, raids and channe
 ## OBS
 
 - **The dock.** In OBS, open **Docks**, **Custom Browser Docks**, and paste `http://127.0.0.1:8920/dock` (the **Control** page shows your exact address). From it you can skip and remove songs, press any overlay's buttons, send an overlay a command without writing in chat, say something in chat, shout somebody out, and replay an alert. A replay only goes to Alert Boxes, so nothing is counted twice.
+
+  It starts with only what is likely to be wanted mid-stream. **Settings** at the top of the dock switches on more: chat and shoutouts, any other button of any overlay, and a box for typing an overlay's commands. Test and demo buttons are never in it.
 - **Adding sources.** In OBS, enable **Tools**, **WebSocket Server Settings**, and give the app the password under **OBS**. **Add** then makes the browser source in the scene you choose, at the size you give.
 - **Ready check** shows what is connected and which overlays are open, and can send a test alert.
 

@@ -254,6 +254,12 @@ class Handler(BaseHTTPRequestHandler):
         if rest[:1] == ["control"] and len(rest) == 2:
             if rest[1] == "press":
                 return self.json({"sent": app.press(sent.get("id"), sent.get("field"))})
+            if rest[1] == "dock":
+                if sent.get("reset") is True:
+                    app.dock.reset()
+                else:
+                    app.dock.choose(sent.get("key"), sent.get("on") is True)
+                return self.json({})
             if rest[1] == "command":
                 return self.json({"sent": app.command(sent.get("id"), sent.get("text", ""))})
             if rest[1] == "replay":

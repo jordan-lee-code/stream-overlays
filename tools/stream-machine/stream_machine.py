@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE))
 import actions          # noqa: E402
 import backup           # noqa: E402
 import chatbot          # noqa: E402
+import dock             # noqa: E402
 import emotes           # noqa: E402
 import extensions       # noqa: E402
 import goals            # noqa: E402
@@ -57,6 +58,7 @@ class App:
         self.account = Account(self.data.logins)
         self.extensions = extensions.Extensions(self.data.settings, self.data.logins, self.hub)
         self.goals = goals.Goals(self.account, self.hub, self.data.settings, self.followers)
+        self.dock = dock.Dock(self.data.settings)
         self.history = history.History(self.data.history)
         self.hub.watchers.append(self.history.event)
         self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)
@@ -150,20 +152,16 @@ class App:
 
     # ---- running the stream from the control page and the OBS dock ---------------------------------------------------
 
-    def buttons(self, overlay):
-        fields = self.library.fields(overlay)
-        return [{"field": k, "label": f.get("label", k)} for k, f in fields.items()
-                if f.get("type") == "button" and not k.startswith(("test_", "btnSound"))]
-
     def control(self):
         counts, found = self.hub.open_counts(), []
         for ident, one in self.instances().items():
             if self.library.has(one.get("overlay")):
+                buttons, typing = self.dock.overlay(ident, one["overlay"], self.library.fields(one["overlay"]))
                 found.append({"id": ident, "name": one["name"], "overlay": one["overlay"], "open": counts.get(ident, 0),
-                              "buttons": self.buttons(one["overlay"]),
+                              "buttons": buttons, "showCommand": typing,
                               "command": self.field_data(self.instance(ident)).get("command", "")})
         bot = self.songs.bot
-        return {"overlays": found, "songs": dict(self.songs.summary(), queue=self.songs.feed(),
+        return {"overlays": found, "sections": self.dock.sections(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),
                                                  taking=bool(bot and bot.state.get("enabled"))),
                 "activity": self.hub.recent(25), "live": self.history.live(),
                 "twitch": {"signedIn": self.account.status()["signedIn"], "state": self.eventsub.state},
@@ -234,8 +232,11 @@ class App:
 
     def remote_view(self):
         seen = self.control()
-        seen["overlays"] = [dict(o, buttons=[b for b in o["buttons"] if b["field"] in MOD_BUTTONS[o["overlay"]]], command="")
+        # Moderators see what they may use, whatever the streamer has chosen to keep in their own dock.
+        seen["overlays"] = [dict(o, command="", showCommand=False,
+                                 buttons=[dict(b, show=True) for b in o["buttons"] if b["field"] in MOD_BUTTONS[o["overlay"]]])
                             for o in seen["overlays"] if o["overlay"] in MOD_BUTTONS]
+        seen["sections"] = [dict(s, show=s["key"] != "chat") for s in seen["sections"]]
         seen["chatbot"] = {"problem": ""}
         return seen
 
