@@ -23,6 +23,9 @@
       // ---- the command builder -------------------------------------------------------------------------------------------
       var variables = d.variables;
       var WHO = [["everyone", "Everyone"], ["subscriber", "Subscribers and up"], ["vip", "VIPs and up"], ["mod", "Moderators and you"], ["broadcaster", "Only you"]];
+      var HOWS = [["say", "Say"], ["mention", "Mention"], ["reply", "Reply"], ["whisper", "Whisper"]];
+      function howPicker(value, label) { return el("select", { "aria-label": label }, HOWS.map(function (h) { return el("option", { value: h[0], text: h[1], selected: h[0] === value }); })); }
+      var builtin = howPicker(s.builtinHow || "reply", "How the app's own commands answer");
       var WAIT = [[0, "No wait"], [10, "10 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]];
       // Whole commands to start from, each showing one thing the parts can do.
       var STARTS = [
@@ -141,13 +144,13 @@
       function addCommand(c, opened) {
         var one = { group: c.group || "Your own", name: text(c.name, "!command", { style: "width:130px" }), reply: text(c.reply, "What it says", { "class": "grow", maxlength: "450" }),
           access: el("select", { "aria-label": "Who may use it" }, d.access.map(function (a) { return el("option", { value: a, text: a, selected: a === c.access }); })),
-          cooldown: number(c.cooldown === undefined ? 10 : c.cooldown, 0, 3600, "Seconds between uses"), cost: number(c.cost || 0, 0, 1000000000, "Loyalty points it costs"), on: tick("On", c.on !== false) };
+          cooldown: number(c.cooldown === undefined ? 10 : c.cooldown, 0, 3600, "Seconds between uses"), cost: number(c.cost || 0, 0, 1000000000, "Loyalty points it costs"), how: howPicker(c.how || "say", "How it answers"), on: tick("On", c.on !== false) };
         var building = el("div"), used = d.counts[c.name];
         function openBuilder() {
           building.textContent = "";
           building.appendChild(builder(one, function (keep) { if (!keep) { building.textContent = ""; return; } save().then(function () { building.textContent = ""; return refreshVariables(); }).catch(ui.failed); }));
         }
-        var line = row([one.on.node, one.name, one.reply, button("Build", function () { if (building.firstChild) building.textContent = ""; else openBuilder(); }), one.access, one.cooldown, one.cost,
+        var line = row([one.on.node, one.name, one.reply, button("Build", function () { if (building.firstChild) building.textContent = ""; else openBuilder(); }), one.how, one.access, one.cooldown, one.cost,
           used ? button("Count " + used + ", start again", function (e) { api("chatbot/reset", { name: c.name }).then(function () { e.target.remove(); }).catch(ui.failed); }) : null,
           button("Remove", function () { commands.splice(commands.indexOf(one), 1); one.node.remove(); groupBox(one.group).label(); }, "danger")]);
         one.node = el("div", {}, [line, building]);
@@ -296,9 +299,9 @@
       }
 
       function everything() {
-        return { commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, access: c.access.value, cooldown: parseInt(c.cooldown.value, 10), cost: parseInt(c.cost.value, 10) || 0, on: c.on.box.checked, group: c.group }; }),
+        return { commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, access: c.access.value, how: c.how.value, cooldown: parseInt(c.cooldown.value, 10), cost: parseInt(c.cost.value, 10) || 0, on: c.on.box.checked, group: c.group }; }),
           timers: timers.map(function (t) { return { text: t.text.value, minutes: parseInt(t.minutes.value, 10), lines: parseInt(t.lines.value, 10), on: t.on.box.checked }; }),
-          liveOnly: live.box.checked,
+          liveOnly: live.box.checked, builtinHow: builtin.value,
           shoutout: Object.assign({ raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10) }, shoutWords()) };
       }
       function save() { return api("chatbot", everything()).then(function () { ui.toast("Saved."); }); }
@@ -306,7 +309,8 @@
       if (d.problem) view.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
       view.appendChild(running.node);
       view.appendChild(row([button("Save the chat bot", function () { save().catch(ui.failed); }, "primary")]));
-      view.appendChild(card("Commands", [search, host, row([button("Build a new command", function () { addCommand({ name: "!", reply: "", group: "Your own" }, true); }, "primary"),
+      view.appendChild(card("Commands", [soft("Say puts it in chat. Mention puts the asker's name on the front. Reply answers their message. Whisper sends it to them alone, which Twitch only allows from an account with a verified phone number, and limits."),
+        row([el("span", { text: "The app's own commands, such as !points, !subs and !watchtime, answer with" }), builtin]), search, host, row([button("Build a new command", function () { addCommand({ name: "!", reply: "", group: "Your own" }, true); }, "primary"),
         button("Bring back ready-made ones", function () {
           save().then(function () { return api("chatbot/stock", {}); }).then(function (r) { ui.toast(r.added ? "Added " + r.added + "." : "They are all there already."); if (r.added) ui.go("chatbot"); }).catch(ui.failed);
         })])]));

@@ -9,8 +9,15 @@ QUOTES = "Quote book"
 VERSION = 3                  # raised when commands are added, so that only the new ones reach an app already stocked
 
 
+# Those that answer the person who asked come as replies to their message. The rest are for everybody, and are just said.
+REPLIES = ("!uptime", "!game", "!title", "!followage", "!time", "!date", "!viewers", "!commands", "!8ball", "!rate", "!fortune",
+           "!lurk", "!unlurk", "!goodnight", "!deathcount", "!score", "!today", "!jarcount", "!quote", "!addquote", "!delquote",
+           "!settoday")
+
+
 def row(group, name, reply, on=True, access="everyone", cooldown=10, since=1):
-    return {"name": name, "reply": reply, "access": access, "cooldown": cooldown, "on": on, "group": group, "since": since}
+    how = "reply" if name in REPLIES or group == "Your links and details" else "say"
+    return {"name": name, "reply": reply, "access": access, "cooldown": cooldown, "on": on, "group": group, "since": since, "how": how}
 
 
 COMMANDS = (

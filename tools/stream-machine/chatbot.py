@@ -14,13 +14,17 @@ import shoutouts
 from twitch import TwitchError
 
 ACCESS = ("everyone", "subscriber", "vip", "mod", "broadcaster")
+# How an answer reaches chat: said to everybody, with the asker's name on the front, as a reply to their message, or privately.
+HOW = ("say", "mention", "reply", "whisper")
+NO_WHISPER = ("Twitch would not send a whisper. It needs signing in again, a verified phone number on the account, and it limits "
+              "how many new people can be whispered in a day.")
 NAME = re.compile(r"^![a-z0-9_]{1,30}$")
 GROUP = "Your own"
 ASKED_EVERY = 30                  # seconds what Twitch says about the stream is remembered for
 LONGEST = 450
 ALLOW = "Sign out of Twitch and sign in again, so the bot is allowed to do that."
 SPACING = 1.5                     # seconds between two messages, so a busy moment never runs into Twitch's limits
-DEFAULTS = {"commands": [], "timers": [], "liveOnly": True,
+DEFAULTS = {"commands": [], "timers": [], "liveOnly": True, "builtinHow": "reply",
             "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False)}
 
 
@@ -30,6 +34,24 @@ def fill(template, **values):
     for key, value in values.items():
         template = template.replace("{" + key + "}", str(value))
     return " ".join(template.split()).lstrip("!/.\\ ")[:LONGEST]
+
+
+def addressed(how, text, name):
+    """The words as they go out. A reply already shows who it is to, so a name leading it is dropped; a mention makes sure
+    the name is there, once, as one Twitch will light up."""
+    if not name:
+        return text
+    lead = re.match(rf"@?{re.escape(name)}\s*[,:]\s*", text, re.I)
+    if how == "reply" or how == "whisper":
+        rest = text[lead.end():] if lead else text
+        return rest[:1].upper() + rest[1:] if lead else rest
+    if how == "mention":
+        if f"@{name.lower()}" in text.lower():
+            return text
+        if lead:
+            return f"@{name}, {text[lead.end():]}"[:LONGEST]
+        return f"@{name} {text}"[:LONGEST]
+    return text
 
 
 def number(value, low, high, fallback):
@@ -71,6 +93,7 @@ def tidy(sent):
         commands.append({"name": name, "reply": reply, "access": access if access in ACCESS else "everyone",
                          "cooldown": number(row.get("cooldown"), 0, 3600, 10), "on": row.get("on") is not False,
                          "group": str(row.get("group") or GROUP)[:40]})
+        commands[-1]["how"] = row.get("how") if row.get("how") in HOW else "say"
         if number(row.get("cost"), 1, 10 ** 9, 0):
             commands[-1]["cost"] = row["cost"]
     timers = []
@@ -85,7 +108,8 @@ def tidy(sent):
     given = sent.get("shoutout") if isinstance(sent.get("shoutout"), dict) else {}
     shout = dict(shoutouts.tidy(given), raid=given.get("raid") is True, command=given.get("command") is True,
                  minViewers=number(given.get("minViewers"), 0, 100000, 2))
-    return {"commands": commands, "timers": timers, "liveOnly": sent.get("liveOnly") is not False, "shoutout": shout}
+    builtin = sent.get("builtinHow", "reply")
+    return {"builtinHow": builtin if builtin in HOW else "reply", "commands": commands, "timers": timers, "liveOnly": sent.get("liveOnly") is not False, "shoutout": shout}
 
 
 class ChatBot:
@@ -101,9 +125,23 @@ class ChatBot:
         self.tally = None              # who has given how many subs and bits, likewise
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
+        if had and not self.settings.get("chatbot_styled"):
+            self.style()
+        self.settings.set("chatbot_styled", True)
         if had < readymade.VERSION:
             self.stock(newer_than=had)
             self.settings.set("chatbot_stocked", readymade.VERSION)
+
+    def style(self):
+        """Once, for commands stocked before they could choose how to answer: those still as they came are given the way
+        that suits them. Anything changed is left saying what it says, the way it did."""
+        config = self.settings.get("chatbot", {})
+        usual = {(r["name"], r["reply"]): r["how"] for r in readymade.COMMANDS}
+        for row in config.get("commands", []):
+            if "how" not in row:
+                row["how"] = usual.get((row.get("name"), row.get("reply")), "say")
+        if config:
+            self.settings.set("chatbot", config)
 
     def stock(self, newer_than=0):
         """Add the ready-made commands that are not there. One you already have by the same word is left as yours, and
@@ -164,7 +202,7 @@ class ChatBot:
         self.settings.set("chatbot_counts", counts)
 
     def status(self):
-        return {"on": self.on(), "quotes": self.settings.get("quotes", {}).get("rows", []), "variables": self.settings.get("chatbot_variables", {}), "settings": self.config(), "blanks": expressions.BLANKS, "functions": expressions.FUNCTIONS, "counts": self.counts(), "problem": self.problem, "access": list(ACCESS)}
+        return {"on": self.on(), "quotes": self.settings.get("quotes", {}).get("rows", []), "variables": self.settings.get("chatbot_variables", {}), "settings": self.config(), "blanks": expressions.BLANKS, "functions": expressions.FUNCTIONS, "counts": self.counts(), "problem": self.problem, "access": list(ACCESS), "how": list(HOW)}
 
     # ---- saying things -------------------------------------------------------------------------------------------
 
@@ -173,12 +211,43 @@ class ChatBot:
             self.outbox.append(("say", text))
             self.waiting.set()
 
+    def answer(self, how, text, event):
+        """An answer to somebody's message, sent the way asked."""
+        if not text:
+            return
+        ident, name = str(event.get("chatter_user_id") or ""), str(event.get("chatter_user_name") or "")
+        if how == "whisper" and ident == str(event.get("broadcaster_user_id") or ""):
+            how = "reply"                                # Twitch will not let an account whisper itself
+        said = addressed(how, text, name)
+        if how == "reply" and event.get("message_id"):
+            self.outbox.append(("reply", (said, str(event["message_id"]), addressed("mention", said, name))))
+        elif how == "whisper" and ident:
+            self.outbox.append(("whisper", (ident, said)))
+        else:
+            self.outbox.append(("say", addressed("mention", text, name) if how in ("mention", "reply") else said))
+        self.waiting.set()
+
     def deliver(self, kind, what):
         """Send one queued thing to Twitch."""
         user = self.account.saved().get("user_id", "")
         try:
             if kind == "say":
                 self.message(user, what)
+            elif kind == "reply":
+                text, parent, otherwise = what
+                try:
+                    self.message(user, text, parent)
+                except TwitchError:
+                    self.message(user, otherwise)          # the message replied to may be gone: name them instead
+            elif kind == "whisper":
+                ident, text = what
+                query = urllib.parse.urlencode({"from_user_id": user, "to_user_id": ident})
+                try:
+                    self.account.helix("whispers?" + query, "POST", {"message": text})
+                except TwitchError as error:
+                    # What was meant privately is never put in chat instead.
+                    self.problem = f"{NO_WHISPER} {error.detail}".strip()[:400]
+                    return
             elif kind == "announce":
                 try:
                     query = urllib.parse.urlencode({"broadcaster_id": user, "moderator_id": user})
@@ -203,8 +272,11 @@ class ChatBot:
     def refused(error):
         return "scope" in error.detail.lower()
 
-    def message(self, user, text):
-        answer = self.account.helix("chat/messages", "POST", {"broadcaster_id": user, "sender_id": user, "message": text})
+    def message(self, user, text, parent=""):
+        body = {"broadcaster_id": user, "sender_id": user, "message": text}
+        if parent:
+            body["reply_parent_message_id"] = parent
+        answer = self.account.helix("chat/messages", "POST", body)
         row = (answer.get("data") or [{}])[0]
         self.sent.append(row.get("message_id"))
         if row.get("is_sent") is False:
@@ -240,11 +312,11 @@ class ChatBot:
         if self.tally and not mine:
             said = self.tally.command(word, rest, str(event.get("chatter_user_name", "")), badges)
             if said is not None:
-                return self.say(fill(said))
+                return self.answer(config["builtinHow"], fill(said), event) if said else None
         if self.points and not mine:               # a command of your own by the same word comes first
             said = self.points.command(word, rest, str(event.get("chatter_user_id", "")), str(event.get("chatter_user_name", "")), badges)
             if said is not None:
-                return self.say(fill(said))
+                return self.answer(config["builtinHow"], fill(said), event) if said else None
         for row in config["commands"]:
             if row["name"] == word and row["on"] and self.may(badges, row["access"]):
                 now, staff = self.clock(), badges & {"broadcaster", "moderator"}
@@ -252,7 +324,7 @@ class ChatBot:
                     return
                 if row.get("cost") and self.points and self.points.on() and "broadcaster" not in badges:
                     if not self.points.spend(event.get("chatter_user_id", ""), row["cost"]):
-                        return self.say(self.points.short(str(event.get("chatter_user_name", "")), word, row["cost"]))
+                        return self.answer("reply", self.points.short(str(event.get("chatter_user_name", "")), word, row["cost"]), event)
                 self.used[word] = now
                 counted = []
 
@@ -263,9 +335,9 @@ class ChatBot:
                         self.settings.set("chatbot_counts", counts)
                         counted.append(counts[word])
                     return counted[0]
-                self.say(expressions.evaluate(row["reply"], self.values(
+                self.answer(row.get("how", "say"), expressions.evaluate(row["reply"], self.values(
                     str(event.get("chatter_user_name", "")), str(event.get("chatter_user_id", "")), rest[:100], count),
-                    variables=self.variables(), quotes=self.quotes()))
+                    variables=self.variables(), quotes=self.quotes()), event)
                 return
 
     # ---- what fills the blanks -----------------------------------------------------------------------------------

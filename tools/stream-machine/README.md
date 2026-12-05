@@ -24,7 +24,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application without its secret signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to change your title and category, to run polls, predictions and ads, to see who is in chat for loyalty points, to check subscriptions before a walk-on, to manage channel point rewards, and to make clips and stream markers.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to change your title and category, to run polls, predictions and ads, to see who is in chat for loyalty points, to check subscriptions before a walk-on, to send whispers if a command asks for one, to manage channel point rewards, and to make clips and stream markers.
 
 With a **Public** application there is no client secret to keep. If you already have a **Confidential** one, such as the Song Request Bot's, you can use it instead: choose the bot's `config.json` under **Connections**, or paste the Client ID and client secret. The secret is then kept in `logins.json` with the sign-in. Either way you approve a new code, since Stream Machine asks for more permissions than the bot did. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -143,6 +143,10 @@ Backups leave out sign-ins, and the keys some overlays hold (for Last.fm, Pear, 
 ## Quote book
 
 `!quote` says one at random, or `!quote 12`, or `!quote pancakes` for one with that word. Moderators add with `!addquote` and remove with `!delquote 12`, and the **Chat bot** page lists them all. Each keeps the game and the day, and when one is removed the quotes after it move down a number, so there are never gaps.
+
+## How commands answer
+
+Each command on the **Chat bot** page is set to **Say** (into chat), **Mention** (with the asker's name on the front), **Reply** (to their message) or **Whisper** (to them alone). The ready-made ones that answer a question, such as `!uptime`, `!followage` and your links, reply; the ones meant for everybody, such as `!hug` and the counters, are said. The app's own commands (`!points`, `!subs`, `!watchtime` and the like) reply unless you choose otherwise. Whispers need signing in again and a verified phone number on the account, Twitch limits them, and one that cannot be sent is never put in chat instead.
 
 ## Subs, bits and watch time
 

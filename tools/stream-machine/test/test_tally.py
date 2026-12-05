@@ -56,7 +56,7 @@ class Counting(AppCase):
         self.cheer("Ann", 1500)
         self.twitch(notice("community_sub_gift", "Ann", total=3))
         bot, said = self.app.chatbot, []
-        bot.say = lambda text: text and said.append(text)          # as the real one, which sends nothing for nothing
+        bot.answer = lambda how, text, event: text and said.append(text)
 
         def ask(text, who="Bo", badges=("moderator",)):
             bot.chat({"message_id": text + who, "chatter_user_id": "5", "chatter_user_name": who, "broadcaster_user_id": "1",
