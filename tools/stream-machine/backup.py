@@ -12,19 +12,22 @@ from pathlib import Path
 MARK = "stream-machine-backup.json"
 FILES = ("settings.json", "overlay-memory.json", "events.json", "history.json", "songs/config.json",
          "songs/blacklist.json", "songs/request-state.json")
-MEDIA = re.compile(r"^media/[A-Za-z0-9_-]+\.(mp3|wav|ogg|m4a|webm|png|jpg|jpeg|gif|webp)$")
+MEDIA = re.compile(r"^media/[A-Za-z0-9_-]+\.(mp3|wav|ogg|m4a|webm|mp4|png|jpg|jpeg|gif|webp)$")
 LARGEST = 100 * 1024 * 1024
 MOST = 2000
 
 
-def make(folder):
+VIDEO = (".mp4", ".webm")
+
+
+def make(folder, videos=True):
     folder = Path(folder)
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(MARK, json.dumps({"made": round(time.time())}))
         names = list(FILES) + sorted(f"media/{p.name}" for p in (folder / "media").glob("*"))
         for name in names:
-            if (folder / name).is_file() and (name in FILES or MEDIA.match(name)):
+            if (folder / name).is_file() and (name in FILES or MEDIA.match(name)) and (videos or not name.endswith(VIDEO)):
                 archive.write(folder / name, name)
     return packed.getvalue()
 

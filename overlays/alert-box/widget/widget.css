@@ -69,6 +69,7 @@
 .ab-app.in { animation: ab-in 0.55s ease; }
 .ab-image { display: block; max-width: 100%; max-height: var(--ab-image, 30cqw); margin: 0 auto 0.35em; object-fit: contain; }
 .ab-head { font-weight: var(--w-weight); overflow-wrap: anywhere; }
+video.ab-image { width: 100%; }
 .ab-value { color: var(--w-accent); }
 .ab-message { margin-top: 0.4em; font-size: calc(1em * var(--ab-message, 0.7)); font-weight: 700; opacity: 0.92; overflow-wrap: anywhere; }
 

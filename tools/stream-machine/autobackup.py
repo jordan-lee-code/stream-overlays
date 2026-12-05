@@ -42,7 +42,7 @@ class AutoBackup:
             now = self.clock()
             name = "auto-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(now)) + ".zip"
             part = self.folder / (name + ".part")
-            part.write_bytes(backup.make(self.data))
+            part.write_bytes(backup.make(self.data, videos=False))       # fourteen copies of a video add up
             part.replace(self.folder / name)
             for old in self.kept()[KEEP:]:
                 (self.folder / old["name"]).unlink()

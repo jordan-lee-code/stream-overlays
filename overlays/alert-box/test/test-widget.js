@@ -58,6 +58,22 @@ const next = () => wait(1150);
   await L({ soundTip: "https://example.com/t.mp3" }); audioLog.length = 0; fire("tip-latest", { name: "A", amount: 1 }); ok(audioLog.length === 1, "its sound plays");
   await L({ soundTip: "https://example.com/t.mp3", mute: true }); audioLog.length = 0; fire("tip-latest", { name: "A", amount: 1 }); ok(audioLog.length === 0, "unless muted");
 
+  section("variations by size, and video");
+  const tiers = { v1Kind: "bits", v1Min: 1000, v1Text: "{name} went big: {amount}!", v1Image: "https://example.com/big.mp4",
+    v2Kind: "bits", v2Min: 5000, v2Text: "{name} broke the bank!", v3Kind: "raid", v3Min: 100, v3Text: "A huge raid from {name}!" };
+  await L(tiers); fire("cheer-latest", { name: "A", amount: 100 }); ok(head() === "A cheered 100 bits!" && E("ab-video").hidden, "under every variation the usual alert shows (" + head() + ")");
+  await L(tiers); fire("cheer-latest", { name: "B", amount: 1500 }); ok(head() === "B went big: 1,500!" && !E("ab-video").hidden && E("ab-video").src === "https://example.com/big.mp4" && E("ab-image").hidden, "a bigger one gets its variation, with a video (" + head() + ")");
+  await L(tiers); fire("cheer-latest", { name: "C", amount: 9000 }); ok(head() === "C broke the bank!", "the one asking most wins (" + head() + ")");
+  await L(tiers); fire("raid-latest", { name: "D", amount: 150 }); ok(head() === "A huge raid from D!", "each kind has its own (" + head() + ")");
+  await L(tiers); fire("tip-latest", { name: "E", amount: 9000 }); ok(head().indexOf("E tipped") === 0, "and others are untouched");
+  await L({ imageFollow: "https://example.com/a.webm?x=1" }); fire("follower-latest", { name: "v" }); ok(!E("ab-video").hidden, "a usual picture can be a video too");
+
+  section("read aloud, where the app makes the sound");
+  await L(); audioLog.length = 0; fire("cheer-latest", { name: "A", amount: 5, message: "hi", speech: "/speech/abc" }); await wait(700); ok(audioLog.length === 1, "the message is read (" + audioLog.length + ")");
+  await L({ readAloud: false }); audioLog.length = 0; fire("cheer-latest", { name: "A", amount: 5, speech: "/speech/abc" }); await wait(700); ok(audioLog.length === 0, "unless switched off");
+  await L({ mute: true }); audioLog.length = 0; fire("tip-latest", { name: "A", amount: 5, speech: "/speech/abc" }); await wait(700); ok(audioLog.length === 0, "or muted");
+  await L(); audioLog.length = 0; fire("tip-latest", { name: "A", amount: 5, speech: "javascript:alert(1)" }); await wait(700); ok(audioLog.length === 0, "an address that is not sound is left alone");
+
   await env.checkFill("ab-root");
   await env.checkDecor("ab-app");
 

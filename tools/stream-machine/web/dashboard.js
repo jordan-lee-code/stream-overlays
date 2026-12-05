@@ -386,11 +386,11 @@
       return [swatch, input];
     } else if (f.type === "image-input") {
       input = el("input", { type: "text", value: v || "", placeholder: "No picture", onchange: function () { change(input.value); } });
-      var picture = el("input", { type: "file", accept: ".png,.jpg,.jpeg,.gif,.webp", style: "display:none", onchange: function () {
+      var picture = el("input", { type: "file", accept: ".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm", style: "display:none", onchange: function () {
         if (picture.files[0]) upload(picture.files[0], input, change);
       } });
       input.setAttribute("aria-label", label);
-      return [input, button("Choose a picture", function () { picture.click(); }), picture];
+      return [input, button("Choose a picture or video", function () { picture.click(); }), picture];
     } else if (f.type === "sound-input") {
       input = el("input", { type: "text", value: v || "", placeholder: "No sound", onchange: function () { change(input.value); } });
       var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () {

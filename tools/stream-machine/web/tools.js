@@ -94,7 +94,7 @@
       }
       one.node = el("div", { "class": "card", style: "margin-top:12px" }, [p.row([one.reward, one.on.node]), p.row([one.words]),
         p.row([one.sound].concat(chooser(one.sound, ".mp3,.wav,.ogg,.m4a,.webm", "Choose a sound"), [el("span", { text: "volume" }), one.volume])),
-        p.row([one.picture].concat(chooser(one.picture, ".png,.jpg,.jpeg,.gif,.webp", "Choose a picture"), [el("span", { text: "seconds" }), one.seconds])),
+        p.row([one.picture].concat(chooser(one.picture, ".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm", "Choose a picture or video"), [el("span", { text: "seconds" }), one.seconds])),
         p.row([one.scene, one.back.node]), p.row([one.message]),
         p.row([button("Test (save first)", function () {
           ui.api("actions/test", { index: rules.indexOf(one) }).then(function (d) { ui.toast(d.problem || (d.open ? "Played." : "The stage is not open."), !!d.problem || !d.open); }).catch(ui.failed);

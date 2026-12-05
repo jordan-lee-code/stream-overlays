@@ -435,9 +435,11 @@
   };
   var el = {};
   var cfg = {};
+  var rawFields = {};
   var state = blankState();
   var loaded = false;
   var waiting = [], current = null, timer = 0, followed = {};
+  var reading = null, readingTimer = 0, LONGEST_READING_MS = 30000;
 
   function blankState() { return { history: [], paused: false }; }
   function now() { return Date.now(); }
@@ -471,6 +473,19 @@
       raid: kind("raid", f.showRaid, f.textRaid, f.imageRaid, f.soundRaid, f.soundRaidVol),
       redemption: kind("redemption", f.showRedemption, f.textRedemption, f.imageRedemption, f.soundRedemption, f.soundRedemptionVol)
     };
+    function variation(on, min, text, image, sound, volume) {
+      return { kind: str(on, "off"), min: Math.max(0, num(min, 0)), text: txt(text, ""), image: str(image, ""), sound: str(sound, ""), volume: num(volume, 70) };
+    }
+    c.variations = [
+      variation(f.v1Kind, f.v1Min, f.v1Text, f.v1Image, f.v1Sound, f.v1SoundVol),
+      variation(f.v2Kind, f.v2Min, f.v2Text, f.v2Image, f.v2Sound, f.v2SoundVol),
+      variation(f.v3Kind, f.v3Min, f.v3Text, f.v3Image, f.v3Sound, f.v3SoundVol),
+      variation(f.v4Kind, f.v4Min, f.v4Text, f.v4Image, f.v4Sound, f.v4SoundVol),
+      variation(f.v5Kind, f.v5Min, f.v5Text, f.v5Image, f.v5Sound, f.v5SoundVol),
+      variation(f.v6Kind, f.v6Min, f.v6Text, f.v6Image, f.v6Sound, f.v6SoundVol)
+    ].filter(function (v) { return KINDS.indexOf(v.kind) !== -1; });
+    c.readAloud = bool(f.readAloud, true);
+    c.speechVol = num(f.speechVol, 80);
     return c;
   }
 
@@ -495,33 +510,34 @@
     if (e.isCommunityGift || e.playedAsCommunityGift) return null;
     if (bool(e.bulkGifted, false)) {
       var many = Math.floor(num(e.amount, 0));
-      return many > 0 ? { kind: "gift", values: { name: String(e.sender || e.name || "Someone"), amount: withCommas(many), recipient: "" }, message: e.message } : null;
+      return many > 0 ? { kind: "gift", amount: many, values: { name: String(e.sender || e.name || "Someone"), amount: withCommas(many), recipient: "" }, message: e.message } : null;
     }
-    if (bool(e.gifted, false)) return { kind: "gift", values: { name: String(e.sender || "Someone"), amount: "1", recipient: nameOf(e) } };
+    if (bool(e.gifted, false)) return { kind: "gift", amount: 1, values: { name: String(e.sender || "Someone"), amount: "1", recipient: nameOf(e) } };
     var months = Math.floor(num(e.amount, 1));
-    return { kind: months > 1 ? "resub" : "sub", values: { name: nameOf(e), months: String(Math.max(1, months)) }, message: e.message };
+    return { kind: months > 1 ? "resub" : "sub", amount: Math.max(1, months), speech: e.speech, values: { name: nameOf(e), months: String(Math.max(1, months)) }, message: e.message };
   }
   function fromCheer(e) {
     var n = Math.floor(num(e.amount, 0));
-    return n >= cfg.minBits ? { kind: "bits", values: { name: nameOf(e), amount: withCommas(n) }, message: e.message } : null;
+    return n >= cfg.minBits ? { kind: "bits", amount: n, speech: e.speech, values: { name: nameOf(e), amount: withCommas(n) }, message: e.message } : null;
   }
   function fromTip(e) {
     var n = num(e.amount, 0);
-    return n > 0 && n >= cfg.minTip ? { kind: "tip", values: { name: nameOf(e), amount: money(n) }, message: e.message } : null;
+    return n > 0 && n >= cfg.minTip ? { kind: "tip", amount: n, speech: e.speech, values: { name: nameOf(e), amount: money(n) }, message: e.message } : null;
   }
   function fromRaid(e) {
     var n = Math.floor(num(e.amount, 0));
-    return n >= cfg.minRaid ? { kind: "raid", values: { name: nameOf(e), amount: withCommas(n) } } : null;
+    return n >= cfg.minRaid ? { kind: "raid", amount: n, values: { name: nameOf(e), amount: withCommas(n) } } : null;
   }
   function fromRedemption(e) {
     var item = String(e.item || e.title || "");
     if (cfg.rewards.length && cfg.rewards.indexOf(item.toLowerCase()) === -1) return null;
-    return { kind: "redemption", values: { name: nameOf(e), item: item, amount: withCommas(Math.floor(num(e.amount, 0))) }, message: e.message };
+    return { kind: "redemption", amount: Math.floor(num(e.amount, 0)), speech: e.speech, values: { name: nameOf(e), item: item, amount: withCommas(Math.floor(num(e.amount, 0))) }, message: e.message };
   }
   function sample(kind) {
     var values = { follow: { name: "Alice" }, sub: { name: "Bea" }, resub: { name: "Cass", months: "14" }, gift: { name: "Dev", amount: "5" },
       bits: { name: "Eli", amount: "500" }, tip: { name: "Fern", amount: money(5) }, raid: { name: "Gus", amount: "42" }, redemption: { name: "Hana", item: "Hydrate" } }[kind];
-    return { kind: kind, values: values, message: kind === "resub" || kind === "bits" || kind === "tip" ? "Love the stream!" : "", test: true };
+    var amounts = { gift: 5, resub: 14, bits: 500, tip: 5, raid: 42, redemption: 500 };
+    return { kind: kind, amount: amounts[kind] || 1, values: values, message: kind === "resub" || kind === "bits" || kind === "tip" ? "Love the stream!" : "", test: true };
   }
 
   // ---------------------------------------------------------------------------
@@ -546,16 +562,24 @@
     }
     current = waiting.splice(at, 1)[0];
     if (!current.test && !current.replay) {
-      state.history.push({ kind: current.kind, values: current.values, message: current.message || "" });
+      state.history.push({ kind: current.kind, amount: current.amount || 0, values: current.values, message: current.message || "" });
       while (state.history.length > KEEP) state.history.shift();
       save();
     }
     show(current);
-    timer = setTimeout(finish, cfg.durationMs);
+    timer = setTimeout(timeUp, cfg.durationMs);
+  }
+  // An alert whose message is still being read out stays until it has been, for half a minute at the very most.
+  function timeUp() {
+    if (!reading) return finish();
+    var waited = current;
+    reading.onended = function () { if (current === waited) finish(); };
+    timer = setTimeout(finish, LONGEST_READING_MS);
   }
   function finish() {
     clearTimeout(timer);
     current = null;
+    quiet();
     hide();
     timer = setTimeout(function () { timer = 0; next(); }, cfg.gapMs);
   }
@@ -563,7 +587,7 @@
   function clearWaiting() { waiting = []; skip(); }
   function replay() {
     var last = state.history[state.history.length - 1];
-    if (last) add({ kind: last.kind, values: last.values, message: last.message, replay: true }, true);
+    if (last) add({ kind: last.kind, amount: last.amount, values: last.values, message: last.message, replay: true }, true);
   }
   function pause(on) { state.paused = on; save(); if (!on) next(); }
 
@@ -584,6 +608,7 @@
     else if (args[0] === "clear") clearWaiting();
     else if (args[0] === "test") { var kind = args[1] || "follow"; if (KINDS.indexOf(kind) !== -1) add(sample(kind), true); }
   }
+  function playVariation(n) { var f = rawFields; playUrl(cfg, str(f["v" + n + "Sound"], ""), num(f["v" + n + "SoundVol"], 70)); }
   function playKind(k) { playUrl(cfg, cfg.kinds[k].sound, cfg.kinds[k].volume); }
   function handleButton(field) {
     switch (field) {
@@ -593,6 +618,12 @@
       case "btnResume": pause(false); break;
       case "btnClear": clearWaiting(); break;
       case "testFollow": add(sample("follow"), true); break;
+      case "test_v1Sound": playVariation(1); break;
+      case "test_v2Sound": playVariation(2); break;
+      case "test_v3Sound": playVariation(3); break;
+      case "test_v4Sound": playVariation(4); break;
+      case "test_v5Sound": playVariation(5); break;
+      case "test_v6Sound": playVariation(6); break;
       case "test_soundFollow": playKind("follow"); break;
       case "testSub": add(sample("sub"), true); break;
       case "test_soundSub": playKind("sub"); break;
@@ -621,7 +652,7 @@
       var list = saved.history || [];
       for (var i = 0; i < list.length && i < KEEP; i++) {
         var h = list[i];
-        if (h && KINDS.indexOf(h.kind) !== -1 && h.values && typeof h.values === "object") s.history.push({ kind: h.kind, values: h.values, message: String(h.message || "") });
+        if (h && KINDS.indexOf(h.kind) !== -1 && h.values && typeof h.values === "object") s.history.push({ kind: h.kind, amount: num(h.amount, 0), values: h.values, message: String(h.message || "") });
       }
       s.paused = bool(saved.paused, false);
     }
@@ -638,21 +669,65 @@
       else if (part) el.head.appendChild(span("ab-words", part));
     });
   }
-  function usable(url) { return /^(https?:\/\/|\/media\/|data:image\/)/i.test(url); }
+  function usable(url) { return /^(https?:\/\/|\/media\/|data:(image|video)\/)/i.test(url); }
+  function isVideo(url) { return /^data:video\/|\.(mp4|webm)(\?|#|$)/i.test(url); }
+  // The look an alert gets: its kind's, changed by the variation that suits its size. Of the variations it reaches, the one
+  // asking the most wins, and one of those asking the same is picked at random. Anything a variation leaves empty stays.
+  function lookFor(alert) {
+    var base = cfg.kinds[alert.kind], fits = [], most = -1;
+    cfg.variations.forEach(function (v) {
+      if (v.kind !== alert.kind || num(alert.amount, 0) < v.min || v.min < most) return;
+      if (v.min > most) { most = v.min; fits = []; }
+      fits.push(v);
+    });
+    if (!fits.length) return base;
+    var v = fits[Math.floor(Math.random() * fits.length)];
+    return { text: v.text || base.text, image: v.image || base.image, sound: v.sound || base.sound, volume: v.sound || isVideo(v.image) ? v.volume : base.volume };
+  }
+  function showPicture(look) {
+    var video = usable(look.image) && isVideo(look.image), picture = usable(look.image) && !video;
+    el.image.hidden = !picture;
+    if (picture) el.image.src = look.image;
+    el.video.hidden = !video;
+    if (!video) return;
+    el.video.src = look.image;
+    el.video.muted = !!cfg.mute;
+    el.video.volume = clamp(look.volume / 100, 0, 1);
+    var playing = el.video.play && el.video.play();
+    if (playing && typeof playing.catch === "function") playing.catch(function () {});
+  }
+  // A message read aloud, when whatever runs the overlay has made it into sound, as Stream Machine can.
+  function readOut(alert, afterMs) {
+    var url = String(alert.speech || "");
+    if (!url || !cfg.readAloud || cfg.mute || alert.replay || typeof Audio === "undefined" || !usable(url.replace(/^\/speech\//, "/media/"))) return;
+    var voice;
+    try { voice = new Audio(url); voice.volume = clamp(cfg.speechVol / 100, 0, 1); } catch (e) { return; }
+    reading = voice;
+    var gone = function () { if (reading === voice) reading = null; };
+    voice.onended = gone;
+    voice.onerror = gone;
+    readingTimer = setTimeout(function () { try { var p = voice.play(); if (p && typeof p.catch === "function") p.catch(gone); } catch (e) { gone(); } }, afterMs);
+  }
+  function quiet() {
+    clearTimeout(readingTimer);
+    if (reading) { try { reading.pause(); } catch (e) { /* it had not started */ } reading = null; }
+    if (el.video && !el.video.hidden) { try { el.video.pause(); } catch (e2) { /* nothing was playing */ } el.video.hidden = true; el.video.removeAttribute("src"); }
+  }
   function show(alert) {
-    var kind = cfg.kinds[alert.kind];
-    var template = kind.text;
+    var look = lookFor(alert);
+    var template = look.text;
     // One gift to one person says who it went to, unless the wording already does.
     if (alert.kind === "gift" && alert.values.recipient && template === DEFAULT_TEXT.gift) template = "{name} gifted a sub to {recipient}!";
     headline(template, alert.values);
     var message = cfg.showMessage ? String(alert.message || "") : "";
     el.message.textContent = message; el.message.hidden = !message;
-    el.image.hidden = !usable(kind.image);
-    if (!el.image.hidden) el.image.src = kind.image;
+    quiet();
+    showPicture(look);
     el.root.setAttribute("data-kind", alert.kind);
     el.root.hidden = false;
     el.app.classList.remove("in"); void el.app.offsetWidth; el.app.classList.add("in");
-    playUrl(cfg, kind.sound, kind.volume);
+    playUrl(cfg, look.sound, look.volume);
+    readOut(alert, look.sound ? 1200 : 300);
   }
   function hide() { el.root.hidden = true; }
   function applyLook() {
@@ -663,16 +738,18 @@
     s.setProperty("--ab-image", cfg.imageHeight + "cqw");
   }
   function bind() {
-    var ids = { root: "ab-root", app: "ab-app", image: "ab-image", head: "ab-head", message: "ab-message" };
+    var ids = { root: "ab-root", app: "ab-app", image: "ab-image", video: "ab-video", head: "ab-head", message: "ab-message" };
     for (var k in ids) { if (ids.hasOwnProperty(k)) el[k] = byId(ids[k]); }
   }
 
   window.addEventListener("onWidgetLoad", function (obj) {
-    cfg = readConfig((obj && obj.detail && obj.detail.fieldData) || {});
+    rawFields = (obj && obj.detail && obj.detail.fieldData) || {};
+    cfg = readConfig(rawFields);
     bind();
     if (!el.app) return;
     applyLook();
     clearTimeout(timer); timer = 0; current = null; waiting = []; followed = {};
+    quiet();
     hide();
     storeLoad(STORE_KEY, function (saved) {
       state = restore(saved);

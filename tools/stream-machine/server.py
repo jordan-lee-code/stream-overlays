@@ -25,14 +25,14 @@ import ws
 from twitch import TwitchError
 
 WEB = Path(__file__).resolve().parent / "web"
-SOUNDS = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".webm": "audio/webm"}
-PICTURES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+SOUNDS = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".webm": "video/webm"}
+PICTURES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".mp4": "video/mp4"}
 MEDIA = dict(SOUNDS, **PICTURES)       # no SVG, which can carry a script
 # How far back an overlay is given what it missed, where the usual twelve hours would be wrong: nobody wants every alert
 # from the last stream to play one after another when OBS opens.
 CATCH_UP = {"alert-box": 120}
 BODY = 2 * 1024 * 1024
-UPLOAD = 15 * 1024 * 1024
+UPLOAD = 60 * 1024 * 1024          # room for a short video alert
 
 
 class Problem(Exception):
@@ -500,7 +500,7 @@ class Handler(BaseHTTPRequestHandler):
         given = Path(query.get("name", [""])[0])
         suffix = given.suffix.lower()
         if suffix not in MEDIA:
-            raise Problem(415, "Sounds can be mp3, wav, ogg, m4a or webm files, and pictures png, jpg, gif or webp.")
+            raise Problem(415, "Sounds can be mp3, wav, ogg, m4a or webm files, pictures png, jpg, gif or webp, and videos mp4 or webm.")
         data = self.body(UPLOAD)
         stem = re.sub(r"[^A-Za-z0-9_-]+", "-", given.stem).strip("-")[:40] or "file"
         name = f"{stem}-{secrets.token_hex(3)}{suffix}"

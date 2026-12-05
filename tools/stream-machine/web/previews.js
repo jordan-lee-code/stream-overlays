@@ -73,7 +73,7 @@
   var NOW = { lastfmUser: "demo", lastfmKey: "demo", spotifyClientId: "demo", spotifyRefreshToken: "demo", pollSeconds: 2 };
 
   var OVERLAYS = {
-    "alert-box": { sections: [happens([COMMON.follow, SUBS[0], COMMON.resub, SUBS[1], SUBS[2], ["500 bits", bits(500, "lovely stream")], COMMON.tip5, COMMON.raid, ["Redemption", press("testRedemption")]]), types(cmd("!alert", ["skip", "replay", "pause", "resume", "clear"]))] },
+    "alert-box": { sections: [happens([COMMON.follow, SUBS[0], COMMON.resub, SUBS[1], SUBS[2], ["500 bits", bits(500, "lovely stream")], COMMON.tip5, COMMON.raid, ["Redemption", press("testRedemption")], ["5,000 bits", bits(5000, "huge!")], ["Raid of 200", raid(200)]]), types(cmd("!alert", ["skip", "replay", "pause", "resume", "clear"]))] },
     "be-right-back": { sections: [types(cmd("!brb", ["", "5m", "90s", "add 5m", "less 1m", "meeting 30m", "back"]))] },
     "camera": { sections: [types(cmd("!camera", ["off", "on", "brb 5m", "away 10m", "cover Doorbell!"]))] },
     "chat-feed": { sections: [["Chat messages", [

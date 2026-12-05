@@ -7,6 +7,8 @@ A StreamElements custom widget that tells your stream when somebody follows, sub
 ## Features
 
 - Follows, new subs, resubs, gift subs, cheers and Power-ups, tips, raids and channel point redemptions, each with its own switch, wording, picture, sound and volume.
+- Six variations that change an alert from a size up, such as a bigger cheer or a raid of a hundred, with their own wording, picture or video and sound.
+- Pictures can be videos (`.mp4` or `.webm`).
 - One at a time, with a pause between, so a busy moment never talks over itself. A gift to a crowd is one alert at its real size.
 - Skip, replay, hold and clear from chat or from the editor's buttons, and a test for every kind.
 - Smallest amounts for bits, tips and raids, and a list of the only rewards that should alert.
@@ -84,7 +86,8 @@ npm test
 ## Compatibility and limitations
 
 - StreamElements decides what it sends. A resub is only sent when the viewer shares it, and bits spent in extensions are not sent as cheers.
-- Pictures are still or animated images. Video alerts are not supported.
+- A video plays with its own sound, at the volume set for it. Use `.webm` for a see-through background.
+- Reading messages aloud needs Stream Machine, which makes the sound; StreamElements does not send any.
 - Sounds need **Control audio via OBS** ticked on the browser source to be mixed in OBS.
 
 ## Support

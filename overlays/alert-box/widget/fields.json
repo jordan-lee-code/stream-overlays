@@ -61,7 +61,7 @@
   },
   "imageFollow": {
     "type": "image-input",
-    "label": "Picture above the words (empty for none)",
+    "label": "Picture or video above the words (empty for none)",
     "group": "Follows",
     "value": ""
   },
@@ -79,7 +79,7 @@
   },
   "imageSub": {
     "type": "image-input",
-    "label": "Picture above the words (empty for none)",
+    "label": "Picture or video above the words (empty for none)",
     "group": "Subs",
     "value": ""
   },
@@ -97,7 +97,7 @@
   },
   "imageResub": {
     "type": "image-input",
-    "label": "Picture above the words (empty for none)",
+    "label": "Picture or video above the words (empty for none)",
     "group": "Resubs",
     "value": ""
   },
@@ -115,7 +115,7 @@
   },
   "imageGift": {
     "type": "image-input",
-    "label": "Picture above the words (empty for none)",
+    "label": "Picture or video above the words (empty for none)",
     "group": "Gift subs",
     "value": ""
   },
@@ -133,7 +133,7 @@
   },
   "imageBits": {
     "type": "image-input",
-    "label": "Picture above the words (empty for none)",
+    "label": "Picture or video above the words (empty for none)",
     "group": "Bits",
     "value": ""
   },
@@ -158,7 +158,7 @@
   },
   "imageTip": {
     "type": "image-input",
-    "label": "Picture above the words (empty for none)",
+    "label": "Picture or video above the words (empty for none)",
     "group": "Tips",
     "value": ""
   },
@@ -196,7 +196,7 @@
   },
   "imageRaid": {
     "type": "image-input",
-    "label": "Picture above the words (empty for none)",
+    "label": "Picture or video above the words (empty for none)",
     "group": "Raids",
     "value": ""
   },
@@ -221,7 +221,7 @@
   },
   "imageRedemption": {
     "type": "image-input",
-    "label": "Picture above the words (empty for none)",
+    "label": "Picture or video above the words (empty for none)",
     "group": "Channel points",
     "value": ""
   },
@@ -229,6 +229,228 @@
     "type": "text",
     "label": "Only these rewards, by name, separated by commas (empty for every reward)",
     "group": "Channel points",
+    "value": ""
+  },
+  "v1Kind": {
+    "type": "dropdown",
+    "label": "Variation 1: which alert it changes",
+    "group": "Variation 1",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v1Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 1",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v1Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 1",
+    "value": ""
+  },
+  "v1Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 1",
+    "value": ""
+  },
+  "v2Kind": {
+    "type": "dropdown",
+    "label": "Variation 2: which alert it changes",
+    "group": "Variation 2",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v2Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 2",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v2Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 2",
+    "value": ""
+  },
+  "v2Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 2",
+    "value": ""
+  },
+  "v3Kind": {
+    "type": "dropdown",
+    "label": "Variation 3: which alert it changes",
+    "group": "Variation 3",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v3Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 3",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v3Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 3",
+    "value": ""
+  },
+  "v3Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 3",
+    "value": ""
+  },
+  "v4Kind": {
+    "type": "dropdown",
+    "label": "Variation 4: which alert it changes",
+    "group": "Variation 4",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v4Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 4",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v4Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 4",
+    "value": ""
+  },
+  "v4Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 4",
+    "value": ""
+  },
+  "v5Kind": {
+    "type": "dropdown",
+    "label": "Variation 5: which alert it changes",
+    "group": "Variation 5",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v5Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 5",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v5Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 5",
+    "value": ""
+  },
+  "v5Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 5",
+    "value": ""
+  },
+  "v6Kind": {
+    "type": "dropdown",
+    "label": "Variation 6: which alert it changes",
+    "group": "Variation 6",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v6Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 6",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v6Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 6",
+    "value": ""
+  },
+  "v6Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 6",
     "value": ""
   },
   "textSize": {
@@ -737,6 +959,134 @@
     "type": "button",
     "label": "Play it",
     "group": "Sounds"
+  },
+  "v1Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 1 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v1SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v1Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v2Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 2 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v2SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v2Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v3Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 3 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v3SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v3Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v4Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 4 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v4SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v4Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v5Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 5 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v5SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v5Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v6Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 6 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v6SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v6Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "readAloud": {
+    "type": "checkbox",
+    "label": "Read messages aloud when they come as sound, as Stream Machine can make them",
+    "group": "Sounds",
+    "value": true
+  },
+  "speechVol": {
+    "type": "number",
+    "label": "Volume of the reading voice, 0 to 100",
+    "group": "Sounds",
+    "value": 80,
+    "min": 0,
+    "max": 100
   },
   "mute": {
     "type": "checkbox",

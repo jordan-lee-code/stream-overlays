@@ -9,7 +9,9 @@
     if (busy || !waiting.length) return;
     busy = true;
     var one = waiting.shift(), audio = null;
-    picture.hidden = !one.picture; if (one.picture) picture.src = one.picture;
+    var moving = /\.(mp4|webm)(\?|#|$)/i.test(one.picture || ""), video = document.getElementById("video");
+    picture.hidden = !one.picture || moving; if (one.picture && !moving) picture.src = one.picture;
+    video.hidden = !moving; if (moving) { video.src = one.picture; video.volume = Math.max(0, Math.min(1, one.volume / 100)); var v = video.play(); if (v) v.catch(function () {}); }
     words.hidden = !one.words; words.textContent = one.words || "";
     if (one.sound) {
       try { audio = new Audio(one.sound); audio.volume = Math.max(0, Math.min(1, one.volume / 100)); var p = audio.play(); if (p) p.catch(function () {}); } catch (e) { /* a sound that will not play stops nothing */ }
@@ -17,6 +19,7 @@
     setTimeout(function () {
       if (audio) audio.pause();
       picture.hidden = true; picture.removeAttribute("src"); words.hidden = true;
+      var video = document.getElementById("video"); video.pause(); video.hidden = true; video.removeAttribute("src");
       setTimeout(function () { busy = false; next(); }, 300);
     }, Math.max(1, one.seconds || 8) * 1000);
   }
