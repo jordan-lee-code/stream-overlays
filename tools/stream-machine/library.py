@@ -37,6 +37,13 @@ class Library:
                 return path.read_text(encoding="utf-8")
         raise KeyError("design-panel.js")
 
+    def presets_code(self):
+        """The table of style presets, as every overlay carries it, made into a script the dashboard can load."""
+        code = self.read("stream-goals", "widget.js")
+        start = code.index("var PRESETS = {") + len("var PRESETS = ")
+        end = code.index("\n  };", start)
+        return "window.StreamPresets = " + code[start:end] + "\n};\n"
+
     def names(self):
         if not self.folder:
             return []

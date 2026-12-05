@@ -151,16 +151,33 @@
     return { colour: "#" + [m[1], m[2], m[3]].map(function (n) { return ("0" + Number(n).toString(16)).slice(-2); }).join("").toUpperCase(), alpha: m[4] === undefined ? 1 : Number(m[4]) };
   }
 
-  // The style presets' colours, out of the table that every overlay carries a copy of. It is read from the app's own files.
-  var presets = {};
-  function loadPresets() {
-    return fetch("/overlay/stream-goals/widget.js").then(function (r) { return r.text(); }).then(function (code) {
-      var from = code.indexOf("var PRESETS = {"), to = code.indexOf("\n  };", from);
-      if (from !== -1 && to !== -1) presets = new Function("return " + code.slice(from + "var PRESETS = ".length, to) + "\n  };")();
-    });
-  }
+  // The style presets' colours, out of the table that every overlay carries a copy of. The app hands it over as a script.
+  var presets = window.StreamPresets || {};
 
   var CUSTOM_ONLY = ["fontFamily", "colorPanel", "usePanelGradient", "panelGradient", "panelGradientSway", "cText", "cAccent", "cTrack", "cWarn"];
+  /* Deviating from a style preset, whether by choosing Custom or by changing one of the things only Custom reads, starts a
+   * custom look from that preset, so that only what is then changed is different. Without this it would start from the
+   * overlay's own custom colours, which looks like jumping back to the default. Returns the name of the preset left, or
+   * nothing when no preset is being left. */
+  function leavingPreset(draft, key, value, overlay, fields) {
+    if (!fields.themePreset || draft.themePreset === "custom") return "";
+    if (!(key === "themePreset" ? value === "custom" : CUSTOM_ONLY.indexOf(key) !== -1)) return "";
+    var was = draft.themePreset, p = presets[was], D = window.StreamDesign;
+    draft.themePreset = "custom";
+    if (!p) return "";
+    function take(name, found) { if (fields[name] && found !== undefined) draft[name] = found; }
+    var panel = solidAndAlpha(p.panel);
+    if (panel) { take("colorPanel", panel.colour); if (!draft.usePanelOpacity) take("panelOpacity", panel.alpha); }
+    take("fontFamily", p.font);
+    [["cText", p.text], ["cAccent", p.accent], ["cTrack", p.track], ["cWarn", p.alarm]].forEach(function (pair) {
+      var c = solidAndAlpha(pair[1]);
+      if (c) take(pair[0], c.alpha >= 1 ? c.colour : pair[1]);
+    });
+    take("usePanelGradient", false);
+    // Overlays that colour separate parts, such as a wheel's slices, take those from the new custom colours too.
+    Object.assign(draft, D.partsFor(overlay, draft, D.ownParts(overlay, fields)));
+    return ((fields.themePreset.options || {})[was] || was);
+  }
   function themeEditor() {
     var draft = {}, fields = {}, clean = true, every = {}, original = editing.name;
     var frame = el("iframe", { title: "Preview of the theme" }), host = el("div"), timer;
@@ -186,25 +203,10 @@
       done();
       return true;
     };
-    // A custom look begins from the colours of the style preset it grows out of, so that changing one changes only that one.
-    function fromPreset() {
-      var p = presets[draft.themePreset] || presets.glass;
-      draft.themePreset = "custom";
-      if (!p) return;
-      var panel = solidAndAlpha(p.panel);
-      if (panel) { draft.colorPanel = panel.colour; if (!draft.usePanelOpacity) draft.panelOpacity = panel.alpha; }
-      draft.fontFamily = p.font;
-      [["cText", p.text], ["cAccent", p.accent], ["cTrack", p.track], ["cWarn", p.alarm]].forEach(function (pair) {
-        var c = solidAndAlpha(pair[1]);
-        if (c) draft[pair[0]] = c.alpha >= 1 ? c.colour : pair[1];
-      });
-      draft.usePanelGradient = false;
-    }
     function set(k, v) {
-      var seeded = CUSTOM_ONLY.indexOf(k) !== -1 && draft.themePreset !== "custom";
-      if (seeded) { fromPreset(); toast("The style preset is now Custom, starting from the colours it had."); }
+      var started = leavingPreset(draft, k, v, on.value, fields);
       draft[k] = v; touch(); show();
-      if (seeded) rows();
+      if (started) { toast("This is now your own Custom look, starting from " + started + "."); rows(); }
     }
     var open = { "Look": true };
     function rows() {
@@ -220,7 +222,7 @@
       order.forEach(function (g) {
         var box = el("details", { "data-group": g }, [el("summary", { text: g })]);
         box.open = !!open[g];
-        if (g === "Custom colours") box.appendChild(el("p", { "class": "soft", text: "These, and the font, are used by the Custom style preset. Changing one starts a custom look from the preset you were on. A flag preset's stripes do not carry over." }));
+        if (g === "Custom colours") box.appendChild(el("p", { "class": "soft", text: "These, and the font, are used by the Custom style preset. Choosing Custom, or changing one of these, starts from the preset you were on. A flag preset's stripes do not carry over." }));
         groups[g].forEach(function (k) {
           var f = fields[k], value = draft[k] !== undefined ? draft[k] : f.value;
           var inputs = control(k, f, value, function (v) { set(k, v); });
@@ -280,7 +282,7 @@
         el("div", { "class": "row", style: "margin-bottom:8px" }, [el("strong", { text: "Preview on" }), on, el("span", { "class": "grow" }), button("Pretend something happened", pretend)]),
         el("div", { "class": "stage" }, [frame])])]));
     frame.style.width = "100%"; frame.style.height = "480px";
-    themeList().then(function (list) { every = list; }).then(loadPresets).then(load).catch(failed);
+    themeList().then(function (list) { every = list; }).then(load).catch(failed);
   }
   // What a theme sets on an overlay, worked out as choosing a profile on a dev page does: the overlay's own look first, so nothing
   // of the last theme is left, then the theme over it, then any parts the overlay colours one by one.
@@ -543,7 +545,11 @@
         }).catch(failed);
       })]);
 
-    function set(k, v, row) { draft[k] = v; if (row) row.classList.toggle("changed", v !== fields[k].value); mark(); show(); }
+    function set(k, v, row) {
+      var started = leavingPreset(draft, k, v, d.instance.overlay, fields);
+      draft[k] = v; if (row) row.classList.toggle("changed", v !== fields[k].value); mark(); show();
+      if (started) { toast("This is now a Custom look, starting from " + started + "."); rows(); }
+    }
 
     function rows() {
       var term = search.value.trim().toLowerCase(), groups = {}, order = [];

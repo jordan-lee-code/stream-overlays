@@ -176,6 +176,8 @@ class Handler(BaseHTTPRequestHandler):
             # The dev pages' script hands itself to whatever is called `module`, so one is lent to it here.
             code = "(function () {\nvar module = { exports: {} };\n" + app.library.design_code() + "\nwindow.StreamDesign = module.exports;\n}());\n"
             return self.answer(200, code.encode(), "text/javascript; charset=utf-8")
+        if head == "web" and rest == ["presets.js"]:
+            return self.answer(200, app.library.presets_code().encode(), "text/javascript; charset=utf-8")
         if head == "web" and len(rest) == 1:
             # Only a file found in that folder is ever opened; what was asked for just picks one of them.
             return self.file({p.name: p for p in WEB.iterdir() if p.suffix in (".js", ".css")}[rest[0]])

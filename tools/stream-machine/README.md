@@ -177,6 +177,8 @@ The **Giveaway Wheel** and **Two Truths and a Lie** run inside Stream Machine, w
 
 ## Themes
 
+To make your own, choose a style preset and then change what you like: picking **Custom**, or changing a custom colour or the font, carries on from the preset you were on. Save it under a name of its own.
+
 A theme is a look: the style preset, font, colours, shape, frame and decorations. The dashboard loads the same files the overlays' dev pages save, so a profile you made there can be used here.
 
 - On an overlay, choose **Load theme files**, or pick one already loaded beside **Theme**. It goes into the preview, and **Save to stream** puts it on stream.
