@@ -73,10 +73,12 @@ Under **Rewards**, a channel point reward can play a sound, show a picture and w
 
 **Streams** keeps each stream that happened while the app was running. When one ends, the dashboard opens its report, and the dock shows the short version.
 
-- **Figures** for viewers, chat, subs, bits, follows and raids, each beside your recent average once there are two earlier streams to average.
+- **Figures** for viewers, chat, subs, bits, follows and raids, each beside an average you choose: the last 5, 10 or 20 streams, the last 7, 30 or 90 days, or every stream kept. It needs two earlier streams in that span.
 - **What stands out**, in a few sentences: the busiest stretch of chat, what did better or worse than usual, what a raid did to your viewers, and how many people chatted who had not lately.
 - **Charts** over the length of the stream, which you can point at for figures or read as a table.
 - **Busiest moments**, as places to look for clips, and your top supporters and chatters.
+
+**Streams** opens with averages per stream over the span you choose, beside the span before it, with totals, hours live and a chart of each figure stream by stream. The app keeps your last 100 streams.
 
 Viewers are counted once a minute. For chat, only who spoke and when is kept, never what they said, and all of it stays on this computer. Anything that happened while the app was closed is not in the report. Each stream also downloads as a spreadsheet.
 

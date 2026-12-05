@@ -115,13 +115,17 @@ class History:
                 return index
         raise KeyError(ident)
 
-    def report(self, ident=None):
-        """The report on one stream, or on the latest."""
+    def trends(self, key):
+        with self.lock:
+            return analytics.trends(self.streams, key, self.clock())
+
+    def report(self, ident=None, compare=analytics.USUAL):
+        """The report on one stream, or on the latest, beside the average of the span asked for."""
         with self.lock:
             if not self.streams:
                 raise ValueError("There is no stream to report on yet.")
             index = len(self.streams) - 1 if ident is None else self.find(ident)
-            return analytics.report(self.streams, index, self.clock())
+            return analytics.report(self.streams, index, self.clock(), compare)
 
     def news(self):
         """The report on a stream that has just ended, for as long as it is still news."""

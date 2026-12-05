@@ -55,6 +55,33 @@ class Report(helpers.Case):
         self.assertEqual(found["top"]["chat"][0], ("c", 2))
         self.assertEqual(self.history.sheet(found["index"]).count("subscriber") + self.history.sheet(found["index"]).count(",sub,"), 10, "the spreadsheet is another stream's")
 
+    def test_averages_over_a_chosen_span_beside_the_one_before(self):
+        for subs in (2, 2, 4, 4, 4, 4, 4, 9, 9, 9, 9, 9):
+            self.stream(subs=subs, minutes=60)
+            self.now[0] += 86400 - 7200                      # one a day
+        five = self.history.trends("n5")
+        subs = next(m for m in five["measures"] if m["key"] == "subs")
+        self.assertEqual((five["streams"], five["previous"], subs["average"], subs["before"], subs["total"], five["hours"]),
+                         (5, 5, 9, 4, 45, 5.0))
+        self.assertEqual(next(c for c in five["charts"] if c["key"] == "subs")["values"], [9] * 5)
+        self.now[0] -= 3600                                  # clear of the edge of a whole number of days
+        week = self.history.trends("d7")
+        self.assertEqual((week["streams"], week["previous"]), (7, 5))
+        everything = self.history.trends("all")
+        self.assertEqual((everything["streams"], everything["previous"]), (12, 0))
+        self.assertTrue(all(m["before"] is None for m in everything["measures"]))
+        usual = lambda key: next(m for m in self.history.report(compare=key)["measures"] if m["key"] == "subs")["usual"]
+        self.assertEqual((usual("n5"), usual("n10")), (8, 5.8))          # the stream reported on is not in its own average
+        with self.assertRaises(ValueError):
+            self.history.trends("forever")
+
+    def test_a_span_with_nothing_in_it_and_a_stream_still_going(self):
+        self.stream()
+        self.now[0] += 40 * 86400
+        self.history.began()
+        found = self.history.trends("d7")
+        self.assertEqual((found["streams"], found["measures"], found["charts"]), (0, [], []))
+
     def test_nothing_is_made_up_for_a_first_or_empty_stream(self):
         self.history.began()
         self.history.finished()

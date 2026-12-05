@@ -168,8 +168,8 @@ class App:
         found = self.news()
         return found["id"] if found and not found["seen"] else None
 
-    def report(self, ident=None):
-        found = self.history.report(ident)
+    def report(self, ident=None, compare=None):
+        found = self.history.report(ident, compare or "n5")
         if found["ended"]:
             self.data.settings.set("report_seen", found["id"])
         return found

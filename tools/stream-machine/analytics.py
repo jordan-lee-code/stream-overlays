@@ -5,11 +5,75 @@ import time
 
 BUCKETS = (1, 2, 5, 10, 15, 30, 60)       # minutes to a point on a chart, the smallest that keeps it readable
 MOST_POINTS = 48
-BEFORE = 5                                # streams the average is taken over
+# What an average can be taken over: so many streams, or so many days. The words follow "the average of".
+WINDOWS = (("n5", "the last 5 streams", 5, None), ("n10", "the last 10 streams", 10, None),
+           ("n20", "the last 20 streams", 20, None), ("d7", "the last 7 days", None, 7),
+           ("d30", "the last 30 days", None, 30), ("d90", "the last 90 days", None, 90),
+           ("all", "every stream kept", None, None))
+USUAL = "n5"
+SUMS = ("messages", "subs", "bits", "follows", "raids")      # the measures where a total over the window means something
 FRESH = 12 * 3600                         # how long after a stream its report is still news
 MEASURES = (("peak", "Peak viewers"), ("average", "Average viewers"), ("messages", "Chat messages"),
             ("chatters", "People chatting"), ("subs", "Subs"), ("bits", "Bits"), ("follows", "Follows"),
             ("raids", "Raids"))
+
+
+def window(key):
+    found = next((w for w in WINDOWS if w[0] == key), None)
+    if not found:
+        raise ValueError("That is not a span to average over.")
+    return found
+
+
+def within(streams, key, end):
+    """The finished streams a window holds, counting back from `end`, and those of the window before it."""
+    _, _, count, days = window(key)
+    done = [s for s in streams if s["ended"] and s["started"] < end]
+    if count:
+        return done[-count:], done[:-count][-count:]
+    if days:
+        span = days * 86400
+        return ([s for s in done if s["started"] >= end - span],
+                [s for s in done if end - 2 * span <= s["started"] < end - span])
+    return done, []
+
+
+def averages(streams, fewest=2):
+    """The average of each measure across some streams, from those it was seen in. One stream is not an average."""
+    found = {}
+    all_of = [measures(s) for s in streams]
+    for key, _ in MEASURES:
+        values = [m[key] for m in all_of if m[key] is not None]
+        if len(values) >= fewest:
+            found[key] = sum(values) / len(values)
+    return found
+
+
+def tidy(value):
+    return round(value) if value >= 10 or value == int(value) else round(value, 1)
+
+
+def trends(streams, key=USUAL, now=None):
+    """How your streams have been going over a span you choose, beside the span before it."""
+    now = now or time.time()
+    chosen, previous = within(streams, key, now + 1)
+    mean, before = averages(chosen, 1), averages(previous)
+    all_of = [measures(s) for s in chosen]
+    rows, series = [], []
+    for measure, label in MEASURES:
+        if measure not in mean:
+            continue
+        values = [m[measure] for m in all_of]
+        rows.append({"key": measure, "label": label, "average": tidy(mean[measure]),
+                     "before": tidy(before[measure]) if measure in before else None,
+                     "total": sum(v for v in values if v is not None) if measure in SUMS else None,
+                     "from": sum(1 for v in values if v is not None)})
+        if len(chosen) > 1:
+            series.append({"key": measure, "title": label, "form": "bars", "values": values})
+    hours = sum(s["ended"] - s["started"] for s in chosen) / 3600
+    return {"window": key, "windows": [{"key": w[0], "label": w[1]} for w in WINDOWS], "words": window(key)[1],
+            "streams": len(chosen), "previous": len(previous), "hours": round(hours, 1),
+            "starts": [s["started"] for s in chosen], "measures": rows, "charts": series}
 
 
 def length(stream, now):
@@ -128,16 +192,12 @@ def notes(stream, now_found, usual, busiest, before):
     return said[:6]
 
 
-def report(streams, index, now=None):
+def report(streams, index, now=None, compare=USUAL):
     stream, now = streams[index], now or time.time()
     minutes = length(stream, now)
-    before = [s for s in streams[:index] if s["ended"]][-BEFORE:]
+    before, _ = within(streams[:index], compare, stream["started"])
     found = measures(stream)
-    usual = {}
-    for key, _ in MEASURES:
-        values = [m[key] for m in map(measures, before) if m[key] is not None]
-        if len(values) >= 2:                      # one stream is not an average
-            usual[key] = sum(values) / len(values)
+    usual = averages(before)
     size, drawn = charts(stream, minutes)
     busiest = moments(stream, size, minutes)
     totals = {}
@@ -153,6 +213,6 @@ def report(streams, index, now=None):
             "category": stream.get("category", ""), "tips": stream["tips"], "gifted": stream["gifted"],
             "raiders": stream["raiders"], "redemptions": stream["redemptions"],
             "measures": [{"key": k, "label": label, "value": found[k],
-                          "usual": round(usual[k]) if k in usual else None} for k, label in MEASURES if found[k] is not None],
-            "compared": len(before), "bucket": size, "charts": drawn, "moments": busiest, "top": top,
+                          "usual": tidy(usual[k]) if k in usual else None} for k, label in MEASURES if found[k] is not None],
+            "compared": len(before), "compare": compare, "windows": [{"key": w[0], "label": w[1]} for w in WINDOWS], "bucket": size, "charts": drawn, "moments": busiest, "top": top,
             "notes": notes(stream, found, usual, busiest, before)}

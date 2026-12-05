@@ -98,6 +98,10 @@
     var el = ui.el, button = ui.button, view = ui.view, p = parts(ui);
     view.appendChild(el("h2", { text: "Streams" }));
     view.appendChild(p.soft("What happened while each stream was live and the app was running. Subs include gifted ones."));
+    var averages = el("div", { "class": "card", style: "margin-bottom:18px" });
+    view.appendChild(averages);
+    window.StreamTrends(ui, averages);
+    view.appendChild(el("h2", { text: "Each stream" }));
     p.found("history").then(function (list) {
       if (!list.length) view.appendChild(p.soft("No streams yet. The first appears when you next go live with the app open."));
       list.forEach(function (s) {
