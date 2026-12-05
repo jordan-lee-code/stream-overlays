@@ -21,6 +21,7 @@ from test_app import AppCase
 class PretendObs:
     def __init__(self, password="pw", inputs=()):
         self.password, self.inputs, self.asked, self.scene, self.queue = password, list(inputs), [], "Game", []
+        self.items = []
 
     def __call__(self, url, timeout=0):
         self.queue = [{"op": 0, "d": {"authentication": {"challenge": "c", "salt": "s"}}}]
@@ -46,6 +47,7 @@ class PretendObs:
         kind, data = sent["d"]["requestType"], sent["d"]["requestData"]
         self.asked.append((kind, data))
         out = {"GetInputList": {"inputs": [{"inputName": n} for n in self.inputs]},
+               "GetSceneItemList": {"sceneItems": [{"sourceName": n} for n in self.items]},
                "GetCurrentProgramScene": {"currentProgramSceneName": self.scene}}.get(kind, {})
         if kind == "SetCurrentProgramScene":
             self.scene = data["sceneName"]
@@ -66,8 +68,11 @@ class Obs(helpers.Case):
         self.assertIn("Added", found.add_source("Game", "SM Goals", "http://127.0.0.1:8920/o/g", 640, 480))
         self.assertEqual(pretend.asked[-1][0], "CreateInput")
         pretend.inputs = ["SM Goals"]
-        found.add_source("Game", "SM Goals", "http://127.0.0.1:8920/o/g", 640, 480)
-        self.assertEqual(pretend.asked[-1][0], "SetInputSettings")
+        found.add_source("Chat", "SM Goals", "http://127.0.0.1:8920/o/g", 640, 480)
+        self.assertEqual(pretend.asked[-1], ("CreateSceneItem", {"sceneName": "Chat", "sourceName": "SM Goals"}))
+        pretend.items = ["SM Goals"]
+        found.add_source("Chat", "SM Goals", "http://127.0.0.1:8920/o/g", 640, 480)
+        self.assertEqual(pretend.asked[-1][0], "GetSceneItemList")
 
     def test_a_wrong_password_or_an_address_elsewhere(self):
         with self.assertRaisesRegex(obs.ObsError, "password"):

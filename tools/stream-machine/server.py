@@ -190,6 +190,9 @@ class Handler(BaseHTTPRequestHandler):
         if head == "tangia" and len(rest) == 1:
             status, said = app.extensions.tangia(rest[0], urlsplit(self.path).query)
             return self.page(tangia_page(said, query)) if status == 200 else self.answer(status)
+        if head == "c" and len(rest) == 1:
+            app.canvases.get(rest[0])
+            return self.file(WEB / "canvas.html")
         if head in ("dock", "stage") and not rest:
             return self.file(WEB / ("control.html" if head == "dock" else "stage.html"))
         if head == "icon.png" and not rest:
@@ -215,6 +218,8 @@ class Handler(BaseHTTPRequestHandler):
                       "ready": app.ready}
             if len(rest) == 1 and rest[0] in simple:
                 return self.json({"found": simple[rest[0]]()})
+            if len(rest) == 2 and rest[0] == "canvases":
+                return self.json({"canvas": app.canvases.get(rest[1]), "url": app.canvas_url(rest[1])})
             if rest == ["games"]:
                 return self.json(app.games.status())
             if rest == ["games", "order"]:
@@ -271,6 +276,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.restore()
         sent = self.sent()
         sent = sent if isinstance(sent, dict) else {}
+        if rest == ["canvases"]:
+            return self.json({"id": app.canvases.add(sent.get("name", ""), sent.get("width", 1920), sent.get("height", 1080))})
+        if len(rest) == 2 and rest[0] == "canvases":
+            return self.json({"canvas": app.canvases.change(rest[1], sent)})
         if rest == ["overlays"]:
             return self.json(app.add(sent.get("overlay"), sent.get("name"), sent.get("copy")))
         if len(rest) == 2 and rest[0] == "overlays":
@@ -531,6 +540,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 3 and parts[:2] == ["api", "themes"]:
             self.app.themes.remove(parts[2])
             return self.json({})
+        if len(parts) == 3 and parts[:2] == ["api", "canvases"]:
+            self.app.canvases.remove(parts[2])
+            return self.json({})
         if len(parts) == 3 and parts[:2] == ["api", "overlays"]:
             self.app.remove(parts[2])
             return self.json({})
@@ -569,7 +581,8 @@ class Handler(BaseHTTPRequestHandler):
     def socket(self, query):
         ident = query.get("overlay", [""])[0]
         # The stage is the app's own page for what rewards set off. It is not an overlay with settings.
-        instance = {"overlay": "stage", "rev": ""} if ident == "stage" else self.app.instance(ident)
+        board = self.app.canvases.get(ident) if self.app.canvases.has(ident) else None
+        instance = {"overlay": "stage", "rev": ""} if ident == "stage" or board else self.app.instance(ident)
         key = self.headers.get("Sec-WebSocket-Key")
         if self.headers.get("Upgrade", "").lower() != "websocket" or not key:
             raise Problem(400, "This address is for the overlays.")
@@ -579,8 +592,8 @@ class Handler(BaseHTTPRequestHandler):
         self.connection.settimeout(None)
         socket = ws.WebSocket(self.rfile, self.wfile, self.connection, masked=False)
         hub = self.app.hub
-        client = hub.join(socket, ident, 0 if ident == "stage" else CATCH_UP.get(instance["overlay"]))
-        client.send({"t": "hello", "rev": instance["rev"]})
+        client = hub.join(socket, ident, 0 if ident == "stage" or board else CATCH_UP.get(instance["overlay"]))
+        client.send({"t": "layout", "canvas": board} if board else {"t": "hello", "rev": instance["rev"]})
         try:
             while True:
                 try:
@@ -769,6 +782,8 @@ class ModHandler(Handler):
                               "fieldData": modaccess.without_secrets(app.field_data(app.instance(parts[2])))})
         if parts[:2] == ["api", "store"]:
             return self.json({"value": modaccess.scrubbed(app.data.widgets.get(parts[2]))})
+        if parts[0] == "c" and query.get("preview") != ["1"]:
+            raise Problem(404, "Only the preview of a canvas can be seen from here.")
         if parts[0] == "o":
             if query.get("preview") != ["1"]:
                 raise Problem(404, "Only the preview of an overlay can be seen from here.")

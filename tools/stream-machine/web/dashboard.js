@@ -54,16 +54,39 @@
       s.textContent = "Moderating for " + t.name; s.className = "pill " + (ev.state === "connected" ? "good" : "warn");
     }
   }
+  function folded() { try { return JSON.parse(window.localStorage.getItem("stream-machine-folded")) || {}; } catch (e) { return {}; } }
+  function newCanvas() {
+    var n = 1;
+    while (state.canvases.some(function (c) { return c.name === "Canvas " + n; })) n++;
+    api("canvases", { name: "Canvas " + n }).then(function (made) { return load().then(function () { go("canvas", made.id); }); }).catch(failed);
+  }
   function sidebar() {
     document.getElementById("settings").setAttribute("aria-pressed", String(current.name === "app"));
     var list = document.getElementById("mine"), focused = document.activeElement && document.activeElement.getAttribute("data-id");
     list.textContent = "";
-    state.overlays.forEach(function (o) {
-      var b = el("button", { type: "button", "data-id": o.id, "aria-current": current.name === "overlay:" + o.id ? "page" : null, title: o.open ? "Open as a browser source" : "Not open anywhere at the moment", onclick: function () { go("overlay", o.id); } },
-        [el("span", { "class": "dot" + (o.open ? " good" : "") }), el("span", { text: o.name })]);
-      list.appendChild(el("li", {}, [b]));
-      if (focused === o.id) b.focus();
+    var byId = {}, placed = {}, closed = folded();
+    state.overlays.forEach(function (o) { byId[o.id] = o; });
+    function entry(key, name, open, here, label, press) {
+      var b = el("button", { type: "button", "data-id": key, "aria-current": here ? "page" : null, title: open ? "Open as a browser source" : "Not open anywhere at the moment", onclick: press },
+        [el("span", { "class": "dot" + (open ? " good" : "") }), el("span", { text: name })]);
+      if (focused === key) setTimeout(function () { b.focus(); }, 0);
+      return label ? el("li", {}, [label, b]) : el("li", {}, [b]);
+    }
+    function overlay(o, within) { return entry(within + o.id, o.name, o.open, current.name === "overlay:" + o.id, null, function () { go("overlay", o.id); }); }
+    // Canvases come first, each with what is on it folding away beneath it. An overlay on several is listed under each, and is the same one.
+    state.canvases.forEach(function (c) {
+      var shut = !!closed[c.id], key = "fold:" + c.id;
+      var fold = el("button", { type: "button", "class": "fold", "data-id": key, "aria-expanded": String(!shut), "aria-label": (shut ? "Show" : "Hide") + " what is on " + c.name, text: shut ? "\u25b8" : "\u25be",
+        onclick: function () { var f = folded(); if (f[c.id]) delete f[c.id]; else f[c.id] = true; window.localStorage.setItem("stream-machine-folded", JSON.stringify(f)); sidebar(); } });
+      if (focused === key) setTimeout(function () { fold.focus(); }, 0);
+      var node = entry(c.id, c.name, c.open, current.name === "canvas:" + c.id, fold, function () { go("canvas", c.id); });
+      node.className = "canvas";
+      var inside = el("ul", {}, c.items.filter(function (i) { return byId[i]; }).map(function (i) { placed[i] = true; return overlay(byId[i], c.id + "/"); }));
+      inside.hidden = shut;
+      node.appendChild(inside);
+      list.appendChild(node);
     });
+    state.overlays.forEach(function (o) { if (!placed[o.id]) list.appendChild(overlay(o, "")); });
     Array.prototype.forEach.call(document.querySelectorAll("nav > button"), function (b) {
       if (b.getAttribute("data-view") === current.name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
@@ -76,7 +99,7 @@
     current.name = id ? name + ":" + id : name;
     view.textContent = "";
     sidebar();
-    if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else if (window.StreamViews[name]) window.StreamViews[name](ui); else if (name === "themes") themesView(); else if (name === "theme") themeEditor(); else editorView(id);
+    if (name === "canvas") window.StreamCanvas(ui, id); else if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else if (window.StreamViews[name]) window.StreamViews[name](ui); else if (name === "themes") themesView(); else if (name === "theme") themeEditor(); else editorView(id);
   }
 
   // ---- adding ---------------------------------------------------------------------------------------------------------
@@ -735,6 +758,9 @@
     state: function () { return state; }, onRefresh: function (fn) { refresh = fn; } };
   var wantedReport = null, wantedTab = "";
   ui.go = go;
+  ui.here = function (name) { return current.name === name; };
+  ui.leaving = function (fn) { leaving = fn; };
+  ui.dress = function (id) { return dressNew(id); };
   // What a view was asked to open at: a report, or a tab of the settings, which is only asked for once.
   ui.wanted = function (what) { if (what !== "settings") return wantedReport; var tab = wantedTab; wantedTab = ""; return tab; };
   document.getElementById("settings").addEventListener("click", function () { go("app"); });
@@ -754,7 +780,8 @@
   var updateButton = document.getElementById("update");
   updateButton.addEventListener("click", function () { wantedTab = "Updates"; go("app"); });
 
-  Array.prototype.forEach.call(document.querySelectorAll("nav > button"), function (b) { b.addEventListener("click", function () { go(b.getAttribute("data-view")); }); });
+  Array.prototype.forEach.call(document.querySelectorAll("nav > button[data-view]"), function (b) { b.addEventListener("click", function () { go(b.getAttribute("data-view")); }); });
+  document.getElementById("new-canvas").addEventListener("click", newCanvas);
   document.getElementById("quit").addEventListener("click", function () {
     if (!window.confirm("Stop Stream Machine? The overlays stop updating until it is opened again.")) return;
     api("quit", {}).then(function () { clearInterval(poll); document.body.textContent = "Stream Machine has stopped. You can close this window."; }).catch(failed);

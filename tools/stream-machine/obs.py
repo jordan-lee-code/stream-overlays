@@ -109,7 +109,8 @@ class Obs:
         return self.run(work)
 
     def add_source(self, scene, name, url, width, height):
-        """A browser source for an overlay. One already there by that name is pointed at the address, and left where it is."""
+        """A browser source for an overlay. One already in OBS by that name is pointed at the address, and put in this scene
+        too if it is not there, as the very same source, so that it runs once however many scenes show it."""
         for value in (width, height):
             if not isinstance(value, int) or not 50 <= value <= 7680:
                 raise ObsError("Give the source a width and height in pixels.")
@@ -119,7 +120,11 @@ class Obs:
             names = [i["inputName"] for i in obs.ask("GetInputList").get("inputs") or []]
             if name in names:
                 obs.ask("SetInputSettings", {"inputName": name, "inputSettings": settings, "overlay": True})
-                return f"{name} was already in OBS, so it was pointed here and given that size."
+                shown = obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []
+                if any(item.get("sourceName") == name for item in shown):
+                    return f"{name} was already in {scene}, so it was pointed here and given that size."
+                obs.ask("CreateSceneItem", {"sceneName": scene, "sourceName": name})
+                return f"Put the same {name} source in {scene} too, so it still runs once."
             obs.ask("CreateInput", {"sceneName": scene, "inputName": name, "inputKind": "browser_source",
                                     "inputSettings": settings})
             return f"Added {name} to {scene}."

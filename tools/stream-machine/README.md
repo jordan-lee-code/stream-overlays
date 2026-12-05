@@ -156,6 +156,12 @@ Also under **Chat bot**, the messages sent with cheers, tips, resubs and rewards
 
 The first time it opens, a guide along the top walks through signing in to Twitch, adding an overlay, putting it in OBS, song requests and tips, ticking each off as it is done. It can be opened again under **Settings**, **General**.
 
+## Canvases
+
+**New canvas** makes one browser source of whatever size you like, 1080p to begin with, and several overlays placed on it, which suits the things that are always there. Drag them about on the picture, or type their position and size, then use the canvas's address or **Add to OBS**. They are grouped under the canvas in the list on the left, which folds away.
+
+An overlay on a canvas is the same overlay everywhere, with one set of settings and counts, and is on a canvas only once. To have a canvas in several scenes, add the same source to each (**Add to OBS** does this, as does OBS's **Add Existing**), and it runs once. Two *different* canvases are two browser sources, so an overlay on both runs in each; the ready check points that out when both are open.
+
 ## Games
 
 The **Giveaway Wheel** and **Two Truths and a Lie** each need a small service beside them, and the **Games** page runs it for you. Switch one on, add its overlay, and an overlay with no server address of its own is pointed at it.

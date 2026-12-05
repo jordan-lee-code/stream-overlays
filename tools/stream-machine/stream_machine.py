@@ -26,6 +26,7 @@ sys.path.insert(0, str(HERE))
 import actions          # noqa: E402
 import autobackup       # noqa: E402
 import backup           # noqa: E402
+import canvases         # noqa: E402
 import chatbot          # noqa: E402
 import dock             # noqa: E402
 import emotes           # noqa: E402
@@ -67,6 +68,7 @@ class App:
         self.library = library.Library(overlays_folder)
         self.hub = Hub(self.data)
         self.themes = themes.Themes(self.data.settings)
+        self.canvases = canvases.Canvases(self.data.settings, self.instances, self.hub)
         self.account = Account(self.data.logins)
         self.extensions = extensions.Extensions(self.data.settings, self.data.logins, self.hub)
         self.goals = goals.Goals(self.account, self.hub, self.data.settings, self.followers)
@@ -466,7 +468,9 @@ class App:
         return f"http://127.0.0.1:{self.port}/stage"
 
     def add_to_obs(self, ident, scene, width, height):
-        if ident == "stage":
+        if self.canvases.has(str(ident)):
+            name, url = f"SM {self.canvases.get(ident)['name']}", self.canvas_url(ident)
+        elif ident == "stage":
             name, url = "Stream Machine stage", self.stage_url()
         else:
             name, url = f"SM {self.instance(ident)['name']}", self.url(ident)
@@ -500,8 +504,10 @@ class App:
         if not self.instances():
             say("Overlays", "warn", "None added yet.")
         for ident, one in self.instances().items():
-            say(one["name"], "good" if counts.get(ident) else "warn",
-                "Open." if counts.get(ident) else "Not open anywhere. Is its browser source in OBS, and showing?")
+            many = counts.get(ident, 0)
+            say(one["name"], "good" if many == 1 else "warn",
+                "Open." if many == 1 else f"Running {many} times over. If it is on a canvas and also a source of its own, or on two canvases, it only needs one."
+                if many else "Not open anywhere. Is its browser source in OBS, and showing?")
         if self.actions.rules():
             say("Reward stage", "good" if counts.get("stage") else "warn",
                 "Open." if counts.get("stage") else "The stage is not open, so reward sounds and pictures will not play.")
@@ -594,6 +600,9 @@ class App:
     def url(self, ident):
         return f"http://127.0.0.1:{self.port}/o/{ident}"
 
+    def canvas_url(self, ident):
+        return f"http://127.0.0.1:{self.port}/c/{ident}"
+
     def channel(self):
         saved = self.account.saved()
         return {"username": saved.get("login", ""), "displayName": saved.get("name", ""),
@@ -644,6 +653,7 @@ class App:
                 raise KeyError(ident)
             self._keep(every)
             self.hub.forget(ident)
+            self.canvases.drop(ident)
 
     def press(self, ident, field):
         instance = self.instance(ident)
@@ -673,7 +683,9 @@ class App:
                                  "followable": found["overlay"] in FOLLOWS, "follow": bool(found.get("follow"))})
         kofi_port = self.public.server_address[1] if self.public else None
         fresh = not overlays and not self.account.saved() and not self.data.settings.get("setup_done", False)
-        return {"setup": {"offer": fresh}, "overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
+        boards = [{"id": ident, "name": c["name"], "width": c["width"], "height": c["height"], "open": counts.get(ident, 0),
+                   "items": [i["overlay"] for i in c["items"]]} for ident, c in self.canvases.all().items()]
+        return {"setup": {"offer": fresh}, "canvases": boards, "overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
                 "report": self.unseen_report(), "shortcuts": self.shortcuts(), "startup": self.startup_status(),

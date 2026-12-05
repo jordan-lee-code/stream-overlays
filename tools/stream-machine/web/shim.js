@@ -51,7 +51,8 @@
       else if (e.data.t === "event") fire("onEventReceived", { listener: e.data.listener, event: e.data.event });
     });
     // Inside the dashboard it waits to be loaded with the settings being edited. Opened by itself, it loads as saved.
-    if (window.parent === window) return load(cfg.fieldData);
+    // A canvas's picture of itself has no settings being edited, so it loads as saved too.
+    if (window.parent === window || /[?&]own=1/.test(window.location.search)) return load(cfg.fieldData);
     window.parent.postMessage({ t: "preview-ready", id: cfg.id }, window.location.origin);
   }
 
