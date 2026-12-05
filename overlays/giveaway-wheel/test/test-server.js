@@ -46,14 +46,6 @@ function world(env, opts) {
       if (o.headers.Authorization !== "Bearer " + w.access) return reply(401, {});
       return reply(200, { total: 3, data: w.followers[id] ? [{ user_id: id, followed_at: w.followers[id] }] : [] });
     }
-    if (u.host === "127.0.0.1:8920") {
-      if (o.headers["X-Service-Key"] !== "app-key") return reply(403, {});
-      const sent = JSON.parse(o.body);
-      if (u.pathname === "/service/say") { w.said.push(sent.message); return reply(200, {}); }
-      w.asked = (w.asked || []).concat(sent.stale);
-      if (sent.stale) w.access = "access-new";
-      return reply(200, { access: w.access, clientId: "client" });
-    }
     if (u.pathname === "/kappa/v2/channels/me") {
       if (w.seDown) throw new Error("no route to StreamElements");
       return reply(w.seStatus || 200, { _id: "se-id", username: w.seName, provider: w.seProvider || "twitch" });
@@ -1235,18 +1227,6 @@ function world(env, opts) {
     ok(!/newname/i.test(later.names()) && later.said.some((m) => /Banned, so not added: user5\./.test(m)), "a banned person entered under a new name is recognised by Twitch's answer (" + later.said.join(" / ") + ")");
     later.service.stop();
   }
-
-  console.log("\n[run by an app on this computer]");
-  const hosted = { WHEEL_APP_URL: "http://127.0.0.1:8920/service", WHEEL_APP_KEY: "app-key", WHEEL_SE_TOKEN: "", WHEEL_CONFIRM: "1", WHEEL_WHO: "anyone", WHEEL_START_OPEN: "" };
-  w = await world(hosted, { signedOut: true }).go();
-  ok(w.problems.length === 0 && w.sockets[0].sent.includes("PASS oauth:access-0"), "it reads chat with the sign-in the app hands it, needing none of its own");
-  await w.boss("!spin open"); await w.clock.advance(5000);
-  ok(w.said.some((m) => /entries are open/i.test(m)), "and speaks through the app, with no StreamElements token (" + w.said.join(" / ") + ")");
-  await w.chat("user1", "!enter"); await w.clock.advance(100); await w.boss("!spin"); await w.clock.advance(60000);
-  ok(w.said.some((m) => /Congratulations/.test(m)), "winners are congratulated that way too");
-  w.access = "gone"; await w.clock.advance(3700000);
-  ok((w.asked || []).includes("access-0") && w.renewals.length === 0 && !fs.existsSync(path.join(w.dir, "twitch-token.json")), "a token that stops working is renewed by the app, and no sign-in is written down");
-  w.service.stop();
 
   console.log("\n[addresses]");
   w = await world().go();

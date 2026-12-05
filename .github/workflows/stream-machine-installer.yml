@@ -33,12 +33,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - name: Lay out the app with its own Python and Node.js
+      - name: Lay out the app with its own Python
         shell: pwsh
         run: |
           $python = python -c "import sys; print(sys.base_prefix)"
-          $node = (Get-Command node).Source
-          $version = node tools/stream-machine/release/stage-windows.js staged $python $node
+          $version = node tools/stream-machine/release/stage-windows.js staged $python
           if ($LASTEXITCODE -ne 0) { throw "Staging failed." }
           "VERSION=$version" >> $env:GITHUB_ENV
       - name: Try the laid out copy

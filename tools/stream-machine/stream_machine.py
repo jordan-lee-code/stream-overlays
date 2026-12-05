@@ -97,9 +97,9 @@ class App:
         self.lock = threading.RLock()
         self.goals.tell()
         self.songs = songs.Songs(data_folder, self.account)
-        self.games = games.Games(HERE, data_folder, self.library, self.data.settings, self.data.logins, self.account,
-                                 lambda: self.port, self.chatbot.say,
-                                 lambda wanted: self.reload(lambda overlay: overlay == wanted))
+        self.games = games.Games(data_folder, self.data.settings, self.data.logins, self.account,
+                                 lambda: self.eventsub.state == "connected", self.chatbot.say,
+                                 lambda wanted: self.reload(lambda overlay: overlay == wanted), self.wheel_timings)
         self.exit_code = 0
         self.dashboard_seen = 0.0
         self.window = window.Window(self.data.folder / "window", self.on_close, self.quit, self.to_taskbar,
@@ -130,15 +130,37 @@ class App:
         return values
 
     def pointed(self, instance, values):
-        """Overlays left as they come are pointed at what this app runs for them: the Giveaway Wheel and Two Truths at their
-        services while those are on, and the Song Queue at the queue once song requests have been used here."""
-        if instance["overlay"] == "giveaway-wheel" and self.games.config("wheel")["on"] and not values.get("serverUrl"):
-            values["serverUrl"] = self.games.address("wheel")
-        if instance["overlay"] == "spot-the-lie" and self.games.config("lie")["on"] and not values.get("serverUrl"):
-            values.update(serverUrl=self.games.address("lie"), serverKey=self.games.secret())
+        """Overlays are pointed at what this app runs for them: the Giveaway Wheel and Two Truths always at the games inside
+        it, and a Song Queue left as it comes at the queue, once song requests have been used here."""
+        if instance["overlay"] == "giveaway-wheel":
+            values["serverUrl"] = self.games.address("wheel", self.port)
+        if instance["overlay"] == "spot-the-lie":
+            # With the key the overlay passes commands on itself, so it is only given one while the game is switched on.
+            values.update(serverUrl=self.games.address("lie", self.port),
+                          serverKey=self.games.secret() if self.games.config("lie")["on"] else "")
         if instance["overlay"] == "song-queue" and self.songs.used() and values.get("feedUrl") == QUEUE_FEED:
             values["feedUrl"] = f"http://127.0.0.1:{self.port}/queue.json"
         return values
+
+    def wheel_timings(self):
+        """The spin and winner reveal lengths of the first Giveaway Wheel set up here, in milliseconds, or nothing."""
+        for ident, found in self.instances().items():
+            if found.get("overlay") == "giveaway-wheel":
+                values = self.field_data(self.instance(ident))
+                try:
+                    return tuple(min(60000, max(800, int(float(values[k])))) for k in ("spinDuration", "winnerDisplayDuration"))
+                except (KeyError, TypeError, ValueError):
+                    return None
+        return None
+
+    def shown_fields(self, overlay):
+        """An overlay's settings as the dashboard offers them. Where the app runs the game itself there is no server to name."""
+        fields = self.library.fields(overlay)
+        if overlay in ("giveaway-wheel", "spot-the-lie"):
+            for key in ("serverUrl", "serverKey"):
+                if key in fields:
+                    fields[key] = dict(fields[key], type="hidden")
+        return fields
 
     def live_field_data(self, instance):
         """The settings a browser source is given. While the app reads Blerp for every overlay, an overlay that can also
@@ -630,6 +652,7 @@ class App:
             self._keep(every)
             if follow:
                 self.goals.tell()
+            self.games.retime()
             return {"id": ident, "url": self.url(ident)}
 
     def change(self, ident, name=None, settings=None):
@@ -642,6 +665,7 @@ class App:
                 every[ident]["settings"] = library.changed_only(self.library.fields(instance["overlay"]), settings)
                 every[ident]["rev"] = secrets.token_hex(4)
             self._keep(every)
+            self.games.retime()
             if every[ident]["rev"] != instance["rev"]:
                 self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)   # open ones load again
             return {"id": ident, "name": every[ident]["name"], "settings": every[ident]["settings"]}
@@ -654,6 +678,7 @@ class App:
             self._keep(every)
             self.hub.forget(ident)
             self.canvases.drop(ident)
+            self.games.retime()
 
     def press(self, ident, field):
         instance = self.instance(ident)
@@ -685,7 +710,8 @@ class App:
         fresh = not overlays and not self.account.saved() and not self.data.settings.get("setup_done", False)
         boards = [{"id": ident, "name": c["name"], "width": c["width"], "height": c["height"], "open": counts.get(ident, 0),
                    "items": [i["overlay"] for i in c["items"]]} for ident, c in self.canvases.all().items()]
-        return {"setup": {"offer": fresh}, "canvases": boards, "overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
+        return {"setup": {"offer": fresh}, "games": {name: self.games.config(name)["on"] for name in ("wheel", "lie")},
+                "canvases": boards, "overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
                 "report": self.unseen_report(), "shortcuts": self.shortcuts(), "startup": self.startup_status(),

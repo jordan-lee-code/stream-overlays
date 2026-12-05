@@ -6,7 +6,7 @@ The overlays are the same ones you may already use in StreamElements, with the s
 
 ## Getting started
 
-**On Windows**, a release also has `stream-machine-<version>-setup.exe`. It needs nothing installed first, since it brings its own Python and Node.js, installs for you alone without asking for an administrator, and the app then updates itself as usual. It is not code signed, so Windows SmartScreen will ask you to confirm (**More info**, then **Run anyway**). Uninstalling leaves your `data` folder behind. The steps below are for the zip.
+**On Windows**, a release also has `stream-machine-<version>-setup.exe`. It needs nothing installed first, since it brings its own Python, installs for you alone without asking for an administrator, and the app then updates itself as usual. It is not code signed, so Windows SmartScreen will ask you to confirm (**More info**, then **Run anyway**). Uninstalling leaves your `data` folder behind. The steps below are for the zip.
 
 1. Install Python 3.9 or newer, if you do not have it. On Windows, tick **Add python.exe to PATH** in the installer.
 2. Unzip the download and open `Open-Stream-Machine.cmd` on Windows, or run `./start.sh` on Linux or macOS.
@@ -168,13 +168,12 @@ An overlay on a canvas is the same overlay everywhere, with one set of settings 
 
 ## Games
 
-The **Giveaway Wheel** and **Two Truths and a Lie** each need a small service beside them, and the **Games** page runs it for you. Switch one on, add its overlay, and an overlay with no server address of its own is pointed at it.
+The **Giveaway Wheel** and **Two Truths and a Lie** run inside Stream Machine, with nothing else to install or host. Add the overlay, then switch the game on from the overlay's page or the **Games** page. There is no server address or key to type in: the overlay is pointed at the app.
 
-- They need [Node.js](https://nodejs.org) 18 or newer. Nothing else in Stream Machine does.
-- The wheel reads chat and replies as the channel you signed in with, so it needs no StreamElements token.
+- The wheel reads chat and replies as the channel you signed in with. Its commands are the ones described with the overlay, such as `!spin open`, `!spin`, `!spin ban @name` and `!enter`.
 - Two Truths can **import a CSV file** whose first row names the columns `Twitch Username`, `Truth 1`, `Truth 2` and `Lie`. People keep their order, and where each lie sits among A, B and C is shuffled so that the letters come up evenly, never the same one three times running, and never A, B, C straight through. Importing replaces the running order and starts from the top, without showing you the answers.
 - Two Truths takes its running order from the page, which keeps the answers hidden until you ask for them. Moderators with full access never see it.
-- If you already run either service elsewhere, leave it off here, or both will answer chat.
+- If you still run either game's own server somewhere else, stop it, or both will answer chat.
 
 ## Themes
 

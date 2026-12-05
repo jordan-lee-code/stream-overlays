@@ -1,57 +1,38 @@
-"""The Giveaway Wheel and Two Truths and a Lie, each of which needs a small service running beside it. The app runs the very
-same services the overlays have always had, with Node, so there is one copy of each to look after.
-
-The wheel's service is handed the app's own Twitch sign-in a token at a time, and speaks in chat through the app, so there
-is nothing to sign in to twice. Both listen only on this computer, and both stop when the app does."""
-import collections
+"""The Giveaway Wheel and Two Truths and a Lie, run inside the app. The games themselves are in wheel.py and lie.py; this
+keeps their settings, hands them chat, Twitch and the time, and answers the overlays. Nothing else has to be installed or
+hosted: an overlay in the app is always pointed at the app."""
 import csv
+import datetime
 import hmac
 import io
 import json
-import os
 import random
+import re
 import secrets
-import shutil
-import subprocess
-import sys
 import threading
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
+import lie as truths
+import wheel as giveaway
 from store import save_json
+from twitch import TwitchError
 
-PORTS = {"wheel": 8923, "lie": 8924}
-GAMES = {"wheel": {"overlay": "giveaway-wheel", "program": "wheel-server.js", "title": "Giveaway Wheel"},
-         "lie": {"overlay": "spot-the-lie", "program": "lie-server.js", "title": "Two Truths and a Lie"}}
+GAMES = {"wheel": {"overlay": "giveaway-wheel", "title": "Giveaway Wheel"},
+         "lie": {"overlay": "spot-the-lie", "title": "Two Truths and a Lie"}}
 LIE_COMMANDS = {"!lie": "step", "!lieprev": "prev", "!lienext": "next", "!liereset": "reset", "!lierefresh": "refresh"}
-# The wheel's rules, as its service reads them from its surroundings: name -> (variable, kind, usual)
-WHEEL = {"who": ("WHEEL_WHO", ("anyone", "followers", "subscribers"), "followers"),
-         "whoCanSpin": ("WHEEL_WHO_CAN_SPIN", ("mods", "broadcaster"), "mods"),
-         "followedBy": ("WHEEL_FOLLOWED_BY", "day", ""), "command": ("WHEEL_COMMAND", "word", "!spin"),
-         "joinWords": ("WHEEL_JOIN_WORDS", "words", "!enter, !join"), "confirm": ("WHEEL_CONFIRM", bool, True),
-         "removeWinner": ("WHEEL_REMOVE_WINNER", bool, True), "subWeight": ("WHEEL_SUB_WEIGHT", (1, 100), 1),
-         "vipWeight": ("WHEEL_VIP_WEIGHT", (1, 100), 1), "maxEntries": ("WHEEL_MAX_ENTRIES", (0, 100000), 0),
-         "spinSeconds": ("WHEEL_SPIN_SECONDS", (1, 60), 6), "cardSeconds": ("WHEEL_CARD_SECONDS", (1, 60), 6)}
-HOW = {"win32": "In a terminal, run: winget install OpenJS.NodeJS.LTS", "darwin": "In Terminal, run: brew install node",
-       "linux": "Install Node.js 18 or newer from your package manager or nodejs.org"}
-
-
-def find_node(here, which=shutil.which, env=None):
-    env = os.environ if env is None else env
-    name = "node.exe" if os.name == "nt" else "node"
-    places = [Path(here) / "node" / name, which("node"), which("nodejs")]
-    places += [Path(env[key]) / "nodejs" / name for key in ("ProgramFiles",) if env.get(key)]
-    places += [Path(p) / name for p in ("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/home/linuxbrew/.linuxbrew/bin")]
-    return next((str(p) for p in places if p and Path(p).is_file()), None)
+# The wheel's rules as the Games page keeps them: name -> (kind, usual)
+WHEEL = {"who": (("anyone", "followers", "subscribers"), "followers"), "whoCanSpin": (("mods", "broadcaster"), "mods"),
+         "followedBy": ("day", ""), "command": ("word", "!spin"), "joinWords": ("words", "!enter, !join"),
+         "confirm": (bool, True), "removeWinner": (bool, True), "subWeight": ((1, 100), 1), "vipWeight": ((1, 100), 1),
+         "maxEntries": ((0, 100000), 0)}
+MISSED_AFTER_MS = 5000          # chat out of reach for this long is worth asking people to enter again
+ALIVE_EVERY_MS = 30000
 
 
 def tidy_wheel(sent, before):
-    import re
-    kept = dict({key: spec[2] for key, spec in WHEEL.items()}, **before)
-    for key, (_, kind, _usual) in WHEEL.items():
+    kept = dict({key: spec[1] for key, spec in WHEEL.items()}, **before)
+    for key, (kind, _usual) in WHEEL.items():
         if key not in sent:
             continue
         value = sent[key]
@@ -171,17 +152,75 @@ def tidy_order(rows):
     return sorted(kept, key=lambda r: r["number"])
 
 
+class Twitch:
+    """The two things the wheel asks of Twitch, with the app's own sign-in."""
+
+    def __init__(self, account):
+        self.account, self.seen = account, False
+
+    def ask(self, path):
+        try:
+            return self.account.helix(path)
+        except TwitchError as error:
+            if error.status == 429:
+                error.wait = 10000
+            raise
+
+    def followed_at(self, ident):
+        me = self.account.saved().get("user_id", "")
+        if not self.seen:
+            # Without permission Twitch still answers, with a total and an empty list, which would look like nobody follows.
+            first = self.ask(f"channels/followers?broadcaster_id={me}&first=1")
+            if first.get("total", 0) > 0 and not first.get("data"):
+                raise TwitchError("Sign out of Twitch and sign in again, so the wheel may see who follows.")
+            self.seen = True
+        found = self.ask(f"channels/followers?broadcaster_id={me}&user_id={ident}").get("data") or []
+        if not found:
+            return None
+        when = re.sub(r"\.\d+", "", str(found[0].get("followed_at", ""))).replace("Z", "+00:00")
+        return int(datetime.datetime.fromisoformat(when).timestamp() * 1000)
+
+    def user(self, login):
+        found = self.ask("users?login=" + login).get("data") or []
+        return (found[0]["id"], found[0].get("display_name") or login) if found else None
+
+
+def milliseconds():
+    return int(time.time() * 1000)
+
+
+def background(work, done):
+    def run():
+        try:
+            found = work()
+        except Exception as error:
+            return done(None, error)
+        done(found, None)
+    threading.Thread(target=run, daemon=True).start()
+
+
 class Games:
-    def __init__(self, here, folder, library, settings, logins, account, app_port, say, reload=lambda overlay: None,
-                 find=find_node, run=subprocess.Popen, clock=time.time):
-        self.here, self.folder, self.library = Path(here), Path(folder) / "services", library
+    def __init__(self, folder, settings, logins, account, connected, say, reload=lambda overlay: None, timings=lambda: None,
+                 clock=milliseconds, spawn=background):
+        self.folder = Path(folder) / "services"
         self.settings, self.logins, self.account = settings, logins, account
-        self.app_port, self.say, self.reload = app_port, say, reload
-        self.find, self.run, self.clock = find, run, clock
+        self.connected, self.say, self.reload, self.clock = connected, say, reload, clock
         self.lock = threading.RLock()
-        self.processes, self.lines, self.started, self.problems = {}, {}, {}, {}
-        self.key = secrets.token_urlsafe(24)           # what a service shows to be given anything; new each time
         self.stopped = threading.Event()
+        self.lie = truths.Lie(self.folder / "lie")
+        self.wheel = giveaway.Wheel(self.folder / "wheel" / "wheel-state.json", self.rules(),
+                                    lambda: self.account.saved().get("login", ""), Twitch(account), self.speak, self.can_speak,
+                                    clock, random.SystemRandom().random, spawn)
+        # When chat was last heard from, kept so that opening the app again knows how long it was away.
+        self.alive_file = self.folder / "wheel" / "wheel-alive.json"
+        try:
+            at = json.loads(self.alive_file.read_text())["at"]
+            self.lost_at = at if isinstance(at, (int, float)) else None
+        except (OSError, ValueError, KeyError, TypeError):
+            self.lost_at = None
+        self.chat_up, self.noted = False, 0
+        self.timings = timings
+        self.retime()
 
     # ---- what is set -------------------------------------------------------------------------------------------------
 
@@ -193,12 +232,11 @@ class Games:
         games[game] = config
         self.settings.set("games", games)
 
-    def port(self, game):
-        ports = self.settings.get("ports", {})
-        return ports.get(game, PORTS[game])
+    def rules(self):
+        return tidy_wheel({}, self.config("wheel").get("rules", {}))
 
-    def address(self, game):
-        return f"http://127.0.0.1:{self.port(game)}"
+    def address(self, game, port):
+        return f"http://127.0.0.1:{port}/games/{game}"
 
     def secret(self):
         """The key that lets whoever holds it read the answers to Two Truths and a Lie."""
@@ -208,210 +246,139 @@ class Games:
             self.logins.set("lie", {"secret": found})
         return found
 
-    def program(self, game):
-        return Path(self.library.folder) / GAMES[game]["overlay"] / "server" / GAMES[game]["program"]
-
-    def order_file(self):
-        return self.folder / "lie" / "running-order.json"
-
-    def order(self):
-        try:
-            found = json.loads(self.order_file().read_text(encoding="utf-8-sig"))
-        except (OSError, ValueError):
-            return []
-        return found if isinstance(found, list) else []
-
-    def surroundings(self, game):
-        data = self.folder / game
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("WHEEL_", "LIE_", "NODE_OPTIONS"))}
-        if game == "lie":
-            env.update(LIE_SECRET=self.secret(), LIE_PORT=str(self.port(game)), LIE_HOST="127.0.0.1", LIE_DATA=str(data),
-                       LIE_APP="1")
-            return env
-        who = self.account.saved()
-        if not who:
-            raise ValueError("Sign in to Twitch first, so the wheel can read chat.")
-        env.update(WHEEL_PORT=str(self.port(game)), WHEEL_HOST="127.0.0.1", WHEEL_DATA=str(data),
-                   WHEEL_CHANNEL=who.get("login", ""), WHEEL_TWITCH_CLIENT_ID=who.get("client_id", ""),
-                   WHEEL_APP_URL=f"http://127.0.0.1:{self.app_port()}/service", WHEEL_APP_KEY=self.key)
-        for key, value in tidy_wheel({}, self.config(game).get("rules", {})).items():
-            env[WHEEL[key][0]] = ("1" if value else "0") if isinstance(value, bool) else str(value)
-        return env
-
-    # ---- running them ------------------------------------------------------------------------------------------------
-
-    def running(self, game):
-        process = self.processes.get(game)
-        return bool(process and process.poll() is None)
-
-    def start(self, game):
-        with self.lock:
-            if self.running(game):
-                return
-            node = self.find(self.here)
-            if not node:
-                raise ValueError("The games need Node.js. " + HOW.get("win32" if os.name == "nt" else sys.platform, HOW["linux"]))
-            if not self.program(game).is_file():
-                raise ValueError("The service for that game is missing from this copy of Stream Machine.")
-            (self.folder / game).mkdir(parents=True, exist_ok=True)
-            if game == "lie" and not self.order_file().is_file():
-                save_json(self.order_file(), [])
-            env = self.surroundings(game)
-            try:
-                process = self.run([node, str(self.program(game))], env=env, cwd=str(self.folder / game),
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            except OSError as error:
-                raise ValueError(f"The service would not start. {error.strerror or error}") from None
-            self.processes[game], self.started[game] = process, self.clock()
-            self.lines[game] = collections.deque(maxlen=30)
-            self.problems.pop(game, None)
-            threading.Thread(target=self.read, args=(process, self.lines[game]), daemon=True).start()
-
-    @staticmethod
-    def read(process, lines):
-        if process.stdout:
-            for line in iter(process.stdout.readline, b""):
-                lines.append(line.decode("utf-8", "replace").rstrip()[:300])
-
-    def stop(self, game):
-        with self.lock:
-            process = self.processes.pop(game, None)
-        if process and process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-
     def turn(self, game, on):
         if game not in GAMES:
             raise KeyError(game)
-        if on:
-            self.start(game)                     # first, so that one that cannot start is not left switched on
-        else:
-            self.stop(game)
+        if on and game == "wheel" and not self.account.saved():
+            raise ValueError("Sign in to Twitch first, so the wheel can read chat.")
         self.keep(game, dict(self.config(game), on=bool(on)))
+        if game == "wheel" and not on:
+            with self.wheel.lock:
+                self.wheel.drop_spin()
+                self.wheel.replies.forget()
         self.reload(GAMES[game]["overlay"])
 
-    def restart(self, game):
-        if self.running(game):
-            self.stop(game)
-            self.start(game)
+    def save_rules(self, sent):
+        config = self.config("wheel")
+        config["rules"] = tidy_wheel(sent, config.get("rules", {}))
+        self.keep("wheel", config)
+        self.wheel.configure(config["rules"])
+        self.retime()
 
-    def look(self):
-        """Start whatever is switched on and not running, giving one that has just fallen over a minute first."""
-        for game in GAMES:
-            if self.config(game)["on"] and not self.running(game) and self.clock() - self.started.get(game, -1e12) >= 60:
-                try:
-                    self.start(game)
-                except ValueError as error:
-                    self.problems[game], self.started[game] = str(error), self.clock()
+    def retime(self):
+        """How long the overlay takes to spin and to show a winner, read from its own settings, so that chat is told who
+        won just after the wheel has shown it, with nothing to keep matching by hand."""
+        found = self.timings()
+        if found:
+            with self.wheel.lock:
+                self.wheel.cfg["spinMs"], self.wheel.cfg["cardMs"] = found
 
-    def begin(self):
-        def watch():
-            wait = 1
-            while not self.stopped.wait(wait):
-                self.look()
-                wait = 10
-        threading.Thread(target=watch, daemon=True).start()
+    # ---- chat --------------------------------------------------------------------------------------------------------
 
-    def close(self):
-        self.stopped.set()
-        for game in list(self.processes):
-            self.stop(game)
-
-    # ---- what the services ask of the app ---------------------------------------------------------------------------
-
-    def allowed(self, key):
-        return hmac.compare_digest(str(key).encode(), self.key.encode())
-
-    def token(self, stale=""):
-        saved = self.account.saved()
-        if not saved:
-            raise ValueError("Not signed in to Twitch.")
-        access = self.account.refresh(stale) if stale and stale == saved.get("access") else saved.get("access", "")
-        return {"access": access, "clientId": saved.get("client_id", "")}
+    def can_speak(self):
+        return self.config("wheel")["on"] and bool(self.account.saved())
 
     def speak(self, message):
         message = " ".join(str(message).split()).lstrip("/.\\ ")[:500]
         if message:
             self.say(message)
 
-    # ---- Two Truths and a Lie ---------------------------------------------------------------------------------------
-
-    def get(self, game, path):
-        try:
-            with urllib.request.urlopen(self.address(game) + path, timeout=5) as answer:  # nosec B310  # this computer only
-                return answer.read(100000).decode("utf-8", "replace")
-        except (urllib.error.URLError, OSError):
-            return ""
-
-    def lie_command(self, what, ident=""):
-        """One of the five commands, as a reply for chat."""
-        query = urllib.parse.urlencode({"q": what, "key": self.secret(), "id": ident})
-        return self.get("lie", "/?" + query).strip()[:450]
-
     def chat(self, event):
-        """A moderator's !lie in chat gets its reply in chat. The overlay may send the same one, under the same id, and the
-        service only runs it once."""
-        if not self.config("lie")["on"] or not self.running("lie"):
-            return False
+        """A chat message from Twitch. Each game that is switched on hears it."""
+        source = event.get("source_broadcaster_user_id")
+        if source and source != event.get("broadcaster_user_id"):
+            return                                       # said in somebody else's chat, shared with this one
+        if self.config("wheel")["on"]:
+            self.wheel.message(giveaway.chat_message(event))
+        if not self.config("lie")["on"]:
+            return
         word = str((event.get("message") or {}).get("text", "")).strip().lower()
         staff = event.get("chatter_user_id") == event.get("broadcaster_user_id") or \
             any(str(b.get("set_id")) in ("moderator", "broadcaster") for b in event.get("badges") or [])
-        if word not in LIE_COMMANDS or not staff:
-            return False
+        if word in LIE_COMMANDS and staff:
+            # The overlay may send the same command under the same id, and it only runs once.
+            self.speak(self.lie.command(LIE_COMMANDS[word], str(event.get("message_id", ""))))
 
-        def work():
-            reply = self.lie_command(LIE_COMMANDS[word], str(event.get("message_id", "")))
-            if reply:
-                self.speak(reply)
-        threading.Thread(target=work, daemon=True).start()
-        return True
+    # ---- what the overlays ask ---------------------------------------------------------------------------------------
+
+    def lie_asks(self, query, key, ident=""):
+        if not hmac.compare_digest(str(key).encode(), self.secret().encode()):
+            return "Sorry, that link is missing its key."
+        if not self.config("lie")["on"]:
+            return "Two Truths and a Lie is switched off in Stream Machine."
+        return self.lie.command(query, ident)
+
+    def lie_command(self, what):
+        """A button on the Games page."""
+        return self.lie.command(what)
+
+    # ---- the running order -------------------------------------------------------------------------------------------
+
+    def order_file(self):
+        return self.lie.order_file
+
+    def order(self):
+        found = self.lie.read(self.order_file())
+        return found if isinstance(found, list) else []
 
     def save_order(self, rows):
-        kept = tidy_order(rows)
-        self.order_file().parent.mkdir(parents=True, exist_ok=True)
-        save_json(self.order_file(), kept)
-        if self.running("lie"):
-            self.restart("lie")
+        save_json(self.order_file(), tidy_order(rows))
+        self.lie.load()
 
     def import_order(self, text, rand=None):
         """Replace the running order with one from a CSV file, and start the game from the top. Returns how many people,
         and nothing about where their lies are, so that whoever imports it can still play."""
         kept = tidy_order(read_csv(text, rand or random.SystemRandom()))
-        with self.lock:
-            running = self.running("lie")
-            if running:
-                self.stop("lie")
-            self.order_file().parent.mkdir(parents=True, exist_ok=True)
+        with self.lie.lock:
             save_json(self.order_file(), kept)
-            (self.folder / "lie" / "state.json").unlink(missing_ok=True)
-            if running:
-                self.start("lie")
+            # The count of changes carries on, so that an overlay already open notices this one.
+            state = self.lie.where()
+            save_json(self.lie.state_file, {"current": 1, "stage": 0, "rev": state["rev"] + 1, "shown": None, "history": []})
+            self.lie.heard.clear()
+            self.lie.load()
         return len(kept)
 
-    def save_rules(self, sent):
-        config = self.config("wheel")
-        config["rules"] = tidy_wheel(sent, config.get("rules", {}))
-        self.keep("wheel", config)
-        self.restart("wheel")
+    # ---- time --------------------------------------------------------------------------------------------------------
+
+    def tick(self):
+        now = self.clock()
+        up = self.config("wheel")["on"] and bool(self.connected())
+        if up and not self.chat_up:
+            if self.lost_at is not None and now - self.lost_at >= MISSED_AFTER_MS:
+                self.wheel.missed()
+            self.lost_at, self.noted = None, 0
+        elif not up and self.chat_up:
+            self.lost_at = now
+        self.chat_up = up
+        if up and now - self.noted >= ALIVE_EVERY_MS:
+            self.note(now)
+        self.wheel.tick()
+
+    def note(self, now):
+        self.noted = now
+        try:
+            save_json(self.alive_file, {"at": now})
+        except OSError:
+            pass
+
+    def begin(self):
+        def run():
+            while not self.stopped.wait(0.1):
+                try:
+                    self.tick()
+                except Exception as error:               # one thing going wrong must not stop the wheel keeping time
+                    self.wheel.problem = f"Something went wrong: {error}"
+        threading.Thread(target=run, daemon=True).start()
+
+    def close(self):
+        self.stopped.set()
+        if self.chat_up:
+            self.note(self.clock())
 
     def status(self):
-        found = {}
-        for game, about in GAMES.items():
-            running = self.running(game)
-            health = self.get(game, "/health") if running else ""
-            if game == "wheel" and health:
-                try:
-                    health = json.loads(health)
-                except ValueError:
-                    health = ""
-            lines = list(self.lines.get(game, []))
-            found[game] = {"title": about["title"], "on": self.config(game)["on"], "running": running, "health": health,
-                           "address": self.address(game), "problem": self.problems.get(game, ""), "log": lines[-8:]}
-        found["wheel"]["rules"] = tidy_wheel({}, self.config("wheel").get("rules", {}))
-        found["node"] = bool(self.find(self.here))
-        found["how"] = HOW.get("win32" if os.name == "nt" else sys.platform, HOW["linux"])
-        return found
+        counts = self.wheel.counts()
+        words = (self.wheel.problem or ("Listening to chat. " if self.connected() else "Waiting for Twitch. ")
+                 + f"{counts['entries']} on the wheel" + (f", {counts['checking']} being checked" if counts["checking"] else "") + ".")
+        lie = f"{len(self.lie.rows)} people in the running order."
+        return {"wheel": {"title": GAMES["wheel"]["title"], "on": self.config("wheel")["on"], "health": words, "rules": self.rules()},
+                "lie": {"title": GAMES["lie"]["title"], "on": self.config("lie")["on"], "health": lie}}

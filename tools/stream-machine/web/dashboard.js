@@ -474,6 +474,17 @@
         button("Add to OBS", function () { var s = SIZES[id] || [640, 480]; ui.addToObs(id, s[0], s[1]); })])
     ]));
 
+    // The two games run inside the app, so there is no address to give: only whether it is listening to chat.
+    var game = { "giveaway-wheel": "wheel", "spot-the-lie": "lie" }[d.instance.overlay];
+    if (game && !state.remote) {
+      var playing = el("input", { type: "checkbox", id: "play-game", checked: state.games[game] });
+      playing.addEventListener("change", function () { api("games/" + game + "/on", { on: playing.checked }).then(load).catch(function (e) { playing.checked = !playing.checked; failed(e); }); });
+      view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
+        el("label", { "class": "row", "for": "play-game" }, [playing, el("strong", { text: "Switch the game on" })]),
+        el("p", { "class": "soft", style: "margin:6px 0 0", text: "It runs inside Stream Machine, with nothing else to set up. Its rules and running order are on the Games page." }),
+        el("div", { "class": "row" }, [button("Open the Games page", function () { go("games"); })])]));
+    }
+
     // Bits can be counted from a goal set on Twitch. It is the app's own choice, and takes effect at once.
     var listed = state.overlays.filter(function (o) { return o.id === id; })[0];
     if (listed && listed.followable) {

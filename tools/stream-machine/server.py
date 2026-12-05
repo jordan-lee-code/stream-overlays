@@ -199,6 +199,13 @@ class Handler(BaseHTTPRequestHandler):
         if head == "tangia" and len(rest) == 1:
             status, said = app.extensions.tangia(rest[0], urlsplit(self.path).query)
             return self.page(tangia_page(said, query)) if status == 200 else self.answer(status)
+        if head == "games" and rest == ["wheel", "state"]:
+            return self.json(app.games.wheel.state())
+        if head == "games" and rest == ["lie", "state"]:
+            return self.json(app.games.lie.public())
+        if head == "games" and rest == ["lie"]:
+            said = app.games.lie_asks(query.get("q", [""])[0], query.get("key", [""])[0], query.get("id", [""])[0])
+            return self.answer(200, said.encode())
         if head == "c" and len(rest) == 1:
             app.canvases.get(rest[0])
             return self.file(WEB / "canvas.html")
@@ -247,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"events": app.hub.recent()})
             if len(rest) == 2 and rest[0] == "overlays":
                 instance = app.instance(rest[1])
-                return self.json({"instance": instance, "fields": app.library.fields(instance["overlay"]),
+                return self.json({"instance": instance, "fields": app.shown_fields(instance["overlay"]),
                                   "fieldData": app.field_data(instance), "url": app.url(rest[1])})
             if len(rest) == 2 and rest[0] == "store":
                 return self.json({"value": app.data.widgets.get(rest[1])})
@@ -265,17 +272,6 @@ class Handler(BaseHTTPRequestHandler):
 
     def post(self, parts, query):
         app = self.app
-        if parts[:1] == ["service"] and len(parts) == 2:
-            # Asked by a service the app is running itself, which shows the key it was started with.
-            if not app.games.allowed(self.headers.get("X-Service-Key", "")):
-                raise Problem(403, "That is not for you.")
-            sent = self.sent()
-            if parts[1] == "token":
-                return self.json(app.games.token(str(sent.get("stale", ""))))
-            if parts[1] == "say":
-                app.games.speak(sent.get("message", ""))
-                return self.json({})
-            raise KeyError(parts[1])
         if parts[:1] != ["api"]:
             raise KeyError(self.path)
         rest = parts[1:]
@@ -789,7 +785,7 @@ class ModHandler(Handler):
             instance = app.instance(parts[2])
             instance["settings"] = modaccess.without_secrets(instance.get("settings"))
             return self.json({"instance": instance, "url": app.url(parts[2]),
-                              "fields": modaccess.hidden_fields(app.library.fields(instance["overlay"])),
+                              "fields": modaccess.hidden_fields(app.shown_fields(instance["overlay"])),
                               "fieldData": modaccess.without_secrets(app.field_data(app.instance(parts[2])))})
         if parts[:2] == ["api", "store"]:
             return self.json({"value": modaccess.scrubbed(app.data.widgets.get(parts[2]))})

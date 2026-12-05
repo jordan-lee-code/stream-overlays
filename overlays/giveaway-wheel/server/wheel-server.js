@@ -72,9 +72,6 @@ function readConfig(env, signIn) {
     clientId: text("WHEEL_TWITCH_CLIENT_ID", "") || String((signIn && signIn.clientId) || ""),
     basePath: tidyPath(text("WHEEL_PATH", "")),
     seToken: text("WHEEL_SE_TOKEN", ""),
-    // Set when an app on this computer, such as Stream Machine, runs the service: it holds the Twitch sign-in and does the talking.
-    appUrl: text("WHEEL_APP_URL", ""),
-    appKey: text("WHEEL_APP_KEY", ""),
     who: text("WHEEL_WHO", "followers").toLowerCase(),
     followedBy: text("WHEEL_FOLLOWED_BY", ""),
     command: text("WHEEL_COMMAND", "!spin").toLowerCase() || "!spin",
@@ -154,25 +151,13 @@ async function postForm(fetchImpl, url, form) {
   return { status: r.status, body };
 }
 
-async function askApp(fetchImpl, app, what, body) {
-  return fetchImpl(app.appUrl + "/" + what, { method: "POST", headers: { "Content-Type": "application/json", "X-Service-Key": app.appKey }, body: JSON.stringify(body), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-}
-
-function createAuth({ clientId, file, fetchImpl, app }) {
-  const hosted = !!(app && app.appUrl);
-  let saved = hosted ? null : readJson(file, null);
+function createAuth({ clientId, file, fetchImpl }) {
+  let saved = readJson(file, null);
   let renewing = null;
   // A refresh token from this kind of sign-in works once, so there is only ever one renewal at a time
   // and the new one is on disk before anything else happens.
   function renew() {
     if (!renewing) renewing = (async () => {
-      if (hosted) {
-        // The app renews its own sign-in. It is told which token stopped working, and nothing is written down here.
-        const r = await askApp(fetchImpl, app, "token", { stale: (saved && saved.access) || "" });
-        if (r.status !== 200) throw new Error("The app did not hand over a Twitch sign-in (" + r.status + ").");
-        saved = { access: (await r.json()).access, clientId };
-        return saved.access;
-      }
       if (!saved || !saved.refresh) throw new Error("Not signed in to Twitch. Run: node wheel-server.js login");
       const r = await postForm(fetchImpl, "https://id.twitch.tv/oauth2/token", { client_id: clientId, grant_type: "refresh_token", refresh_token: saved.refresh });
       if (r.status !== 200) throw new Error("Twitch would not renew the sign-in (" + r.status + " " + (r.body.message || "") + "). Run: node wheel-server.js login");
@@ -318,11 +303,10 @@ function twitchSocket() {
 function createReplies({ cfg, fetchImpl, log, timers, now }) {
   const waiting = [], urgent = [], told = new Map(), expected = [];
   let listening = false, unseen = "";
-  let channelId = "", timer = null, sending = false, lastSent = 0, problem = cfg.appUrl ? "" : cfg.seToken ? "StreamElements has not been checked yet." : "Replies are off: WHEEL_SE_TOKEN is empty.";
+  let channelId = "", timer = null, sending = false, lastSent = 0, problem = cfg.seToken ? "StreamElements has not been checked yet." : "Replies are off: WHEEL_SE_TOKEN is empty.";
   const headers = () => ({ Authorization: "Bearer " + cfg.seToken, "Content-Type": "application/json", Accept: "application/json; charset=utf-8" });
 
   async function check() {
-    if (cfg.appUrl) { channelId = "app"; problem = ""; schedule(); return; }
     if (!cfg.seToken) return;
     try {
       const r = await fetchImpl("https://api.streamelements.com/kappa/v2/channels/me", { headers: headers(), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -420,8 +404,7 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     const item = { text: asRead(message), seen: false, lost: !listening, timer: null };
     expected.push(item);
     try {
-      const r = cfg.appUrl ? await askApp(fetchImpl, cfg, "say", { message })
-        : await fetchImpl("https://api.streamelements.com/kappa/v2/bot/" + encodeURIComponent(channelId) + "/say", { method: "POST", headers: headers(), body: JSON.stringify({ message }), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const r = await fetchImpl("https://api.streamelements.com/kappa/v2/bot/" + encodeURIComponent(channelId) + "/say", { method: "POST", headers: headers(), body: JSON.stringify({ message }), signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       problem = r.status === 200 ? "" : "StreamElements did not post a reply (" + r.status + ").";
       // StreamElements accepting a message does not prove chat showed it, so this is what to compare chat against.
       if (!problem) { log("StreamElements accepted: " + message); watchFor(item, message); }
@@ -791,7 +774,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   function announce(winners) {
     const each = cfg.spinMs + cfg.cardMs;
     showingUntil = now() + OVERLAY_LAG_MS + winners.length * each;
-    if (!(cfg.seToken || cfg.appUrl) || !cfg.messages.winner) return;
+    if (!cfg.seToken || !cfg.messages.winner) return;
     winners.forEach((p, i) => {
       const shownAt = now() + OVERLAY_LAG_MS + i * each + cfg.spinMs;
       const owed = { key: data.drawId + "." + i + "." + now(), name: p.login, shownAt, at: shownAt + cfg.winnerAfterMs };
@@ -1136,7 +1119,7 @@ function createService(options) {
   const fetchImpl = options.fetch || fetch, log = options.log || ((t) => console.log(t));
   const timers = options.timers || { setTimeout, clearTimeout }, now = options.now || Date.now;
   const random = options.random || (() => crypto.randomInt(0, 2 ** 40) / 2 ** 40);
-  const auth = createAuth({ clientId: cfg.clientId, file: path.join(dir, "twitch-token.json"), fetchImpl, app: cfg });
+  const auth = createAuth({ clientId: cfg.clientId, file: path.join(dir, "twitch-token.json"), fetchImpl });
   const replies = createReplies({ cfg, fetchImpl, log, timers, now });
   const giveaway = createGiveaway({ cfg, auth, replies, file: path.join(dir, "wheel-state.json"), fetchImpl, log, timers, now, random });
   let chatUp = false, chatProblem = "Not yet connected to chat.", connecting = null, naming = null, hourly = null, stopped = false, tries = 0;
@@ -1261,7 +1244,5 @@ if (require.main === module) {
     // Only this machine by default: a tunnel or a reverse proxy running here is what lets the internet in.
     service.server.listen(port, process.env.WHEEL_HOST || "127.0.0.1", () => { console.log("Giveaway Wheel service on port " + service.server.address().port); service.start(); });
     ["SIGINT", "SIGTERM"].forEach((s) => process.on(s, () => { service.stop(); process.exit(0); }));
-    // Run by an app, the service goes when the app does, even one that was closed without saying goodbye.
-    if (cfg.appUrl) { process.stdin.on("end", () => { service.stop(); process.exit(0); }); process.stdin.resume(); }
   }
 }

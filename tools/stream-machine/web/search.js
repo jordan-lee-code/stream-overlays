@@ -11,7 +11,7 @@
     { view: "control", title: "Control", words: "dock buttons obs dock", parts: [] },
     { view: "songs", title: "Song requests", words: "music spotify song bot queue", parts: [["Spotify", "connect client id sign in"], ["Coming from the Song Request Bot", "import bring config"], ["Channel Points reward (optional)", "redeem"]] },
     { view: "chatbot", title: "Chat bot", words: "commands replies", parts: [["Commands", "new command builder"], ["Variables and counters", "counter deaths jar"], ["Quote book", "quotes addquote"], ["Loyalty points", "currency viewers reward"], ["Reading messages aloud", "text to speech tts voice"], ["Timed messages", "timers repeat"], ["Shoutouts", "raid so announcement"]] },
-    { view: "games", title: "Games", words: "node", streamer: true, parts: [["Giveaway Wheel", "spin raffle enter"], ["Two Truths and a Lie", "lie running order"], ["Import from a CSV file", "csv spreadsheet truths"], ["Running order", "answers"]] },
+    { view: "games", title: "Games", words: "wheel truths", streamer: true, parts: [["Giveaway Wheel", "spin raffle enter"], ["Two Truths and a Lie", "lie running order"], ["Import from a CSV file", "csv spreadsheet truths"], ["Running order", "answers"]] },
     { view: "rewards", title: "Rewards", words: "channel points redemption sound picture video scene", parts: [] },
     { view: "streams", title: "Streams", words: "history report analytics averages spreadsheet", parts: [["Each stream", "past totals"]] },
     { view: "obs", title: "OBS", words: "websocket browser source scene", streamer: true, parts: [] },

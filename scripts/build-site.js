@@ -111,10 +111,7 @@ function overlayEntries(folder, under) {
     const about = describe(path.dirname(folder), name);
     const words = about.description.replace(/^A StreamElements custom widget(:\s*|\s+(that|which)\s+|\s+)/, "").replace(/^./, c => c.toUpperCase());
     const files = fs.readdirSync(path.join(folder, name, "widget")).sort().map(f => ({ name: under + name + "/widget/" + f, data: fs.readFileSync(path.join(folder, name, "widget", f)) }));
-    // An overlay with a small service of its own takes that too, for the app to run.
-    const server = path.join(folder, name, "server");
-    const services = fs.existsSync(server) ? fs.readdirSync(server).sort().filter(f => /-server\.js$/.test(f)).map(f => ({ name: under + name + "/server/" + f, data: fs.readFileSync(path.join(server, f)) })) : [];
-    return all.concat(files, services, { name: under + name + "/overlay.json", data: Buffer.from(JSON.stringify({ title: about.title, description: words, category: about.category }) + "\n") });
+    return all.concat(files, { name: under + name + "/overlay.json", data: Buffer.from(JSON.stringify({ title: about.title, description: words, category: about.category }) + "\n") });
   }, []));
 }
 

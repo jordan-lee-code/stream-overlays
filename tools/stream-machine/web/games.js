@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The Games page: the Giveaway Wheel's rules and Two Truths and a Lie's running order, each with a switch that runs its service. */
+/* The Games page: the Giveaway Wheel's rules and Two Truths and a Lie's running order, each with a switch. */
 (function () {
   "use strict";
 
@@ -15,18 +15,14 @@
     function labelled(label, node) { return row([el("span", { style: "min-width:240px", text: label }), node]); }
 
     view.appendChild(el("h2", { text: "Games" }));
-    view.appendChild(soft("The Giveaway Wheel and Two Truths and a Lie each need a small service running. Switch one on here and add its overlay: an overlay with no server address of its own is pointed at it. If you already run one somewhere else, leave it off here, or both will answer chat."));
+    view.appendChild(soft("The Giveaway Wheel and Two Truths and a Lie run inside Stream Machine. Add the overlay, switch the game on here, and that is all of it. If you still run either one somewhere else, stop that one, or both will answer chat."));
     var host = el("div");
     view.appendChild(host);
 
     function state(game, found) {
-      var on = tick("Run it", found.on);
-      on.box.addEventListener("change", function () { api("games/" + game + "/on", { on: on.box.checked }).then(function () { ui.toast(on.box.checked ? "Started." : "Stopped."); setTimeout(load, 1500); }).catch(function (e) { on.box.checked = !on.box.checked; ui.failed(e); }); });
-      var h = found.health, words = !found.on ? "Off." : !found.running ? (found.problem || "Not running. It is tried again every minute.")
-        : !h ? "Starting." : game === "lie" ? h : h.ok ? "Listening to chat, " + h.entries + " on the wheel." : h.problems.join(" ");
-      var kids = [on.node, soft(words)];
-      if (found.on && found.log.length) kids.push(el("details", {}, [el("summary", { text: "What the service has been saying" }), el("pre", { style: "white-space:pre-wrap", text: found.log.join("\n") })]));
-      return kids;
+      var on = tick("Switch it on", found.on);
+      on.box.addEventListener("change", function () { api("games/" + game + "/on", { on: on.box.checked }).then(function () { ui.toast(on.box.checked ? "Switched on." : "Switched off."); setTimeout(load, 500); }).catch(function (e) { on.box.checked = !on.box.checked; ui.failed(e); }); });
+      return [on.node, soft(found.on ? found.health : "Off. It takes no notice of chat.")];
     }
 
     function wheel(found) {
@@ -36,17 +32,16 @@
       var command = text(r.command, "Command", { style: "width:140px" }), join = text(r.joinWords, "Words that join", { style: "width:220px" });
       var confirm = tick("Answer your commands in chat", r.confirm), remove = tick("Take a winner off the wheel", r.removeWinner);
       var sub = number(r.subWeight, "A subscriber's chances"), vip = number(r.vipWeight, "A VIP's chances"), most = number(r.maxEntries, "Most entries");
-      var spin = number(r.spinSeconds, "Spin seconds"), shown = number(r.cardSeconds, "Winner card seconds");
       function n(box) { return parseInt(box.value, 10); }
       return card("Giveaway Wheel", state("wheel", found).concat([
-        soft("In chat: " + r.command + " open, " + r.command + " to draw, " + r.command + " close and " + r.command + " clear. It reads chat and replies as you."),
+        soft("The spin and winner reveal lengths are taken from the overlay's own settings. In chat: " + r.command + " open, " + r.command + " to draw, " + r.command + " close and " + r.command + " clear. It reads chat and replies as you."),
         labelled("Who can enter", who), labelled("Followed on or before (optional)", day), labelled("Who can run it", spins),
         labelled("Command", command), labelled("Words that join", join), labelled("A subscriber's chances", sub), labelled("A VIP's chances", vip),
-        labelled("Most entries (0 for no limit)", most), labelled("Spin length, as in the overlay", spin), labelled("Winner card length, as in the overlay", shown),
+        labelled("Most entries (0 for no limit)", most),
         confirm.node, remove.node,
         row([button("Save the wheel's rules", function () {
           api("games/wheel", { who: who.value, whoCanSpin: spins.value, followedBy: day.value, command: command.value, joinWords: join.value, confirm: confirm.box.checked, removeWinner: remove.box.checked,
-            subWeight: n(sub), vipWeight: n(vip), maxEntries: n(most), spinSeconds: n(spin), cardSeconds: n(shown) }).then(function () { ui.toast("Saved."); setTimeout(load, 1500); }).catch(ui.failed);
+            subWeight: n(sub), vipWeight: n(vip), maxEntries: n(most) }).then(function () { ui.toast("Saved."); setTimeout(load, 1500); }).catch(ui.failed);
         })])]));
     }
 
@@ -104,7 +99,6 @@
       if (!host.isConnected) return;
       api("games").then(function (g) {
         host.textContent = "";
-        if (!g.node) host.appendChild(el("p", { style: "color:var(--bad)", text: "These need Node.js, which was not found. " + g.how }));
         host.appendChild(wheel(g.wheel));
         host.appendChild(lie(g.lie));
       }).catch(ui.failed);

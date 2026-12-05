@@ -17,15 +17,13 @@ try {
     if (-not $state) { throw "The app did not answer." }
     if ($state.library.Count -lt 10) { throw "The overlays are missing." }
     if (-not $state.songs.available) { throw "The song bot is missing." }
-    $games = Invoke-RestMethod "http://127.0.0.1:18920/api/games"
-    if (-not $games.node) { throw "Node.js beside the app was not found." }
-    $on = Invoke-RestMethod "http://127.0.0.1:18920/api/games/lie/on" -Method Post -ContentType "application/json" -Body '{"on":true}'
-    Start-Sleep -Seconds 3
-    $games = Invoke-RestMethod "http://127.0.0.1:18920/api/games"
-    if (-not $games.lie.running -or -not $games.lie.health) { throw "Two Truths did not start: $($games.lie.log -join ' ')" }
+    Invoke-RestMethod "http://127.0.0.1:18920/api/games/lie/on" -Method Post -ContentType "application/json" -Body '{"on":true}' | Out-Null
+    $lie = Invoke-RestMethod "http://127.0.0.1:18920/games/lie/state"
+    $wheel = Invoke-RestMethod "http://127.0.0.1:18920/games/wheel/state"
+    if ($null -eq $lie.rev -or $null -eq $wheel.entries) { throw "The games inside the app did not answer." }
     Invoke-RestMethod "http://127.0.0.1:18920/api/quit" -Method Post -ContentType "application/json" -Body '{}' | Out-Null
     if (-not $running.WaitForExit(20000)) { throw "The app did not close." }
-    Write-Host "Stream Machine in $App starts, runs a game and closes."
+    Write-Host "Stream Machine in $App starts, answers for its games and closes."
 } finally {
     if (-not $running.HasExited) { Stop-Process -Id $running.Id -Force }
 }
