@@ -185,6 +185,20 @@
       function refreshVariables() { return api("chatbot").then(function (a) { variables = a.found.variables; drawVariables(); }); }
       function change(name, value) { api("chatbot/variable", { name: name, value: value }).then(refreshVariables).catch(ui.failed); }
 
+      // ---- the quote book ------------------------------------------------------------------------------------------------
+      var quoteHost = el("div"), quotes = d.quotes;
+      function drawQuotes() {
+        quoteHost.textContent = "";
+        if (!quotes.length) quoteHost.appendChild(soft("Nothing in the book yet."));
+        quotes.slice().reverse().slice(0, 200).forEach(function (q) {
+          quoteHost.appendChild(row([el("code", { text: "#" + q.n }), el("span", { "class": "grow", text: q.text }), el("span", { "class": "soft", text: [q.game, new Date(q.at * 1000).toLocaleDateString()].filter(Boolean).join(", ") }),
+            button("Remove", function () { if (window.confirm("Remove quote " + q.n + "?")) quote({ remove: q.n }); }, "danger")]));
+        });
+        var fresh = text("", "A new quote", { "class": "grow", maxlength: "300" });
+        quoteHost.appendChild(row([fresh, button("Add it", function () { if (fresh.value.trim()) quote({ add: fresh.value }); })]));
+      }
+      function quote(sent) { api("chatbot/quote", sent).then(function () { return api("chatbot"); }).then(function (a) { quotes = a.found.quotes; drawQuotes(); }).catch(ui.failed); }
+
       // ---- timed messages and shoutouts --------------------------------------------------------------------------------
       var timerHost = el("div");
       function addTimer(t) {
@@ -234,6 +248,8 @@
         })])]));
       view.appendChild(card("Variables and counters", [soft("Shared by every command: {add:deaths} in one and {var:deaths} in another speak of the same number."), variableHost]));
       drawVariables();
+      view.appendChild(card("Quote book", [soft("!quote says one at random, by number or by a word in it. Moderators add with !addquote and remove with !delquote."), quoteHost]));
+      drawQuotes();
       view.appendChild(card("Timed messages", [live.node, timerHost, row([button("Add a timed message", function () { addTimer({}); })])]));
       view.appendChild(card("Shoutouts", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), so.node,
         soft("A shoutout posts your message as an announcement and gives Twitch's own /shoutout as well. When Twitch will not give that one, such as while you are offline or too soon after another, the announcement is made on its own."),

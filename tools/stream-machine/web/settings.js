@@ -121,6 +121,27 @@
         draw(s.mod);
       },
       "Backup": function () {
+        var autoHost = el("div");
+        function fetchFile(path, sent, name) {
+          return fetch("/api/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent) })
+            .then(function (r) { if (!r.ok) throw new Error("The backup could not be made."); return r.blob(); }).then(function (b) { ui.save(name, b); });
+        }
+        function drawAuto(a) {
+          autoHost.textContent = "";
+          var on = tick("Back up by itself when the app opens and once a day, keeping the last fourteen", a.on);
+          on.box.addEventListener("change", function () { api("backups/auto", { on: on.box.checked }).then(drawAuto).catch(ui.failed); });
+          autoHost.appendChild(on.node);
+          if (a.problem) autoHost.appendChild(el("p", { style: "color:var(--bad)", text: a.problem }));
+          autoHost.appendChild(row([button("Make one now", function () { api("backups/now", {}).then(drawAuto).catch(ui.failed); })]));
+          a.kept.forEach(function (k) {
+            autoHost.appendChild(row([el("span", { "class": "grow", text: new Date(k.at * 1000).toLocaleString() + " (" + Math.max(1, Math.round(k.size / 1024)) + " KB)" }),
+              button("Download", function () { fetchFile("backups/get", { name: k.name }, k.name).catch(ui.failed); }),
+              button("Restore", function () {
+                if (window.confirm("Replace what is set up here with this backup? Stream Machine restarts.")) api("backups/restore", { name: k.name }).then(function (d) { ui.toast(d.restarting ? "Restoring and restarting." : "Ready. Open Stream Machine again to finish."); }).catch(ui.failed);
+              })]));
+          });
+        }
+        api("backups").then(drawAuto).catch(ui.failed);
         var file = el("input", { type: "file", accept: ".zip", style: "display:none", onchange: function () {
           if (!file.files[0] || !window.confirm("Replace what is set up here with what is in that backup? Stream Machine restarts.")) return;
           fetch("/api/restore", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file.files[0] }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error); ui.toast(d.restarting ? "Restoring and restarting." : "Ready. Open Stream Machine again to finish."); }); }).catch(ui.failed);
@@ -130,6 +151,7 @@
             fetch("/api/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { if (!r.ok) throw new Error("The backup could not be made."); return r.blob(); })
               .then(function (b) { ui.save("stream-machine-backup-" + new Date().toISOString().slice(0, 10) + ".zip", b); }).catch(ui.failed);
           }, "primary"), button("Restore from a backup", function () { file.click(); }), file])]));
+        body.appendChild(card("Automatic backups", [autoHost]));
       }
     };
 

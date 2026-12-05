@@ -5,7 +5,8 @@ STREAM, FUN, TOGETHER, COUNTS, YOURS = "About the stream", "Fun", "Looking after
 
 
 VARS = "Variables and counters"
-VERSION = 2                  # raised when commands are added, so that only the new ones reach an app already stocked
+QUOTES = "Quote book"
+VERSION = 3                  # raised when commands are added, so that only the new ones reach an app already stocked
 
 
 def row(group, name, reply, on=True, access="everyone", cooldown=10, since=1):
@@ -70,8 +71,10 @@ COMMANDS = (
     row(VARS, "!bonk", "{user} bonks {target}. That makes {add:bonks} bonks so far.", since=2),
     row(VARS, "!jar", "{if:{arg}|{arg} coins|A coin} into the jar, which now holds {add:jar|{or:{arg}|1}}.", access="mod", cooldown=0, since=2),
     row(VARS, "!jarcount", "The jar holds {or:{var:jar}|0}.", since=2),
-    row(VARS, "!quoteadd", "{if:{arg}|{set:quote|{arg}}Saved as quote number {add:quotes}.|Type the quote after !quoteadd.}", access="mod", cooldown=0, since=2),
-    row(VARS, "!lastquote", "{if:{var:quote}|\"{var:quote}\"|No quotes yet.}", since=2),
+
+    row(QUOTES, "!quote", "{or:{quote:{arg}}|No quote like that yet.}", since=3),
+    row(QUOTES, "!addquote", "{if:{arg}|Saved as quote number {addquote:{arg}}.|Type the quote after !addquote.}", access="mod", cooldown=0, since=3),
+    row(QUOTES, "!delquote", "{if:{delquote:{arg}}|Quote removed.|Say which number, such as !delquote 3.}", access="mod", cooldown=0, since=3),
 
     row(YOURS, "!discord", "Come and chat with us on Discord: [your Discord link]", on=False),
     row(YOURS, "!socials", "Find {channel} here: [your links]", on=False),

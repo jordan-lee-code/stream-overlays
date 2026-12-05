@@ -130,7 +130,11 @@ Off unless you turn it on under **Settings**. It opens a second address, port `8
 
 ## Backup
 
-**Download a backup** puts your overlays, themes, counts, past streams, sounds, pictures and song settings in one file. Sign-ins are never in it. **Restore from a backup** replaces what is there and keeps the replaced files in `data/before-restore`.
+A backup is also made by itself when the app opens and once a day, with the last fourteen kept in `data/backups` and listed under **Settings**, **Backup**, to download or restore. **Download a backup** puts your overlays, themes, counts, past streams, sounds, pictures and song settings in one file. Sign-ins are never in it. **Restore from a backup** replaces what is there and keeps the replaced files in `data/before-restore`.
+
+## Quote book
+
+`!quote` says one at random, or `!quote 12`, or `!quote pancakes` for one with that word. Moderators add with `!addquote` and remove with `!delquote 12`, and the **Chat bot** page lists them all. Each keeps the game and the day, and numbers are never reused.
 
 ## Themes
 

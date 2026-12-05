@@ -212,6 +212,8 @@ class Handler(BaseHTTPRequestHandler):
                       "ready": app.ready}
             if len(rest) == 1 and rest[0] in simple:
                 return self.json({"found": simple[rest[0]]()})
+            if rest == ["backups"]:
+                return self.json(app.autobackup.status())
             if rest == ["songs"]:
                 return self.json(app.songs.everything())
             if rest == ["activity"]:
@@ -344,6 +346,24 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["mod", "newkey"]:
             app.new_links()
             return self.json(app.remote_status())
+        if rest[:1] == ["backups"] and len(rest) == 2:
+            if rest[1] == "now":
+                app.autobackup.make()
+            elif rest[1] == "auto":
+                app.autobackup.turn(sent.get("on") is True)
+            elif rest[1] == "get":
+                return self.answer(200, app.autobackup.path(sent.get("name")).read_bytes(), "application/zip")
+            elif rest[1] == "restore":
+                held = backup.stage(app.data.folder, app.autobackup.path(sent.get("name")).read_bytes())
+                return self.after_restore(held)
+            else:
+                raise KeyError(rest[1])
+            return self.json(app.autobackup.status())
+        if rest == ["chatbot", "quote"]:
+            book = app.chatbot.quotes()
+            if "remove" in sent:
+                return self.json({"removed": book.remove(sent.get("remove"))})
+            return self.json({"number": book.add(sent.get("add", ""))})
         if rest == ["backup"]:
             return self.answer(200, backup.make(app.data.folder), "application/zip")
         if len(rest) == 2 and rest[0] == "songs":
@@ -433,7 +453,10 @@ class Handler(BaseHTTPRequestHandler):
     def restore(self):
         if self.headers.get("Content-Type") != "application/octet-stream":
             raise Problem(415, "A backup file is expected.")
-        held = backup.stage(self.app.data.folder, self.body(backup.LARGEST))
+        self.after_restore(backup.stage(self.app.data.folder, self.body(backup.LARGEST)))
+
+    def after_restore(self, held):
+        """A backup is waiting: start again to take it up."""
         restarting = os.environ.get("STREAM_MACHINE_LAUNCHER") == "1"
         self.json({"files": held, "restarting": restarting})
         if restarting:

@@ -8,6 +8,7 @@ import time
 import urllib.parse
 
 import expressions
+import quotes as quotebook
 import readymade
 import shoutouts
 from twitch import TwitchError
@@ -129,6 +130,16 @@ class ChatBot:
         self.settings.set("chatbot_on", bool(on))
         self.timed = {}                            # timers start their wait again, so nothing arrives the moment it is back
 
+    def quotes(self, kept=True):
+        """The quote book. With `kept` false it is a copy to try things on."""
+        me = self.account.saved().get("user_id", "")
+
+        def game():
+            found = self.ask("channels?broadcaster_id=" + me) if me else []
+            return found[0].get("game_name", "") if found else ""
+        changed = (lambda held: self.settings.set("quotes", held)) if kept else (lambda held: None)
+        return quotebook.Quotes(self.settings.get("quotes", {}), changed, game, self.clock)
+
     def variables(self):
         return expressions.Variables(self.settings.get("chatbot_variables", {}),
                                      lambda held: self.settings.set("chatbot_variables", held))
@@ -149,7 +160,7 @@ class ChatBot:
         self.settings.set("chatbot_counts", counts)
 
     def status(self):
-        return {"on": self.on(), "variables": self.settings.get("chatbot_variables", {}), "settings": self.config(), "blanks": expressions.BLANKS, "functions": expressions.FUNCTIONS, "counts": self.counts(), "problem": self.problem, "access": list(ACCESS)}
+        return {"on": self.on(), "quotes": self.settings.get("quotes", {}).get("rows", []), "variables": self.settings.get("chatbot_variables", {}), "settings": self.config(), "blanks": expressions.BLANKS, "functions": expressions.FUNCTIONS, "counts": self.counts(), "problem": self.problem, "access": list(ACCESS)}
 
     # ---- saying things -------------------------------------------------------------------------------------------
 
@@ -238,7 +249,7 @@ class ChatBot:
                     return counted[0]
                 self.say(expressions.evaluate(row["reply"], self.values(
                     str(event.get("chatter_user_name", "")), str(event.get("chatter_user_id", "")), rest[:100], count),
-                    variables=self.variables()))
+                    variables=self.variables(), quotes=self.quotes()))
                 return
 
     # ---- what fills the blanks -----------------------------------------------------------------------------------
@@ -301,7 +312,8 @@ class ChatBot:
             return {"said": "", "problem": trouble}
         user = str(user)[:40] or "Alice"
         trial = expressions.Variables(self.settings.get("chatbot_variables", {}))          # a copy: nothing is changed
-        said = expressions.evaluate(str(reply)[:LONGEST], self.values(user, "", str(arg)[:100], lambda: 7), variables=trial)
+        said = expressions.evaluate(str(reply)[:LONGEST], self.values(user, "", str(arg)[:100], lambda: 7), variables=trial,
+                                    quotes=self.quotes(kept=False))
         return {"said": said, "problem": ""}
 
     @staticmethod

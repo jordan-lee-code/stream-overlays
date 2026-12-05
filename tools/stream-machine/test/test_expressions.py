@@ -99,14 +99,13 @@ class Variables(helpers.Case):
         def use(text, badges=("moderator",)):
             bot.chat(message(text, badges=list(badges)))
             bot.send_waiting()
-        for text in ("!died", "!died", "!deathundo", "!deathcount", "!settoday pottery", "!today", "!jar 5", "!jarcount", "!quoteadd hello there", "!lastquote"):
+        for text in ("!died", "!died", "!deathundo", "!deathcount", "!settoday pottery", "!today", "!jar 5", "!jarcount"):
             use(text)
         said = bot.account.said()
         self.assertEqual((said[1], said[2]), ("Ouch. That is death number 2.", "Taken back. Deaths: 1."))
         self.assertIn("has died 1 times", said[3])
         self.assertEqual(said[5], "Today: pottery")
         self.assertEqual((said[6], said[7]), ("5 coins into the jar, which now holds 5.", "The jar holds 5."))
-        self.assertEqual(said[9], '"hello there"')
         before = dict(bot.status()["variables"])
         self.assertEqual(bot.preview("{add:deaths}{reset:today}")["said"], "2")
         self.assertEqual(bot.status()["variables"], before)
@@ -124,6 +123,56 @@ class Variables(helpers.Case):
         names = [row["name"] for row in chatbot.ChatBot(Account(), kept.settings, lambda: True).config()["commands"]]
         self.assertIn("!died", names)
         self.assertNotIn("!hug", names, "something removed came back")
+
+
+class QuoteBook(helpers.Case):
+    def test_quotes_are_added_found_and_removed_and_numbers_are_not_reused(self):
+        account = Account()
+        bot = chatbot.ChatBot(account, self.data().settings, lambda: True, clock=lambda: 86400.0 * 400)
+        bot.stopped.wait = lambda *_: False
+
+        def use(text, badges=("moderator",)):
+            bot.used.clear()
+            bot.chat(message(text, badges=list(badges)))
+            bot.send_waiting()
+            return account.said()[-1] if account.said() else ""
+        self.assertEqual(use("!quote"), "No quote like that yet.")
+        self.assertEqual(use("!addquote I am not lost"), "Saved as quote number 1.")
+        use('!addquote "pancakes are a food group"')
+        self.assertIn('#2: "pancakes are a food group" (Stardew Valley', use("!quote pancakes"))
+        self.assertIn("#1:", use("!quote 1"))
+        self.assertEqual(use("!delquote 1"), "Quote removed.")
+        self.assertIn("Say which number", use("!delquote 1"))
+        self.assertEqual(use("!addquote another"), "Saved as quote number 3.")
+        before = len(account.said())
+        use("!addquote sneaky", badges=())
+        self.assertEqual(len(account.said()), before, "a viewer added a quote")
+        use("!addquote {addquote:x} {delquote:2}")
+        self.assertEqual([row["text"] for row in bot.status()["quotes"]][-1], "{addquote:x} {delquote:2}")
+        bot.preview("{addquote:trial} {delquote:2}")
+        self.assertEqual([row["n"] for row in bot.status()["quotes"]], [2, 3, 4])
+
+
+class AutomaticBackups(helpers.Case):
+    def test_one_a_day_the_oldest_dropped_and_only_its_own_names_opened(self):
+        import autobackup
+        folder = self.folder()
+        (folder / "settings.json").write_text("{}")
+        now = [__import__("time").time()]
+        made = autobackup.AutoBackup(folder, self.data().settings, clock=lambda: now[0])
+        made.look()
+        made.look()
+        self.assertEqual(len(made.kept()), 1)
+        for _ in range(20):
+            now[0] += 86400
+            made.make()
+        self.assertEqual(len(made.kept()), autobackup.KEEP)
+        for bad in ("../settings.json", "auto-1.zip", "logins.json"):
+            with self.assertRaises(KeyError):
+                made.path(bad)
+        made.turn(False)
+        now[0] += 10 * 86400
+        self.assertFalse(made.due())
 
 
 class Stocked(helpers.Case):

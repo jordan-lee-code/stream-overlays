@@ -24,6 +24,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import actions          # noqa: E402
+import autobackup       # noqa: E402
 import backup           # noqa: E402
 import chatbot          # noqa: E402
 import dock             # noqa: E402
@@ -64,6 +65,7 @@ class App:
         self.extensions = extensions.Extensions(self.data.settings, self.data.logins, self.hub)
         self.goals = goals.Goals(self.account, self.hub, self.data.settings, self.followers)
         self.dock = dock.Dock(self.data.settings)
+        self.autobackup = autobackup.AutoBackup(self.data.folder, self.data.settings)
         self.history = history.History(self.data.history)
         self.hub.watchers.append(self.history.event)
         self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)
@@ -620,6 +622,7 @@ class App:
         self.songs.start()
         self.updates.start()
         self.chatbot.start()
+        self.autobackup.start()
         self.watch_viewers()
         self.emotes.start()
         self.remote_open()
@@ -645,6 +648,7 @@ class App:
         self.updates.stopped.set()
         self.songs.close()
         self.chatbot.stopped.set()
+        self.autobackup.stopped.set()
         self.emotes.stopped.set()
         self.remote_close()
         for name in ("streamelements", "streamlabs"):

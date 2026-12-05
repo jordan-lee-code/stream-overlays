@@ -18,7 +18,9 @@ FUNCTIONS = (("random", "One of several, at random: {random:yes|no|maybe}"), ("n
              ("or", "The first that is not empty: {or:{arg}|nothing much}"), ("until", "Days until a date: {until:2026-12-25}"),
              ("var", "What a variable holds, or nothing: {var:deaths}"), ("add", "Add to a counter and say the new total: {add:deaths} or {add:jar|5}"),
              ("sub", "Take away from a counter and say the new total: {sub:deaths}"), ("set", "Keep words in a variable, saying nothing: {set:today|{arg}}"),
-             ("reset", "Empty a variable, saying nothing: {reset:deaths}"))
+             ("reset", "Empty a variable, saying nothing: {reset:deaths}"),
+             ("quote", "A quote from the book, any, by number or by a word in it: {quote:{arg}}"),
+             ("addquote", "Save a quote and say its number: {addquote:{arg}}"), ("delquote", "Remove a quote by number: {delquote:{arg}}"))
 ABOUT_OTHERS = ("name", "login")            # only a shoutout has somebody else to speak of
 NAMES = {name for name, _ in BLANKS} | {name for name, _ in FUNCTIONS} | set(ABOUT_OTHERS)
 TOKEN = re.compile(r"\{([a-z0-9]+)([:}])|\||\}")
@@ -130,7 +132,7 @@ def problem(template):
     return left(parse(str(template)))
 
 
-def run(parts, value, rand, today, variables):
+def run(parts, value, rand, today, variables, quotes):
     out = []
     for part in parts:
         if isinstance(part, str):
@@ -139,7 +141,7 @@ def run(parts, value, rand, today, variables):
         name, arguments = part
 
         def argument(index):
-            return run(arguments[index], value, rand, today, variables) if index < len(arguments) else ""
+            return run(arguments[index], value, rand, today, variables, quotes) if index < len(arguments) else ""
         if name == "random":
             out.append(argument(rand.randrange(len(arguments))).strip() if arguments else "")
         elif name == "number":
@@ -159,6 +161,12 @@ def run(parts, value, rand, today, variables):
             variables.set(argument(0), argument(1))
         elif name == "reset":
             variables.set(argument(0), "")
+        elif name == "quote":
+            out.append(quotes.said(argument(0), rand) if quotes else "")
+        elif name == "addquote":
+            out.append(quotes.add(argument(0)) if quotes else "")
+        elif name == "delquote":
+            out.append(quotes.remove(argument(0)) if quotes else "")
         elif name == "until":
             try:
                 days = (datetime.date.fromisoformat(argument(0).strip()) - today()).days
@@ -172,8 +180,8 @@ def run(parts, value, rand, today, variables):
     return "".join(out)
 
 
-def evaluate(template, value, rand=random, today=datetime.date.today, variables=None):
+def evaluate(template, value, rand=random, today=datetime.date.today, variables=None, quotes=None):
     """A reply as it will be said. `value` is asked for each blank only when the reply comes to it. The result never starts
     like a command."""
-    said = run(parse(str(template)), value, rand, today, variables if variables is not None else Variables())
+    said = run(parse(str(template)), value, rand, today, variables if variables is not None else Variables(), quotes)
     return " ".join(said.split()).lstrip("!/.\\ ")[:LONGEST]
