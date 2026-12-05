@@ -50,17 +50,21 @@ def embed(value):
 def overlay_page(app, ident, preview, instance=None, guest=False):
     instance = instance or app.instance(ident)
     name = instance["overlay"]
+    nonce = secrets.token_urlsafe(16)
     config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
               "fieldData": app.pointed(instance, app.field_data(instance) if preview else app.live_field_data(instance)),
               "channel": app.channel()}
     if guest:
         config["fieldData"] = modaccess.without_secrets(config["fieldData"])
+    # An overlay shows what strangers type and shares an address with the dashboard, so only the app's own scripts may run
+    # on it: anything slipped into the page, such as a handler on an element, is refused by the browser.
     return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            f"<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'self' 'nonce-{nonce}'; object-src 'none'; base-uri 'none'\">\n"
             f"<title>{html.escape(instance['name'])}</title>\n"
             "<style>html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }</style>\n"
             f"<link rel=\"stylesheet\" href=\"/overlay/{name}/widget.css\">\n</head>\n<body>\n"
             f"{app.library.read(name, 'widget.html')}\n"
-            f"<script>window.__streamMachine = {embed(config)};</script>\n"
+            f"<script nonce=\"{nonce}\">window.__streamMachine = {embed(config)};</script>\n"
             + ("<script src=\"/web/pretend.js\"></script>\n" if preview else "") +
             "<script src=\"/web/shim.js\"></script>\n"
             f"<script src=\"/overlay/{name}/widget.js\"></script>\n</body>\n</html>\n")
@@ -93,6 +97,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
+        if not self.path.startswith("/tangia/"):           # Tangia's own alert page may need to frame that one
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+        if kind.startswith("text/html") and b"http-equiv=\"Content-Security-Policy\"" not in body and not self.path.startswith("/tangia/"):
+            self.send_header("Content-Security-Policy", "script-src 'self'; object-src 'none'; base-uri 'none'")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
@@ -159,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- reading -------------------------------------------------------------------------------------------------
 
-    def get(self, parts, query):
+    def get(self, parts, query, guest=False):
         app = self.app
         if not parts:
             return self.file(WEB / "dashboard.html")
@@ -177,7 +185,7 @@ class Handler(BaseHTTPRequestHandler):
             if not app.library.has(rest[0]):
                 raise KeyError(rest[0])
             plain = {"overlay": rest[0], "name": app.library.describe(rest[0])["title"], "rev": ""}
-            return self.page(overlay_page(app, "try", True, plain))
+            return self.page(overlay_page(app, "try", True, plain, guest=guest))
         if head == "overlay" and len(rest) == 2 and rest[1] in library.FILES:
             return self.answer(200, app.library.read(rest[0], rest[1]).encode(), library.FILES[rest[1]] + "; charset=utf-8")
         if head == "speech" and len(rest) == 1:
@@ -666,6 +674,8 @@ class ModHandler(Handler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "SAMEORIGIN")          # the dashboard frames its own previews, nobody else
         self.send_header("Referrer-Policy", "no-referrer")
+        if kind.startswith("text/html") and b"http-equiv=\"Content-Security-Policy\"" not in body:
+            self.send_header("Content-Security-Policy", "script-src 'self'; object-src 'none'; base-uri 'none'")
         if cookie:
             self.send_header("Set-Cookie", cookie)
         self.end_headers()
@@ -784,6 +794,8 @@ class ModHandler(Handler):
             return self.json({"value": modaccess.scrubbed(app.data.widgets.get(parts[2]))})
         if parts[0] == "c" and query.get("preview") != ["1"]:
             raise Problem(404, "Only the preview of a canvas can be seen from here.")
+        if parts[0] == "try":
+            return self.get(parts, query, guest=True)
         if parts[0] == "o":
             if query.get("preview") != ["1"]:
                 raise Problem(404, "Only the preview of an overlay can be seen from here.")

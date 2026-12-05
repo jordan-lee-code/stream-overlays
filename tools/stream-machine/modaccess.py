@@ -10,6 +10,8 @@ import re
 SECRETS = ("lastfmKey", "pearToken", "spotifyClientId", "spotifyRefreshToken", "decapiToken", "serverKey")
 SECRET = re.compile(r"token|secret|password|jwt", re.I)
 STORED = re.compile(r"token|secret|password|jwt|spotify", re.I)
+# Where an overlay sends its key. Left to the streamer, or changing it would deliver the key to somewhere else.
+PINNED = ("serverUrl",)
 
 NAME = r"[A-Za-z0-9_-]+"
 GET = [rf"web/[a-z]+\.(js|css)", "dock", r"icon\.png", r"queue\.json", rf"media/{NAME}\.[a-z0-9]+", rf"speech/{NAME}", rf"overlay/{NAME}/widget\.(js|css)",
@@ -26,6 +28,8 @@ SONG_SETTINGS = ("commands", "limits")       # not which Spotify application it 
 
 
 def allows(rules, parts):
+    if any("/" in part for part in parts):          # an encoded slash is never part of an address a moderator uses
+        return False
     path = "/".join(parts)
     return any(re.fullmatch(rule, path) for rule in rules)
 
@@ -38,9 +42,14 @@ def without_secrets(values):
     return {k: v for k, v in (values or {}).items() if not secret(k)}
 
 
+def kept_back(name):
+    return secret(name) or name in PINNED
+
+
 def hidden_fields(fields):
-    """An overlay's settings as a moderator is shown them: the private ones are there for the overlay, and not to be seen."""
-    return {k: ({"type": "hidden", "value": "", "label": "Private"} if secret(k) else v) for k, v in fields.items()}
+    """An overlay's settings as a moderator is shown them: the private ones are there for the overlay, and not to be seen
+    or changed."""
+    return {k: ({"type": "hidden", "value": "", "label": "Private"} if kept_back(k) else v) for k, v in fields.items()}
 
 
 def scrubbed(value):
@@ -54,8 +63,8 @@ def scrubbed(value):
 
 def keeping_secrets(sent, current):
     """Settings a moderator is saving, with the private ones left exactly as the streamer has them."""
-    kept = without_secrets(sent)
-    kept.update({k: v for k, v in (current or {}).items() if secret(k)})
+    kept = {k: v for k, v in (sent or {}).items() if not kept_back(k)}
+    kept.update({k: v for k, v in (current or {}).items() if kept_back(k)})
     return kept
 
 

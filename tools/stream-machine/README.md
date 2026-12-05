@@ -138,7 +138,7 @@ Off unless you turn it on under **Settings**. It opens a second address, port `8
 
 ## Backup
 
-A backup is also made by itself when the app opens and once a day, with the last fourteen kept in `data/backups` and listed under **Settings**, **Backup**, to download or restore. **Download a backup** puts your overlays, themes, counts, past streams, sounds, pictures and song settings in one file. Sign-ins are never in it. **Restore from a backup** replaces what is there and keeps the replaced files in `data/before-restore`.
+Backups leave out sign-ins, and the keys some overlays hold (for Last.fm, Pear, Spotify or DecAPI, and Two Truths' secret key), so those need typing in again after a restore. A backup is also made by itself when the app opens and once a day, with the last fourteen kept in `data/backups` and listed under **Settings**, **Backup**, to download or restore. **Download a backup** puts your overlays, themes, counts, past streams, sounds, pictures and song settings in one file. Sign-ins are never in it. **Restore from a backup** replaces what is there and keeps the replaced files in `data/before-restore`.
 
 ## Quote book
 

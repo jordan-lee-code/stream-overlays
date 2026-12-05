@@ -98,6 +98,10 @@ def changed_only(fields, values):
     return kept
 
 
+# What a colour can be written with. Nothing that could close a quote or start a tag.
+COLOUR = re.compile(r"[#A-Za-z0-9(),.% /+-]{0,200}")
+
+
 def fit(field, value):
     """A value in the form its setting expects, or None when it cannot be one."""
     kind = field.get("type")
@@ -121,6 +125,8 @@ def fit(field, value):
         if text not in options:
             return None
         return field["value"] if str(field.get("value")) == text else value
+    if kind == "colorpicker":
+        return str(value) if COLOUR.fullmatch(str(value)) else None
     return str(value)[:20000]
 
 

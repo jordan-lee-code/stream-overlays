@@ -1509,7 +1509,7 @@
     rowsDrawn = same;
 
     el.options.innerHTML = rows.map(function (row, i) {
-      return '<li class="' + row.cls + '" style="--seg:' + segColor(i) + '"' +
+      return '<li class="' + row.cls + '" style="--seg:' + escapeHtml(segColor(i)) + '"' +
         ' data-index="' + i + '" data-votes="' + row.votes + '" data-pct="' + row.pct + '">' +
         '<span class="vote-key">' + LETTERS[i] + '</span>' +
         (keysOnly ? "" : '<span class="vote-label">' + escapeHtml(poll.options[i].label) + '</span>') +

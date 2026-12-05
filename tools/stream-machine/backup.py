@@ -9,6 +9,8 @@ import time
 import zipfile
 from pathlib import Path
 
+import modaccess
+
 MARK = "stream-machine-backup.json"
 FILES = ("settings.json", "overlay-memory.json", "events.json", "history.json", "points.json", "songs/config.json",
          "songs/blacklist.json", "songs/request-state.json",
@@ -21,6 +23,21 @@ MOST = 2000
 VIDEO = (".mp4", ".webm")
 
 
+def without_keys(settings):
+    """The settings with the keys and sign-ins some overlays hold taken out, so a backup really can be kept anywhere."""
+    try:
+        data = json.loads(settings.decode("utf-8-sig"))
+    except ValueError:
+        raise ValueError("The settings could not be read, so no backup was made.") from None
+    overlays = data.get("overlays") if isinstance(data, dict) else None
+    held = [o for o in overlays.values() if isinstance(o, dict) and isinstance(o.get("settings"), dict)] if isinstance(overlays, dict) else []
+    if not any(modaccess.secret(key) for o in held for key in o["settings"]):
+        return settings
+    for overlay in held:
+        overlay["settings"] = modaccess.without_secrets(overlay["settings"])
+    return json.dumps(data, ensure_ascii=False, indent=1).encode()
+
+
 def make(folder, videos=True):
     folder = Path(folder)
     packed = io.BytesIO()
@@ -29,7 +46,10 @@ def make(folder, videos=True):
         names = list(FILES) + sorted(f"media/{p.name}" for p in (folder / "media").glob("*"))
         for name in names:
             if (folder / name).is_file() and (name in FILES or MEDIA.match(name)) and (videos or not name.endswith(VIDEO)):
-                archive.write(folder / name, name)
+                if name == "settings.json":
+                    archive.writestr(name, without_keys((folder / name).read_bytes()))
+                else:
+                    archive.write(folder / name, name)
     return packed.getvalue()
 
 
