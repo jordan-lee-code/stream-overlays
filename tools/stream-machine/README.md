@@ -37,6 +37,10 @@ A theme is a look: the style preset, font, colours, shape, frame and decorations
 
 - On an overlay, choose **Load theme files**, or pick one already loaded beside **Theme**. It goes into the preview, and **Save to stream** puts it on stream.
 - Under **Themes**, **Put on every overlay** gives all of them the same look at once, straight away. There you can also paste the text from **Copy design**.
+- **New theme** opens the theme editor, starting from the overlays as they come or from the look of one you have set up. **Edit** changes a theme you already have, and the preview can show it on any overlay. Changing a colour or the font while on a style preset starts a **Custom** look from the colours that preset had.
+- On an overlay, **Save this look as a theme** keeps the look you have there.
+- **Download** saves a theme as a file the overlays' dev pages can read.
+- Saving a theme does not change overlays that already have it. **Save and put on every overlay** does both.
 - Wording, goals, commands and sounds are left as they are. A theme replaces the whole look, so nothing of the previous one is left behind.
 
 ## Coming from StreamElements

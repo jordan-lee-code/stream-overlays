@@ -85,6 +85,14 @@ class Themes(AppCase):
         for name, text in (("a", "not json"), ("a", '{"themePreset": "x"}'), ("a", empty), ("...", empty)):
             self.assertEqual(self.ask("/api/themes", {"name": name, "text": text})[0], 400, (name, text))
 
+    def test_any_overlay_can_be_tried_without_being_added(self):
+        status, page = self.ask("/try/chat-poll")
+        self.assertEqual(status, 200)
+        self.assertIn(b'"preview": true', page)
+        self.assertIn("themePreset", self.ask("/api/fields/chat-poll")[1]["fields"])
+        self.assertEqual((self.ask("/try/nothing")[0], self.ask("/api/fields/nothing")[0]), (404, 404))
+        self.assertEqual(self.app.instances(), {})
+
     def test_the_dashboard_is_given_the_dev_pages_design_code(self):
         status, code = self.ask("/web/design.js")
         self.assertEqual(status, 200)

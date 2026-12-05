@@ -35,8 +35,8 @@ def embed(value):
     return json.dumps(value, ensure_ascii=False).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
-def overlay_page(app, ident, preview):
-    instance = app.instance(ident)
+def overlay_page(app, ident, preview, instance=None):
+    instance = instance or app.instance(ident)
     name = instance["overlay"]
     config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
               "fieldData": app.field_data(instance) if preview else app.live_field_data(instance), "channel": app.channel()}
@@ -156,6 +156,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.file(WEB / rest[0])
         if head == "o" and len(rest) == 1:
             return self.page(overlay_page(app, rest[0], query.get("preview") == ["1"]))
+        if head == "try" and len(rest) == 1:
+            # Any overlay as it comes, for trying a theme on, whether or not it has been added.
+            if not app.library.has(rest[0]):
+                raise KeyError(rest[0])
+            plain = {"overlay": rest[0], "name": app.library.describe(rest[0])["title"], "rev": ""}
+            return self.page(overlay_page(app, "try", True, plain))
         if head == "overlay" and len(rest) == 2 and rest[1] in library.FILES:
             return self.answer(200, app.library.read(rest[0], rest[1]).encode(), library.FILES[rest[1]] + "; charset=utf-8")
         if head == "media" and len(rest) == 1 and re.match(r"^[A-Za-z0-9_-]+\.[a-z0-9]+$", rest[0]):
@@ -171,6 +177,8 @@ class Handler(BaseHTTPRequestHandler):
         if head == "api":
             if rest == ["state"]:
                 return self.json(app.state())
+            if len(rest) == 2 and rest[0] == "fields":
+                return self.json({"fields": app.library.fields(rest[1])})
             if rest == ["themes"]:
                 return self.json({"themes": app.themes.all()})
             if rest == ["activity"]:

@@ -66,7 +66,7 @@
     current.name = id ? name + ":" + id : name;
     view.textContent = "";
     sidebar();
-    if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else if (name === "themes") themesView(); else editorView(id);
+    if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else if (name === "themes") themesView(); else if (name === "theme") themeEditor(); else editorView(id);
   }
 
   // ---- adding ---------------------------------------------------------------------------------------------------------
@@ -87,6 +87,161 @@
   }
 
   // ---- themes ---------------------------------------------------------------------------------------------------------
+  function keepTheme(name, settings, from) {
+    return api("themes", { name: name, text: window.StreamDesign.profileText({ from: from || "Stream Machine", savedAt: Date.now(), settings: settings }) });
+  }
+  // The look settings alone, out of a set of an overlay's settings and their values.
+  function lookOf(fields, values) {
+    var D = window.StreamDesign, out = D.pick(fields);
+    Object.keys(out).forEach(function (k) { if (values && values[k] !== undefined) out[k] = values[k]; });
+    return out;
+  }
+  function askName(suggested, every) {
+    var name = (window.prompt("A name for the theme, in letters, numbers, - or _", suggested) || "").trim().replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+    if (name && every[name] && !window.confirm("There is already a theme called " + name + ". Replace it?")) return "";
+    return name;
+  }
+  function download(name, theme) {
+    var a = el("a", { href: URL.createObjectURL(new Blob([window.StreamDesign.profileText({ from: theme.from, savedAt: Date.now(), settings: theme.settings })], { type: "application/json" })), download: name + ".json" });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  var editing = { name: "", settings: {} };      // what the theme editor was opened with
+  function openTheme(name, settings) { editing = { name: name, settings: settings }; go("theme", name || "new"); }
+
+  // A colour as a style sheet has it, split into the solid colour and how solid it is.
+  function solidAndAlpha(css) {
+    var m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+))?/.exec(String(css).trim());
+    if (!m) return /^#[0-9a-f]{6}$/i.test(String(css).trim()) ? { colour: String(css).trim().toUpperCase(), alpha: 1 } : null;
+    return { colour: "#" + [m[1], m[2], m[3]].map(function (n) { return ("0" + Number(n).toString(16)).slice(-2); }).join("").toUpperCase(), alpha: m[4] === undefined ? 1 : Number(m[4]) };
+  }
+
+  // The style presets' colours, out of the table that every overlay carries a copy of. It is read from the app's own files.
+  var presets = {};
+  function loadPresets() {
+    return fetch("/overlay/stream-goals/widget.js").then(function (r) { return r.text(); }).then(function (code) {
+      var from = code.indexOf("var PRESETS = {"), to = code.indexOf("\n  };", from);
+      if (from !== -1 && to !== -1) presets = new Function("return " + code.slice(from + "var PRESETS = ".length, to) + "\n  };")();
+    });
+  }
+
+  var CUSTOM_ONLY = ["fontFamily", "colorPanel", "usePanelGradient", "panelGradient", "panelGradientSway", "cText", "cAccent", "cTrack", "cWarn"];
+  function themeEditor() {
+    var draft = {}, fields = {}, clean = true, every = {}, original = editing.name;
+    var frame = el("iframe", { title: "Preview of the theme" }), host = el("div"), timer;
+    var name = el("input", { "class": "name", type: "text", value: editing.name, placeholder: "Theme name", "aria-label": "Theme name", maxlength: "40", oninput: function () { touch(); } });
+    var on = el("select", { "aria-label": "Preview it on" }, state.library.map(function (o) { return el("option", { value: o.name, text: o.title }); }));
+    on.value = state.overlays.length ? state.overlays[0].overlay : "stream-goals";
+    var save = button("Save theme", function () { store(); }, "primary");
+    function touch() { clean = false; save.disabled = false; }
+    function toFrame(message) { if (frame.contentWindow) frame.contentWindow.postMessage(message, window.location.origin); }
+    function values() { var out = {}; Object.keys(fields).forEach(function (k) { out[k] = draft[k] !== undefined && fields[k].type !== "button" ? draft[k] : fields[k].value; }); return out; }
+    function show() {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var made = themed(on.value, fields, { settings: draft });
+        toFrame({ t: "load", fieldData: window.StreamDesign.merge(values(), made.values) });
+      }, 250);
+    }
+    var onReady = function (e) { if (e.origin === window.location.origin && e.source === frame.contentWindow && e.data && e.data.t === "preview-ready") show(); };
+    window.addEventListener("message", onReady);
+    function done() { window.removeEventListener("message", onReady); }
+    leaving = function () {
+      if (!clean && !window.confirm("This theme has changes that are not saved. Leave them behind?")) return false;
+      done();
+      return true;
+    };
+    // A custom look begins from the colours of the style preset it grows out of, so that changing one changes only that one.
+    function fromPreset() {
+      var p = presets[draft.themePreset] || presets.glass;
+      draft.themePreset = "custom";
+      if (!p) return;
+      var panel = solidAndAlpha(p.panel);
+      if (panel) { draft.colorPanel = panel.colour; if (!draft.usePanelOpacity) draft.panelOpacity = panel.alpha; }
+      draft.fontFamily = p.font;
+      [["cText", p.text], ["cAccent", p.accent], ["cTrack", p.track], ["cWarn", p.alarm]].forEach(function (pair) {
+        var c = solidAndAlpha(pair[1]);
+        if (c) draft[pair[0]] = c.alpha >= 1 ? c.colour : pair[1];
+      });
+      draft.usePanelGradient = false;
+    }
+    function set(k, v) {
+      var seeded = CUSTOM_ONLY.indexOf(k) !== -1 && draft.themePreset !== "custom";
+      if (seeded) { fromPreset(); toast("The style preset is now Custom, starting from the colours it had."); }
+      draft[k] = v; touch(); show();
+      if (seeded) rows();
+    }
+    var open = { "Look": true };
+    function rows() {
+      Array.prototype.forEach.call(host.querySelectorAll("details"), function (x) { open[x.getAttribute("data-group")] = x.open; });
+      host.textContent = "";
+      var look = window.StreamDesign.pick(fields), groups = {}, order = [];
+      Object.keys(look).forEach(function (k) {
+        var g = fields[k].group || "Look";
+        if (fields[k].type === "hidden") return;
+        if (!groups[g]) { groups[g] = []; order.push(g); }
+        groups[g].push(k);
+      });
+      order.forEach(function (g) {
+        var box = el("details", { "data-group": g }, [el("summary", { text: g })]);
+        box.open = !!open[g];
+        if (g === "Custom colours") box.appendChild(el("p", { "class": "soft", text: "These, and the font, are used by the Custom style preset. Changing one starts a custom look from the preset you were on. A flag preset's stripes do not carry over." }));
+        groups[g].forEach(function (k) {
+          var f = fields[k], value = draft[k] !== undefined ? draft[k] : f.value;
+          var inputs = control(k, f, value, function (v) { set(k, v); });
+          if (k === "fontFamily") {
+            inputs[0].setAttribute("list", "fonts");
+            inputs.push(el("datalist", { id: "fonts" }, ["BioRhyme", "Baloo 2", "Chicle", "Quicksand", "Nunito", "Poppins", "Montserrat", "Fredoka", "Comfortaa", "Caveat", "Pacifico", "Bangers", "Press Start 2P", "Playfair Display", "Roboto Mono", "Almendra"].map(function (n) { return el("option", { value: n }); })));
+          }
+          box.appendChild(el("div", { "class": "field" }, [el("label", { text: f.label || k }), el("div", { "class": "control" }, inputs)]));
+        });
+        host.appendChild(box);
+      });
+    }
+    function load() {
+      return api("fields/" + encodeURIComponent(on.value)).then(function (d) {
+        fields = d.fields;
+        var look = window.StreamDesign.pick(fields);
+        Object.keys(look).forEach(function (k) { if (draft[k] === undefined) draft[k] = look[k]; });
+        rows(); frame.src = "/try/" + encodeURIComponent(on.value);
+      });
+    }
+    function store(then) {
+      var wanted = name.value.trim().replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+      if (!wanted) { toast("Give the theme a name first.", true); name.focus(); return; }
+      if (wanted !== original && every[wanted] && !window.confirm("There is already a theme called " + wanted + ". Replace it?")) return;
+      keepTheme(wanted, draft).then(function () {
+        var renamed = original && original !== wanted ? api("themes/" + encodeURIComponent(original), undefined, "DELETE") : Promise.resolve();
+        return renamed.then(themeList).then(function (list) {
+          every = list; original = wanted; name.value = wanted; clean = true; save.disabled = true;
+          if (then) then(list[wanted]); else toast("Saved " + wanted + ". Overlays change when you put it on them.");
+        });
+      }).catch(failed);
+    }
+    var said = 0;
+    function pretend() {
+      var who = ["Alice", "Bea", "Cass", "Dev"][said++ % 4], send = function (listener, event) { toFrame({ t: "event", listener: listener, event: event }); };
+      send("follower-latest", { type: "follower", name: who });
+      send("subscriber-latest", { type: "subscriber", name: who, amount: 1, tier: "1000", gifted: false });
+      send("cheer-latest", { type: "cheer", name: who, amount: 250, message: "" });
+      send("message", { data: { text: "hello chat", nick: who.toLowerCase(), displayName: who, userId: "u-" + who, msgId: "m" + Date.now(), badges: [], emotes: [], tags: {} } });
+    }
+    on.addEventListener("change", function () { load().catch(failed); });
+    save.disabled = !!original;
+    clean = !!original;
+    draft = JSON.parse(JSON.stringify(editing.settings));
+    view.appendChild(el("div", { "class": "top" }, [el("div", { "class": "row" }, [name, save,
+      button("Save and put on every overlay", function () {
+        if (!state.overlays.length) { toast("Add an overlay first.", true); return; }
+        if (!window.confirm("Put this theme on every overlay you have added? It changes what is on stream straight away.")) return;
+        store(function (theme) { putOnAll(name.value, theme); });
+      }), el("span", { "class": "grow" }), button("Back to themes", function () { go("themes"); })])]));
+    view.appendChild(el("div", { "class": "editor" }, [el("section", { "aria-label": "Theme settings" }, [host]),
+      el("section", { "class": "preview", "aria-label": "Preview" }, [
+        el("div", { "class": "row", style: "margin-bottom:8px" }, [el("strong", { text: "Preview on" }), on, el("span", { "class": "grow" }), button("Pretend something happened", pretend)]),
+        el("div", { "class": "stage" }, [frame])])]));
+    frame.style.width = "100%"; frame.style.height = "480px";
+    themeList().then(function (list) { every = list; }).then(loadPresets).then(load).catch(failed);
+  }
   // What a theme sets on an overlay, worked out as choosing a profile on a dev page does: the overlay's own look first, so nothing
   // of the last theme is left, then the theme over it, then any parts the overlay colours one by one.
   function themed(overlay, fields, theme) {
@@ -120,6 +275,11 @@
     });
   }
 
+  function putOnAll(n, theme) {
+    return state.overlays.reduce(function (before, o) { return before.then(function (count) { return putOn(o.id, theme).then(function (did) { return count + (did ? 1 : 0); }); }); }, Promise.resolve(0))
+      .then(function (count) { toast(n + " is on " + count + " overlay" + (count === 1 ? "" : "s") + "."); }).catch(failed);
+  }
+
   function themesView() {
     view.appendChild(el("h2", { text: "Themes" }));
     view.appendChild(el("p", { "class": "soft", text: "A theme is a look: the style preset, font, colours, shape, frame and decorations. Load the profile or design.json files saved from the overlays' dev pages. Wording, goals and commands are left as they are." }));
@@ -136,14 +296,22 @@
             el("strong", { text: n }), el("span", { "class": "soft grow", text: [look.themePreset, look.fontFamily].filter(Boolean).join(", ") }),
             button("Put on every overlay", function () {
               if (!window.confirm("Put " + n + " on every overlay you have added? It changes what is on stream straight away.")) return;
-              state.overlays.reduce(function (before, o) { return before.then(function (count) { return putOn(o.id, every[n]).then(function (did) { return count + (did ? 1 : 0); }); }); }, Promise.resolve(0))
-                .then(function (count) { toast(n + " is on " + count + " overlay" + (count === 1 ? "" : "s") + "."); }).catch(failed);
+              putOnAll(n, every[n]);
             }),
+            button("Edit", function () { openTheme(n, every[n].settings); }),
+            button("Duplicate", function () { var copy = askName(n + "-copy", every); if (copy) keepTheme(copy, every[n].settings, every[n].from).then(draw).catch(failed); }),
+            button("Download", function () { download(n, every[n]); }),
             button("Remove", function () { api("themes/" + encodeURIComponent(n), undefined, "DELETE").then(draw).catch(failed); }, "danger")])]));
         });
       }).catch(failed);
     }
-    view.appendChild(el("div", { "class": "row" }, themePicker(function (names) { toast("Loaded " + names.join(", ") + "."); draw(); })));
+    var start = el("select", { "aria-label": "Start a new theme from" }, [el("option", { value: "", text: "the overlays as they come" })].concat(
+      state.overlays.map(function (o) { return el("option", { value: o.id, text: o.name }); })));
+    view.appendChild(el("div", { "class": "row" }, [button("New theme", function () {
+      if (!start.value) return openTheme("", {});
+      api("overlays/" + encodeURIComponent(start.value)).then(function (d) { openTheme("", lookOf(d.fields, d.fieldData)); }).catch(failed);
+    }, "primary"), el("span", { text: "starting from" }), start, el("span", { "class": "grow" })].concat(
+      themePicker(function (names) { toast("Loaded " + names.join(", ") + "."); draw(); }))));
     view.appendChild(host);
     view.appendChild(el("h3", { text: "Paste one" }));
     view.appendChild(pasted);
@@ -160,6 +328,42 @@
 
   function editorView(id) {
     api("overlays/" + encodeURIComponent(id)).then(function (d) { if (current.name === "overlay:" + id) editor(id, d); }).catch(failed);
+  }
+
+  // The input for one setting, as its kind asks for. `change` is told each new value.
+  function control(k, f, v, change) {
+    var label = f.label || k, input;
+    if (f.type === "checkbox") input = el("input", { type: "checkbox", checked: v === true || v === "true", onchange: function () { change(input.checked); } });
+    else if (f.type === "dropdown") {
+      var options = f.options || {};
+      input = el("select", { onchange: function () { change(input.value === String(f.value) ? f.value : input.value); } },
+        Object.keys(options).map(function (o) { return el("option", { value: o, text: options[o], selected: String(v) === o }); }));
+    } else if (f.type === "number") {
+      input = el("input", { type: "number", value: v, min: f.min, max: f.max, step: f.step === undefined ? "any" : f.step, onchange: function () { var n = parseFloat(input.value); change(isNaN(n) ? f.value : n); } });
+    } else if (f.type === "slider") {
+      var shown = el("span", { "class": "soft", text: v });
+      input = el("input", { type: "range", value: v, min: f.min, max: f.max, step: f.step, oninput: function () { shown.textContent = input.value; change(parseFloat(input.value)); } });
+      return [input, shown];
+    } else if (f.type === "colorpicker") {
+      var swatch = el("input", { type: "color", "aria-label": label + ", picker", value: /^#[0-9a-f]{6}$/i.test(v) ? v : "#000000", oninput: function () { input.value = swatch.value.toUpperCase(); change(input.value); } });
+      input = el("input", { type: "text", value: v, onchange: function () { if (/^#[0-9a-f]{6}$/i.test(input.value)) swatch.value = input.value; change(input.value); } });
+      input.setAttribute("aria-label", label);
+      return [swatch, input];
+    } else if (f.type === "sound-input") {
+      input = el("input", { type: "text", value: v || "", placeholder: "No sound", onchange: function () { change(input.value); } });
+      var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () {
+        var chosen = file.files[0];
+        if (!chosen) return;
+        fetch("/api/media?name=" + encodeURIComponent(chosen.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: chosen })
+          .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error); input.value = x.url; change(x.url); }); }).catch(failed);
+      } });
+      input.setAttribute("aria-label", label);
+      return [input, button("Choose a file", function () { file.click(); }), button("Play", function () { if (input.value) new Audio(input.value).play().catch(function () { toast("That sound could not be played.", true); }); }), file];
+    } else if (String(f.value || "").length > 70) {
+      input = el("textarea", { rows: "3", value: v, onchange: function () { change(input.value); } });
+    } else input = el("input", { type: "text", value: v === undefined || v === null ? "" : v, onchange: function () { change(input.value); } });
+    input.setAttribute("aria-label", label);
+    return [input];
   }
 
   function editor(id, d) {
@@ -236,7 +440,11 @@
     }
     themeSelect.addEventListener("change", function () { if (themeSelect.value) useTheme(themeSelect.value); });
     view.appendChild(el("div", { "class": "row", style: "margin-bottom:14px" }, [el("span", { text: "Theme:" }), themeSelect].concat(
-      themePicker(function (names) { listThemes(names[0]).then(function () { useTheme(names[0]); }).catch(failed); }))));
+      themePicker(function (names) { listThemes(names[0]).then(function () { useTheme(names[0]); }).catch(failed); }),
+      button("Save this look as a theme", function () {
+        var wanted = askName(d.instance.name, themes);
+        if (wanted) keepTheme(wanted, lookOf(fields, draft)).then(function () { toast("Saved " + wanted + "."); return listThemes(wanted); }).catch(failed);
+      }))));
     listThemes().catch(failed);
 
     // The settings, grouped as the overlay groups them.
@@ -254,41 +462,6 @@
       })]);
 
     function set(k, v, row) { draft[k] = v; if (row) row.classList.toggle("changed", v !== fields[k].value); mark(); show(); }
-
-    function control(k, f, row) {
-      var v = draft[k], label = f.label || k, input;
-      if (f.type === "checkbox") input = el("input", { type: "checkbox", checked: v === true || v === "true", onchange: function () { set(k, input.checked, row); } });
-      else if (f.type === "dropdown") {
-        var options = f.options || {};
-        input = el("select", { onchange: function () { set(k, input.value === String(f.value) ? f.value : input.value, row); } },
-          Object.keys(options).map(function (o) { return el("option", { value: o, text: options[o], selected: String(v) === o }); }));
-      } else if (f.type === "number") {
-        input = el("input", { type: "number", value: v, min: f.min, max: f.max, step: f.step === undefined ? "any" : f.step, onchange: function () { var n = parseFloat(input.value); set(k, isNaN(n) ? f.value : n, row); } });
-      } else if (f.type === "slider") {
-        var shown = el("span", { "class": "soft", text: v });
-        input = el("input", { type: "range", value: v, min: f.min, max: f.max, step: f.step, oninput: function () { shown.textContent = input.value; set(k, parseFloat(input.value), row); } });
-        return [input, shown];
-      } else if (f.type === "colorpicker") {
-        var swatch = el("input", { type: "color", "aria-label": label + ", picker", value: /^#[0-9a-f]{6}$/i.test(v) ? v : "#000000", oninput: function () { input.value = swatch.value.toUpperCase(); set(k, input.value, row); } });
-        input = el("input", { type: "text", value: v, onchange: function () { if (/^#[0-9a-f]{6}$/i.test(input.value)) swatch.value = input.value; set(k, input.value, row); } });
-        input.setAttribute("aria-label", label);
-        return [swatch, input];
-      } else if (f.type === "sound-input") {
-        input = el("input", { type: "text", value: v || "", placeholder: "No sound", onchange: function () { set(k, input.value, row); } });
-        var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () {
-          var chosen = file.files[0];
-          if (!chosen) return;
-          fetch("/api/media?name=" + encodeURIComponent(chosen.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: chosen })
-            .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error); input.value = x.url; set(k, x.url, row); }); }).catch(failed);
-        } });
-        input.setAttribute("aria-label", label);
-        return [input, button("Choose a file", function () { file.click(); }), button("Play", function () { if (input.value) new Audio(input.value).play().catch(function () { toast("That sound could not be played.", true); }); }), file];
-      } else if (String(f.value || "").length > 70) {
-        input = el("textarea", { rows: "3", value: v, onchange: function () { set(k, input.value, row); } });
-      } else input = el("input", { type: "text", value: v === undefined || v === null ? "" : v, onchange: function () { set(k, input.value, row); } });
-      input.setAttribute("aria-label", label);
-      return [input];
-    }
 
     function rows() {
       var term = search.value.trim().toLowerCase(), groups = {}, order = [];
@@ -316,7 +489,7 @@
           }
           var row = el("div", { "class": "field" + (draft[k] !== f.value ? " changed" : "") + (f.type === "sound-input" || String(f.value || "").length > 70 ? " wide" : "") });
           row.appendChild(el("label", { text: f.label || k }));
-          var holder = el("div", { "class": "control" }, control(k, f, row));
+          var holder = el("div", { "class": "control" }, control(k, f, draft[k], function (v) { set(k, v, row); }));
           holder.appendChild(el("button", { type: "button", "class": "quiet", title: "Back to how it comes", "aria-label": "Reset " + (f.label || k), text: "↺", onclick: function () { draft[k] = f.value; rows(); mark(); show(); } }));
           row.appendChild(holder);
           box.appendChild(row);
