@@ -566,6 +566,8 @@ class App:
         if self.actions.rules() or walking:
             say("Stage", "good" if counts.get("stage") else "warn",
                 "Open." if counts.get("stage") else "The stage is not open, so reward sounds, pictures and walk-ons will not play.")
+        if walking:
+            self.walkons.can_check()
         if walking and self.walkons.problem:
             say("Walk-ons", "warn", self.walkons.problem)
         for name, problem in (("Chat bot", self.chatbot.problem), ("Reward actions", self.actions.problem),

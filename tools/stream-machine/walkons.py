@@ -3,7 +3,10 @@ track, a video or picture, an effect or a layer of their own on stream, and if w
 
 Each tier is switched on by itself, and has a walk-on of its own and a list of people with personal ones, so the same
 person can arrive differently on Tier 2 and on Tier 3. Nobody walks on twice in a stream, even if the app is closed and
-opened again."""
+opened again.
+
+A chat badge only suggests who might be subscribed. Twitch is asked what somebody's subscription is at that moment before
+anything plays, so that a walk-on ends when the subscription does."""
 import re
 import threading
 import time
@@ -19,7 +22,8 @@ LOGIN = re.compile(r"^[a-z0-9_]{1,25}$")
 MOST_PEOPLE = 300
 USUAL = {"sound": "", "start": 0, "seconds": 8, "volume": 70, "fade": True, "picture": "", "place": "centre", "size": 60,
          "effect": "none", "layer": "", "words": "", "message": "", "shoutout": False}
-ALLOW = "Sign out of Twitch and sign in again, so the app may check which tier a founder is on."
+ALLOW = "Sign out of Twitch and sign in again, so the app can check subscriptions. No walk-on plays until it can."
+FRESH = 300                     # seconds an answer about somebody's subscription is used for
 
 
 def entrance(row, layer_exists, who):
@@ -64,8 +68,9 @@ class WalkOns:
         self.settings, self.hub, self.account, self.history = settings, hub, account, history
         self.say, self.shout, self.layer_exists, self.clock = say, shout, layer_exists, clock
         self.lock = threading.RLock()
-        self.founders = {}                       # user id -> tier, asked once a stream
-        self.founders_for = None
+        self.found = {}                          # user id -> (when asked, their tier or "" for none)
+        self.asking = set()
+        self.looked = -1e9                       # when it was last checked that subscriptions can be asked about
         self.problem = ""
 
     # ---- what is set -------------------------------------------------------------------------------------------------
@@ -137,8 +142,8 @@ class WalkOns:
 
     @staticmethod
     def badge_tier(badges):
-        """The tier a chat badge shows: Twitch numbers Tier 2 badges from 2000 and Tier 3 from 3000. "founder" means the
-        badge hides it, and None that they are not subscribed."""
+        """What a chat badge suggests: Twitch numbers Tier 2 badges from 2000 and Tier 3 from 3000. "founder" means the
+        badge hides it, and None that no badge speaks of a subscription."""
         for badge in badges:
             if badge.get("set_id") == "subscriber":
                 number = str(badge.get("id", ""))
@@ -154,50 +159,73 @@ class WalkOns:
         ident = str(event.get("chatter_user_id") or "")
         if (source and source != event.get("broadcaster_user_id")) or not ident or ident == event.get("broadcaster_user_id"):
             return False
-        tier = self.badge_tier(event.get("badges") or [])
-        if tier in (None, "1"):
+        login = str(event.get("chatter_user_login") or "").lower()
+        # Worth asking about: anybody with a badge that speaks of a subscription, and anybody named on a tier that is on, who
+        # may be showing a different badge.
+        named = any(config["tiers"][t]["on"] and self.own(config, t, login) for t in TIERS)
+        if self.badge_tier(event.get("badges") or []) is None and not named:
             return False
         stream = self.stream()
         if not stream or ident in self.walked(stream):
             return False
+        with self.lock:
+            if ident in self.asking:
+                return False
+            self.asking.add(ident)
 
-        def go(found):
-            self.enter(stream, ident, str(event.get("chatter_user_login") or "").lower(), str(event.get("chatter_user_name") or ""), found)
-        if tier != "founder":
-            go(tier)
-            return True
-
-        def ask():
-            found = self.founder(stream, ident)
-            if found:
-                go(found)
-        if background:
-            threading.Thread(target=ask, daemon=True).start()
+        def check():
+            try:
+                tier = self.subscription(ident)
+                if tier in TIERS:
+                    self.enter(stream, ident, login, str(event.get("chatter_user_name") or ""), tier)
+            finally:
+                with self.lock:
+                    self.asking.discard(ident)
+        if background:                           # Twitch's events must not wait while Twitch is asked
+            threading.Thread(target=check, daemon=True).start()
         else:
-            ask()
+            check()
         return True
 
-    def founder(self, stream, ident):
+    def subscription(self, ident):
+        """The tier somebody is subscribed at now, "" when they are not, or None when Twitch could not be asked. Without an
+        answer nothing plays, and they are asked about again with their next message."""
         with self.lock:
-            if self.founders_for != stream:
-                self.founders, self.founders_for = {}, stream
-            if ident in self.founders:
-                return self.founders[ident]
+            kept = self.found.get(ident)
+            if kept and self.clock() - kept[0] < FRESH:
+                return kept[1]
         me = self.account.saved().get("user_id", "")
+        if not me:
+            return None
         try:
             rows = self.account.helix(f"subscriptions?broadcaster_id={me}&user_id={ident}").get("data") or []
             tier = str(rows[0].get("tier", ""))[:1] if rows else ""
         except TwitchError as error:
-            if "scope" in error.detail.lower():
-                self.problem = ALLOW
-                return None
-            if error.status != 404:                          # 404 is Twitch's way of saying they are not subscribed
-                self.problem = str(error)
+            if error.status != 404:                          # 404 is another way Twitch says they are not subscribed
+                self.trouble(error)
                 return None
             tier = ""
+        self.problem = ""
         with self.lock:
-            self.founders[ident] = tier
+            if len(self.found) > 5000:
+                self.found.clear()
+            self.found[ident] = (self.clock(), tier)
         return tier
+
+    def trouble(self, error):
+        self.problem = ALLOW if "scope" in error.detail.lower() else f"Subscriptions could not be checked. {error}"[:300]
+
+    def can_check(self):
+        """So that the page says at once, and not in the middle of a stream, when subscriptions cannot be asked about."""
+        me = self.account.saved().get("user_id", "")
+        if not me or self.clock() - self.looked < 60:
+            return
+        self.looked = self.clock()
+        try:
+            self.account.helix(f"subscriptions?broadcaster_id={me}&first=1")
+            self.problem = ""
+        except TwitchError as error:
+            self.trouble(error)
 
     @staticmethod
     def own(config, tier, login):
@@ -243,6 +271,7 @@ class WalkOns:
         self.play(walk, login or "alice", login or "Alice", tier, chat=False)
 
     def status(self):
+        self.can_check()
         config = self.config()
         stream = self.stream()
         return dict(config, walked=len(self.walked(stream)) if stream else 0, live=self.history.live(),

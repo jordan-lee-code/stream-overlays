@@ -21,6 +21,19 @@ class Walking(AppCase):
         self.app.hub.tell = lambda message, instance=None, but=None: self.told.append((instance, message))
         self.walk.say, self.walk.shout = self.said.append, self.shouted.append
         self.app.history.began()
+        # What Twitch says each person is subscribed at, which is what decides.
+        self.subs, self.asked, self.refusal = {"7": "2000", "20": "2000", "21": "2000", "50": "2000", "30": "2000"}, [], None
+        self.app.account.logins.set("twitch", {"access": "a", "user_id": "1", "login": "me"})
+        self.app.account.helix = self.helix
+        direct = self.walk.chat
+        self.walk.chat = lambda event: direct(event, background=False)
+
+    def helix(self, path, *_):
+        self.asked.append(path)
+        if self.refusal:
+            raise self.refusal
+        ident = path.split("user_id=")[1] if "user_id=" in path else ""
+        return {"data": [{"tier": self.subs[ident]}] if ident in self.subs else []}
 
     def save(self, **more):
         sent = {"on": True, "tiers": {
@@ -67,6 +80,7 @@ class Walking(AppCase):
         tiers["3"]["on"] = True
         self.ask("/api/walkons", {"on": True, "tiers": tiers})
         self.walk.chat(chat("50", "bea"))
+        self.subs.update({"51": "3000", "52": "3000"})
         self.walk.chat(chat("51", "bea", badges=(("subscriber", "3001"),)))
         self.walk.chat(chat("52", "dee", badges=(("subscriber", "3001"),)))
         self.assertEqual([(m["sound"], m["words"]) for _, m in self.told], [("/media/bea-1.mp3", ""), ("", "Bea on three"), ("", "Three")])
@@ -82,7 +96,7 @@ class Walking(AppCase):
         self.ask("/api/control/walkons", {"on": True})
         self.walk.chat(chat())
         again = walkons.WalkOns(self.app.data.settings, self.app.hub, self.app.account, self.app.history, self.said.append, self.shouted.append, lambda i: True)
-        again.chat(chat())
+        again.chat(chat(), background=False)
         self.assertEqual(len(self.told), 1)
         self.ask("/api/walkons/again", {})
         self.walk.chat(chat())
@@ -91,23 +105,38 @@ class Walking(AppCase):
         self.walk.chat(chat("30"))
         self.assertEqual(len(self.told), 2)
 
-    def test_a_founders_tier_is_asked_of_twitch(self):
+    def test_somebody_who_has_unsubscribed_gets_nothing_whatever_their_badge_or_name(self):
         self.save()
-        asked = []
-        self.app.account.logins.set("twitch", {"access": "a", "user_id": "1", "login": "me"})
+        self.subs.clear()
+        self.walk.chat(chat("7"))                                          # an old Tier 2 badge
+        self.walk.chat(chat("20", "bea"))                                  # named, with a walk-on of their own
+        self.walk.chat(chat("40", badges=(("founder", "0"),)))             # a founder who has since left
+        self.assertEqual((self.told, self.said), ([], []))
+        self.assertEqual(sum("user_id=" in path for path in self.asked), 3)
 
-        def helix(path, *_):
-            asked.append(path)
-            return {"data": [{"tier": "2000"}]}
-        self.app.account.helix = helix
-        self.walk.chat(chat("40", badges=(("founder", "0"),)), background=False)
-        self.assertEqual((len(self.told), len(asked)), (1, 1))
+    def test_twitch_decides_the_tier_and_not_the_badge(self):
+        tiers = self.save()["tiers"]
+        tiers["3"]["on"] = True
+        self.ask("/api/walkons", {"on": True, "tiers": tiers})
+        self.subs.update({"60": "3000", "61": "1000", "62": "2000"})
+        self.walk.chat(chat("60", badges=(("subscriber", "2000"),)))       # upgraded since the badge
+        self.walk.chat(chat("61", badges=(("subscriber", "2000"),)))       # dropped to Tier 1
+        self.walk.chat(chat("62", "bea", badges=()))                       # named, showing another badge
+        self.walk.chat(chat("63", badges=()))                              # nothing to suggest it: not asked
+        self.assertEqual([(m["words"], m["sound"]) for _, m in self.told], [("Three", ""), ("", "/media/bea-1.mp3")])
+        self.assertEqual(sum("user_id=" in path for path in self.asked), 3)
 
-        def refused(path, *_):
-            raise twitch.TwitchError("no", 401, "Missing scope: channel:read:subscriptions")
-        self.app.account.helix = refused
-        self.walk.chat(chat("41", badges=(("founder", "0"),)), background=False)
-        self.assertIn("sign in again", self.walk.status()["problem"])
+    def test_without_an_answer_nothing_plays_and_it_says_what_to_do(self):
+        self.save()
+        self.refusal = twitch.TwitchError("no", 401, "Missing scope: channel:read:subscriptions")
+        self.walk.chat(chat("7"))
+        self.assertEqual(self.told, [])
+        self.assertIn("sign in again", self.walk.problem)
+        self.walk.looked = -1e9
+        self.assertIn("sign in again", self.walk.status()["problem"], "the page should say so before anybody arrives")
+        self.refusal = None
+        self.walk.chat(chat("7"))                                          # asked again, and now it plays
+        self.assertEqual((len(self.told), self.walk.problem), (1, ""))
 
     def test_what_is_saved_is_checked_and_a_test_says_nothing_in_chat(self):
         self.save()

@@ -22,7 +22,7 @@
     }
 
     view.appendChild(el("h2", { text: "Walk-ons" }));
-    view.appendChild(soft("When a Tier 2 or Tier 3 subscriber says their first thing in a stream, they make an entrance. Each tier is switched on by itself, with a walk-on of its own and personal ones for the people you name under it. Nobody walks on twice in a stream."));
+    view.appendChild(soft("When a Tier 2 or Tier 3 subscriber says their first thing in a stream, they make an entrance. Each tier is switched on by itself, with a walk-on of its own and personal ones for the people you name under it. Twitch is asked what they are subscribed at before anything plays, and nobody walks on twice in a stream."));
     var host = el("div");
     view.appendChild(host);
 
@@ -100,12 +100,22 @@
       ["2", "3"].forEach(function (t) {
         var on = tick("Tier " + t + " walk-ons are on", d.tiers[t].on), e = editor(d.tiers[t]);
         tiers[t] = { on: on, editor: e, people: [], list: el("div") };
-        host.appendChild(card(TIERS[t], [row([on.node]), soft("What a Tier " + t + " subscriber gets, unless they have one of their own below. Write {user} or {tier} in the words.")].concat(e.nodes, [
+        // A tier that is off folds away to its tick. It can still be unfolded to be set up before it is switched on.
+        var inside = el("details", { "class": "tier" }, [el("summary"), soft("What a Tier " + t + " subscriber gets, unless they have one of their own below. Write {user} or {tier} in the words.")].concat(e.nodes, [
           row([button("Save and test it", function () { tryOne(t); })]),
           el("h3", { text: "Walk-ons of their own" }), soft("Somebody named here gets this on Tier " + t + " in place of the one above. Switched off, they get the one above."), tiers[t].list,
           // A new one starts as a copy of the tier's, ready to be made theirs.
-          row([button("Add a person to Tier " + t, function () { add(t, Object.assign({}, tiers[t].editor.read(), { login: "", on: true }), true); })])])));
+          row([button("Add a person to Tier " + t, function () { add(t, Object.assign({}, tiers[t].editor.read(), { login: "", on: true }), true); })])]));
+        function label() {
+          var mine = tiers[t].people.length;
+          inside.firstChild.textContent = "Tier " + t + " entrance and people" + (mine ? " (" + mine + (mine === 1 ? " person" : " people") + " of their own)" : "") + (on.box.checked ? "" : ", off");
+        }
+        inside.open = d.tiers[t].on;
+        on.box.addEventListener("change", function () { inside.open = on.box.checked; label(); });
+        inside.addEventListener("toggle", label);
+        host.appendChild(card(TIERS[t], [row([on.node]), inside]));
         d.tiers[t].people.forEach(function (p) { add(t, p, false); });
+        label();
       });
       host.appendChild(row([button("Save walk-ons", function () { save().then(draw).catch(ui.failed); }, "primary")]));
     }

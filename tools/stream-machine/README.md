@@ -24,7 +24,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application without its secret signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to change your title and category, to run polls, predictions and ads, to see who is in chat for loyalty points, to check a founder's tier for walk-ons, to manage channel point rewards, and to make clips and stream markers.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to change your title and category, to run polls, predictions and ads, to see who is in chat for loyalty points, to check subscriptions before a walk-on, to manage channel point rewards, and to make clips and stream markers.
 
 With a **Public** application there is no client secret to keep. If you already have a **Confidential** one, such as the Song Request Bot's, you can use it instead: choose the bot's `config.json` under **Connections**, or paste the Client ID and client secret. The secret is then kept in `logins.json` with the sign-in. Either way you approve a new code, since Stream Machine asks for more permissions than the bot did. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -184,7 +184,7 @@ On the **Walk-ons** page, a **Tier 2** or **Tier 3** subscriber can make an entr
 - **A video or picture**, filling the screen or placed and sized, **an effect** (confetti, sparkles, rising hearts or a spotlight), **a layer** (one of your canvases or overlays, shown as it is set up) and **words** on stream.
 - Optionally **a line in chat** and **a shoutout**, which says what they were last streaming and gives Twitch's own `/shoutout` when it can.
 
-They play on the **stage** browser source, one at a time. Nobody walks on twice in a stream, even if the app is restarted, and **Hold walk-ons** in the OBS dock stops them. A subscriber's tier is read from their chat badge; for a founder, whose badge hides it, the app asks Twitch, which needs you to sign in again once.
+They play on the **stage** browser source, one at a time. Nobody walks on twice in a stream, even if the app is restarted, and **Hold walk-ons** in the OBS dock stops them. Before anything plays, the app asks Twitch what that person is subscribed at right then, so a walk-on stops when a subscription ends and follows an upgrade; a personal walk-on needs the subscription too. This needs you to sign in to Twitch again once, and until the app can check, no walk-on plays.
 
 ## Games
 
