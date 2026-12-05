@@ -383,13 +383,21 @@
     var fields = d.fields, saved = d.fieldData, draft = JSON.parse(JSON.stringify(saved));
     var frame = el("iframe", { title: "Preview of " + d.instance.name, src: "/o/" + encodeURIComponent(id) + "?preview=1" });
     var save, discard, previewTimer;
+    var plan = window.StreamPreviews.of(d.instance.overlay), tried = {};      // settings tried in the preview only
+    function previewData() {
+      var out = JSON.parse(JSON.stringify(draft));
+      // What a stand-in needs in order to be asked, where the setting is empty, and a quicker look at it.
+      Object.keys(plan.needs || {}).forEach(function (k) { if (k === "pollSeconds" || k === "serverUrl" || !out[k]) out[k] = plan.needs[k]; });
+      Object.keys(tried).forEach(function (k) { out[k] = tried[k]; });
+      return out;
+    }
     function dirty() { return Object.keys(draft).some(function (k) { return draft[k] !== saved[k]; }); }
     function mark() { var is = dirty(); save.disabled = !is; discard.disabled = !is; }
     function toFrame(message) { if (frame.contentWindow) frame.contentWindow.postMessage(message, window.location.origin); }
-    function show() { clearTimeout(previewTimer); previewTimer = setTimeout(function () { toFrame({ t: "load", fieldData: draft }); }, 250); }
+    function show() { clearTimeout(previewTimer); previewTimer = setTimeout(function () { toFrame({ t: "load", fieldData: previewData() }); }, 250); }
     function event(listener, ev) { toFrame({ t: "event", listener: listener, event: ev }); }
     // A preview that loads while there are unsaved changes is told about them.
-    var onReady = function (e) { if (e.origin === window.location.origin && e.source === frame.contentWindow && e.data && e.data.t === "preview-ready" && dirty()) show(); };
+    var onReady = function (e) { if (e.origin === window.location.origin && e.source === frame.contentWindow && e.data && e.data.t === "preview-ready") toFrame({ t: "load", fieldData: previewData() }); };
     window.addEventListener("message", onReady);
     leaving = function () {
       if (dirty() && !window.confirm("You have changes that are not saved to the stream yet. Leave them behind?")) return false;
@@ -535,31 +543,26 @@
       return el("input", { type: "number", min: "50", max: "3840", value: size[i], style: "width:90px", "aria-label": label, onchange: function (e) { var n = parseInt(e.target.value, 10); if (n >= 50 && n <= 3840) { size[i] = n; SIZES[id] = size; fit(); } } });
     }
     var said = el("input", { type: "text", "class": "grow", value: "hello chat", "aria-label": "A pretend chat message" });
-    var reward = el("input", { type: "text", value: "Hydrate", "aria-label": "A pretend reward name", style: "width:130px" });
     function chat(role) {
       var name = who(), badges = role ? [{ type: role, version: "1", url: "" }] : [];
       event("message", { data: { text: said.value, nick: role === "broadcaster" ? "streamer" : name.toLowerCase(), displayName: name, userId: "u-" + name.toLowerCase(), msgId: "m" + Date.now(), badges: badges, emotes: [], tags: { mod: role ? "1" : "0" } } });
     }
-    function sub(extra) { var n = who(), e = { type: "subscriber", name: n, amount: 1, tier: "1000", gifted: false }; Object.keys(extra || {}).forEach(function (k) { e[k] = extra[k]; }); event("subscriber-latest", e); }
     function tests(list) { return el("div", { "class": "row tests", style: "margin-bottom:8px" }, list); }
+    // What a pretend button may do to the preview.
+    var to = { event: event, pretend: function (action) { toFrame({ t: "pretend", action: action }); },
+      set: function (changes) { Object.keys(changes).forEach(function (k) { tried[k] = changes[k]; }); show(); } };
+    var pretends = [];
+    plan.sections.forEach(function (section) {
+      pretends.push(el("h3", { text: section[0] }));
+      pretends.push(tests(section[1].map(function (b) { return button(b[0], function () { b[1](to, previewData()); }); })));
+    });
+    if (fields.command || fields.tmCommand) pretends.push(el("h3", { text: "Type your own" }), tests([said, button("Say as a viewer", function () { chat(""); }), button("as a mod", function () { chat("moderator"); }), button("as you", function () { chat("broadcaster"); })]));
     var preview = el("section", { "class": "preview", "aria-label": "Preview" }, [
       el("div", { "class": "row", style: "margin-bottom:8px" }, [el("strong", { text: "Preview" }), zoom, el("span", { "class": "grow" }), dimension(0, "Preview width"), "×", dimension(1, "Preview height"),
-        button("Start again", function () { frame.src = frame.src; })]),
+        button("Start again", function () { tried = {}; frame.src = frame.src; })]),
       stage,
-      el("h3", { text: "Pretend something happened (preview only)" }),
-      tests([
-        button("Follow", function () { event("follower-latest", { type: "follower", name: who() }); }),
-        button("Sub", function () { sub(); }),
-        button("Resub", function () { sub({ amount: 14, message: "still here!" }); }),
-        button("Gift a sub", function () { var g = who(); sub({ gifted: true, sender: g, name: who() }); }),
-        button("Gift 5 subs", function () { var g = who(); sub({ gifted: true, bulkGifted: true, sender: g, name: g, amount: 5 }); for (var i = 0; i < 5; i++) sub({ gifted: true, isCommunityGift: true, sender: g }); }),
-        button("100 bits", function () { event("cheer-latest", { type: "cheer", name: who(), amount: 100, message: "Cheer100" }); }),
-        button("Tip 5", function () { event("tip-latest", { type: "tip", name: who(), amount: 5, currency: "GBP", message: "for the snacks" }); }),
-        button("Raid of 20", function () { event("raid-latest", { type: "raid", name: who(), amount: 20 }); })
-      ]),
-      tests([reward, button("Redeem it", function () { event("redemption-latest", { type: "redemption", name: who(), title: reward.value, item: reward.value, amount: 500, message: "" }); })]),
-      tests([said, button("Say as a viewer", function () { chat(""); }), button("as a mod", function () { chat("moderator"); }), button("as you", function () { chat("broadcaster"); })])
-    ]);
+      el("p", { "class": "soft", style: "margin:8px 0 0", text: "Pretend something happened. It all stays in this preview." })
+    ].concat(pretends));
     view.appendChild(el("div", { "class": "editor" }, [settings, preview]));
     fit();
     if (window.ResizeObserver) { watcher = new ResizeObserver(function () { if (stage.isConnected) fit(); else watcher.disconnect(); }); watcher.observe(stage); }

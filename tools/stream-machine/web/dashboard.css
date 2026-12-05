@@ -51,7 +51,7 @@ summary { cursor: pointer; font-weight: 700; }
 .field.wide { grid-template-columns: 1fr; gap: 4px; }
 .field .control { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .field .control > input[type=text], .field .control > input[type=number], .field .control > select, .field .control > textarea { flex: 1; width: 100%; }
-.preview { position: sticky; top: 0; }
+.preview { position: sticky; top: 0; max-height: calc(100vh - 90px); overflow: auto; }
 .stage { overflow: hidden; border: 1px dashed var(--rule); border-radius: 12px; padding: 12px; background-color: #2b2638; background-image: linear-gradient(45deg, #342e44 25%, transparent 25%, transparent 75%, #342e44 75%), linear-gradient(45deg, #342e44 25%, transparent 25%, transparent 75%, #342e44 75%); background-size: 26px 26px; background-position: 0 0, 13px 13px; }
 .holder { margin: 0 auto; overflow: hidden; }
 .stage iframe { border: 0; display: block; transform-origin: 0 0; color-scheme: normal; }

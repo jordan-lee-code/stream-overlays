@@ -57,6 +57,7 @@ def overlay_page(app, ident, preview, instance=None):
             f"<link rel=\"stylesheet\" href=\"/overlay/{name}/widget.css\">\n</head>\n<body>\n"
             f"{app.library.read(name, 'widget.html')}\n"
             f"<script>window.__streamMachine = {embed(config)};</script>\n"
+            + ("<script src=\"/web/pretend.js\"></script>\n" if preview else "") +
             "<script src=\"/web/shim.js\"></script>\n"
             f"<script src=\"/overlay/{name}/widget.js\"></script>\n</body>\n</html>\n")
 

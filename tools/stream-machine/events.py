@@ -117,10 +117,14 @@ def raid(event):
 
 def redemption(event):
     reward = event.get("reward") or {}
-    title = str(reward.get("title", ""))
-    return [("redemption-latest", {"type": "redemption", "name": str(event.get("user_name", "")), "title": title,
-                                   "item": title, "amount": whole(reward.get("cost")),
-                                   "message": str(event.get("user_input", "")), "raw": {"redemption": event}})]
+    title, cost = str(reward.get("title", "")), whole(reward.get("cost"))
+    name, said, raw = str(event.get("user_name", "")), str(event.get("user_input", "")), {"redemption": event}
+    # Overlays look in two places for a redemption: on the event itself, and under `data`, which is where StreamElements
+    # puts its channel points and where the Rage Bar reads them.
+    return [("redemption-latest", {"type": "redemption", "name": name, "title": title, "item": title, "amount": cost,
+                                   "message": said, "raw": raw,
+                                   "data": {"title": title, "cost": cost, "username": name, "userInput": said,
+                                            "rewardId": str(reward.get("id", "")), "raw": raw}})]
 
 
 def message_deleted(event):

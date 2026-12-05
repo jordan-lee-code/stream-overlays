@@ -47,10 +47,12 @@
     window.addEventListener("message", function (e) {
       if (e.origin !== window.location.origin || e.source !== window.parent || !e.data) return;
       if (e.data.t === "load") load(e.data.fieldData);
+      else if (e.data.t === "pretend") { if (window.__pretend) window.__pretend(e.data.action); }
       else if (e.data.t === "event") fire("onEventReceived", { listener: e.data.listener, event: e.data.event });
     });
-    load(cfg.fieldData);
-    if (window.parent !== window) window.parent.postMessage({ t: "preview-ready", id: cfg.id }, window.location.origin);
+    // Inside the dashboard it waits to be loaded with the settings being edited. Opened by itself, it loads as saved.
+    if (window.parent === window) return load(cfg.fieldData);
+    window.parent.postMessage({ t: "preview-ready", id: cfg.id }, window.location.origin);
   }
 
   // ---- on stream ------------------------------------------------------------------------------------------------------

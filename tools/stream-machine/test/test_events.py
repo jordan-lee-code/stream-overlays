@@ -121,3 +121,12 @@ class TheRest(helpers.Case):
         ident, pairs = events.kofi_event(data)
         self.assertEqual((ident, pairs[0][1]["message"]), ("k1", ""))
         self.assertEqual(events.kofi_event(dict(data, type="Shop Order"))[1], [])
+
+
+class Redemptions(helpers.Case):
+    def test_a_redemption_is_found_where_each_overlay_looks_for_it(self):
+        [(listener, out)] = events.redemption({"user_name": "Vee", "user_input": "go", "reward": {"id": "r1", "title": "Lock the Bar", "cost": 5000}})
+        self.assertEqual((listener, out["title"], out["item"], out["amount"], out["name"]), ("redemption-latest", "Lock the Bar", "Lock the Bar", 5000, "Vee"))
+        data = out["data"]
+        self.assertEqual((data["title"], data["cost"], data["username"], data["userInput"]), ("Lock the Bar", 5000, "Vee", "go"))
+        self.assertEqual(data["raw"]["redemption"]["reward"]["title"], "Lock the Bar")
