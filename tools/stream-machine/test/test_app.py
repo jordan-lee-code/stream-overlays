@@ -35,6 +35,40 @@ class AppCase(helpers.Case):
         return self.ask("/api/overlays", {"overlay": name})[1]["id"]
 
 
+class TwitchGoal(AppCase):
+    def test_choosing_it_is_kept_and_open_sources_are_told_before_what_they_missed(self):
+        bar = self.add("stream-goals")
+        self.assertEqual(self.ask(f"/api/overlays/{self.add()}/follow", {"on": True})[0], 400)
+        self.assertEqual(self.ask(f"/api/overlays/{bar}/follow", {"on": True})[0], 200)
+        listed = {o["id"]: o for o in self.ask("/api/state")[1]["overlays"]}
+        self.assertEqual((listed[bar]["followable"], listed[bar]["follow"]), (True, True))
+        copied = self.ask("/api/overlays", {"copy": bar})[1]["id"]
+        self.assertEqual(self.app.followers(), [bar, copied])
+
+        class Socket:
+            def __init__(self):
+                self.got = []
+
+            def send(self, text):
+                self.got.append(json.loads(text))
+
+            def close(self):
+                pass
+        socket = Socket()
+        client = self.app.hub.join(socket, bar)
+        self.app.hub.publish("goal-bits", {"amount": 5})
+        self.app.hub.stand(bar, self.app.goals.message(True))
+        self.app.hub.ready(client)
+        for _ in range(100):
+            if len(socket.got) == 2:
+                break
+            threading.Event().wait(0.02)
+        self.assertEqual([m["listener"] for m in socket.got], ["goal-feed", "goal-bits"])
+        self.app.hub.leave(client)
+        self.ask(f"/api/overlays/{bar}/follow", {"on": False})
+        self.assertNotIn(bar, self.app.hub.standing)
+
+
 class Overlays(AppCase):
     def test_every_overlay_gets_a_page_with_its_own_files(self):
         names = self.app.library.names()

@@ -497,10 +497,21 @@
     state = blankState();
     state.lastSeen = now();
   }
+  // An app that runs the overlay itself can say that a goal is fed from a goal set on Twitch, as Stream Machine does for bits. The
+  // goal then goes up by what Twitch's goal goes up by, and the cheers and messages that would otherwise add to it are left alone, so
+  // nothing is counted twice. Adding or setting by hand works as it always does. StreamElements never says this.
+  var fedBy = {};
+  function onGoalFeed(event) {
+    var kind = String((event && event.kind) || "");
+    if (KINDS.indexOf(kind) !== -1) fedBy[kind] = event.on === true;
+  }
+  function onGoalBits(event) {
+    if (fedBy.bits) count("bits", Math.floor(num(event && event.amount, 0)), false, true);
+  }
   // `manual` is an amount added by hand from chat. It counts exactly as a real one does, with the bar filling, the number
   // popping, the sound and the celebration, but it is not held back by Pause and it never decides that this is a new stream.
-  function count(kind, amount, manual) {
-    if ((state.paused && !manual) || !(amount > 0)) return;
+  function count(kind, amount, manual, fromGoal) {
+    if ((state.paused && !manual) || !(amount > 0) || (fedBy[kind] && !manual && !fromGoal)) return;
     // The overlay may have been left open between streams, so a long quiet gap before an
     // event means this is a new stream, and it starts the goals afresh first.
     if (!manual && cfg.resetMode === "gap" && state.lastEvent && now() - state.lastEvent > cfg.gapMs) newStream();
@@ -856,6 +867,7 @@
       for (var w = 0; w < waitingCheers.length; w++) clearTimeout(waitingCheers[w].timer);
       waitingCheers = []; seenCheers = [];
       raiseTimers = {};
+      fedBy = {};
       state = restore(saved);
       // A widget last seen long ago, or one set to start fresh every load, means a new stream.
       var stale = saved && state.lastSeen && now() - state.lastSeen > cfg.gapMs;
@@ -878,6 +890,8 @@
       case "cheer-latest": onCheer(ev); break;
       case "tip-latest": onTip(ev); break;
       case "follower-latest": count("follows", 1); break;
+      case "goal-feed": onGoalFeed(ev); break;
+      case "goal-bits": onGoalBits(ev); break;
       case "widget-button": handleButton(ev.field); break;
     }
   });

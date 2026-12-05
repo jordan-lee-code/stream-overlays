@@ -56,6 +56,7 @@ class Hub:
         self.data, self.clock = data, clock
         self.lock = threading.RLock()
         self.clients = []
+        self.standing = {}               # what an overlay is told whenever it is ready, as it stands now
         saved = data.events
         self.log = saved.get("log", [])
         self.seq = saved.get("seq", 0)
@@ -124,6 +125,8 @@ class Hub:
             since = self.cursors.get(client.instance, self.seq)
             missed = [] if others else [e for e in self.log
                                         if e["seq"] > since and self.clock() - e["at"] <= CATCH_UP_SECONDS]
+            if client.instance in self.standing:          # first, since it can change what the missed events mean
+                client.send(self.standing[client.instance])
             for entry in missed:
                 client.send({"t": "event", "listener": entry["listener"], "event": entry["event"], "seq": entry["seq"],
                              "missed": True})
@@ -142,8 +145,21 @@ class Hub:
                 self.clients.remove(client)
         client.stop()
 
+    def stand(self, instance, message, keep=True):
+        """Something that is true now, and not something that happened: told to the overlay's open sources, and again to any
+        that load later, so it is never written down or caught up on."""
+        with self.lock:
+            if keep:
+                self.standing[instance] = message
+            else:
+                self.standing.pop(instance, None)
+            for client in self.clients:
+                if client.ready and client.instance == instance:
+                    client.send(message)
+
     def forget(self, instance):
         with self.lock:
+            self.standing.pop(instance, None)
             if self.cursors.pop(instance, None) is not None:
                 self._save()
 

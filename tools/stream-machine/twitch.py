@@ -16,7 +16,7 @@ import ws
 AUTH = "https://id.twitch.tv/oauth2"
 HELIX = "https://api.twitch.tv/helix"
 EVENTSUB = "wss://eventsub.wss.twitch.tv/ws"
-SCOPES = ["user:read:chat", "bits:read", "moderator:read:followers", "channel:read:redemptions"]
+SCOPES = ["user:read:chat", "bits:read", "moderator:read:followers", "channel:read:redemptions", "channel:read:goals"]
 GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 NOT_PUBLIC = ("This Twitch application's client type is not Public, so the sign-in cannot be renewed and ends after about "
               "four hours. Register another application with the client type set to Public, and sign in with its Client ID.")
@@ -199,9 +199,9 @@ class Account:
 
 
 class EventSub:
-    def __init__(self, account, hub, connect=ws.connect, clock=time.time, extensions=None):
+    def __init__(self, account, hub, connect=ws.connect, clock=time.time, extensions=None, goals=None):
         self.account, self.hub, self.connect, self.clock = account, hub, connect, clock
-        self.extensions = extensions
+        self.extensions, self.goals = extensions, goals
         self.state, self.detail = "off", ""
         self.kinds = {}                       # kind of event -> "" when Twitch is sending it, or why not
         self.badges = {}
@@ -244,6 +244,10 @@ class EventSub:
             ids, self.chat_ids = self.chat_ids, []
             for ident in ids:
                 self.hub.publish("delete-message", {"msgId": ident})
+            return
+        if str(kind).startswith("channel.goal."):
+            if self.goals:
+                self.goals.event(kind, event)
             return
         entry = next((e for e in translate.TWITCH if e[0] == kind), None)
         if not entry or not entry[3]:
@@ -298,6 +302,8 @@ class EventSub:
             if not any(not problem for problem in self.kinds.values()):
                 raise TwitchError(next(iter(self.kinds.values()), "Twitch accepted nothing."))
             self.state, self.detail = "connected", ""
+            if self.goals:
+                self.goals.refresh()
             while not self.stopped.is_set() and not self.account.changed.is_set():
                 step = self.handle(json.loads(self.socket.recv()))
                 if step and step[0] == "reconnect":
@@ -314,6 +320,8 @@ class EventSub:
             self.account.changed.clear()
             if not self.account.saved():
                 self.state, self.detail, self.kinds = "off", "", {}
+                if self.goals:
+                    self.goals.clear()
                 self.account.changed.wait(5)
                 continue
             self.state = "connecting"
@@ -336,6 +344,8 @@ class EventSub:
             while not self.stopped.wait(3600):
                 try:
                     self.account.validate()
+                    if self.goals:
+                        self.goals.refresh()
                 except TwitchError:
                     pass
         threading.Thread(target=hourly, daemon=True).start()

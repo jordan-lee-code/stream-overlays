@@ -18,7 +18,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers, channel point redemptions and goals.
 
 There is no client secret to keep. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -65,6 +65,17 @@ Twitch leaves bits spent in extensions out of what it tells apps, which is why B
 For Tangia, make an alert triggered by a viewer using an interaction (not the plain bits cheer, which Twitch already sends), add the iFrame action, paste the address from the dashboard and give it at least 5 seconds. Tangia does not publish the names of what it adds to the address, so the dashboard shows what arrived. Use Tangia's test button, check the amount is in bits, and remember that the test counts like a real one.
 
 The Tangia route has been tested with stand-ins only. If nothing arrives, OBS may be refusing to let Tangia's page reach your computer, and the tunnel you use for Ko-fi can carry it instead.
+
+## Counting bits from your Twitch goal
+
+If you have a bits goal set up on Twitch, **Stream Goals** can measure bits with it. Open the overlay in the dashboard and tick **Count bits from my Twitch bits goal**. The bar then goes up by however much Twitch's goal goes up, and cheers, Power-ups, Blerp and Tangia are no longer added one by one, so nothing counts twice. It keeps its own total, target, raises and resets, so the goal on Twitch can run as long as you like.
+
+Twitch describes that goal as counting the bits used on your channel. Whether that takes in bits spent through extensions has not been confirmed here yet, so try one small extension purchase and watch the figure.
+
+- It needs your own sign-in. If you signed in before this was added, sign out and sign in again so the app may read your goals.
+- It gives amounts only. Alerts and Recent Activity still hear about cheers, Power-ups, Blerp and Tangia in the usual ways.
+- When no bits goal is running on Twitch, the bar goes back to counting what happens.
+- Bits spent while the app was closed are counted when it comes back, if that is within 12 hours.
 
 ## What Twitch does not tell anyone
 

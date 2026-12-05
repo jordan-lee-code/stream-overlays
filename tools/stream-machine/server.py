@@ -200,6 +200,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.add(sent.get("overlay"), sent.get("name"), sent.get("copy")))
         if len(rest) == 2 and rest[0] == "overlays":
             return self.json(app.change(rest[1], sent.get("name"), sent.get("settings")))
+        if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "follow":
+            app.follow(rest[1], sent.get("on") is True)
+            return self.json({})
         if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "button":
             return self.json({"sent": app.press(rest[1], sent.get("field"))})
         if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "import":

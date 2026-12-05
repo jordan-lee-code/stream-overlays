@@ -17,6 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import extensions       # noqa: E402
+import goals            # noqa: E402
 import library          # noqa: E402
 import server           # noqa: E402
 import tips             # noqa: E402
@@ -25,6 +26,7 @@ from store import Data  # noqa: E402
 from twitch import Account, EventSub  # noqa: E402
 
 PORT, KOFI_PORT = 8920, 8921
+FOLLOWS = {"stream-goals": "bits"}     # the overlays that can count from a goal set on Twitch, and which of their goals it is
 
 
 class App:
@@ -34,11 +36,13 @@ class App:
         self.hub = Hub(self.data)
         self.account = Account(self.data.logins)
         self.extensions = extensions.Extensions(self.data.settings, self.data.logins, self.hub)
-        self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions)
+        self.goals = goals.Goals(self.account, self.hub, self.data.settings, self.followers)
+        self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals)
         self.tips = {"streamelements": tips.StreamElements(self.data.logins, self.hub),
                      "streamlabs": tips.Streamlabs(self.data.logins, self.hub),
                      "kofi": tips.Kofi(self.data.logins, self.hub)}
         self.lock = threading.RLock()
+        self.goals.tell()
         self.web = server.Server(self, port)
         self.port = self.web.server_address[1]
         self.public, self.public_problem = None, ""
@@ -83,6 +87,25 @@ class App:
             for ident in reload:
                 self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
 
+    # ---- counting from a goal set on Twitch ------------------------------------------------------------------------------
+
+    def followers(self):
+        return [ident for ident, found in list(self.instances().items())
+                if found.get("follow") and found.get("overlay") in FOLLOWS]
+
+    def follow(self, ident, on):
+        with self.lock:
+            if self.instance(ident)["overlay"] not in FOLLOWS:
+                raise ValueError("That overlay has no goal that can be counted from Twitch.")
+            every = self.instances()
+            every[ident]["follow"] = bool(on)
+            self._keep(every)
+        if on:
+            self.goals.refresh()
+            self.goals.tell()
+        else:
+            self.goals.release(ident)
+
     def url(self, ident):
         return f"http://127.0.0.1:{self.port}/o/{ident}"
 
@@ -96,10 +119,11 @@ class App:
 
     def add(self, overlay, name=None, copy=None):
         with self.lock:
-            settings = {}
+            settings, follow = {}, False
             if copy:
                 original = self.instance(copy)
                 overlay, settings = original["overlay"], original.get("settings") or {}
+                follow = bool(original.get("follow"))
                 name = name or f"{original['name']} copy"
             if not self.library.has(overlay):
                 raise ValueError("There is no overlay by that name.")
@@ -108,8 +132,10 @@ class App:
             while ident in every:
                 ident = f"{overlay}-{secrets.token_hex(2)}"
             every[ident] = {"overlay": overlay, "name": str(name or self.library.describe(overlay)["title"])[:60],
-                            "settings": settings, "rev": secrets.token_hex(4)}
+                            "settings": settings, "rev": secrets.token_hex(4), "follow": follow}
             self._keep(every)
+            if follow:
+                self.goals.tell()
             return {"id": ident, "url": self.url(ident)}
 
     def change(self, ident, name=None, settings=None):
@@ -158,10 +184,11 @@ class App:
         for ident, found in self.instances().items():
             if self.library.has(found.get("overlay")):
                 overlays.append({"id": ident, "name": found["name"], "overlay": found["overlay"],
-                                 "url": self.url(ident), "open": counts.get(ident, 0)})
+                                 "url": self.url(ident), "open": counts.get(ident, 0),
+                                 "followable": found["overlay"] in FOLLOWS, "follow": bool(found.get("follow"))})
         kofi_port = self.public.server_address[1] if self.public else None
         return {"overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
-                "events": self.eventsub.status(),
+                "events": self.eventsub.status(), "goal": self.goals.status(),
                 "tips": {name: tip.status() for name, tip in self.tips.items()},
                 "kofi": {"port": kofi_port, "problem": self.public_problem},
                 "blerp": dict(self.extensions.blerp_settings(), last=self.extensions.last["blerp"]),

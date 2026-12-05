@@ -132,6 +132,25 @@
       el("div", { "class": "row", style: "margin-top:8px" }, [el("span", { text: "Browser source:" }), url, button("Copy", function () { copyText(d.url); })])
     ]));
 
+    // Bits can be counted from a goal set on Twitch. It is the app's own choice, and takes effect at once.
+    var listed = state.overlays.filter(function (o) { return o.id === id; })[0];
+    if (listed && listed.followable) {
+      var follow = el("input", { type: "checkbox", id: "follow-goal", checked: listed.follow }), goalLine = el("p", { "class": "soft", style: "margin:6px 0 0" });
+      follow.addEventListener("change", function () { api("overlays/" + id + "/follow", { on: follow.checked }).then(load).catch(failed); });
+      view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
+        el("div", { "class": "row" }, [follow, el("label", { "for": "follow-goal", text: "Count bits from my Twitch bits goal" })]),
+        el("p", { "class": "soft", style: "margin:6px 0 0", text: "The bits bar goes up by however much your Twitch bits goal goes up, in place of counting cheers, Power-ups, Blerp and Tangia one by one, so nothing counts twice. It keeps its own total, target and resets." }),
+        goalLine]));
+      refresh = function () {
+        var g = state.goal.goal;
+        goalLine.textContent = !state.twitch.signedIn ? "Sign in to Twitch under Connections first. Until then bits are counted as they happen."
+          : state.goal.problem ? state.goal.problem
+          : !g ? "No bits goal is running on Twitch" + (follow.checked ? ", so bits are counted as they happen until you make one." : ".")
+          : "Your Twitch goal" + (g.name ? ", " + g.name + "," : "") + " stands at " + g.amount + " of " + g.target + ".";
+      };
+      refresh();
+    }
+
     // The settings, grouped as the overlay groups them.
     var search = el("input", { type: "search", placeholder: "Find a setting", "aria-label": "Find a setting", style: "width:100%", oninput: function () { rows(); } });
     var host = el("div"), openGroups = {};
@@ -364,6 +383,7 @@
       return e.name + " subscribed" + (e.amount > 1 ? " for " + e.amount + " months" : "") + (e.tier === "prime" ? " with Prime" : "");
     },
     "cheer-latest": function (e) { return e.name + " used " + e.amount + " bits" + ({ powerup: " on a Power-up", blerp: " through Blerp", tangia: " through Tangia" }[e.source] || ""); },
+    "goal-bits": function (e) { return "Your Twitch bits goal went up by " + e.amount; },
     "tip-latest": function (e) { return e.name + " tipped " + e.amount + " " + (e.currency || "") + " through " + (e.source || "a tip page"); },
     "raid-latest": function (e) { return e.name + " raided with " + e.amount; },
     "redemption-latest": function (e) { return e.name + " redeemed " + e.title; }

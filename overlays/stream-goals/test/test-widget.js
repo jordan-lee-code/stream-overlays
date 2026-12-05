@@ -316,6 +316,24 @@ const HOUR = 3600000;
   boss("!goals set subs 3,200"); ok(count("subs") === "0 / 50", "a count with a thousands separator is refused too, because a comma could mean either (" + count("subs") + ")");
   boss("!goals set subs 12"); chat("!goals add subs 5", { nick: "viewer" }); ok(count("subs") === "12 / 50", "and a viewer still cannot change anything");
 
+  section("bits fed from a goal set on Twitch, as Stream Machine does");
+  {
+    const feed = on => env.ev("goal-feed", { kind: "bits", on });
+    const rise = amount => env.ev("goal-bits", { amount });
+    await load();
+    rise(500); ok(count("bits") === "0 / 5,000", "a rise means nothing until the goal is said to be fed (" + count("bits") + ")");
+    cheer(40); feed(true); rise(300); ok(count("bits") === "340 / 5,000", "fed, it goes up by each rise, from where it stood (" + count("bits") + ")");
+    cheer(100); env.ev("message", { data: { text: "Cheer5", nick: "v", displayName: "V", badges: [], tags: { bits: "5" } } });
+    env.ev("message", { data: { text: "Borgdorf shared 33 Max for 100 bits", nick: "blerp", displayName: "Blerp", badges: [], tags: {} } }); await wait(4500);
+    ok(count("bits") === "340 / 5,000", "and cheers, cheers in chat and Blerp add nothing more, so nothing counts twice (" + count("bits") + ")");
+    sub({ amount: 1, tier: "1000" }); ok(count("subs") === "1 / 50", "the other goals carry on counting");
+    boss("!goals add bits 60"); ok(count("bits") === "400 / 5,000", "adding by hand still works (" + count("bits") + ")");
+    boss("!goals pause"); rise(100); boss("!goals resume"); ok(count("bits") === "400 / 5,000", "paused, a rise is not counted, as a cheer is not");
+    boss("!goals reset"); rise(25); ok(count("bits") === "25 / 5,000", "after a reset it counts up from nothing (" + count("bits") + ")");
+    rise(0); rise(-10); env.ev("goal-feed", { kind: "nonsense", on: true }); ok(count("bits") === "25 / 5,000", "and nonsense changes nothing");
+    feed(false); cheer(10); rise(99); ok(count("bits") === "35 / 5,000", "no longer fed, it counts cheers again (" + count("bits") + ")");
+  }
+
   section("every setting is wired up");
   env.checkWired();
   env.checkNotice();
