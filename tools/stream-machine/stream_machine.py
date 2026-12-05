@@ -42,6 +42,7 @@ import selfupdate       # noqa: E402
 import songs            # noqa: E402
 import server           # noqa: E402
 import startup          # noqa: E402
+import tally            # noqa: E402
 import themes           # noqa: E402
 import speech           # noqa: E402
 import tips             # noqa: E402
@@ -82,6 +83,9 @@ class App:
         self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)
         self.points = points.Points(self.data.points, self.data.settings, self.account, self.history.live)
         self.chatbot.points = self.points
+        self.tally = tally.Tally(self.data.tally, self.data.settings, self.account, self.history)
+        self.hub.watchers.append(self.tally.event)
+        self.chatbot.tally = self.tally
         self.speech = speech.Speech(self.data.settings)
         self.hub.dressers.append(self.speech.decorate)
         self.obs = obs.Obs(self.data.settings, self.data.logins)

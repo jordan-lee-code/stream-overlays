@@ -98,6 +98,7 @@ class ChatBot:
         self.timed = {}                # the text of a timer -> (when it last spoke, chat lines seen by then)
         self.problem = ""
         self.points = None             # loyalty points, when the app gives the bot them
+        self.tally = None              # who has given how many subs and bits, likewise
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
         if had < readymade.VERSION:
@@ -236,6 +237,10 @@ class ChatBot:
         if word == "!so" and config["shoutout"]["command"] and badges & {"broadcaster", "moderator"} and rest:
             return self.shout(rest.split()[0].lstrip("@"))
         mine = any(row["name"] == word and row["on"] for row in config["commands"])
+        if self.tally and not mine:
+            said = self.tally.command(word, rest, str(event.get("chatter_user_name", "")), badges)
+            if said is not None:
+                return self.say(fill(said))
         if self.points and not mine:               # a command of your own by the same word comes first
             said = self.points.command(word, rest, str(event.get("chatter_user_id", "")), str(event.get("chatter_user_name", "")), badges)
             if said is not None:

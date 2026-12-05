@@ -199,6 +199,27 @@
       }
       function quote(sent) { api("chatbot/quote", sent).then(function () { return api("chatbot"); }).then(function (a) { quotes = a.found.quotes; drawQuotes(); }).catch(ui.failed); }
 
+      // ---- subs and bits -------------------------------------------------------------------------------------------------
+      var tallyHost = el("div");
+      function drawTally(t) {
+        tallyHost.textContent = "";
+        var on = tick("Answer !subs, !bits, !topsubs and !topbits in chat", t.on);
+        on.box.addEventListener("change", function () { api("tally", { on: on.box.checked }).then(drawTally).catch(ui.failed); });
+        tallyHost.appendChild(on.node);
+        [["subs", "Subs"], ["bits", "Bits"]].forEach(function (kind) {
+          var found = t[kind[0]];
+          function list(title, rows) {
+            return el("div", { "class": "grow", style: "min-width:220px" }, [el("h3", { text: title })].concat(rows.length ? rows.map(function (r, i) {
+              return el("div", { "class": "row" }, [el("span", { "class": "grow", text: (i + 1) + ". " + r.name }), el("span", { text: r.amount.toLocaleString() })]);
+            }) : [soft("None yet.")]));
+          }
+          tallyHost.appendChild(el("div", { "class": "row", style: "align-items:flex-start;gap:24px" }, [list(kind[1] + ", all time (" + found.total.toLocaleString() + ")", found.top), t.live ? list(kind[1] + ", this stream", found.now) : null]));
+        });
+        tallyHost.appendChild(row([button("Fill in past bits from Twitch", function () { api("tally/bits", {}).then(function (r) { ui.toast(r.changed ? "Filled in " + r.changed + "." : "Nothing to fill in."); drawTally(r); }).catch(ui.failed); }),
+          ui.state().remote ? null : button("Start the counts again", function () { if (window.confirm("Forget every sub and bit counted? This cannot be undone.")) api("tally/forget", {}).then(drawTally).catch(ui.failed); }, "danger")]));
+      }
+      api("tally").then(drawTally).catch(ui.failed);
+
       // ---- loyalty points and reading aloud ------------------------------------------------------------------------------
       var pointsHost = el("div"), speechHost = el("div");
       function whole(box) { return parseInt(box.value, 10); }
@@ -291,6 +312,7 @@
       drawVariables();
       view.appendChild(card("Quote book", [soft("!quote says one at random, by number or by a word in it. Moderators add with !addquote and remove with !delquote."), quoteHost]));
       drawQuotes();
+      view.appendChild(card("Subs and bits", [soft("Counted from now on, for each person: !subs or !bits for your own, with a name for somebody else's, and !topsubs or !topbits for the top ten. A sub counts for whoever paid for it."), tallyHost]));
       view.appendChild(card("Loyalty points", [soft("Kept on this computer. In chat: !points, !top, !givepoints name 50, and for moderators !addpoints name 50. Give a command a cost in its row above."), pointsHost]));
       view.appendChild(card("Reading messages aloud", [soft("Your computer's own voice reads them through the Alert Box, so nothing is sent anywhere. Skipping an alert stops the voice."), speechHost]));
       view.appendChild(card("Timed messages", [live.node, timerHost, row([button("Add a timed message", function () { addTimer({}); })])]));

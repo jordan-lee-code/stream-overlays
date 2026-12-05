@@ -264,6 +264,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.walkons.status())
             if rest == ["points"]:
                 return self.json(app.points.status())
+            if rest == ["tally"]:
+                return self.json(app.tally.status())
             if rest == ["stream"]:
                 return self.json({"found": app.stream.look()})
             if rest == ["backups"]:
@@ -451,6 +453,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.speech.status())
         if rest == ["speech", "try"]:
             return self.json({"url": app.speech.offer(speech.readable(sent.get("words", ""), app.speech.config()["blocked"]) or "That would not be read.")})
+        if rest == ["tally"]:
+            app.tally.turn(sent.get("on") is True)
+            return self.json(app.tally.status())
+        if rest == ["tally", "bits"]:
+            changed = app.tally.from_twitch()
+            return self.json(dict(app.tally.status(), changed=changed))
+        if rest == ["tally", "forget"]:
+            app.tally.forget()
+            return self.json(app.tally.status())
         if rest == ["points"]:
             app.points.save_settings(sent)
             return self.json(app.points.status())
