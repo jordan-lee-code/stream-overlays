@@ -31,6 +31,7 @@ class Tracker:
         self.previous, self.top = 0.0, 0.05
         self.period, self.next, self.sure = 0.0, 0.0, 0.0
         self.sure_at = -1e9                              # when the tempo was last made out clearly
+        self.rival = (0.0, 0)                            # a different tempo, and how many looks running it has been seen
         self.last_hit, self.thought = -1e9, -1e9
         self.quiet_since = None
 
@@ -165,6 +166,24 @@ class Tracker:
         if found < SURE:
             self.sure = found
             return
+        if self.keeping(self.at):
+            # Heard at half or double the tempo being kept, it is the same song, and the pulse stays at the pace it was.
+            for factor in (0.5, 2.0):
+                if abs(period * factor - self.period) / self.period < 0.06:
+                    if factor > 1 and abs((beat + period - self.next + self.period / 2) % self.period - self.period / 2) < \
+                            abs((beat - self.next + self.period / 2) % self.period - self.period / 2):
+                        beat += period                    # of its two beats, the one already being kept
+                    period *= factor
+                    following = beat + period * math.ceil((self.at - beat) / period + 1e-6)
+                    break
+            if abs(period - self.period) / self.period >= 0.06:
+                # A different tempo has to be heard a few times running before the beat moves to it, so one odd bar cannot.
+                same = self.rival[0] and abs(period - self.rival[0]) / period < 0.04
+                self.rival = (period, self.rival[1] + 1 if same else 1)
+                self.sure, self.sure_at = found, self.at
+                if self.rival[1] < 4:
+                    return
+        self.rival = (0.0, 0)
         if self.period and abs(period - self.period) / self.period < 0.06:
             # Much the same as before: move towards it, so the pulse does not stumble.
             self.period += (period - self.period) * 0.35
@@ -236,6 +255,7 @@ class Beat:
     def hear(self, inputs):
         """One report from OBS of how loud every audio source is."""
         now, config = self.clock(), self.config()
+        self.problem = ""                              # hearing from OBS is the end of any earlier trouble reaching it
         self.sources = [str(i.get("inputName", "")) for i in inputs]
         found = next((i for i in inputs if i.get("inputName") == config["source"]), None)
         if not found:

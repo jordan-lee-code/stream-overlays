@@ -117,11 +117,18 @@
     view.appendChild(p.soft("In OBS, open Tools, WebSocket Server Settings, tick Enable WebSocket server, and copy its password. Then your overlays can be added from here."));
     p.found("obs").then(function (d) {
       var address = p.text(d.address, "OBS address", { "class": "url" });
-      var password = el("input", { type: "password", "aria-label": "OBS WebSocket password", placeholder: d.password ? "Password saved" : "Password", autocomplete: "off" });
+      var password = el("input", { type: "password", "aria-label": "OBS WebSocket password", autocomplete: "off", style: "min-width:240px" });
+      var held = p.soft("");
+      function saved(has) {
+        password.placeholder = has ? "Saved: leave empty to keep it" : "Password";
+        held.textContent = has ? "\u2713 A password is saved, and is used each time. The box stays empty so it is never shown." : "No password is saved yet.";
+      }
+      saved(d.password);
       view.appendChild(p.row([address, password, button("Save and connect", function () {
         var sent = { address: address.value }; if (password.value) sent.password = password.value;
-        ui.api("obs", sent).then(function () { password.value = ""; look(); }).catch(ui.failed);
+        ui.api("obs", sent).then(function () { saved(d.password = d.password || !!password.value); password.value = ""; look(); }).catch(ui.failed);
       }, "primary")]));
+      view.appendChild(held);
       view.appendChild(list);
       look();
     }).catch(ui.failed);

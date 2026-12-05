@@ -66,10 +66,16 @@ class KeepingTime(helpers.Case):
         play(tracker, music(120, 16))
         murk = [(116.0 + n * 0.05, 0.25 + pick.random() * 0.05) for n in range(400)]
         during = play(tracker, murk[:100])
-        self.assertEqual(tracker.bpm(), 120)
+        self.assertLess(abs(tracker.bpm() - 120), 3)
         self.assertGreaterEqual(len(during), 8, "it stopped keeping time")
         play(tracker, murk[100:])
-        self.assertNotEqual(tracker.bpm(), 120, "it held on long after there was nothing to hold")
+        self.assertGreaterEqual(abs(tracker.bpm() - 120), 3, "it held on long after there was nothing to hold")
+
+    def test_half_time_for_a_few_bars_does_not_halve_the_pulse(self):
+        tracker = beat.Tracker()
+        play(tracker, music(150, 16))
+        play(tracker, music(75, 8, start=116.0))
+        self.assertLess(abs(tracker.bpm() - 150), 4, tracker.bpm())
 
     def test_beats_can_be_brought_forward(self):
         plain, early = beat.Tracker(), beat.Tracker()
@@ -130,6 +136,10 @@ class InTheApp(AppCase):
         found.hear([{"inputName": "Game", "inputLevelsMul": [[0.9, 0.9, 0.9]]}, {"inputName": "Music", "inputLevelsMul": [[0.1, 0.5, 0.5]]}])
         self.assertEqual([i for i, _ in told], [ident])
         self.assertEqual(found.status()["sources"], ["Game", "Music"])
+        found.problem = "OBS could not be reached."
+        found.hear([{"inputName": "Music", "inputLevelsMul": [[0.1, 0.5, 0.5]]}])
+        self.assertEqual(found.status()["problem"], "", "old trouble was still shown while it listened")
+        told.pop()
         told.clear()
         for _ in range(3):
             found.hear([{"inputName": "Music", "inputLevelsMul": [[0, 0, 0]]}])
