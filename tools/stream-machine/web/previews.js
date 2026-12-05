@@ -72,7 +72,22 @@
   function types(list) { return ["Chat commands", list]; }
   var NOW = { lastfmUser: "demo", lastfmKey: "demo", spotifyClientId: "demo", spotifyRefreshToken: "demo", pollSeconds: 2 };
 
+  // A moment in a Hype Train, as the app tells it. The times are counted from the moment of the press.
+  function train(phase, more) {
+    return event("hype-train", function () {
+      var n = Date.now() / 1000, e = { phase: phase, kickoff: { count: 0, needed: 3, window: 5, who: [] }, best: { level: 7 }, settings: { cooldown: 60, bits: 100 }, past: [] };
+      var made = more ? more(n) : {};
+      Object.keys(made).forEach(function (k) { e[k] = made[k]; });
+      return e;
+    });
+  }
+  function building(names) { return train("building", function (n) { return { kickoff: { count: names.length, needed: 3, window: 5, drops: n + 240, who: names.map(function (x) { return { name: x }; }) } }; }); }
+  function running(level, progress, secs, kind) { return train("running", function (n) { return { train: { id: "preview", level: level, progress: progress, goal: 2300, expires: n + secs, type: kind || "regular", top: [{ name: "Mossy" }] } }; }); }
+  var ready = train("ready");
+
   var OVERLAYS = {
+    "hype-train": { start: ready, sections: [["A moment in a train", [["Ready", ready], ["1 person in", building(["Pip"])], ["2 people in", building(["Pip", "Mossy"])], ["Train level 1", running(1, 400, 290)], ["Level 2", running(2, 900, 250)],
+      ["Golden Kappa, nearly out of time", running(5, 2000, 45, "golden_kappa")], ["Train over", train("cooldown", function (n) { return { until: n + 3600, past: [{ id: "preview", level: 5 }] }; })]]]] },
     "alert-box": { sections: [happens([COMMON.follow, SUBS[0], COMMON.resub, SUBS[1], SUBS[2], ["500 bits", bits(500, "lovely stream")], COMMON.tip5, COMMON.raid, ["Redemption", press("testRedemption")], ["5,000 bits", bits(5000, "huge!")], ["Raid of 200", raid(200)]]), types(cmd("!alert", ["skip", "replay", "pause", "resume", "clear"]))] },
     "be-right-back": { sections: [types(cmd("!brb", ["", "5m", "90s", "add 5m", "less 1m", "meeting 30m", "back"]))] },
     "camera": { sections: [types(cmd("!camera", ["off", "on", "brb 5m", "away 10m", "cover Doorbell!"]))] },

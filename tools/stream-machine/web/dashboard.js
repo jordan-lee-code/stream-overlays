@@ -525,7 +525,10 @@
     function show() { clearTimeout(previewTimer); previewTimer = setTimeout(function () { toFrame({ t: "load", fieldData: previewData() }); }, 250); }
     function event(listener, ev) { toFrame({ t: "event", listener: listener, event: ev }); }
     // A preview that loads while there are unsaved changes is told about them.
-    var onReady = function (e) { if (e.origin === window.location.origin && e.source === frame.contentWindow && e.data && e.data.t === "preview-ready") toFrame({ t: "load", fieldData: previewData() }); };
+    var onReady = function (e) { if (e.origin === window.location.origin && e.source === frame.contentWindow && e.data && e.data.t === "preview-ready") {
+      toFrame({ t: "load", fieldData: previewData() });
+      if (plan.start) plan.start({ event: event }, previewData());      // something to look at before anything is pressed
+    } };
     window.addEventListener("message", onReady);
     leaving = function () {
       if (dirty() && !window.confirm("You have changes that are not saved to the stream yet. Leave them behind?")) return false;

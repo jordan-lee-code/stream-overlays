@@ -188,7 +188,7 @@ An overlay on a canvas is the same overlay everywhere, with one set of settings 
 
 ## Hype Trains
 
-The **Hype Train** page, the OBS dock, `!hypetrain` in chat and a browser source of its own at `/hypetrain` show where things stand:
+The **Hype Train** page, the OBS dock, `!hypetrain` in chat and the [Hype Train overlay](../../overlays/hype-train), themed and set up like any other, show where things stand:
 
 - **Running:** the level, progress to the next, time left, top contributors, and Golden Kappa, Treasure, Mythic or shared trains.
 - **Cooling down:** when the next can start. After a train ends Twitch says this exactly; before the app has seen one end, it cannot know.

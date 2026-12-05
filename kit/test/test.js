@@ -898,13 +898,15 @@ asection("Mix It Up");
     assert.strictEqual(fs.readFileSync(path.join(outDir2, "mixitup.js"), "utf8"), fs.readFileSync(path.join(__dirname, "../shared/mixitup.js"), "utf8"));
   });
   atest("no overlay uses anything from StreamElements that the adapter does not provide", () => {
+    // Neither StreamElements nor Mix It Up knows of Hype Trains, so that one overlay needs Stream Machine, and its README says so.
+    const fromStreamMachine = { "hype-train": "hype-train" };
     const provided = ["message", "subscriber-latest", "cheer-latest", "tip-latest", "follower-latest", "raid-latest", "widget-button", "redemption-latest"];
     names.forEach(n => {
       const src = fs.readFileSync(path.join(repoRoot, "overlays", n, "widget", "widget.js"), "utf8");
       (src.match(/SE_API\.[a-zA-Z]+/g) || []).forEach(x => assert.ok(x === "SE_API.store", n + " uses " + x + " which Mix It Up has no equivalent for"));
       (src.match(/\b(?:d|obj)\.detail\.[a-zA-Z]+/g) || []).forEach(x => assert.ok(/(fieldData|listener|event|channel)$/.test(x), n + " reads " + x + " from what StreamElements sends"));
       (src.match(/listener === "([a-z:-]+)"/g) || []).concat(src.match(/case "([a-z:-]+-latest)"/g) || []).forEach(x => {
-        const l = /"([^"]+)"/.exec(x)[1]; assert.ok(provided.indexOf(l) !== -1, n + " listens for " + l);
+        const l = /"([^"]+)"/.exec(x)[1]; assert.ok(provided.indexOf(l) !== -1 || fromStreamMachine[n] === l, n + " listens for " + l);
       });
     });
   });

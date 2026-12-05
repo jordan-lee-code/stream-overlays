@@ -225,10 +225,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.file(WEB / "canvas.html")
         if head in ("dock", "stage") and not rest:
             return self.file(WEB / ("control.html" if head == "dock" else "stage.html"))
-        if head == "hypetrain" and not rest:
-            return self.file(WEB / "train.html")
-        if head == "hypetrain" and rest == ["state"]:
-            return self.json(app.hypetrain.status())
         if head == "icon.png" and not rest:
             return self.answer(200, (WEB.parent / "icon.png").read_bytes(), "image/png")
         if head == "spotify" and rest == ["now"]:

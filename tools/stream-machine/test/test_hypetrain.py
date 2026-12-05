@@ -106,8 +106,6 @@ class Trains(AppCase):
         self.assertIn("sign in again", self.train.problem)
 
     def test_the_pages_the_command_and_who_may_change_the_rules(self):
-        self.assertEqual(self.ask("/hypetrain")[0], 200)
-        self.assertEqual(self.ask("/hypetrain/state")[1]["phase"], "ready")
         self.assertEqual(self.ask("/api/hypetrain", {"needed": 40})[0], 400)
         versions = {kind: version for kind, version, *_ in events.TWITCH if kind.startswith("channel.hype_train.")}
         self.assertEqual(set(versions.values()), {"2"})
@@ -117,3 +115,15 @@ class Trains(AppCase):
         self.assertIn("A Hype Train is ready", answers[0])
         self.assertTrue(modaccess.allows(modaccess.GET, ["api", "hypetrain"]))
         self.assertFalse(modaccess.allows(modaccess.POST, ["api", "hypetrain"]))
+
+    def test_the_overlay_is_told_how_things_stand_and_again_as_they_change(self):
+        ident = self.ask("/api/overlays", {"overlay": "hype-train"})[1]["id"]
+        stood = lambda: self.app.hub.standing[ident]["event"]
+        self.assertEqual((self.app.hub.standing[ident]["listener"], stood()["phase"]), ("hype-train", "ready"))
+        self.give("Ann")
+        self.assertEqual((stood()["phase"], stood()["kickoff"]["count"]), ("building", 1))
+        self.now[0] += 301
+        self.train.tick()
+        self.assertEqual(stood()["phase"], "ready")
+        self.train.twitch("channel.hype_train.begin", self.event(2))
+        self.assertEqual(stood()["train"]["level"], 2)

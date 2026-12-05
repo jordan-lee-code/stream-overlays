@@ -90,6 +90,7 @@ class App:
         self.hypetrain = hypetrain.HypeTrain(self.data.hypetrain, self.data.settings, self.account, self.history, self.chatbot.say)
         self.hub.watchers.append(self.hypetrain.event)
         self.chatbot.hypetrain = self.hypetrain
+        self.hypetrain.tell = self.tell_trains
         self.speech = speech.Speech(self.data.settings)
         self.hub.dressers.append(self.speech.decorate)
         self.obs = obs.Obs(self.data.settings, self.data.logins)
@@ -109,6 +110,7 @@ class App:
                      "kofi": tips.Kofi(self.data.logins, self.hub)}
         self.lock = threading.RLock()
         self.goals.tell()
+        self.hypetrain.changed(again=True)
         self.songs = songs.Songs(data_folder, self.account)
         self.songs.spotify_changed = lambda: self.reload(lambda overlay: overlay == "now-playing")
         self.games = games.Games(data_folder, self.data.settings, self.data.logins, self.account,
@@ -536,8 +538,6 @@ class App:
     def add_to_obs(self, ident, scene, width, height):
         if self.canvases.has(str(ident)):
             name, url = f"SM {self.canvases.get(ident)['name']}", self.canvas_url(ident)
-        elif ident == "hypetrain":
-            name, url = "Stream Machine Hype Train", f"http://127.0.0.1:{self.port}/hypetrain"
         elif ident == "stage":
             name, url = "Stream Machine stage", self.stage_url()
         else:
@@ -651,6 +651,11 @@ class App:
             raise ValueError(f"The shortcut could not be changed. {error}") from None
         raise ValueError("That is not something shortcuts can do.")
 
+    def tell_trains(self, shown):
+        for ident, found in self.instances().items():
+            if found.get("overlay") == "hype-train":
+                self.hub.stand(ident, {"t": "event", "listener": "hype-train", "event": shown})
+
     # ---- counting from a goal set on Twitch ------------------------------------------------------------------------------
 
     def followers(self):
@@ -704,6 +709,7 @@ class App:
             if follow:
                 self.goals.tell()
             self.games.retime()
+            self.hypetrain.changed(again=True)
             return {"id": ident, "url": self.url(ident)}
 
     def change(self, ident, name=None, settings=None):

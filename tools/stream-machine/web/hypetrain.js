@@ -12,11 +12,20 @@
     view.appendChild(el("h2", { text: "Hype Train" }));
     var now = el("div"), past = el("div"), rules = el("div");
     view.appendChild(card("Right now", [now]));
-    var address = window.location.origin + "/hypetrain";
-    view.appendChild(card("On stream", [soft("A browser source showing the train, how close chat is to starting one and the wait until it can. A good size is 600 by 160."),
-      row([el("input", { type: "text", "class": "url", readonly: "readonly", value: address, "aria-label": "Hype Train browser source" }), button("Copy", function () { ui.copyText(address); }),
-        ui.state().remote ? null : button("Add to OBS", function () { ui.addToObs("hypetrain", 600, 160); })]),
-      soft("Add ?show=trains to the address to show it only while one is building or running, or ?demo=1 to see how a train looks.")]));
+    var stream = el("div");
+    view.appendChild(card("On stream", [soft("The Hype Train overlay shows the train, how close chat is to starting one and the wait until it can. It has themes, settings and a preview like any other overlay, on the Overlays page, and can go on a canvas."), stream]));
+    function overlays() {
+      stream.textContent = "";
+      var mine = ui.state().overlays.filter(function (o) { return o.overlay === "hype-train"; });
+      mine.forEach(function (o) {
+        stream.appendChild(row([el("strong", { "class": "grow", text: o.name }), button("Copy address", function () { ui.copyText(o.url); }),
+          ui.state().remote ? null : button("Add to OBS", function () { ui.addToObs(o.id, 600, 200); })]));
+      });
+      if (!mine.length) stream.appendChild(row([button("Make the overlay", function () {
+        api("overlays", { overlay: "hype-train" }).then(function () { ui.toast("Made. It is on the Overlays page too."); return ui.load(); }).catch(ui.failed);
+      }, "primary")]));
+    }
+    overlays();
     view.appendChild(card("Trains seen", [past]));
     view.appendChild(card("Your channel's rules", [soft("Twitch does not tell apps how you have set these in the Creator Dashboard, under Monetisation, Community Settings, so enter the same here. When a train ends Twitch says exactly when the next can start, and that is used; the wait below is only for when it has not said."), rules]));
     api("hypetrain").then(function (d) {

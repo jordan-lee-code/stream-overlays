@@ -67,10 +67,25 @@ class HypeTrain:
         self.told = saved.get("told", True)              # whether chat has been told this cooldown is over
         self.problem = ""
         self.stopped = threading.Event()
+        self.tell = lambda shown: None                   # the overlays, told whenever what they would show has changed
+        self.last = None
 
     def save(self):
         self.document.set("state", {"train": self.train, "until": self.until, "estimated": self.estimated, "best": self.best,
                                     "past": self.past[-KEPT:], "told": self.told})
+
+    # ---- telling the overlays ----------------------------------------------------------------------------------------
+
+    def shown(self):
+        found = self.status()
+        return {key: found[key] for key in ("phase", "train", "until", "estimated", "kickoff", "best", "past", "settings")}
+
+    def changed(self, again=False):
+        with self.lock:
+            found = self.shown()
+            if again or found != self.last:
+                self.last = found
+                self.tell(found)
 
     # ---- what is set -------------------------------------------------------------------------------------------------
 
@@ -89,6 +104,7 @@ class HypeTrain:
             if key in sent:
                 kept[key] = sent[key] is True
         self.settings.set("hypetrain", kept)
+        self.changed()
 
     # ---- the trains, from Twitch -------------------------------------------------------------------------------------
 
@@ -112,6 +128,7 @@ class HypeTrain:
                 self.save()
             elif kind == "channel.hype_train.end":
                 self.finish(train_of(event), when(event.get("ended_at")), when(event.get("cooldown_ends_at")))
+            self.changed()
 
     def finish(self, found, ended=None, until=None):
         ended = ended or self.clock()
@@ -144,6 +161,7 @@ class HypeTrain:
             elif self.train:
                 self.finish(self.train, min(self.clock(), self.train.get("expires") or self.clock()))
             self.save()
+            self.changed()
 
     # ---- what may start one ------------------------------------------------------------------------------------------
 
@@ -167,6 +185,7 @@ class HypeTrain:
             if who and self.phase() in ("ready", "building"):
                 self.recent.append([self.clock(), who[:50], what])
                 del self.recent[:-200]
+                self.changed()
 
     def kickoff(self):
         """The different people who have done something that counts, within the time allowed."""
@@ -204,6 +223,7 @@ class HypeTrain:
                 config = self.config()
                 if config["say"] and self.history.live() and not late:
                     self.say(READY_WORDS.format(needed=config["needed"], window=config["window"]))
+            self.changed()                               # time alone ends a wait, and drops people from the count
 
     def start(self):
         def run():
