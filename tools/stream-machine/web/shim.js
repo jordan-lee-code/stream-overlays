@@ -81,6 +81,7 @@
     socket.onmessage = function (e) {
       var m = JSON.parse(e.data);
       if (m.t === "hello") { if (m.rev !== cfg.rev) window.location.reload(); }
+      else if (m.t === "beat") { if (window.__beat) window.__beat(m); }
       else if (m.t === "event" && !(m.from && m.from === page)) { waiting.push(m); next(); }
     };
     socket.onclose = function () { setTimeout(connect, wait); wait = Math.min(wait * 2, 10000); };

@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import backup
+import beat
 import speech
 import library
 import modaccess
@@ -54,6 +55,9 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
     config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
               "fieldData": app.pointed(instance, app.field_data(instance) if preview else app.live_field_data(instance)),
               "channel": app.channel()}
+    music = name in beat.SUPPORTED
+    if music:
+        config["beat"] = instance.get("beat") or {}
     if guest:
         config["fieldData"] = modaccess.without_secrets(config["fieldData"])
     # An overlay shows what strangers type and shares an address with the dashboard, so only the app's own scripts may run
@@ -67,6 +71,7 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
             f"<script nonce=\"{nonce}\">window.__streamMachine = {embed(config)};</script>\n"
             + ("<script src=\"/web/pretend.js\"></script>\n" if preview else "") +
             "<script src=\"/web/shim.js\"></script>\n"
+            + ("<script src=\"/web/beat.js\"></script>\n" if music else "") +
             f"<script src=\"/overlay/{name}/widget.js\"></script>\n</body>\n</html>\n")
 
 
@@ -244,6 +249,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"rows": app.games.order()})
             if rest == ["speech"]:
                 return self.json(app.speech.status())
+            if rest == ["beat"]:
+                return self.json(app.beat.status())
             if rest == ["points"]:
                 return self.json(app.points.status())
             if rest == ["stream"]:
@@ -291,6 +298,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.add(sent.get("overlay"), sent.get("name"), sent.get("copy")))
         if len(rest) == 2 and rest[0] == "overlays":
             return self.json(app.change(rest[1], sent.get("name"), sent.get("settings")))
+        if rest == ["beat"]:
+            app.beat.save(sent)
+            return self.json(app.beat.status())
+        if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "beat":
+            return self.json({"beat": app.set_beat(rest[1], sent)})
         if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "follow":
             app.follow(rest[1], sent.get("on") is True)
             return self.json({})

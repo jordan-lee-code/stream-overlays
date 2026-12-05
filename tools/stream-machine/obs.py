@@ -62,6 +62,43 @@ class Obs:
         if password is not None:
             self.logins.set("obs", {"password": str(password)} if password else None)
 
+    def listen(self, on_levels, keep):
+        """Hear how loud every audio source is, as OBS reports it, for as long as `keep` says. A connection of its own, so
+        that adding a source or changing scene never waits on it."""
+        socket = None
+        try:
+            socket = self.connect(self.address(), timeout=5)
+            socket.settimeout(5)
+            self.hello(socket, Session(socket), 1 << 16)            # only the audio levels
+            while keep():
+                message = json.loads(socket.recv())
+                data = message.get("d") or {}
+                if message.get("op") == 5 and data.get("eventType") == "InputVolumeMeters":
+                    on_levels((data.get("eventData") or {}).get("inputs") or [])
+        except ws.Closed as error:
+            if error.code == 4009:
+                raise ObsError("OBS did not accept the password.") from None
+            raise ObsError("OBS hung up. Check its WebSocket server is enabled, and the password.") from None
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            if isinstance(error, ObsError):
+                raise
+            raise ObsError("OBS could not be reached. Open it, and enable Tools, WebSocket Server Settings.") from None
+        finally:
+            if socket:
+                socket.close()
+
+    def hello(self, socket, session, events=0):
+        """Say who is calling, and what is to be sent without being asked for."""
+        asked = session.read(0)
+        identify = {"rpcVersion": 1, "eventSubscriptions": events}
+        if asked.get("authentication"):
+            password = self.logins.get("obs", {}).get("password", "")
+            if not password:
+                raise ObsError("OBS asks for its WebSocket password. Copy it from Tools, WebSocket Server Settings.")
+            identify["authentication"] = answer(password, asked["authentication"]["challenge"], asked["authentication"]["salt"])
+        socket.send(json.dumps({"op": 1, "d": identify}))
+        session.read(2)
+
     def run(self, work):
         """Do something with a connection to OBS, and close it."""
         with self.lock:
@@ -70,16 +107,7 @@ class Obs:
                 socket = self.connect(self.address(), timeout=5)
                 socket.settimeout(8)
                 session = Session(socket)
-                hello = session.read(0)
-                identify = {"rpcVersion": 1, "eventSubscriptions": 0}
-                if hello.get("authentication"):
-                    password = self.logins.get("obs", {}).get("password", "")
-                    if not password:
-                        raise ObsError("OBS asks for its WebSocket password. Copy it from Tools, WebSocket Server Settings.")
-                    identify["authentication"] = answer(password, hello["authentication"]["challenge"],
-                                                        hello["authentication"]["salt"])
-                socket.send(json.dumps({"op": 1, "d": identify}))
-                session.read(2)
+                self.hello(socket, session)
                 return work(session)
             except ws.Closed as error:
                 if error.code == 4009:

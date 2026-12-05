@@ -25,6 +25,7 @@ sys.path.insert(0, str(HERE))
 
 import actions          # noqa: E402
 import autobackup       # noqa: E402
+import beat             # noqa: E402
 import backup           # noqa: E402
 import canvases         # noqa: E402
 import chatbot          # noqa: E402
@@ -84,6 +85,7 @@ class App:
         self.hub.dressers.append(self.speech.decorate)
         self.obs = obs.Obs(self.data.settings, self.data.logins)
         self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
+        self.beat = beat.Beat(self.data.settings, self.obs, self.hub, self.instances)
         self.emotes = emotes.Emotes(self.data.settings, self.account)
         self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals, watch=self.heard,
                                  decorate=self.emotes.add_to)
@@ -141,6 +143,19 @@ class App:
         if instance["overlay"] == "song-queue" and self.songs.used() and values.get("feedUrl") == QUEUE_FEED:
             values["feedUrl"] = f"http://127.0.0.1:{self.port}/queue.json"
         return values
+
+    def set_beat(self, ident, sent):
+        """How a music overlay moves with the music. It is the app's own addition, kept beside the overlay's settings."""
+        with self.lock:
+            instance = self.instance(ident)
+            if instance["overlay"] not in beat.SUPPORTED:
+                raise ValueError("Only the music overlays move with the music.")
+            every = self.instances()
+            every[ident]["beat"] = beat.tidy(sent, every[ident].get("beat"))
+            every[ident]["rev"] = secrets.token_hex(4)
+            self._keep(every)
+            self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
+            return every[ident]["beat"]
 
     def wheel_timings(self):
         """The spin and winner reveal lengths of the first Giveaway Wheel set up here, in milliseconds, or nothing."""
@@ -733,6 +748,7 @@ class App:
         self.autobackup.start()
         self.points.start()
         self.games.begin()
+        self.beat.start()
         self.watch_viewers()
         self.emotes.start()
         self.remote_open()
@@ -761,6 +777,7 @@ class App:
         self.autobackup.stopped.set()
         self.points.stopped.set()
         self.games.close()
+        self.beat.stopped.set()
         self.points.save()
         for one in self.tunnels.values():
             one.stop()

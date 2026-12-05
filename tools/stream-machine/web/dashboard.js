@@ -430,6 +430,59 @@
     return [input];
   }
 
+  // Moving with the music is the app's own addition to the music overlays. It is saved as it is changed.
+  function beatCard(id, instance, frame) {
+    var kept = Object.assign({ on: false, strength: 60, art: true, glow: true, card: false, bars: true }, instance.beat);
+    function toPreview(message) { if (frame.contentWindow) frame.contentWindow.postMessage(message, window.location.origin); }
+    function change(sent) { return api("overlays/" + encodeURIComponent(id) + "/beat", sent).then(function (r) { kept = r.beat; toPreview({ t: "beat-config", beat: kept }); }).catch(failed); }
+    function tick(key, label) {
+      var box = el("input", { type: "checkbox", checked: kept[key] });
+      box.addEventListener("change", function () { var sent = {}; sent[key] = box.checked; change(sent); });
+      return el("label", { "class": "row" }, [box, el("span", { text: label })]);
+    }
+    function line(kids) { return el("div", { "class": "row", style: "margin-top:6px" }, kids); }
+    var strength = el("input", { type: "range", min: "5", max: "100", value: kept.strength, "aria-label": "How strongly it moves", onchange: function () { change({ strength: parseInt(strength.value, 10) }); } });
+    var source = el("select", { "aria-label": "The audio source in OBS that plays your music" });
+    var offset = el("input", { type: "number", min: "-300", max: "300", step: "10", value: 0, "aria-label": "Timing in milliseconds", style: "width:90px" });
+    var level = el("div", { style: "height:100%;width:0;background:var(--good)" });
+    var meter = el("div", { style: "height:8px;width:160px;background:var(--field);border-radius:99px;overflow:hidden" }, [level]);
+    var said = el("span", { "class": "soft" });
+    source.addEventListener("change", function () { api("beat", { source: source.value }).catch(failed); });
+    offset.addEventListener("change", function () { api("beat", { offset: parseInt(offset.value, 10) || 0 }).catch(failed); });
+    var box = el("div", { "class": "card", style: "margin-bottom:14px" }, [
+      el("h2", { text: "Move with the music" }),
+      tick("on", "Move this overlay in time with the music"),
+      line([el("span", { text: "Listen to" }), source, meter, said]),
+      line([tick("art", "Pulse the cover or song"), tick("glow", "Glow on the beat"), tick("bars", "Level bars"), tick("card", "Bounce the card")]),
+      line([el("span", { text: "Strength" }), strength, el("span", { text: "Beat earlier (+) or later (-), ms" }), offset,
+        button("Try it in the preview", function () { toPreview({ t: "beat-demo", beat: Object.assign({}, kept, { on: true }) }); })]),
+      el("p", { "class": "soft", style: "margin:8px 0 0", text: "It listens through OBS, so OBS has to be open with its WebSocket server on (see the OBS page). Pick the source that plays only your music if you can: with all your desktop audio, game sounds set it off too." })]);
+    var first = true;
+    function poll() {
+      if (!first && !box.isConnected) return;
+      first = false;
+      api("beat").then(function (s) {
+        if (document.activeElement !== source) {
+          var names = s.sources.slice();
+          if (s.source && names.indexOf(s.source) === -1) names.push(s.source);
+          var now = JSON.stringify(names);
+          if (source.getAttribute("data-names") !== now) {
+            source.setAttribute("data-names", now); source.textContent = "";
+            source.appendChild(el("option", { value: "", text: names.length ? "Choose an audio source" : "Waiting for OBS" }));
+            names.forEach(function (n) { source.appendChild(el("option", { value: n, text: n })); });
+          }
+          source.value = s.source;
+        }
+        if (document.activeElement !== offset) offset.value = s.offset;
+        level.style.width = Math.round(s.level * 100) + "%";
+        said.textContent = s.problem ? s.problem : !s.listening ? "Not hearing OBS yet." : !s.source ? "" : s.bpm ? "Keeping time at " + s.bpm + " beats a minute." : s.level ? "Listening for the tempo." : "Quiet.";
+        setTimeout(poll, 500);
+      }, function () { setTimeout(poll, 3000); });
+    }
+    setTimeout(poll, 0);
+    return box;
+  }
+
   function editor(id, d) {
     var fields = d.fields, saved = d.fieldData, draft = JSON.parse(JSON.stringify(saved));
     var frame = el("iframe", { title: "Preview of " + d.instance.name, src: "/o/" + encodeURIComponent(id) + "?preview=1" });
@@ -475,6 +528,8 @@
       state.remote ? null : el("div", { "class": "row", style: "margin-top:8px" }, [el("span", { text: "Browser source:" }), url, button("Copy", function () { copyText(d.url); }),
         button("Add to OBS", function () { var s = SIZES[id] || [640, 480]; ui.addToObs(id, s[0], s[1]); })])
     ]));
+
+    if (["now-playing", "song-queue"].indexOf(d.instance.overlay) !== -1 && !state.remote) view.appendChild(beatCard(id, d.instance, frame));
 
     // The two games run inside the app, so there is no address to give: only whether it is listening to chat.
     var game = { "giveaway-wheel": "wheel", "spot-the-lie": "lie" }[d.instance.overlay];

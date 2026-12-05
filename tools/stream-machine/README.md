@@ -156,6 +156,12 @@ Also under **Chat bot**, the messages sent with cheers, tips, resubs and rewards
 
 The first time it opens, a guide along the top walks through signing in to Twitch, adding an overlay, putting it in OBS, song requests and tips, ticking each off as it is done. **Setup guide** at the top of the window opens it again at any time, starting at the first thing still to do, and any step can be picked from its row.
 
+## Moving with the music
+
+The **Now Playing** and **Song Queue** overlays can move in time with what is playing: the cover or song pulsing, a glow, level bars, and a bounce of the card. Open one, and under **Move with the music** switch it on and choose the audio source in OBS that plays your music.
+
+It works the same on Windows, macOS and Linux, because OBS does the listening: it needs OBS open with its WebSocket server on. The app works out the tempo and keeps time from it, which takes a few seconds with each new song, and falls back to following loud moments where a song has no steady beat. It knows how loud the music is, not its separate notes, so the bars follow loudness and are not a true equaliser. Choose a source that carries only your music if you can. It is Stream Machine's own addition, so the overlays used elsewhere are unchanged.
+
 ## Search
 
 The box along the top finds anything in the dashboard: pages and the parts on them, your overlays and every one of their settings, canvases, overlays you could add, chat commands, variables, quotes, themes and rewards. Press **Ctrl+K** (or `/`), type, and choose a result to be taken there with it pointed out.
