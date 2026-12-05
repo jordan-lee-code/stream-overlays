@@ -54,6 +54,9 @@
     view.appendChild(p.soft("It writes as the channel you signed in with. In a reply, {user} is who asked, {arg} is what they typed after the command, and {count} counts each use."));
     p.found("chatbot").then(function (d) {
       var s = d.settings, commands = [], timers = [];
+      var running = p.tick("The chat bot is running (the dock can start and stop it too)", d.on);
+      running.box.addEventListener("change", function () { ui.api("control/chatbot", { on: running.box.checked }).then(function () { ui.toast("Saved."); }).catch(ui.failed); });
+      view.appendChild(running.node);
       if (d.problem) view.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
       var commandHost = el("div"), timerHost = el("div");
       function addCommand(c) {

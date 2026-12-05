@@ -1061,6 +1061,19 @@ class Bot:
         return self.twitch.api(HELIX + "/channel_points/custom_rewards", method=method,
                                query=query, **kwargs)
 
+    def set_requests(self, enabled):
+        """Open or close requests, and pause or resume the channel point reward with them. Returns False when the reward
+        couldn't be updated."""
+        self.state["enabled"] = bool(enabled)
+        self.persist()
+        if self.config.get("reward_id"):
+            try:
+                self.reward("PATCH", query={"id": self.config["reward_id"]}, body={"is_paused": not enabled})
+            except (ApiError, OSError) as error:
+                LOG.warning("Reward update failed: %s", error)
+                return False
+        return True
+
     def handle(self, tags, user, message):
         user_id = tags.get("user-id")
         if not user_id:
@@ -1095,18 +1108,10 @@ class Bot:
         if command in {"!sblock", "!sunblock"}:
             return self.block(command, user, argument)
         if command == "!togglesr":
-            self.state["enabled"] = not self.state["enabled"]
-            self.persist()
-            enabled = self.state["enabled"]
+            enabled = not self.state["enabled"]
+            updated = self.set_requests(enabled)
             reply = self.reply(command, "changed", state="enabled" if enabled else "disabled")
-            if self.config.get("reward_id"):
-                try:
-                    self.reward("PATCH", query={"id": self.config["reward_id"]},
-                                body={"is_paused": not enabled})
-                except (ApiError, OSError) as error:
-                    LOG.warning("Reward update failed: %s", error)
-                    reply += " The Twitch reward couldn't be updated."
-            return reply
+            return reply if updated else reply + " The Twitch reward couldn't be updated."
         if command in {"!snext", "!splay", "!spause"}:
             path, method, key = {
                 "!snext": ("next", "POST", "skipped"),

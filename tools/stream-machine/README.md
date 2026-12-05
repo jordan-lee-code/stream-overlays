@@ -18,7 +18,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to give shoutouts and to manage channel point rewards.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to give shoutouts, to manage channel point rewards, and to make clips and stream markers.
 
 There is no client secret to keep. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -55,7 +55,9 @@ Add **Alert Box** for follows, subs, resubs, gifts, bits, tips, raids and channe
 
 - **The dock.** In OBS, open **Docks**, **Custom Browser Docks**, and paste `http://127.0.0.1:8920/dock` (the **Control** page shows your exact address). From it you can skip and remove songs, press any overlay's buttons, send an overlay a command without writing in chat, say something in chat, shout somebody out, and replay an alert. A replay only goes to Alert Boxes, so nothing is counted twice.
 
-  It starts with only what is likely to be wanted mid-stream. **Settings** at the top of the dock switches on more: chat and shoutouts, any other button of any overlay, and a box for typing an overlay's commands. Test and demo buttons are never in it.
+  It starts with only what is likely to be wanted mid-stream. From the start it can **start and stop** the song bot and the chat bot, close song requests, pause the music, hold every alert, mark a moment in the stream and make a clip.
+
+  **Settings** at the top of the dock switches on more: reward sounds, viewers and time live, the moderators' page, chat and shoutouts, any other button of any overlay, and a box for typing an overlay's commands. Test and demo buttons are never in it.
 - **Adding sources.** In OBS, enable **Tools**, **WebSocket Server Settings**, and give the app the password under **OBS**. **Add** then makes the browser source in the scene you choose, at the size you give.
 - **Ready check** shows what is connected and which overlays are open, and can send a test alert.
 

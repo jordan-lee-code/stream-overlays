@@ -254,6 +254,8 @@ class Handler(BaseHTTPRequestHandler):
         if rest[:1] == ["control"] and len(rest) == 2:
             if rest[1] == "press":
                 return self.json({"sent": app.press(sent.get("id"), sent.get("field"))})
+            if rest[1] in ("songbot", "requests", "music", "chatbot", "alerts", "marker", "clip", "reward"):
+                return self.json(app.quick(rest[1], sent))
             if rest[1] == "dock":
                 if sent.get("reset") is True:
                     app.dock.reset()

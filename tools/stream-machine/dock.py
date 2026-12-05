@@ -5,13 +5,15 @@ import re
 NOT_FOR_A_DOCK = re.compile(r"test|demo|sample|example|pretend|snapshot", re.I)
 
 # The parts of the page, and whether each shows to begin with.
-SECTIONS = (("songs", "Song requests", True), ("queue", "The list of songs waiting", True),
+SECTIONS = (("bots", "Start and stop the bots", True), ("quick", "Hold alerts, mark a moment, make a clip", True),
+            ("songs", "Song requests", True), ("queue", "The list of songs waiting", True),
             ("overlays", "Overlay buttons", True), ("recent", "Just happened, with replay", True),
-            ("chat", "Say something in chat, and shoutouts", False))
+            ("chat", "Say something in chat, and shoutouts", False), ("rewards", "Play a reward's sound or picture", False),
+            ("numbers", "Viewers and time live", False), ("mod", "Turn the moderators' page on and off", False))
 
 # The buttons that show to begin with, for each overlay.
 FIRST = {
-    "alert-box": ("btnSkip", "btnPause", "btnResume"), "be-right-back": ("btnStart", "btnAdd5", "btnStop"),
+    "alert-box": ("btnSkip",), "be-right-back": ("btnStart", "btnAdd5", "btnStop"),
     "camera": ("btnOff", "btnOn"), "chat-feed": ("btnClear",), "chat-poll": ("btnEnd", "btnCancel"),
     "counter": ("btnPlus", "btnMinus"), "end-credits": ("btnRoll", "btnStop"), "hype-meter": ("btnPause", "btnResume"),
     "leaderboard": ("btnNext",), "now-playing": ("btnShow", "btnHide"), "rage-bar": ("btnNope",),

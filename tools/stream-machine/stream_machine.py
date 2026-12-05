@@ -36,7 +36,7 @@ import themes           # noqa: E402
 import tips             # noqa: E402
 from hub import Hub     # noqa: E402
 from store import Data, load_json  # noqa: E402
-from twitch import Account, EventSub  # noqa: E402
+from twitch import Account, EventSub, TwitchError  # noqa: E402
 
 PORT, KOFI_PORT, MOD_PORT = 8920, 8921, 8922
 SPARE = range(8930, 8950)          # tried, the very first time only, when something else has the usual port
@@ -68,6 +68,7 @@ class App:
         self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals, watch=self.heard,
                                  decorate=self.emotes.add_to)
         self.remote, self.remote_problem = None, ""
+        self.counted, self.counted_at = None, -1e9
         self.remote_port = self.data.settings.get("ports", {}).get("mod", MOD_PORT)
         self.tips = {"streamelements": tips.StreamElements(self.data.logins, self.hub),
                      "streamlabs": tips.Streamlabs(self.data.logins, self.hub),
@@ -102,8 +103,9 @@ class App:
         return values
 
     def pointed(self, instance, values):
-        """With song requests running here, a Song Queue left as it comes reads its queue from this app."""
-        if instance["overlay"] == "song-queue" and self.songs.on() and values.get("feedUrl") == QUEUE_FEED:
+        """Once song requests have been used here, a Song Queue left as it comes reads its queue from this app. Stopping the
+        bot for a while leaves it where it is, so nothing on stream has to load again."""
+        if instance["overlay"] == "song-queue" and self.songs.used() and values.get("feedUrl") == QUEUE_FEED:
             values["feedUrl"] = f"http://127.0.0.1:{self.port}/queue.json"
         return values
 
@@ -120,9 +122,9 @@ class App:
         self.reload(lambda overlay: "blerpBits" in self.library.fields(overlay))
 
     def set_songs(self, sent):
-        before = self.songs.on()
+        before = self.songs.used()
         self.songs.save(sent)
-        if self.songs.on() != before:
+        if self.songs.used() != before:
             self.reload(lambda overlay: overlay == "song-queue")
 
     def reload(self, which):
@@ -161,11 +163,78 @@ class App:
                               "buttons": buttons, "showCommand": typing,
                               "command": self.field_data(self.instance(ident)).get("command", "")})
         bot = self.songs.bot
-        return {"overlays": found, "sections": self.dock.sections(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),
+        boxes = [f for f in found if f["overlay"] == "alert-box"]
+        held = bool((self.data.widgets.get("alert_box_v1") or {}).get("paused"))
+        return {"bots": {"song": self.songs.controls(),
+                         "chat": {"on": self.chatbot.on(), "problem": self.chatbot.problem}},
+                "alerts": {"boxes": len(boxes), "held": held},
+                "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
+                "numbers": self.numbers(), "mod": self.remote_settings(),
+                "overlays": found, "sections": self.dock.sections(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),
                                                  taking=bool(bot and bot.state.get("enabled"))),
                 "activity": self.hub.recent(25), "live": self.history.live(),
                 "twitch": {"signedIn": self.account.status()["signedIn"], "state": self.eventsub.state},
                 "chatbot": {"problem": self.chatbot.problem}}
+
+    def numbers(self):
+        """Viewers and how long the stream has been going, asked of Twitch no more than twice a minute, and only while
+        the dock is set to show them."""
+        if not self.dock.shows("section:numbers", False) or not self.account.saved():
+            return None
+        now = time.monotonic()
+        if now - self.counted_at >= 30:
+            self.counted_at = now
+            try:
+                found = self.account.helix("streams?user_id=" + self.account.saved()["user_id"]).get("data") or []
+                self.counted = ({"viewers": int(found[0].get("viewer_count", 0)), "since": str(found[0].get("started_at", ""))}
+                                if found else None)
+            except (TwitchError, ValueError, KeyError):
+                self.counted = None
+        return self.counted
+
+    def twitch_does(self, path, body=None):
+        try:
+            return self.account.helix(path, "POST", body)
+        except TwitchError as error:
+            if "scope" in error.detail.lower():
+                raise ValueError("Sign out of Twitch and sign in again, so the app is allowed to do that.") from None
+            if error.status == 404:
+                raise ValueError("Twitch only does that while you are live.") from None
+            raise
+
+    def quick(self, what, sent):
+        """The dock's buttons that are not about one overlay."""
+        user = self.account.saved().get("user_id", "")
+        if what == "songbot":
+            self.set_songs({"on": sent.get("on") is True})
+        elif what == "requests":
+            self.songs.queue_action("open" if sent.get("on") is True else "close")
+        elif what == "music":
+            self.songs.queue_action("play" if sent.get("on") is True else "pause")
+        elif what == "chatbot":
+            self.chatbot.turn(sent.get("on") is True)
+        elif what == "alerts":
+            field = "btnPause" if sent.get("hold") is True else "btnResume"
+            boxes = [i for i, f in self.instances().items() if f.get("overlay") == "alert-box"]
+            return {"sent": sum(self.press(ident, field) for ident in boxes)}
+        elif what in ("marker", "clip"):
+            if not user:
+                raise ValueError("Sign in to Twitch first.")
+            if what == "marker":
+                self.twitch_does("streams/markers", {"user_id": user, "description": "Marked from Stream Machine"})
+                return {"said": "Marked this moment in the stream."}
+            made = (self.twitch_does("clips?broadcaster_id=" + user).get("data") or [{}])[0]
+            link = str(made.get("edit_url", ""))
+            return {"said": "Twitch is making the clip.", "link": link if link.startswith("https://") else ""}
+        elif what == "reward":
+            rules = [rule for rule in self.actions.rules() if rule["on"]]
+            index = sent.get("index")
+            if not isinstance(index, int) or not 0 <= index < len(rules):
+                raise ValueError("That reward action has gone.")
+            self.actions.do(rules[index], self.channel()["displayName"] or "Streamer")
+        else:
+            raise KeyError(what)
+        return {}
 
     def command(self, ident, text):
         """A chat command given to one overlay only, as the broadcaster, without a word appearing in anybody's chat."""
@@ -232,11 +301,12 @@ class App:
 
     def remote_view(self):
         seen = self.control()
+        seen.update(bots=None, alerts=None, rewards=[], numbers=None, mod=True)
         # Moderators see what they may use, whatever the streamer has chosen to keep in their own dock.
         seen["overlays"] = [dict(o, command="", showCommand=False,
                                  buttons=[dict(b, show=True) for b in o["buttons"] if b["field"] in MOD_BUTTONS[o["overlay"]]])
                             for o in seen["overlays"] if o["overlay"] in MOD_BUTTONS]
-        seen["sections"] = [dict(s, show=s["key"] != "chat") for s in seen["sections"]]
+        seen["sections"] = [dict(s, show=s["key"] in ("songs", "queue", "overlays", "recent")) for s in seen["sections"]]
         seen["chatbot"] = {"problem": ""}
         return seen
 

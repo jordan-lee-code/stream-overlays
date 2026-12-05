@@ -213,7 +213,7 @@ class Running(AppCase):
         boxes, goals = self.add("alert-box"), self.add("stream-goals")
         look = lambda: {o["id"]: o for o in self.ask("/api/control")[1]["found"]["overlays"]}
         on = lambda ident: {b["field"] for b in look()[ident]["buttons"] if b["show"]}
-        self.assertEqual((on(boxes), on(goals)), ({"btnSkip", "btnPause", "btnResume"}, {"btnPause", "btnResume"}))
+        self.assertEqual((on(boxes), on(goals)), ({"btnSkip"}, {"btnPause", "btnResume"}))
         self.assertFalse(look()[goals]["showCommand"])
         for kind in self.app.library.names():
             offered = dock.buttons(self.app.library.fields(kind))
@@ -227,6 +227,39 @@ class Running(AppCase):
         self.assertEqual(self.ask("/api/control/dock", {"key": "overlays", "on": True})[0], 400)
         self.ask("/api/control/dock", {"reset": True})
         self.assertEqual((sections()["chat"], "btnReset" in on(goals)), (False, False))
+
+    def test_the_dock_starts_and_stops_the_bots_without_reloading_the_song_queue(self):
+        queue = self.add("song-queue")
+        look = lambda: self.ask("/api/control")[1]["found"]
+        self.assertEqual((look()["bots"]["song"]["on"], look()["bots"]["chat"]["on"]), (False, True))
+        self.ask("/api/control/songbot", {"on": True})
+        rev = self.app.instances()[queue]["rev"]
+        self.ask("/api/control/songbot", {"on": False})
+        self.assertEqual(self.app.instances()[queue]["rev"], rev)
+        self.assertIn(f"127.0.0.1:{self.app.port}/queue.json".encode(), self.ask(f"/o/{queue}")[1])
+        self.ask("/api/control/chatbot", {"on": False})
+        self.assertFalse(look()["bots"]["chat"]["on"])
+        self.app.chatbot.save({"commands": [{"name": "!a", "reply": "b"}], "timers": []})
+        self.app.chatbot.chat({"message": {"text": "!a"}, "badges": []})
+        self.assertFalse(self.app.chatbot.outbox)
+        for what in ("requests", "music", "marker", "clip"):
+            self.assertEqual(self.ask(f"/api/control/{what}", {"on": True})[0], 400, what)
+
+    def test_the_dock_holds_every_alert_box_and_marks_and_clips(self):
+        boxes = self.add("alert-box")
+        box = self.open(boxes)
+        self.assertEqual(self.ask("/api/control/alerts", {"hold": True})[1], {"sent": 1})
+        self.assertEqual(self.wait(box)[-1]["event"], {"field": "btnPause"})
+        self.app.account.logins.set("twitch", {"access": "a", "user_id": "42", "client_id": "c"})
+        asked = []
+
+        def helix(path, method="GET", body=None):
+            asked.append(path)
+            return {"data": [{"edit_url": "https://clips.twitch.tv/x/edit"}]}
+        self.app.account.helix = helix
+        self.assertEqual(self.ask("/api/control/marker", {})[0], 200)
+        self.assertEqual(self.ask("/api/control/clip", {})[1]["link"], "https://clips.twitch.tv/x/edit")
+        self.assertEqual(asked, ["streams/markers", "clips?broadcaster_id=42"])
 
     def test_the_moderators_page_needs_the_secret_and_allows_very_little(self):
         boxes, goals = self.add("alert-box"), self.add("stream-goals")
@@ -243,6 +276,8 @@ class Running(AppCase):
         status, seen = mod("/api/mod/state")
         self.assertEqual((status, [o["id"] for o in seen["found"]["overlays"]]), (200, [boxes]))
         self.assertNotIn(key, json.dumps(seen))
+        self.assertEqual((seen["found"]["bots"], seen["found"]["rewards"]), (None, []))
+        self.assertEqual(mod("/api/mod/do", {"action": "songbot", "on": False})[0], 400)
         self.assertEqual(mod("/api/mod/do", {"action": "press", "id": boxes, "field": "btnSkip"})[0], 200)
         for refused in ({"action": "press", "id": goals, "field": "btnReset"}, {"action": "press", "id": boxes, "field": "testRaid"},
                         {"action": "command", "id": boxes, "text": "!alert clear"}):

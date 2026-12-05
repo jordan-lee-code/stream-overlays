@@ -80,6 +80,13 @@ class ChatBot:
     def save(self, sent):
         self.settings.set("chatbot", tidy(sent))
 
+    def on(self):
+        return self.settings.get("chatbot_on", True) is not False
+
+    def turn(self, on):
+        self.settings.set("chatbot_on", bool(on))
+        self.timed = {}                            # timers start their wait again, so nothing arrives the moment it is back
+
     def counts(self):
         return self.settings.get("chatbot_counts", {})
 
@@ -89,7 +96,7 @@ class ChatBot:
         self.settings.set("chatbot_counts", counts)
 
     def status(self):
-        return {"settings": self.config(), "counts": self.counts(), "problem": self.problem, "access": list(ACCESS)}
+        return {"on": self.on(), "settings": self.config(), "counts": self.counts(), "problem": self.problem, "access": list(ACCESS)}
 
     # ---- saying things -------------------------------------------------------------------------------------------
 
@@ -130,6 +137,8 @@ class ChatBot:
         if (source and source != event.get("broadcaster_user_id")) or event.get("message_id") in self.sent:
             return
         self.lines += 1
+        if not self.on():
+            return
         text = str((event.get("message") or {}).get("text", "")).strip()
         word, _, rest = text.partition(" ")
         word, rest = word.lower(), rest.strip()
@@ -164,7 +173,7 @@ class ChatBot:
 
     def raid(self, event):
         shout = self.config()["shoutout"]
-        if shout["raid"] and int(event.get("viewers") or 0) >= shout["minViewers"]:
+        if self.on() and shout["raid"] and int(event.get("viewers") or 0) >= shout["minViewers"]:
             self.shout(str(event.get("from_broadcaster_user_login", "")), viewers=event.get("viewers"))
 
     def shout(self, login, viewers=""):
@@ -188,7 +197,7 @@ class ChatBot:
 
     def tick(self):
         config = self.config()
-        if not self.account.saved() or (config["liveOnly"] and not self.live()):
+        if not self.on() or not self.account.saved() or (config["liveOnly"] and not self.live()):
             self.timed = {}
             return
         now = self.clock()

@@ -39,6 +39,67 @@
     build(host);
   }
 
+  function toggle(on, startWords, stopWords, fn) {
+    var b = button(on ? stopWords : startWords, fn);
+    b.className = on ? "stop" : "go";
+    return b;
+  }
+  function part(id, wanted) { document.getElementById(id).hidden = mod || !wanted; return !mod && wanted; }
+  function bots(b, show) {
+    if (!part("bots", show.bots)) return;
+    draw("bots", b, function (host) {
+      var s = b.song;
+      if (s.available) {
+        var words = !s.on ? "Song bot: stopped" : s.state === "connected" ? "Song bot: running" : "Song bot: " + (s.detail || s.state);
+        var rows = [el("div", { "class": "row" }, [el("span", { "class": "grow dot " + (!s.on ? "" : s.state === "connected" ? "good" : "warn"), text: words }),
+          toggle(s.on, "Start", "Stop", function () { act("songbot", { on: !s.on }, s.on ? "Stopping the song bot." : "Starting the song bot."); })])];
+        if (s.state === "connected") rows.push(el("div", { "class": "row" }, [
+          button(s.requests ? "Close requests" : "Open requests", function () { act("requests", { on: !s.requests }, s.requests ? "Closing requests." : "Opening requests."); }),
+          button(s.playing ? "Pause music" : "Play music", function () { act("music", { on: !s.playing }, s.playing ? "Pausing." : "Playing."); })]));
+        host.appendChild(el("div", { "class": "one" }, rows));
+      }
+      var c = [el("div", { "class": "row" }, [el("span", { "class": "grow dot " + (!b.chat.on ? "" : b.chat.problem ? "warn" : "good"), text: "Chat bot: " + (b.chat.on ? "running" : "stopped") }),
+        toggle(b.chat.on, "Start", "Stop", function () { act("chatbot", { on: !b.chat.on }, b.chat.on ? "The chat bot is quiet." : "The chat bot is back."); })])];
+      if (b.chat.problem) c.push(el("p", { "class": "soft", text: b.chat.problem }));
+      host.appendChild(el("div", { "class": "one" }, c));
+    });
+  }
+  function quick(a, show) {
+    if (!part("quick", show.quick)) return;
+    draw("quick", a, function (host) {
+      var row = el("div", { "class": "row" });
+      if (a.boxes) row.appendChild(toggle(!a.held, "Let alerts show", "Hold all alerts", function () { act("alerts", { hold: !a.held }, a.held ? "Alerts are showing again." : "Alerts are held."); }));
+      row.appendChild(button("Mark this moment", function () { act("marker", {}, "Marked."); }));
+      row.appendChild(button("Make a clip", function () {
+        act("clip", {}, "Twitch is making the clip.").then(function (r) {
+          var said = document.getElementById("said");
+          if (r && r.link) said.appendChild(el("a", { href: r.link, target: "_blank", rel: "noopener", text: " Open it" }));
+        });
+      }));
+      host.appendChild(row);
+    });
+  }
+  function rewards(list, show) {
+    if (!part("rewards", show.rewards)) return;
+    draw("rewards", list, function (host) {
+      if (!list.length) host.appendChild(el("p", { "class": "soft", text: "No reward actions set up." }));
+      host.appendChild(el("div", { "class": "row" }, list.map(function (name, i) { return button(name, function () { act("reward", { index: i }, "Playing " + name + "."); }); })));
+    });
+  }
+  function moderators(on, show) {
+    if (!part("mod", show.mod)) return;
+    draw("mod", on, function (host) {
+      host.appendChild(el("div", { "class": "row" }, [el("span", { "class": "grow", text: on ? "Their page is open." : "Their page is closed." }),
+        toggle(on, "Open it", "Close it", function () { ask("/api/mod", { on: !on }).then(refresh).catch(function (e) { say(e.message, true); }); })]));
+    });
+  }
+  function numbers(n, show) {
+    var box = document.getElementById("numbers");
+    box.hidden = mod || !show.numbers || !n;
+    if (box.hidden) return;
+    var minutes = Math.max(0, Math.floor((Date.now() - Date.parse(n.since)) / 60000));
+    box.textContent = n.viewers + " watching · " + Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
+  }
   function songs(s, show) {
     document.getElementById("songs").hidden = !s.on || !show.songs;
     var q = s.queue || {};
@@ -136,6 +197,9 @@
       s.sections.forEach(function (x) { show[x.key] = x.show; });
       document.getElementById("main").hidden = choosing;
       document.getElementById("settings").hidden = !choosing;
+      if (!mod) { bots(s.bots, show); quick(s.alerts, show); rewards(s.rewards, show); moderators(s.mod, show); }
+      else ["bots", "quick", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
+      numbers(s.numbers, show);
       songs(s.songs, show); overlays(s.overlays, show); chat(s.chatbot.problem, show); recent(s.activity, show);
       if (choosing) settings(s);
     }).catch(function (e) {

@@ -336,7 +336,11 @@ class Songs:
         bot = self.bot
         if not bot or self.state != "connected":
             raise ValueError("The bot is not running.")
-        if action == "skip":
+        if action in ("open", "close"):
+            self.tasks.put_nowait(lambda: bot.set_requests(action == "open"))
+        elif action in ("play", "pause"):
+            self.tasks.put_nowait(lambda: bot.sp("/me/player/" + action, "PUT"))
+        elif action == "skip":
             self.tasks.put_nowait(bot.skip_song)
         elif action == "remove" and self.sr.TRACK_URI.fullmatch(str(uri)):
             self.tasks.put_nowait(lambda: bot.remove_song(str(uri), str(label)[:200]))
@@ -388,6 +392,17 @@ class Songs:
         self.restart()
 
     # ---- what the dashboard shows --------------------------------------------------------------------------------
+
+    def used(self):
+        """Whether song requests have ever been turned on here, whether or not they are on at the moment."""
+        return bool(self.sr) and "enabled" in self.config()
+
+    def controls(self):
+        bot, feed = self.bot, self.feed()
+        waiting = self.waiting_for()[1] if self.on() else ""
+        return {"available": bool(self.sr), "on": self.on(), "state": self.state, "detail": self.detail or waiting,
+                "requests": bool(bot.state.get("enabled")) if bot else None,
+                "playing": bool((feed.get("now") or {}).get("playing"))}
 
     def summary(self):
         return {"available": bool(self.sr), "on": self.on(), "state": self.state, "detail": self.detail}
