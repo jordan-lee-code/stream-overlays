@@ -1,0 +1,80 @@
+name: Stream Machine release
+
+# Releases Stream Machine. Change tools/stream-machine/VERSION and merge to main, and this tags that commit as
+# stream-machine-vX.Y.Z and publishes the release, so nobody has to remember to tag. Pushing such a tag by hand still works, and
+# does the same. Either way nothing is released twice. The app updates itself from these releases, so it is careful about what it publishes.
+on:
+  push:
+    branches: [main]
+    paths: ["tools/stream-machine/VERSION"]
+    tags: ["stream-machine-v*"]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: stream-machine-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Work out the version, and whether it still has to be released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '[:space:]' < tools/stream-machine/VERSION)"
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "VERSION must be a plain version such as 1.2.3, and it says '$version'." >&2
+            exit 1
+          fi
+          tag="stream-machine-v$version"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "The tag is $GITHUB_REF_NAME but tools/stream-machine/VERSION says $version." >&2
+            exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is already released, so there is nothing to do."
+            echo "RELEASE=no" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE=yes" >> "$GITHUB_ENV"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - name: The commit has to be on main, so nothing unreviewed is released
+        if: env.RELEASE == 'yes'
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the app's tests, and the song bot's, which it is made with
+        if: env.RELEASE == 'yes'
+        run: |
+          python3 tools/stream-machine/test/run.py
+          python3 tools/song-requests/test/run.py
+      - name: Build the release files
+        if: env.RELEASE == 'yes'
+        run: node tools/stream-machine/release/build.js dist
+      - name: Publish the release, which also creates the tag on this commit
+        if: env.RELEASE == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "dist/stream-machine-$VERSION.zip" "dist/stream-machine-$VERSION.zip.sha256" \
+            --target "$GITHUB_SHA" --title "Stream Machine $VERSION" --generate-notes
+      - name: Update the website, so apps are told straight away
+        if: env.RELEASE == 'yes'
+        # A release made with this workflow's own token does not start other workflows, so ask for the site to be rebuilt.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main

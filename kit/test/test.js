@@ -339,6 +339,15 @@ asection("the website");
     assert.ok(zipped.indexOf("TESTFILE") === -1 && zipped.indexOf("SOMEWHERE") === -1, "more than the widget went in");
     assert.ok(zipped.indexOf("host/overlays/design-panel.js") !== -1 && zipped.indexOf("DESIGNCODE") !== -1, "the code that reads themes is missing");
   });
+  atest("Stream Machine's download holds everything it runs on, and says what that is", () => {
+    const tool = site.describeTool(repoRoot, "stream-machine");
+    const entries = site.toolEntries(tool), names = entries.map(e => e.name);
+    ["launcher.py", "selfupdate.py", "VERSION", "LICENSE", "FILES.txt", "songbot/song_requests.py", "songbot/updater.py", "overlays/design-panel.js", "overlays/sub-goals/widget/widget.js"]
+      .forEach(f => assert.ok(names.indexOf("stream-machine/" + f) !== -1, f + " is missing"));
+    assert.ok(!names.some(n => /\/(data|test|release|updates)\/|__pycache__/.test(n)), "something that should stay behind went in");
+    const listed = entries.filter(e => e.name === "stream-machine/FILES.txt")[0].data.toString().trim().split("\n");
+    assert.deepStrictEqual(listed.sort(), names.map(n => n.slice("stream-machine/".length)).sort());
+  });
   atest("nothing the website serves links back to where its code is kept", () => {
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).reduce((all, e) => all.concat(e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]), []);
     // One exception, on purpose: the song request app updates itself from this repository's releases, so its updater.py, which is
@@ -347,7 +356,7 @@ asection("the website");
     const UPDATER = ['REPO = "jordan-lee-code/stream-overlays"', "https://api.github.com/repos/{REPO}/releases?per_page=30", "https://github.com/{REPO}/releases/download/"];
     walk(outDir).filter(f => !/\.png$/.test(f)).forEach(f => {
       let text = fs.readFileSync(f, "utf8");
-      if (/tools[\\/]song-requests[\\/].*\.zip$/.test(f)) UPDATER.forEach(line => { text = text.split(line).join(""); });
+      if (/tools[\\/](song-requests|stream-machine)[\\/].*\.zip$/.test(f)) UPDATER.forEach(line => { text = text.split(line).join(""); });
       assert.ok(!/github\.(com|io)|jordan-lee-code/i.test(text), path.relative(outDir, f) + " links to the code");
     });
   });

@@ -1,12 +1,12 @@
 # Stream Machine
 
-Stream Machine runs on your streaming computer and serves these overlays to OBS as browser sources. Subs, gifts, cheers, Power-ups, follows, raids, channel points and chat come straight from Twitch, and tips come from StreamElements, Streamlabs or Ko-fi, so there is no second service sitting between what your viewers did and what your overlays show.
+Stream Machine runs on your streaming computer and serves these overlays to OBS as browser sources. Subs, gifts, cheers, Power-ups, follows, raids, channel points and chat come straight from Twitch, and tips come from StreamElements, Streamlabs or Ko-fi, so there is no second service sitting between what your viewers did and what your overlays show. Song requests for Spotify are built in.
 
 The overlays are the same ones you may already use in StreamElements, with the same settings, and nothing about them is rewritten. This is the first version, so please compare it with what you use now for a stream or two before you rely on it.
 
 ## Getting started
 
-1. Install Python 3.8 or newer, if you do not have it. On Windows, tick **Add python.exe to PATH** in the installer.
+1. Install Python 3.9 or newer, if you do not have it. On Windows, tick **Add python.exe to PATH** in the installer.
 2. Unzip the download and open `Open-Stream-Machine.cmd` on Windows, or run `./start.sh` on Linux or macOS.
 3. Your browser opens the dashboard at `http://127.0.0.1:8920/`. Leave the app's window open while you stream.
 
@@ -18,7 +18,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers, channel point redemptions and goals.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, and to manage channel point rewards, the last two for song requests.
 
 There is no client secret to keep. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -30,6 +30,18 @@ There is no client secret to keep. If the app is not opened for 30 days, Twitch 
 4. In OBS, add a **Browser** source, paste the overlay's address into **URL**, and give it the width and height of the box you want.
 
 Nothing you try in the preview reaches your stream or your real counts. **Duplicate** gives you a second copy with its own address and settings. As in StreamElements, two copies of one overlay share what they have counted unless their settings give them different storage names.
+
+## Song requests
+
+The [Song Request Bot](../song-requests/) is built in, running its own code, so commands, limits, blocked songs and replies behave as they do there. Open **Song requests** on the dashboard.
+
+1. Under **Setup**, create a Spotify app with **Web API** ticked, give it the redirect address the page shows, paste its Client ID and press **Connect Spotify**. Spotify Premium is needed.
+2. Tick **Take song requests from chat**. It uses the Twitch sign-in under **Connections** and replies as that channel.
+3. **Queue** shows what is playing and waiting, with **Skip this song** and **Remove**. **Commands**, **Limits**, **Blocked songs** and **Log** do what the bot's own tabs did.
+
+If you already use the separate bot, close it first or chat is answered twice. **Coming from the Song Request Bot** brings across your commands, limits, reward, Spotify sign-in and blocked songs. Once Stream Machine has used that Spotify sign-in, the old bot may need connecting again.
+
+A **Song Queue** overlay added here reads its queue from the app by itself while song requests are on. What each command does is listed in the [bot's README](../song-requests/).
 
 ## Themes
 
@@ -98,11 +110,22 @@ Twitch describes that goal as counting the bits used on your channel. Whether th
 ## Overlays that need something else too
 
 - **Giveaway Wheel** and **Two Truths and a Lie** still use the services you host for them, set in their settings as before.
-- **Song Queue** reads the [song request bot](../song-requests/), which for now is still its own app. Song requests are due to move into Stream Machine next.
+- **Song Queue** needs song requests switched on, as above.
 - **Now Playing** with Spotify asks you to sign in again, because the overlay is at a new address.
+
+## Updates
+
+The app looks for a new version when it opens and about every hour. When there is one, the dashboard says so at the top, and **App and updates** has **Update and restart**. With **Download new versions by itself** ticked, as it comes, a new version is also downloaded quietly and put in place the next time you open the app, so a stream is never interrupted.
+
+- An update is only taken from this project's own releases, over HTTPS, and only when it matches the SHA-256 published beside it. The releases are not separately signed, so this rests on trust in the project.
+- Your `data` folder is never written to by an update.
+- One earlier version is kept. **Go back a version** restores it, and a new version that cannot start is put back by itself.
+- Updating from the dashboard needs the app opened with `Open-Stream-Machine.cmd` or `./start.sh`. A copy of the project never updates itself.
+
+**App and updates** can also put a shortcut on your desktop and in your applications or Start menu.
 
 ## Your files
 
-Everything is in the `data` folder beside the app: your overlays and their settings, what they have counted, the sounds you added, and your sign-ins in `logins.json`, which only your own user account can read on Linux and macOS. To move to a new version, copy the `data` folder across. The app does not update itself yet.
+Everything of yours is in the `data` folder beside the app: your overlays and their settings, themes, what they have counted, the sounds you added, song request settings and blocked songs in `data/songs`, and your sign-ins, which only your own user account can read on Linux and macOS.
 
 The dashboard answers only this computer. If another program already uses port 8920, start the app with `--port` and a different number, and the overlay addresses change to match.

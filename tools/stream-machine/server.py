@@ -39,7 +39,8 @@ def overlay_page(app, ident, preview, instance=None):
     instance = instance or app.instance(ident)
     name = instance["overlay"]
     config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
-              "fieldData": app.field_data(instance) if preview else app.live_field_data(instance), "channel": app.channel()}
+              "fieldData": app.pointed(instance, app.field_data(instance) if preview else app.live_field_data(instance)),
+              "channel": app.channel()}
     return ("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
             f"<title>{html.escape(instance['name'])}</title>\n"
             "<style>html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }</style>\n"
@@ -172,6 +173,8 @@ class Handler(BaseHTTPRequestHandler):
         if head == "tangia" and len(rest) == 1:
             status, said = app.extensions.tangia(rest[0], urlsplit(self.path).query)
             return self.page(tangia_page(said, query)) if status == 200 else self.answer(status)
+        if head == "queue.json" and not rest:
+            return self.json(app.songs.feed())
         if head == "ws" and not rest:
             return self.socket(query)
         if head == "api":
@@ -181,6 +184,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"fields": app.library.fields(rest[1])})
             if rest == ["themes"]:
                 return self.json({"themes": app.themes.all()})
+            if rest == ["songs"]:
+                return self.json(app.songs.everything())
             if rest == ["activity"]:
                 return self.json({"events": app.hub.recent()})
             if len(rest) == 2 and rest[0] == "overlays":
@@ -228,6 +233,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({})
         if rest == ["themes"]:
             return self.json({"name": app.themes.add(sent.get("name"), sent.get("text", ""))})
+        if len(rest) == 2 and rest[0] == "songs":
+            return self.json(self.song_request(rest[1], sent))
+        if len(rest) == 2 and rest[0] == "update":
+            if rest[1] == "check":
+                app.updates.look()
+            elif rest[1] == "now":
+                app.updates.update_now()
+            elif rest[1] == "back":
+                app.updates.go_back()
+            elif rest[1] == "auto":
+                app.updates.set_auto(sent.get("on") is True)
+            else:
+                raise KeyError(rest[1])
+            return self.json(app.updates.status())
+        if rest == ["shortcut"]:
+            return self.json({"said": app.shortcut(sent.get("action"), sent.get("kind"))})
         if rest == ["blerp"]:
             app.set_blerp(sent.get("on", True), sent.get("name", ""))
             return self.json({})
@@ -244,6 +265,30 @@ class Handler(BaseHTTPRequestHandler):
             self.json({})
             return app.quit()
         raise KeyError(self.path)
+
+    def song_request(self, what, sent):
+        app = self.app
+        if what == "settings":
+            app.set_songs(sent)
+        elif what == "connect":
+            app.songs.connect_spotify()
+        elif what == "disconnect":
+            app.songs.forget_spotify()
+        elif what == "bring":
+            taken = app.songs.bring(sent.get("files"))
+            app.reload(lambda overlay: overlay == "song-queue")
+            return {"taken": taken}
+        elif what == "block":
+            return {"said": app.songs.block(sent.get("links", ""))}
+        elif what == "unblock":
+            app.songs.unblock(str(sent.get("uri", "")))
+        elif what == "queue":
+            app.songs.queue_action(sent.get("action"), sent.get("uri", ""), sent.get("label", ""))
+        elif what == "reward":
+            app.songs.create_reward(sent.get("title", ""), sent.get("cost"))
+        else:
+            raise KeyError(what)
+        return {}
 
     def delete(self, parts, query):
         if len(parts) == 3 and parts[:2] == ["api", "themes"]:

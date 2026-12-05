@@ -34,6 +34,13 @@ jobs:
           latest="$(gh release list --limit 100 --json tagName,isPrerelease,isDraft \
             --jq '[.[] | select(.isPrerelease == false and .isDraft == false and (.tagName | test("^song-requests-v[0-9]+\\.[0-9]+\\.[0-9]+$"))) | .tagName | ltrimstr("song-requests-v")] | sort_by(split(".") | map(tonumber)) | last // empty')"
           echo "SONG_REQUESTS_LATEST=$latest" >> "$GITHUB_ENV"
+      - name: Find the newest published version of Stream Machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest="$(gh release list --limit 100 --json tagName,isPrerelease,isDraft \
+            --jq '[.[] | select(.isPrerelease == false and .isDraft == false and (.tagName | test("^stream-machine-v[0-9]+\\.[0-9]+\\.[0-9]+$"))) | .tagName | ltrimstr("stream-machine-v")] | sort_by(split(".") | map(tonumber)) | last // empty')"
+          echo "STREAM_MACHINE_LATEST=$latest" >> "$GITHUB_ENV"
       - name: Build the site
         run: node scripts/build-site.js _site
       - uses: actions/upload-pages-artifact@v3

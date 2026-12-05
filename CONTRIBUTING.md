@@ -9,7 +9,7 @@ You need Node.js 18 or newer for the tests, and Python 3 (or any static file ser
 ```sh
 npm test                          # every check in the repo
 node scripts/test-all.js counter  # just one overlay (the kit's checks always run)
-node scripts/test-all.js song-requests  # just the song request bot, which needs Python 3.8 or newer
+node scripts/test-all.js song-requests  # just the song request bot, which needs Python 3.9 or newer
 node scripts/test-all.js stream-machine  # just Stream Machine, which needs the same
 TEST_JOBS=1 npm test              # one suite at a time, if you want quieter output while debugging
 node scripts/stress.js 20 counter   # one suite 20 times at once, to look for a test that fails only sometimes (heavy: CI does this)
@@ -39,6 +39,15 @@ The song request bot in `tools/song-requests` has its own version, separate from
 Anyone can check a release: `python3 tools/song-requests/release/build.py` builds the same zip, byte for byte. Turn on protection for `song-requests-v*` tags in the repository's settings, so only you can create them, because anything published there is installed on streamers' computers.
 
 Apps always update straight to the newest release, never one version at a time. From 1.0.2 an update may add new files to the app's folder, so a release can add a module without anyone having to release twice. Apps older than 1.0.2 only know the file names they shipped with, and would refuse a release holding a new one and stay where they are, since they never look at older releases. So leave 1.0.2 out for a while before the first release that adds a file, and check what is installed first if you can. An update can still never write outside the folder, replace anyone's own data (settings, sign-ins, request state, blocked songs, logs) or add a program file of a kind other than the app's own.
+
+## Releasing Stream Machine
+
+Stream Machine has its own version too, and updates itself from its own releases in the same way.
+
+1. Change `tools/stream-machine/VERSION`, add a line to `CHANGELOG.md`, and merge to `main`. The first merge that brings the file in releases that version.
+2. The `Stream Machine release` workflow runs the app's and the song bot's tests, builds `stream-machine-X.Y.Z.zip` and its `.sha256`, tags the commit `stream-machine-vX.Y.Z` and publishes it.
+
+Its download also holds the overlays' widget files and the song bot's code, so a change to either reaches Stream Machine's users only with a new Stream Machine version. `node tools/stream-machine/release/build.js` builds the same zip, byte for byte. Protect `stream-machine-v*` tags as you do the song bot's.
 
 ## Changing a style preset
 

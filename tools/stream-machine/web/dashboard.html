@@ -11,20 +11,24 @@
   <header>
     <h1>Stream Machine</h1>
     <span id="status" class="pill">Starting</span>
+    <button id="update" type="button" class="pill good" hidden></button>
     <button id="quit" type="button" class="quiet">Quit</button>
   </header>
   <div id="layout">
     <nav aria-label="Main">
       <button type="button" data-view="add" class="primary">Add an overlay</button>
       <ul id="mine"></ul>
+      <button type="button" data-view="songs">Song requests</button>
       <button type="button" data-view="themes">Themes</button>
       <button type="button" data-view="connections">Connections</button>
       <button type="button" data-view="activity">Activity</button>
+      <button type="button" data-view="app">App and updates</button>
     </nav>
     <main id="view" tabindex="-1"></main>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="/web/design.js"></script>
+  <script src="/web/songs.js"></script>
   <script src="/web/dashboard.js"></script>
 </body>
 </html>

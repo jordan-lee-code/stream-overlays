@@ -1,9 +1,10 @@
-"""Stream Machine: the stream overlays as browser sources served from your own computer, fed straight from Twitch.
+"""Stream Machine: the stream overlays as browser sources served from your own computer, fed straight from Twitch, with
+song requests for Spotify built in.
 
     python3 stream_machine.py              start, and open the dashboard
     python3 stream_machine.py --no-browser start without opening anything
 
-Python 3.8 or newer, and nothing else to install."""
+Python 3.9 or newer, and nothing else to install."""
 import argparse
 import os
 import secrets
@@ -19,6 +20,8 @@ sys.path.insert(0, str(HERE))
 import extensions       # noqa: E402
 import goals            # noqa: E402
 import library          # noqa: E402
+import selfupdate       # noqa: E402
+import songs            # noqa: E402
 import server           # noqa: E402
 import themes           # noqa: E402
 import tips             # noqa: E402
@@ -27,6 +30,9 @@ from store import Data  # noqa: E402
 from twitch import Account, EventSub  # noqa: E402
 
 PORT, KOFI_PORT = 8920, 8921
+RESTART = 75            # how the app tells its launcher to open it again
+NAME = "Stream Machine"
+QUEUE_FEED = "http://127.0.0.1:8784/queue.json"          # where the Song Queue overlay looks unless told otherwise
 FOLLOWS = {"stream-goals": "bits"}     # the overlays that can count from a goal set on Twitch, and which of their goals it is
 
 
@@ -45,6 +51,9 @@ class App:
                      "kofi": tips.Kofi(self.data.logins, self.hub)}
         self.lock = threading.RLock()
         self.goals.tell()
+        self.songs = songs.Songs(data_folder, self.account)
+        self.exit_code = 0
+        self.updates = selfupdate.Updates(HERE, self.data.settings, self.restart)
         self.web = server.Server(self, port)
         self.port = self.web.server_address[1]
         self.public, self.public_problem = None, ""
@@ -69,6 +78,12 @@ class App:
         values.update(instance.get("settings") or {})
         return values
 
+    def pointed(self, instance, values):
+        """With song requests running here, a Song Queue left as it comes reads its queue from this app."""
+        if instance["overlay"] == "song-queue" and self.songs.on() and values.get("feedUrl") == QUEUE_FEED:
+            values["feedUrl"] = f"http://127.0.0.1:{self.port}/queue.json"
+        return values
+
     def live_field_data(self, instance):
         """The settings a browser source is given. While the app reads Blerp for every overlay, an overlay that can also
         read it for itself is told not to, or its bits would count twice."""
@@ -79,15 +94,37 @@ class App:
 
     def set_blerp(self, on, name):
         self.extensions.set_blerp(on, name)
+        self.reload(lambda overlay: "blerpBits" in self.library.fields(overlay))
+
+    def set_songs(self, sent):
+        before = self.songs.on()
+        self.songs.save(sent)
+        if self.songs.on() != before:
+            self.reload(lambda overlay: overlay == "song-queue")
+
+    def reload(self, which):
+        """Have the browser sources of some overlays load again."""
         with self.lock:
             every = self.instances()
-            reload = [i for i, found in every.items() if self.library.has(found.get("overlay"))
-                      and "blerpBits" in self.library.fields(found["overlay"])]
+            reload = [i for i, found in every.items() if self.library.has(found.get("overlay")) and which(found["overlay"])]
             for ident in reload:
                 every[ident]["rev"] = secrets.token_hex(4)
             self._keep(every)
             for ident in reload:
                 self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
+
+    # ---- shortcuts ---------------------------------------------------------------------------------------------------
+
+    def shortcut(self, action, kind=""):
+        sr = self.songs.need()                 # the song bot already knows how to make these on each kind of computer
+        try:
+            if action == "remove":
+                return f"Removed {sr.remove_shortcuts(NAME)}."
+            if action == "add" and kind in ("desktop", "menu"):
+                return f"Made {sr.create_shortcut(kind, NAME, HERE, comment='Stream overlays and song requests')}"
+        except (OSError, RuntimeError) as error:
+            raise ValueError(f"The shortcut could not be changed. {error}") from None
+        raise ValueError("That is not something shortcuts can do.")
 
     # ---- counting from a goal set on Twitch ------------------------------------------------------------------------------
 
@@ -191,6 +228,8 @@ class App:
         kofi_port = self.public.server_address[1] if self.public else None
         return {"overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
+                "songs": self.songs.summary(), "update": self.updates.status(),
+                "menu": self.songs.sr.where_names() if self.songs.sr else "applications menu",
                 "tips": {name: tip.status() for name, tip in self.tips.items()},
                 "kofi": {"port": kofi_port, "problem": self.public_problem},
                 "blerp": dict(self.extensions.blerp_settings(), last=self.extensions.last["blerp"]),
@@ -198,6 +237,8 @@ class App:
                            "path": f"/tangia/{self.extensions.tangia_key()}", "last": self.extensions.last["tangia"]}}
 
     def start(self):
+        self.songs.start()
+        self.updates.start()
         self.eventsub.start()
         self.tips["streamelements"].start()
         self.tips["streamlabs"].start()
@@ -208,10 +249,16 @@ class App:
         self.web.serve_forever()
 
     def quit(self):
-        threading.Thread(target=self.close, daemon=True).start()
+        threading.Timer(0.5, self.close).start()           # a moment, so that whoever asked hears the answer
+
+    def restart(self):
+        self.exit_code = RESTART
+        self.quit()
 
     def close(self):
         self.eventsub.stopped.set()
+        self.updates.stopped.set()
+        self.songs.close()
         for name in ("streamelements", "streamlabs"):
             self.tips[name].stopped.set()
         self.web.shutdown()
@@ -258,7 +305,7 @@ def main(argv=None):
         app.serve()
     except KeyboardInterrupt:
         app.close()
-    return 0
+    return app.exit_code
 
 
 if __name__ == "__main__":

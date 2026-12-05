@@ -22,6 +22,9 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: default; }
 button.primary { background: var(--btn); border-color: var(--btn); color: #fff; font-weight: 700; }
 button.quiet { background: none; }
+button[aria-pressed="true"] { border-color: var(--accent); background: var(--btn); color: #fff; }
+header button.pill { margin-left: 0; font-size: 12px; padding: 2px 12px; border-radius: 999px; }
+[hidden] { display: none !important; }
 button.danger:hover { border-color: var(--bad); }
 input, select, textarea { font: inherit; color: inherit; background: var(--field); border: 1px solid var(--rule); border-radius: 8px; padding: 6px 8px; min-width: 0; }
 input[type=color] { padding: 1px; width: 40px; height: 34px; }

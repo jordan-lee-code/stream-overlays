@@ -39,6 +39,8 @@
 
   // ---- the frame around every view -----------------------------------------------------------------------------------
   function overall() {
+    var found = state.update, newer = found.state === "ready" || found.state === "available", note = document.getElementById("update");
+    note.hidden = !newer; note.textContent = newer ? "Version " + found.latest + " is ready" : "";
     var s = document.getElementById("status"), t = state.twitch, ev = state.events;
     var some = (ev.events || []).some(function (e) { return !e.ok; });
     if (!t.signedIn) { s.textContent = "Not signed in to Twitch"; s.className = "pill bad"; }
@@ -66,7 +68,7 @@
     current.name = id ? name + ":" + id : name;
     view.textContent = "";
     sidebar();
-    if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else if (name === "themes") themesView(); else if (name === "theme") themeEditor(); else editorView(id);
+    if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else if (window.StreamViews[name]) window.StreamViews[name](ui); else if (name === "themes") themesView(); else if (name === "theme") themeEditor(); else editorView(id);
   }
 
   // ---- adding ---------------------------------------------------------------------------------------------------------
@@ -664,6 +666,12 @@
     };
     refresh();
   }
+
+  // What the views kept in their own files are given to work with.
+  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText,
+    state: function () { return state; }, onRefresh: function (fn) { refresh = fn; } };
+  var updateButton = document.getElementById("update");
+  updateButton.addEventListener("click", function () { go("app"); });
 
   Array.prototype.forEach.call(document.querySelectorAll("nav > button"), function (b) { b.addEventListener("click", function () { go(b.getAttribute("data-view")); }); });
   document.getElementById("quit").addEventListener("click", function () {

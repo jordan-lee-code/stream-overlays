@@ -1,13 +1,15 @@
 {
   "name": "stream-machine-tool",
   "version": "0.1.0",
-  "description": "An app on your streaming computer that serves these overlays as browser sources, fed straight from Twitch and your tip pages, with every setting and a live preview.",
+  "description": "An app on your streaming computer that serves these overlays as browser sources, fed straight from Twitch and your tip pages, with every setting, a live preview, themes and song requests built in.",
   "tool": {
     "title": "Stream Machine",
-    "needs": "Python 3.8 or newer, and a Twitch account",
+    "needs": "Python 3.9 or newer, a Twitch account, and Spotify Premium for song requests",
     "zip": "stream-machine.zip",
     "unzipsTo": "stream-machine",
-    "overlays": true
+    "overlays": true,
+    "songbot": true,
+    "updates": true
   },
   "private": true,
   "license": "MIT",

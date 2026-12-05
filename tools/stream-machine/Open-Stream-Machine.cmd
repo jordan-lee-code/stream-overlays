@@ -1,22 +1,22 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not exist "stream_machine.py" (
+if not exist "launcher.py" (
     echo Extract all the files from the ZIP before opening this launcher.
     pause
     exit /b 1
 )
 
 set "RUNNER="
-py -3 -c "import sys; sys.exit(sys.version_info < (3, 8))" >nul 2>&1
+py -3 -c "import sys; sys.exit(sys.version_info < (3, 9))" >nul 2>&1
 if not errorlevel 1 set "RUNNER=py -3"
 if not defined RUNNER (
-    python -c "import sys; sys.exit(sys.version_info < (3, 8))" >nul 2>&1
+    python -c "import sys; sys.exit(sys.version_info < (3, 9))" >nul 2>&1
     if not errorlevel 1 set "RUNNER=python"
 )
 
 if defined RUNNER (
-    %RUNNER% -X utf8 stream_machine.py
+    %RUNNER% -X utf8 launcher.py
     if errorlevel 1 pause
     exit /b
 )
