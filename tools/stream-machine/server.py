@@ -382,8 +382,8 @@ class Handler(BaseHTTPRequestHandler):
         if rest[:1] == ["games"] and len(rest) == 3 and rest[2] == "on":
             app.games.turn(rest[1], sent.get("on") is True)
             return self.json(app.games.status())
-        if rest[:1] == ["games"] and len(rest) == 2:
-            app.games.save(rest[1], sent)
+        if rest == ["games", "wheel"]:
+            app.games.save_rules(sent)
             return self.json(app.games.status())
         if rest == ["speech"]:
             app.speech.save(sent)

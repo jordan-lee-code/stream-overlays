@@ -226,7 +226,7 @@ class Games:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("WHEEL_", "LIE_", "NODE_OPTIONS"))}
         if game == "lie":
             env.update(LIE_SECRET=self.secret(), LIE_PORT=str(self.port(game)), LIE_HOST="127.0.0.1", LIE_DATA=str(data),
-                       LIE_SOURCE_URL=self.config(game).get("source", ""), LIE_APP="1")
+                       LIE_APP="1")
             return env
         who = self.account.saved()
         if not who:
@@ -375,7 +375,6 @@ class Games:
         self.order_file().parent.mkdir(parents=True, exist_ok=True)
         save_json(self.order_file(), kept)
         if self.running("lie"):
-            # With a source set, "refresh" would fetch over what was just typed, so the service is started afresh instead.
             self.restart("lie")
 
     def import_order(self, text, rand=None):
@@ -393,19 +392,11 @@ class Games:
                 self.start("lie")
         return len(kept)
 
-    def save(self, game, sent):
-        config = self.config(game)
-        if game == "wheel":
-            config["rules"] = tidy_wheel(sent, config.get("rules", {}))
-        elif game == "lie":
-            source = str(sent.get("source", "")).strip()[:500]
-            if source and not source.startswith("https://"):
-                raise ValueError("The source has to be an https address.")
-            config["source"] = source
-        else:
-            raise KeyError(game)
-        self.keep(game, config)
-        self.restart(game)
+    def save_rules(self, sent):
+        config = self.config("wheel")
+        config["rules"] = tidy_wheel(sent, config.get("rules", {}))
+        self.keep("wheel", config)
+        self.restart("wheel")
 
     def status(self):
         found = {}
@@ -421,7 +412,6 @@ class Games:
             found[game] = {"title": about["title"], "on": self.config(game)["on"], "running": running, "health": health,
                            "address": self.address(game), "problem": self.problems.get(game, ""), "log": lines[-8:]}
         found["wheel"]["rules"] = tidy_wheel({}, self.config("wheel").get("rules", {}))
-        found["lie"]["source"] = self.config("lie").get("source", "")
         found["node"] = bool(self.find(self.here))
         found["how"] = HOW.get("win32" if os.name == "nt" else sys.platform, HOW["linux"])
         return found

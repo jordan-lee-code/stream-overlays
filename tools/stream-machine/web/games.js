@@ -52,7 +52,6 @@
 
     function lie(found) {
       var order = el("div"), rows = [], said = soft("");
-      var source = text(found.source, "An https address of a running order (optional)", { "class": "grow" });
       function add(r) {
         var one = { number: number(r.number || rows.length + 1, "Number"), username: text(r.username, "Their name", { style: "width:160px" }),
           a: text(r.a, "Statement A", { "class": "grow" }), b: text(r.b, "Statement B", { "class": "grow" }), c: text(r.c, "Statement C", { "class": "grow" }),
@@ -94,7 +93,6 @@
       return card("Two Truths and a Lie", state("lie", found).concat([
         soft("In chat, you and your moderators use !lie, !lieprev, !lienext, !liereset and !lierefresh."),
         row([button("!lie", function () { run("step"); }), button("Back", function () { run("prev"); }), button("Skip", function () { run("next"); }), button("To the top", function () { if (window.confirm("Start the running order again?")) run("reset"); })]), said,
-        row([source, button("Save the source", function () { api("games/lie", { source: source.value }).then(function () { ui.toast("Saved."); }).catch(ui.failed); })]),
         el("h3", { text: "Import from a CSV file" }),
         soft("The first row needs these column names: Twitch Username, Truth 1, Truth 2, Lie. Other columns are ignored. People keep the order they are in, and where each lie sits among A, B and C is shuffled, evenly, never the same letter three times running and never A, B, C straight through."),
         row([button("Import a CSV file", function () { file.click(); }, "primary"), button("Download an empty one", function () { ui.save("two-truths-and-a-lie.csv", new Blob(["Twitch Username,Truth 1,Truth 2,Lie\r\n"], { type: "text/csv" })); }), file]), imported,
