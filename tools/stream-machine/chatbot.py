@@ -71,6 +71,8 @@ def tidy(sent):
         commands.append({"name": name, "reply": reply, "access": access if access in ACCESS else "everyone",
                          "cooldown": number(row.get("cooldown"), 0, 3600, 10), "on": row.get("on") is not False,
                          "group": str(row.get("group") or GROUP)[:40]})
+        if number(row.get("cost"), 1, 10 ** 9, 0):
+            commands[-1]["cost"] = row["cost"]
     timers = []
     for row in sent.get("timers") or []:
         text = str(row.get("text", "")).strip()[:LONGEST]
@@ -95,6 +97,7 @@ class ChatBot:
         self.lines = 0
         self.timed = {}                # the text of a timer -> (when it last spoke, chat lines seen by then)
         self.problem = ""
+        self.points = None             # loyalty points, when the app gives the bot them
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
         if had < readymade.VERSION:
@@ -232,11 +235,19 @@ class ChatBot:
         config = self.config()
         if word == "!so" and config["shoutout"]["command"] and badges & {"broadcaster", "moderator"} and rest:
             return self.shout(rest.split()[0].lstrip("@"))
+        mine = any(row["name"] == word and row["on"] for row in config["commands"])
+        if self.points and not mine:               # a command of your own by the same word comes first
+            said = self.points.command(word, rest, str(event.get("chatter_user_id", "")), str(event.get("chatter_user_name", "")), badges)
+            if said is not None:
+                return self.say(fill(said))
         for row in config["commands"]:
             if row["name"] == word and row["on"] and self.may(badges, row["access"]):
                 now, staff = self.clock(), badges & {"broadcaster", "moderator"}
                 if not staff and now - self.used.get(word, -1e12) < row["cooldown"]:
                     return
+                if row.get("cost") and self.points and self.points.on() and "broadcaster" not in badges:
+                    if not self.points.spend(event.get("chatter_user_id", ""), row["cost"]):
+                        return self.say(self.points.short(str(event.get("chatter_user_name", "")), word, row["cost"]))
                 self.used[word] = now
                 counted = []
 

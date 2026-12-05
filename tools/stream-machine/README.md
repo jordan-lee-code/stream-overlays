@@ -22,7 +22,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application without its secret signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to change your title and category, to run polls, predictions and ads, to manage channel point rewards, and to make clips and stream markers.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to change your title and category, to run polls, predictions and ads, to see who is in chat for loyalty points, to manage channel point rewards, and to make clips and stream markers.
 
 With a **Public** application there is no client secret to keep. If you already have a **Confidential** one, such as the Song Request Bot's, you can use it instead: choose the bot's `config.json` under **Connections**, or paste the Client ID and client secret. The secret is then kept in `logins.json` with the sign-in. Either way you approve a new code, since Stream Machine asks for more permissions than the bot did. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -140,7 +140,15 @@ A backup is also made by itself when the app opens and once a day, with the last
 
 ## Quote book
 
-`!quote` says one at random, or `!quote 12`, or `!quote pancakes` for one with that word. Moderators add with `!addquote` and remove with `!delquote 12`, and the **Chat bot** page lists them all. Each keeps the game and the day, and numbers are never reused.
+`!quote` says one at random, or `!quote 12`, or `!quote pancakes` for one with that word. Moderators add with `!addquote` and remove with `!delquote 12`, and the **Chat bot** page lists them all. Each keeps the game and the day, and when one is removed the quotes after it move down a number, so there are never gaps.
+
+## Loyalty points
+
+Switched on under **Chat bot**, viewers gather points while you are live, a little more for chatting, and some for subbing. In chat they use `!points`, `!top` and `!givepoints name 50`, and moderators `!addpoints name 50`. Give any command a cost and using it spends them. Points stay on your computer.
+
+## Reading messages aloud
+
+Also under **Chat bot**, the messages sent with cheers, tips, resubs and rewards can be read out by the **Alert Box**, using your computer's own voice (Windows and macOS have one; on Linux install `espeak-ng`). Links are not spelled out, a message with a word you have listed is not read, and `!alert skip` stops it. Viewers type these words, so try it before trusting it on stream.
 
 ## Themes
 

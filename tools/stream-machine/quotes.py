@@ -1,5 +1,5 @@
-"""The quote book: things said on stream, kept with a number, the game and the day. Numbers are never used again, so "quote
-twelve" goes on meaning the same one."""
+"""The quote book: things said on stream, kept with a number, the game and the day. The numbers always run from 1 without
+gaps, so when one is removed those after it move down."""
 import threading
 import time
 
@@ -10,12 +10,17 @@ LONGEST = 300
 class Quotes:
     def __init__(self, held=None, changed=lambda held: None, game=lambda: "", clock=time.time):
         held = held or {}
-        self.rows, self.next = [dict(row) for row in held.get("rows", [])], int(held.get("next", 1))
+        self.rows = [dict(row) for row in held.get("rows", [])]
+        self.number()
         self.changed, self.game, self.clock = changed, game, clock
         self.lock = threading.RLock()
 
+    def number(self):
+        for place, row in enumerate(self.rows, 1):
+            row["n"] = place
+
     def save(self):
-        self.changed({"rows": self.rows, "next": self.next})
+        self.changed({"rows": self.rows})
 
     def add(self, text):
         """Keep a quote. Returns its number, or nothing when there is no quote or no room."""
@@ -23,9 +28,8 @@ class Quotes:
         with self.lock:
             if not text or len(self.rows) >= MOST:
                 return ""
-            number = self.next
+            number = len(self.rows) + 1
             self.rows.append({"n": number, "text": text, "at": round(self.clock()), "game": str(self.game() or "")[:100]})
-            self.next += 1
             self.save()
             return str(number)
 
@@ -37,6 +41,7 @@ class Quotes:
             if len(kept) == len(self.rows):
                 return ""
             self.rows = kept
+            self.number()
             self.save()
             return wanted
 

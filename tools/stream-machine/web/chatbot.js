@@ -141,13 +141,13 @@
       function addCommand(c, opened) {
         var one = { group: c.group || "Your own", name: text(c.name, "!command", { style: "width:130px" }), reply: text(c.reply, "What it says", { "class": "grow", maxlength: "450" }),
           access: el("select", { "aria-label": "Who may use it" }, d.access.map(function (a) { return el("option", { value: a, text: a, selected: a === c.access }); })),
-          cooldown: number(c.cooldown === undefined ? 10 : c.cooldown, 0, 3600, "Seconds between uses"), on: tick("On", c.on !== false) };
+          cooldown: number(c.cooldown === undefined ? 10 : c.cooldown, 0, 3600, "Seconds between uses"), cost: number(c.cost || 0, 0, 1000000000, "Loyalty points it costs"), on: tick("On", c.on !== false) };
         var building = el("div"), used = d.counts[c.name];
         function openBuilder() {
           building.textContent = "";
           building.appendChild(builder(one, function (keep) { if (!keep) { building.textContent = ""; return; } save().then(function () { building.textContent = ""; return refreshVariables(); }).catch(ui.failed); }));
         }
-        var line = row([one.on.node, one.name, one.reply, button("Build", function () { if (building.firstChild) building.textContent = ""; else openBuilder(); }), one.access, one.cooldown,
+        var line = row([one.on.node, one.name, one.reply, button("Build", function () { if (building.firstChild) building.textContent = ""; else openBuilder(); }), one.access, one.cooldown, one.cost,
           used ? button("Count " + used + ", start again", function (e) { api("chatbot/reset", { name: c.name }).then(function () { e.target.remove(); }).catch(ui.failed); }) : null,
           button("Remove", function () { commands.splice(commands.indexOf(one), 1); one.node.remove(); groupBox(one.group).label(); }, "danger")]);
         one.node = el("div", {}, [line, building]);
@@ -192,12 +192,53 @@
         if (!quotes.length) quoteHost.appendChild(soft("Nothing in the book yet."));
         quotes.slice().reverse().slice(0, 200).forEach(function (q) {
           quoteHost.appendChild(row([el("code", { text: "#" + q.n }), el("span", { "class": "grow", text: q.text }), el("span", { "class": "soft", text: [q.game, new Date(q.at * 1000).toLocaleDateString()].filter(Boolean).join(", ") }),
-            button("Remove", function () { if (window.confirm("Remove quote " + q.n + "?")) quote({ remove: q.n }); }, "danger")]));
+            button("Remove", function () { if (window.confirm("Remove quote " + q.n + "? Those after it move down a number.")) quote({ remove: q.n }); }, "danger")]));
         });
         var fresh = text("", "A new quote", { "class": "grow", maxlength: "300" });
         quoteHost.appendChild(row([fresh, button("Add it", function () { if (fresh.value.trim()) quote({ add: fresh.value }); })]));
       }
       function quote(sent) { api("chatbot/quote", sent).then(function () { return api("chatbot"); }).then(function (a) { quotes = a.found.quotes; drawQuotes(); }).catch(ui.failed); }
+
+      // ---- loyalty points and reading aloud ------------------------------------------------------------------------------
+      var pointsHost = el("div"), speechHost = el("div");
+      function whole(box) { return parseInt(box.value, 10); }
+      function drawPoints(p) {
+        var c = p.settings;
+        pointsHost.textContent = "";
+        var on = tick("Viewers gather points while you are live", c.on), name = text(c.name, "What they are called", { style: "width:160px" });
+        var every = number(c.every, 1, 120, "Minutes between payments"), amount = number(c.amount, 0, 100000, "Paid each time"), chat = number(c.chat, 0, 100000, "Extra for chatting"), sub = number(c.sub, 0, 1000000, "For a sub or gift");
+        var ignore = text(c.ignore, "Names that gather nothing", { "class": "grow" });
+        pointsHost.appendChild(on.node);
+        pointsHost.appendChild(row([el("span", { text: "Called" }), name, el("span", { text: "every" }), every, el("span", { text: "minutes pay" }), amount]));
+        pointsHost.appendChild(row([el("span", { text: "Extra for having chatted" }), chat, el("span", { text: "for a sub or each gift" }), sub]));
+        pointsHost.appendChild(row([el("span", { text: "Never pay" }), ignore]));
+        pointsHost.appendChild(row([button("Save points", function () {
+          api("points", { on: on.box.checked, name: name.value, every: whole(every), amount: whole(amount), chat: whole(chat), sub: whole(sub), ignore: ignore.value }).then(function (r) { ui.toast("Saved."); drawPoints(r); }).catch(ui.failed);
+        })]));
+        if (p.problem) pointsHost.appendChild(el("p", { style: "color:var(--bad)", text: p.problem }));
+        if (!p.top.length) return pointsHost.appendChild(soft("Nobody has any yet."));
+        var who = text("", "A name from the list", { style: "width:180px" }), many = number(100, -1000000000, 1000000000, "How many, or less than nothing to take away");
+        pointsHost.appendChild(row([who, many, button("Give", function () { api("points/give", { name: who.value, amount: whole(many) }).then(drawPoints).catch(ui.failed); })]));
+        var list = el("details", {}, [el("summary", { text: "The top " + p.top.length + " of " + p.people })]);
+        p.top.forEach(function (t, i) { list.appendChild(row([el("span", { "class": "grow", text: (i + 1) + ". " + t.name }), el("span", { text: String(t.points) })])); });
+        pointsHost.appendChild(list);
+      }
+      function drawSpeech(v) {
+        speechHost.textContent = "";
+        if (!v.voice) speechHost.appendChild(soft("This computer has no voice Stream Machine can use. On Linux, install espeak-ng."));
+        var on = tick("Read viewers' messages aloud with alerts", v.on), bits = number(v.bits, 0, 1000000, "Fewest bits"), tips = number(v.tips, 0, 1000000, "Smallest tip");
+        var subs = tick("Resub messages", v.subs), rewards = tick("Messages sent with channel point rewards", v.points), blocked = text(v.blocked, "Words that stop a message being read, with commas between", { "class": "grow" });
+        speechHost.appendChild(on.node);
+        speechHost.appendChild(row([el("span", { text: "Cheers from" }), bits, el("span", { text: "bits, and tips from" }), tips]));
+        speechHost.appendChild(subs.node); speechHost.appendChild(rewards.node); speechHost.appendChild(row([blocked]));
+        function keep() { return api("speech", { on: on.box.checked, bits: whole(bits), tips: whole(tips), subs: subs.box.checked, points: rewards.box.checked, blocked: blocked.value }); }
+        var sample = text("Alice says: what a lovely stream", "Something to hear", { "class": "grow" });
+        speechHost.appendChild(row([button("Save reading aloud", function () { keep().then(function (r) { ui.toast("Saved."); drawSpeech(r); }).catch(ui.failed); })]));
+        speechHost.appendChild(row([sample, button("Hear it here", function () { api("speech/try", { words: sample.value }).then(function (r) { return new Audio(r.url).play(); }).catch(ui.failed); })]));
+        if (v.problem) speechHost.appendChild(el("p", { style: "color:var(--bad)", text: v.problem }));
+      }
+      api("points").then(drawPoints).catch(ui.failed);
+      api("speech").then(drawSpeech).catch(ui.failed);
 
       // ---- timed messages and shoutouts --------------------------------------------------------------------------------
       var timerHost = el("div");
@@ -232,7 +273,7 @@
       }
 
       function everything() {
-        return { commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, access: c.access.value, cooldown: parseInt(c.cooldown.value, 10), on: c.on.box.checked, group: c.group }; }),
+        return { commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, access: c.access.value, cooldown: parseInt(c.cooldown.value, 10), cost: parseInt(c.cost.value, 10) || 0, on: c.on.box.checked, group: c.group }; }),
           timers: timers.map(function (t) { return { text: t.text.value, minutes: parseInt(t.minutes.value, 10), lines: parseInt(t.lines.value, 10), on: t.on.box.checked }; }),
           liveOnly: live.box.checked,
           shoutout: Object.assign({ raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10) }, shoutWords()) };
@@ -250,6 +291,8 @@
       drawVariables();
       view.appendChild(card("Quote book", [soft("!quote says one at random, by number or by a word in it. Moderators add with !addquote and remove with !delquote."), quoteHost]));
       drawQuotes();
+      view.appendChild(card("Loyalty points", [soft("Kept on this computer. In chat: !points, !top, !givepoints name 50, and for moderators !addpoints name 50. Give a command a cost in its row above."), pointsHost]));
+      view.appendChild(card("Reading messages aloud", [soft("Your computer's own voice reads them through the Alert Box, so nothing is sent anywhere. Skipping an alert stops the voice."), speechHost]));
       view.appendChild(card("Timed messages", [live.node, timerHost, row([button("Add a timed message", function () { addTimer({}); })])]));
       view.appendChild(card("Shoutouts", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), so.node,
         soft("A shoutout posts your message as an announcement and gives Twitch's own /shoutout as well. When Twitch will not give that one, such as while you are offline or too soon after another, the announcement is made on its own."),

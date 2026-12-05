@@ -34,11 +34,13 @@ import goals            # noqa: E402
 import history          # noqa: E402
 import library          # noqa: E402
 import obs              # noqa: E402
+import points           # noqa: E402
 import selfupdate       # noqa: E402
 import songs            # noqa: E402
 import server           # noqa: E402
 import startup          # noqa: E402
 import themes           # noqa: E402
+import speech           # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
@@ -73,6 +75,10 @@ class App:
         self.history = history.History(self.data.history)
         self.hub.watchers.append(self.history.event)
         self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)
+        self.points = points.Points(self.data.points, self.data.settings, self.account, self.history.live)
+        self.chatbot.points = self.points
+        self.speech = speech.Speech(self.data.settings)
+        self.hub.dressers.append(self.speech.decorate)
         self.obs = obs.Obs(self.data.settings, self.data.logins)
         self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
         self.emotes = emotes.Emotes(self.data.settings, self.account)
@@ -163,7 +169,11 @@ class App:
         elif kind == "channel.chat.message":
             if event.get("message_id") not in self.chatbot.sent:
                 self.history.chat(event)
+            if self.points.config()["on"] and event.get("message_id") not in self.chatbot.sent:
+                self.points.chat(event)
             self.chatbot.chat(event)
+        elif kind == "channel.chat.notification":
+            self.points.subscribed(event)
         elif kind == "channel.raid":
             self.chatbot.raid(event)
         elif kind == "channel.channel_points_custom_reward_redemption.add":
@@ -673,6 +683,7 @@ class App:
         self.updates.start()
         self.chatbot.start()
         self.autobackup.start()
+        self.points.start()
         self.watch_viewers()
         self.emotes.start()
         self.remote_open()
@@ -699,6 +710,8 @@ class App:
         self.songs.close()
         self.chatbot.stopped.set()
         self.autobackup.stopped.set()
+        self.points.stopped.set()
+        self.points.save()
         for one in self.tunnels.values():
             one.stop()
         self.emotes.stopped.set()

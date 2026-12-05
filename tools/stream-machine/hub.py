@@ -58,6 +58,7 @@ class Hub:
         self.lock = threading.RLock()
         self.clients = []
         self.watchers = []              # other parts of the app that want to hear of what happens
+        self.dressers = []              # those that add to an event before anybody is told of it
         self.standing = {}               # what an overlay is told whenever it is ready, as it stands now
         saved = data.events
         self.log = saved.get("log", [])
@@ -84,6 +85,11 @@ class Hub:
             return True
 
     def publish(self, listener, event):
+        for dress in self.dressers:
+            try:
+                dress(listener, event)
+            except Exception:                  # what it would have added is not worth losing the event for
+                pass
         with self.lock:
             message = {"t": "event", "listener": listener, "event": event}
             if listener not in translate.CHAT:

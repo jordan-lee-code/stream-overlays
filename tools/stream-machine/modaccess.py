@@ -12,13 +12,14 @@ SECRET = re.compile(r"token|secret|password|jwt", re.I)
 STORED = re.compile(r"token|secret|password|jwt|spotify", re.I)
 
 NAME = r"[A-Za-z0-9_-]+"
-GET = [rf"web/[a-z]+\.(js|css)", "dock", r"icon\.png", r"queue\.json", rf"media/{NAME}\.[a-z0-9]+", rf"overlay/{NAME}/widget\.(js|css)",
+GET = [rf"web/[a-z]+\.(js|css)", "dock", r"icon\.png", r"queue\.json", rf"media/{NAME}\.[a-z0-9]+", rf"speech/{NAME}", rf"overlay/{NAME}/widget\.(js|css)",
        rf"try/{NAME}", rf"o/{NAME}", rf"api/fields/{NAME}", rf"api/overlays/{NAME}", "api/store/[^/]+",
-       "api/(state|activity|themes|songs|control|chatbot|history|actions|ready|stream)"]
+       "api/(state|activity|themes|songs|control|chatbot|history|actions|ready|stream|speech|points)"]
 POST = ["api/overlays", rf"api/overlays/{NAME}", rf"api/overlays/{NAME}/(button|follow|import)", "api/themes(/default)?",
         "api/control/(press|command|replay|say|shout|songbot|requests|music|chatbot|alerts|marker|clip|reward)",
         "api/songs/(queue|block|unblock|settings)", "api/chatbot(/(reset|preview|stock|variable|shoutout|quote))?", "api/history/(report|trends|sheet)",
         "api/actions(/test)?", "api/ready",
+        "api/speech(/try)?", "api/points(/give)?",
         "api/stream/(info|categories|poll(/end)?|prediction(/(lock|resolve|cancel))?)"]      # never an ad
 DELETE = [rf"api/themes/{NAME}"]
 SONG_SETTINGS = ("commands", "limits")       # not which Spotify application it uses, nor the reward

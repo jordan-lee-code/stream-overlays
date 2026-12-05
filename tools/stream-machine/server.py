@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import backup
+import speech
 import library
 import modaccess
 import window
@@ -179,6 +180,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.page(overlay_page(app, "try", True, plain))
         if head == "overlay" and len(rest) == 2 and rest[1] in library.FILES:
             return self.answer(200, app.library.read(rest[0], rest[1]).encode(), library.FILES[rest[1]] + "; charset=utf-8")
+        if head == "speech" and len(rest) == 1:
+            return self.answer(200, app.speech.sound(rest[0]), "audio/wav")
         if head == "media" and len(rest) == 1 and re.match(r"^[A-Za-z0-9_-]+\.[a-z0-9]+$", rest[0]):
             kind = MEDIA.get(Path(rest[0]).suffix)
             if kind and (app.data.media / rest[0]).is_file():
@@ -212,6 +215,10 @@ class Handler(BaseHTTPRequestHandler):
                       "ready": app.ready}
             if len(rest) == 1 and rest[0] in simple:
                 return self.json({"found": simple[rest[0]]()})
+            if rest == ["speech"]:
+                return self.json(app.speech.status())
+            if rest == ["points"]:
+                return self.json(app.points.status())
             if rest == ["stream"]:
                 return self.json({"found": app.stream.look()})
             if rest == ["backups"]:
@@ -348,6 +355,22 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["mod", "newkey"]:
             app.new_links()
             return self.json(app.remote_status())
+        if rest == ["speech"]:
+            app.speech.save(sent)
+            return self.json(app.speech.status())
+        if rest == ["speech", "try"]:
+            return self.json({"url": app.speech.offer(speech.readable(sent.get("words", ""), app.speech.config()["blocked"]) or "That would not be read.")})
+        if rest == ["points"]:
+            app.points.save_settings(sent)
+            return self.json(app.points.status())
+        if rest == ["points", "give"]:
+            found = app.points.find(sent.get("name", ""))
+            amount = sent.get("amount")
+            if not found or not isinstance(amount, int) or abs(amount) > 10 ** 9:
+                raise ValueError("Name somebody on the list, and a whole number.")
+            app.points.give(found, "", amount)
+            app.points.save()
+            return self.json(app.points.status())
         if rest[:1] == ["stream"] and len(rest) >= 2:
             return self.json(self.stream_does(rest[1:], sent))
         if rest[:1] == ["backups"] and len(rest) == 2:

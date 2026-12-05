@@ -126,7 +126,7 @@ class Variables(helpers.Case):
 
 
 class QuoteBook(helpers.Case):
-    def test_quotes_are_added_found_and_removed_and_numbers_are_not_reused(self):
+    def test_quotes_are_added_found_and_removed_and_the_rest_move_down(self):
         account = Account()
         bot = chatbot.ChatBot(account, self.data().settings, lambda: True, clock=lambda: 86400.0 * 400)
         bot.stopped.wait = lambda *_: False
@@ -142,15 +142,16 @@ class QuoteBook(helpers.Case):
         self.assertIn('#2: "pancakes are a food group" (Stardew Valley', use("!quote pancakes"))
         self.assertIn("#1:", use("!quote 1"))
         self.assertEqual(use("!delquote 1"), "Quote removed.")
-        self.assertIn("Say which number", use("!delquote 1"))
-        self.assertEqual(use("!addquote another"), "Saved as quote number 3.")
+        self.assertIn('#1: "pancakes', use("!quote 1"))
+        self.assertIn("Say which number", use("!delquote 2"))
+        self.assertEqual(use("!addquote another"), "Saved as quote number 2.")
         before = len(account.said())
         use("!addquote sneaky", badges=())
         self.assertEqual(len(account.said()), before, "a viewer added a quote")
         use("!addquote {addquote:x} {delquote:2}")
         self.assertEqual([row["text"] for row in bot.status()["quotes"]][-1], "{addquote:x} {delquote:2}")
-        bot.preview("{addquote:trial} {delquote:2}")
-        self.assertEqual([row["n"] for row in bot.status()["quotes"]], [2, 3, 4])
+        bot.preview("{addquote:trial} {delquote:1}")
+        self.assertEqual([row["n"] for row in bot.status()["quotes"]], [1, 2, 3])
 
 
 class AutomaticBackups(helpers.Case):
