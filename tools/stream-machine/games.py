@@ -4,9 +4,12 @@ same services the overlays have always had, with Node, so there is one copy of e
 The wheel's service is handed the app's own Twitch sign-in a token at a time, and speaks in chat through the app, so there
 is nothing to sign in to twice. Both listen only on this computer, and both stop when the app does."""
 import collections
+import csv
 import hmac
+import io
 import json
 import os
+import random
 import secrets
 import shutil
 import subprocess
@@ -73,6 +76,74 @@ def tidy_wheel(sent, before):
                     raise ValueError("Write the follow date as year-month-day, such as 2026-11-28.") from None
         kept[key] = value
     return kept
+
+
+COLUMNS = ("Twitch Username", "Truth 1", "Truth 2", "Lie")
+LETTERS = "ABC"
+
+
+def lie_places(count, rand):
+    """Which letter each person's lie goes under. The three letters come up as evenly as the number of people allows, the
+    same one is never there three times running, and a run of A, B, C in some order never repeats itself straight away,
+    so that nobody watching can work out the next one from the last few."""
+    for _ in range(1000):
+        left = {letter: count // 3 for letter in LETTERS}
+        for letter in rand.sample(LETTERS, count % 3):
+            left[letter] += 1
+        found = []
+        while len(found) < count:
+            fits = [c for c in LETTERS if left[c] and found[-2:] != [c, c]
+                    and not (len(found) >= 5 and found[-5:-2] == found[-2:] + [c] and len(set(found[-5:-2])) == 3)]
+            if not fits:
+                break                      # painted into a corner right at the end: deal again
+            letter = rand.choices(fits, [left[c] for c in fits])[0]
+            left[letter] -= 1
+            found.append(letter)
+        if len(found) == count:
+            return found
+    raise ValueError("The answers could not be shuffled. Please try the import again.")
+
+
+def read_csv(text, rand):
+    """A spreadsheet saved as CSV, with the columns Twitch Username, Truth 1, Truth 2 and Lie, as a running order. People
+    keep the order they are in. Where each lie sits among its person's three statements is shuffled."""
+    text = str(text).lstrip("\ufeff")
+    first = text.split("\n", 1)[0]
+    delimiter = max(",;\t", key=first.count)
+    try:
+        table = [[" ".join(cell.split()) for cell in row] for row in csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)]
+    except csv.Error:
+        raise ValueError("That file could not be read as CSV.") from None
+    header = [cell.lower() for cell in table[0]] if table else []
+    missing = [name for name in COLUMNS if name.lower() not in header]
+    if missing:
+        raise ValueError(f"The first row needs these column names: {', '.join(COLUMNS)}. Missing: {', '.join(missing)}.")
+    twice = [name for name in COLUMNS if header.count(name.lower()) > 1]
+    if twice:
+        raise ValueError(f"There is more than one column called {twice[0]}.")
+    places = [header.index(name.lower()) for name in COLUMNS]
+    people = []
+    for line, row in enumerate(table[1:], 2):
+        values = [row[i] if i < len(row) else "" for i in places]
+        if not any(values):
+            continue
+        for name, value in zip(COLUMNS, values):
+            if not value:
+                raise ValueError(f"Row {line} has nothing under {name}. Nothing was imported.")
+            if len(value) > 200:
+                raise ValueError(f"Row {line}: {name} is longer than 200 characters. Nothing was imported.")
+        people.append(values)
+    if not people:
+        raise ValueError("There is nobody in that file.")
+    if len(people) > 1000:
+        raise ValueError("That is more than 1000 people.")
+    rows = []
+    for number, ((username, one, two, lie), letter) in enumerate(zip(people, lie_places(len(people), rand)), 1):
+        truths = rand.sample([one, two], 2)
+        truths.insert(LETTERS.index(letter), lie)
+        rows.append({"number": number, "username": username.lstrip("@"), "a": truths[0], "b": truths[1], "c": truths[2],
+                     "letter": letter, "lie": lie})
+    return rows
 
 
 def tidy_order(rows):
@@ -306,6 +377,21 @@ class Games:
         if self.running("lie"):
             # With a source set, "refresh" would fetch over what was just typed, so the service is started afresh instead.
             self.restart("lie")
+
+    def import_order(self, text, rand=None):
+        """Replace the running order with one from a CSV file, and start the game from the top. Returns how many people,
+        and nothing about where their lies are, so that whoever imports it can still play."""
+        kept = tidy_order(read_csv(text, rand or random.SystemRandom()))
+        with self.lock:
+            running = self.running("lie")
+            if running:
+                self.stop("lie")
+            self.order_file().parent.mkdir(parents=True, exist_ok=True)
+            save_json(self.order_file(), kept)
+            (self.folder / "lie" / "state.json").unlink(missing_ok=True)
+            if running:
+                self.start("lie")
+        return len(kept)
 
     def save(self, game, sent):
         config = self.config(game)

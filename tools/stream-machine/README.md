@@ -162,6 +162,7 @@ The **Giveaway Wheel** and **Two Truths and a Lie** each need a small service be
 
 - They need [Node.js](https://nodejs.org) 18 or newer. Nothing else in Stream Machine does.
 - The wheel reads chat and replies as the channel you signed in with, so it needs no StreamElements token.
+- Two Truths can **import a CSV file** whose first row names the columns `Twitch Username`, `Truth 1`, `Truth 2` and `Lie`. People keep their order, and where each lie sits among A, B and C is shuffled so that the letters come up evenly and never three times running. Importing replaces the running order and starts from the top, without showing you the answers.
 - Two Truths takes its running order from the page, which keeps the answers hidden until you ask for them. Moderators with full access never see it.
 - If you already run either service elsewhere, leave it off here, or both will answer chat.
 

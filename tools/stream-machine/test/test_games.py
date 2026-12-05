@@ -76,6 +76,57 @@ class Hosting(AppCase):
         self.assertIn("Node.js", said["error"])
 
 
+class Importing(AppCase):
+    CSV = "\ufeffTimestamp,Twitch Username,truth 1,Truth 2 ,LIE\r\n" + "".join(
+        f'x,@viewer{n},"I fly, often {n}",I swim {n},I lie {n}\r\n' for n in range(1, 41)) + ",,,,\r\n"
+
+    def test_people_keep_their_order_and_the_lies_are_dealt_evenly_without_runs(self):
+        import random
+        for seed in range(300):
+            count = 1 + seed % 60
+            places = "".join(games.lie_places(count, random.Random(seed)))
+            tallies = [places.count(c) for c in "ABC"]
+            self.assertLessEqual(max(tallies) - min(tallies), 1, places)
+            for letter in "ABC":
+                self.assertNotIn(letter * 3, places)
+            for at in range(len(places) - 5):
+                block = places[at:at + 3]
+                self.assertFalse(len(set(block)) == 3 and places[at + 3:at + 6] == block, places)
+        self.assertGreater(len({"".join(games.lie_places(12, random.Random(n))) for n in range(50)}), 45)
+
+    def test_a_file_becomes_the_running_order_without_giving_anything_away(self):
+        state = self.app.games.folder / "lie" / "state.json"
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text('{"current": 7}')
+        status, said = self.ask("/api/games/order/import", {"csv": self.CSV})
+        self.assertEqual((status, said), (200, {"imported": 40}))
+        self.assertFalse(state.exists(), "the game did not start from the top")
+        rows = self.app.games.order()
+        self.assertEqual([r["username"] for r in rows[:3]], ["viewer1", "viewer2", "viewer3"])
+        for r in rows:
+            n = r["number"]
+            self.assertEqual(r["lie"], f"I lie {n}")
+            self.assertEqual(r[r["letter"].lower()], r["lie"])
+            self.assertEqual(sorted([r["a"], r["b"], r["c"]]), sorted([f"I fly, often {n}", f"I swim {n}", f"I lie {n}"]))
+
+    def test_semicolons_are_read_and_a_bad_file_changes_nothing(self):
+        self.ask("/api/games/order/import", {"csv": "Twitch Username;Truth 1;Truth 2;Lie\nann;a;b;c\n"})
+        before = self.app.games.order()
+        self.assertEqual(before[0]["username"], "ann")
+        for bad, words in (("Name,Truth 1,Truth 2,Lie\na,b,c,d", "Twitch Username"), ("", "column names"),
+                           ("Twitch Username,Truth 1,Truth 2,Lie\nbo,a,b,c\nal,a,,c", "Row 3 has nothing under Truth 2"),
+                           ("Twitch Username,Truth 1,Truth 2,Lie\n", "nobody"),
+                           ("Twitch Username,Truth 1,Truth 2,Lie\nbo,a,b," + "x" * 201, "longer than")):
+            status, said = self.ask("/api/games/order/import", {"csv": bad})
+            self.assertEqual(status, 400, bad)
+            self.assertIn(words, said["error"])
+        self.assertEqual(self.app.games.order(), before)
+
+    def test_a_moderator_cannot_import(self):
+        import modaccess
+        self.assertFalse(modaccess.allows(modaccess.POST, ["api", "games", "order", "import"]))
+
+
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")
 class ForReal(AppCase):
     def test_two_truths_walks_its_running_order(self):

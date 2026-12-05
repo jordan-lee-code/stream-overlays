@@ -370,6 +370,8 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["mod", "newkey"]:
             app.new_links()
             return self.json(app.remote_status())
+        if rest == ["games", "order", "import"]:
+            return self.json({"imported": app.games.import_order(sent.get("csv", ""))})
         if rest == ["games", "order"]:
             app.games.save_order(sent.get("rows"))
             return self.json({"rows": app.games.order()})

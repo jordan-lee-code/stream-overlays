@@ -72,11 +72,32 @@
         api("games/order", { rows: rows.map(function (r) { return { number: parseInt(r.number.value, 10), username: r.username.value, a: r.a.value, b: r.b.value, c: r.c.value, letter: r.letter.value }; }) })
           .then(function () { ui.toast("Saved."); show(); }).catch(ui.failed);
       }
+      var file = el("input", { type: "file", accept: ".csv,text/csv", style: "display:none", "aria-label": "CSV file" });
+      file.addEventListener("change", function () {
+        var chosen = file.files[0];
+        file.value = "";
+        if (!chosen) return;
+        if (chosen.size > 1000000) return ui.toast("That file is too large.", true);
+        chosen.arrayBuffer().then(function (bytes) {
+          var text;
+          // Excel on Windows often saves CSV in its older lettering, which would otherwise lose accents and curly quotes.
+          try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch (e) { text = new TextDecoder("windows-1252").decode(bytes); }
+          if (!window.confirm("Replace the running order with " + chosen.name + " and start the game from the top?")) return;
+          return api("games/order/import", { csv: text }).then(function (r) {
+            order.textContent = ""; rows = [];
+            imported.textContent = "Imported " + r.imported + (r.imported === 1 ? " person" : " people") + ", with the lies shuffled. The running order is still hidden.";
+          });
+        }).catch(ui.failed);
+      });
+      var imported = soft("");
       function run(what) { api("games/lie/command", { what: what }).then(function (r) { said.textContent = r.said; }).catch(ui.failed); }
       return card("Two Truths and a Lie", state("lie", found).concat([
         soft("In chat, you and your moderators use !lie, !lieprev, !lienext, !liereset and !lierefresh."),
         row([button("!lie", function () { run("step"); }), button("Back", function () { run("prev"); }), button("Skip", function () { run("next"); }), button("To the top", function () { if (window.confirm("Start the running order again?")) run("reset"); })]), said,
         row([source, button("Save the source", function () { api("games/lie", { source: source.value }).then(function () { ui.toast("Saved."); }).catch(ui.failed); })]),
+        el("h3", { text: "Import from a CSV file" }),
+        soft("The first row needs these column names: Twitch Username, Truth 1, Truth 2, Lie. Other columns are ignored. People keep the order they are in, and where each lie sits among A, B and C is shuffled, evenly and never the same letter three times running."),
+        row([button("Import a CSV file", function () { file.click(); }, "primary"), button("Download an empty one", function () { ui.save("two-truths-and-a-lie.csv", new Blob(["Twitch Username,Truth 1,Truth 2,Lie\r\n"], { type: "text/csv" })); }), file]), imported,
         el("h3", { text: "Running order" }), soft("It holds the answers, so it stays hidden until you ask. Do not open it while sharing your screen."),
         row([button("Show the running order", show)]), order]));
     }
