@@ -1,0 +1,126 @@
+"""The little language a chat bot reply is written in: {user}, {random:a|b|c}, {number:1-20}, {if:{arg}|yes|no} and so on,
+which can sit inside one another.
+
+Only the reply the streamer wrote is read for these. Whatever fills a blank, a viewer's name or the words they typed, goes in
+as plain words and is never read again, so nobody in chat can make the bot work something out for them."""
+import datetime
+import random
+import re
+
+# What the builder offers, with what each is for. Those taking something after a colon say what.
+BLANKS = (("user", "Who used the command"), ("target", "Who they named, or \"chat\" if nobody"), ("arg", "Everything they typed after the command"),
+          ("count", "How many times this command has been used"), ("channel", "Your channel name"), ("uptime", "How long you have been live, or nothing"),
+          ("game", "The game or category you are in"), ("title", "Your stream title"), ("viewers", "How many are watching, or nothing"),
+          ("followage", "How long they have followed, or nothing"), ("time", "The time where you are"), ("date", "Today's date"),
+          ("commands", "The commands anyone can use"))
+FUNCTIONS = (("random", "One of several, at random: {random:yes|no|maybe}"), ("number", "A number in a range: {number:1-20}"),
+             ("if", "One thing if there is something, another if not: {if:{arg}|You said {arg}|Say something}"),
+             ("or", "The first that is not empty: {or:{arg}|nothing much}"), ("until", "Days until a date: {until:2026-12-25}"))
+NAMES = {name for name, _ in BLANKS} | {name for name, _ in FUNCTIONS}
+TOKEN = re.compile(r"\{([a-z0-9]+)([:}])|\||\}")
+DEEPEST = 6
+LONGEST = 450
+
+
+def parse(text):
+    """The reply as a list of plain words and (name, [arguments]). Anything that does not make sense stays as the words it is.
+
+    It goes through the text once, keeping the parts that are still open, so that no reply, however muddled, takes more
+    than a moment."""
+    top = []
+    open_parts = []                     # each is [name, [arguments], the words that opened it]
+
+    def here():
+        return open_parts[-1][1][-1] if open_parts else top
+    at = plain = 0
+
+    def take(end):
+        if end > plain:
+            here().append(text[plain:end])
+    for found in TOKEN.finditer(text):
+        token, name, ending = found.group(0), found.group(1), found.group(2)
+        if name:
+            if name not in NAMES or (ending == ":" and len(open_parts) >= DEEPEST):
+                continue
+            take(found.start())
+            if ending == "}":
+                here().append((name, []))
+            else:
+                open_parts.append([name, [[]], token])
+        elif open_parts:                # a bar or a closing brace, which only mean something inside a part
+            take(found.start())
+            if token == "|":
+                open_parts[-1][1].append([])
+            else:
+                closed = open_parts.pop()
+                here().append((closed[0], closed[1]))
+        else:
+            continue
+        plain = found.end()
+    take(len(text))
+    while open_parts:                   # never closed: it is only words, though whatever closed inside it still counts
+        name, arguments, opening = open_parts.pop()
+        outer = here()
+        outer.append(opening)
+        for index, argument in enumerate(arguments):
+            if index:
+                outer.append("|")
+            outer.extend(argument)
+    return top
+
+
+def problem(template):
+    """What is wrong with a reply, in words, or nothing."""
+    def left(found):
+        for part in found:
+            if isinstance(part, str):
+                for name in NAMES:
+                    if "{" + name + ":" in part:
+                        return "{" + name + " is not closed."
+            else:
+                for argument in part[1]:
+                    trouble = left(argument)
+                    if trouble:
+                        return trouble
+        return ""
+    return left(parse(str(template)))
+
+
+def run(parts, value, rand, today):
+    out = []
+    for part in parts:
+        if isinstance(part, str):
+            out.append(part)
+            continue
+        name, arguments = part
+
+        def argument(index):
+            return run(arguments[index], value, rand, today) if index < len(arguments) else ""
+        if name == "random":
+            out.append(argument(rand.randrange(len(arguments))).strip() if arguments else "")
+        elif name == "number":
+            found = re.match(r"^\s*(-?\d{1,9})\s*(?:-|to)\s*(-?\d{1,9})\s*$", argument(0))
+            low, high = sorted(map(int, found.groups())) if found else (1, 100)
+            out.append(str(rand.randint(low, high)))
+        elif name == "if":
+            out.append(argument(1) if argument(0).strip() else argument(2))
+        elif name == "or":
+            out.append(next((said for said in (argument(i) for i in range(len(arguments))) if said.strip()), ""))
+        elif name == "until":
+            try:
+                days = (datetime.date.fromisoformat(argument(0).strip()) - today()).days
+            except ValueError:
+                days = None
+            out.append("?" if days is None else str(max(0, days)))
+        else:
+            out.append(str(value(name)))
+        if sum(map(len, out)) > LONGEST * 4:
+            break
+    return "".join(out)
+
+
+def evaluate(template, value, rand=random, today=datetime.date.today):
+    """A reply as it will be said. `value` is asked for each blank only when the reply comes to it. The result never starts
+    like a command."""
+    said = run(parse(str(template)), value, rand, today)
+    return " ".join(said.split()).lstrip("!/.\\ ")[:LONGEST]

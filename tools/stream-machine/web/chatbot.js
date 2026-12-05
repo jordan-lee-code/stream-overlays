@@ -1,0 +1,145 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+/* The chat bot's page: commands in their groups, a builder for putting a reply together with blanks that fill themselves in,
+ * showing what would be said as you go, timed messages and shoutouts. */
+(function () {
+  "use strict";
+
+  function chatbot(ui) {
+    var el = ui.el, button = ui.button, api = ui.api, view = ui.view;
+    function card(title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); }
+    function soft(text) { return el("p", { "class": "soft", text: text }); }
+    function row(kids) { return el("div", { "class": "row", style: "margin-top:6px" }, kids); }
+    function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
+    function number(value, min, max, label) { return el("input", { type: "number", value: value, min: min, max: max, "aria-label": label, style: "width:80px" }); }
+    function text(value, label, more) { return el("input", Object.assign({ type: "text", value: value || "", "aria-label": label, placeholder: label }, more || {})); }
+
+    view.appendChild(el("h2", { text: "Chat bot" }));
+    view.appendChild(soft("It writes as the channel you signed in with. Press Build beside a reply to put one together with parts that fill themselves in."));
+
+    api("chatbot").then(function (answer) {
+      var d = answer.found, s = d.settings, commands = [], timers = [];
+
+      // ---- the expression builder ------------------------------------------------------------------------------------
+      function builder(target) {
+        var box = el("textarea", { rows: "3", style: "width:100%", value: target.value, "aria-label": "The reply being built" });
+        var who = text("Alice", "Who uses it", { style: "width:130px" }), typed = text("@Bea", "What they type after it", { "class": "grow" });
+        var said = el("p", { style: "font-weight:700" }), timer;
+        function preview() {
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            api("chatbot/preview", { reply: box.value, user: who.value, arg: typed.value }).then(function (r) {
+              said.textContent = r.problem || r.said || "(nothing would be said)"; said.style.color = r.problem ? "var(--bad)" : "";
+            }).catch(function (e) { said.textContent = e.message; });
+          }, 200);
+        }
+        function changed() { target.value = box.value; preview(); }
+        // Puts a piece in where the cursor is, in place of whatever is selected.
+        function insert(piece) {
+          var a = box.selectionStart, b = box.selectionEnd;
+          box.value = box.value.slice(0, a) + piece + box.value.slice(b);
+          box.focus(); box.selectionStart = box.selectionEnd = a + piece.length; changed();
+        }
+        function selected() { return box.value.slice(box.selectionStart, box.selectionEnd); }
+        box.addEventListener("input", changed); who.addEventListener("input", preview); typed.addEventListener("input", preview);
+        var form = el("div");
+        function ask(title, inputs, make) {
+          form.textContent = "";
+          form.appendChild(el("div", { "class": "card", style: "margin-top:8px" }, [el("strong", { text: title })].concat(inputs.map(function (i) { return row([el("span", { text: i.label, style: "min-width:150px" }), i.input]); }), [
+            row([button("Put it in", function () { insert(make(inputs.map(function (i) { return i.input.value; }))); form.textContent = ""; }, "primary"), button("Cancel", function () { form.textContent = ""; })])])));
+        }
+        function field(label, value, more) { return { label: label, input: more && more.rows ? el("textarea", { rows: more.rows, "class": "grow", style: "flex:1", value: value, "aria-label": label }) : text(value, label, Object.assign({ "class": "grow" }, more || {})) }; }
+        // A bar or a closing brace typed into a box would end the part early, so they are left out of what goes in.
+        function safe(v) { return String(v).replace(/\|/g, "/"); }
+        var tools = [
+          button("Pick at random", function () { ask("One of these, at random", [field("Choices, one a line", selected() || "yes\nno\nmaybe", { rows: "4" })], function (v) { return "{random:" + v[0].split("\n").map(function (x) { return safe(x.trim()); }).filter(Boolean).join("|") + "}"; }); }),
+          button("Random number", function () { ask("A number between", [field("Lowest", "1", { type: "number" }), field("Highest", "20", { type: "number" })], function (v) { return "{number:" + (parseInt(v[0], 10) || 0) + "-" + (parseInt(v[1], 10) || 0) + "}"; }); }),
+          button("If there is something", function () {
+            var test = el("select", { "aria-label": "If there is" }, [["arg", "they typed something"], ["uptime", "you are live"], ["followage", "they follow you"], ["game", "you have a category"]].map(function (o) { return el("option", { value: o[0], text: o[1] }); }));
+            ask("Say one thing or another", [{ label: "If", input: test }, field("Then say", selected() || "You said {arg}"), field("Otherwise say", "Type something after the command")], function (v) { return "{if:{" + v[0] + "}|" + safe(v[1]) + "|" + safe(v[2]) + "}"; });
+          }),
+          button("Fall back", function () { ask("The first that is not empty", [field("Try", "{arg}"), field("Otherwise", "nothing much")], function (v) { return "{or:" + safe(v[0]) + "|" + safe(v[1]) + "}"; }); }),
+          button("Days until", function () { ask("Count down to a day", [field("Date", new Date().getFullYear() + "-12-25", { type: "date" })], function (v) { return "{until:" + v[0] + "}"; }); })
+        ];
+        preview();
+        return el("div", { "class": "card", style: "margin:6px 0 12px" }, [box,
+          el("h3", { text: "Put in" }), el("div", { "class": "row tests" }, d.blanks.map(function (b) { return el("button", { type: "button", title: b[1], text: "{" + b[0] + "}", onclick: function () { insert("{" + b[0] + "}"); } }); })),
+          el("h3", { text: "Make a part" }), el("div", { "class": "row tests" }, tools), form,
+          el("h3", { text: "What would be said" }), row([el("span", { text: "If" }), who, el("span", { text: "typed" }), typed]), said,
+          el("details", {}, [el("summary", { text: "What each part does" }), el("table", {}, d.blanks.concat(d.functions).map(function (b) { return el("tr", {}, [el("td", {}, [el("code", { text: "{" + b[0] + "}" })]), el("td", { "class": "soft", text: b[1] })]); }))])]);
+      }
+
+      // ---- commands, in their groups -----------------------------------------------------------------------------------
+      var groups = {}, host = el("div"), search = el("input", { type: "search", placeholder: "Find a command", "aria-label": "Find a command", style: "width:100%" });
+      function groupBox(name) {
+        if (groups[name]) return groups[name];
+        var summary = el("summary"), inside = el("div"), box = el("details", {}, [summary, inside]);
+        box.open = name === "Your own";
+        groups[name] = { box: box, inside: inside, label: function () { var mine = commands.filter(function (c) { return c.group === name; }); summary.textContent = name + " (" + mine.filter(function (c) { return c.on.box.checked; }).length + " of " + mine.length + " on)"; } };
+        host.appendChild(box);
+        return groups[name];
+      }
+      function addCommand(c, opened) {
+        var one = { group: c.group || "Your own", name: text(c.name, "!command", { style: "width:130px" }), reply: text(c.reply, "What it says", { "class": "grow", maxlength: "450" }),
+          access: el("select", { "aria-label": "Who may use it" }, d.access.map(function (a) { return el("option", { value: a, text: a, selected: a === c.access }); })),
+          cooldown: number(c.cooldown === undefined ? 10 : c.cooldown, 0, 3600, "Seconds between uses"), on: tick("On", c.on !== false) };
+        var building = el("div"), used = d.counts[c.name];
+        var line = row([one.on.node, one.name, one.reply, button("Build", function () { if (building.firstChild) building.textContent = ""; else building.appendChild(builder(one.reply)); }), one.access, one.cooldown,
+          used ? button("Count " + used + ", start again", function (e) { api("chatbot/reset", { name: c.name }).then(function () { e.target.remove(); }).catch(ui.failed); }) : null,
+          button("Remove", function () { commands.splice(commands.indexOf(one), 1); one.node.remove(); groupBox(one.group).label(); }, "danger")]);
+        one.node = el("div", {}, [line, building]);
+        commands.push(one);
+        var g = groupBox(one.group);
+        g.inside.appendChild(one.node);
+        one.on.box.addEventListener("change", g.label);
+        g.label();
+        if (opened) { g.box.open = true; building.appendChild(builder(one.reply)); one.name.focus(); }
+      }
+      search.addEventListener("input", function () {
+        var term = search.value.trim().toLowerCase();
+        commands.forEach(function (c) { c.node.hidden = !!term && (c.name.value + " " + c.reply.value).toLowerCase().indexOf(term) === -1; });
+        Object.keys(groups).forEach(function (n) {
+          var any = commands.some(function (c) { return c.group === n && !c.node.hidden; });
+          groups[n].box.hidden = !!term && !any;
+          if (term) groups[n].box.open = any;
+        });
+      });
+
+      // ---- timed messages and shoutouts --------------------------------------------------------------------------------
+      var timerHost = el("div");
+      function addTimer(t) {
+        var one = { text: text(t.text, "What it says", { "class": "grow", maxlength: "450" }), minutes: number(t.minutes || 20, 5, 720, "Every so many minutes"),
+          lines: number(t.lines === undefined ? 5 : t.lines, 0, 1000, "Chat messages needed since last time"), on: tick("On", t.on !== false) };
+        one.node = row([one.text, el("span", { text: "every" }), one.minutes, el("span", { text: "min, after" }), one.lines, el("span", { text: "chat lines" }), one.on.node,
+          button("Remove", function () { timers.splice(timers.indexOf(one), 1); one.node.remove(); }, "danger")]);
+        timers.push(one); timerHost.appendChild(one.node);
+      }
+      var running = tick("The chat bot is running (the dock can start and stop it too)", d.on);
+      running.box.addEventListener("change", function () { api("control/chatbot", { on: running.box.checked }).then(function () { ui.toast("Saved."); }).catch(ui.failed); });
+      var live = tick("Only while the stream is live", s.liveOnly);
+      var raid = tick("Shout out raiders", s.shoutout.raid), so = tick("Let moderators type !so @name", s.shoutout.command);
+      var fewest = number(s.shoutout.minViewers, 0, 100000, "Fewest raiders"), words = text(s.shoutout.message, "Shoutout message: {name} {login} {viewers}", { "class": "grow" });
+
+      function everything() {
+        return { commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, access: c.access.value, cooldown: parseInt(c.cooldown.value, 10), on: c.on.box.checked, group: c.group }; }),
+          timers: timers.map(function (t) { return { text: t.text.value, minutes: parseInt(t.minutes.value, 10), lines: parseInt(t.lines.value, 10), on: t.on.box.checked }; }),
+          liveOnly: live.box.checked,
+          shoutout: { raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10), message: words.value } };
+      }
+      function save() { return api("chatbot", everything()).then(function () { ui.toast("Saved."); }); }
+
+      if (d.problem) view.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
+      view.appendChild(running.node);
+      view.appendChild(row([button("Save the chat bot", function () { save().catch(ui.failed); }, "primary")]));
+      view.appendChild(card("Commands", [search, host, row([button("New command", function () { addCommand({ name: "!", reply: "", group: "Your own" }, true); }, "primary"),
+        button("Bring back ready-made ones", function () {
+          save().then(function () { return api("chatbot/stock", {}); }).then(function (r) { ui.toast(r.added ? "Added " + r.added + "." : "They are all there already."); if (r.added) ui.go("chatbot"); }).catch(ui.failed);
+        })])]));
+      view.appendChild(card("Timed messages", [live.node, timerHost, row([button("Add a timed message", function () { addTimer({}); })])]));
+      view.appendChild(card("Shoutouts", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), row([words]), soft("A shoutout posts your message as an announcement and gives Twitch's own /shoutout as well. When Twitch will not give that one, such as while you are offline or too soon after another, the announcement is made on its own."), so.node]));
+      view.appendChild(row([button("Save the chat bot", function () { save().catch(ui.failed); }, "primary")]));
+      s.commands.forEach(function (c) { addCommand(c); }); s.timers.forEach(addTimer);
+    }).catch(ui.failed);
+  }
+
+  window.StreamViews.chatbot = chatbot;
+}());

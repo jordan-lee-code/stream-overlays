@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The dashboard's pages for getting ready, running the stream, the chat bot, past streams, rewards and OBS. Names from chat
+/* The dashboard's pages for getting ready, running the stream, past streams, rewards and OBS. Names from chat
  * are only ever put on the page as text. */
 (function () {
   "use strict";
@@ -47,52 +47,6 @@
     view.appendChild(p.soft("Press Settings at its top to choose what it shows. This is also an OBS dock. In OBS, open Docks, then Custom Browser Docks, give it a name, paste this address and press Apply."));
     view.appendChild(p.row([p.text(address, "OBS dock address", { readonly: "readonly", "class": "url" }), button("Copy", function () { ui.copyText(address); })]));
     view.appendChild(el("iframe", { src: "/dock", title: "Control", style: "margin-top:12px;width:100%;max-width:640px;height:70vh;border:1px solid var(--rule);border-radius:12px" }));
-  }
-
-  function chatbot(ui) {
-    var el = ui.el, button = ui.button, view = ui.view, p = parts(ui);
-    view.appendChild(el("h2", { text: "Chat bot" }));
-    view.appendChild(p.soft("It writes as the channel you signed in with. In a reply, {user} is who asked, {arg} is what they typed after the command, and {count} counts each use."));
-    p.found("chatbot").then(function (d) {
-      var s = d.settings, commands = [], timers = [];
-      var running = p.tick("The chat bot is running (the dock can start and stop it too)", d.on);
-      running.box.addEventListener("change", function () { ui.api("control/chatbot", { on: running.box.checked }).then(function () { ui.toast("Saved."); }).catch(ui.failed); });
-      view.appendChild(running.node);
-      if (d.problem) view.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
-      var commandHost = el("div"), timerHost = el("div");
-      function addCommand(c) {
-        var one = { name: p.text(c.name, "!command", { style: "width:130px" }), reply: p.text(c.reply, "What it says", { "class": "grow", maxlength: "450" }),
-          access: el("select", { "aria-label": "Who may use it" }, d.access.map(function (a) { return el("option", { value: a, text: a, selected: a === c.access }); })),
-          cooldown: p.number(c.cooldown === undefined ? 10 : c.cooldown, 0, 3600, "Seconds between uses"), on: p.tick("On", c.on !== false) };
-        var used = d.counts[c.name];
-        one.node = p.row([one.name, one.reply, one.access, one.cooldown, one.on.node,
-          used ? button("Count " + used + ", start again", function (e) { ui.api("chatbot/reset", { name: c.name }).then(function () { e.target.remove(); }).catch(ui.failed); }) : null,
-          button("Remove", function () { commands.splice(commands.indexOf(one), 1); one.node.remove(); }, "danger")]);
-        commands.push(one); commandHost.appendChild(one.node);
-      }
-      function addTimer(t) {
-        var one = { text: p.text(t.text, "What it says", { "class": "grow", maxlength: "450" }), minutes: p.number(t.minutes || 20, 5, 720, "Every so many minutes"),
-          lines: p.number(t.lines === undefined ? 5 : t.lines, 0, 1000, "Chat messages needed since last time"), on: p.tick("On", t.on !== false) };
-        one.node = p.row([one.text, el("span", { text: "every" }), one.minutes, el("span", { text: "min, after" }), one.lines, el("span", { text: "chat lines" }), one.on.node,
-          button("Remove", function () { timers.splice(timers.indexOf(one), 1); one.node.remove(); }, "danger")]);
-        timers.push(one); timerHost.appendChild(one.node);
-      }
-      var live = p.tick("Only while the stream is live", s.liveOnly);
-      var raid = p.tick("Shout out raiders", s.shoutout.raid), official = p.tick("Use Twitch's own shoutout too", s.shoutout.official), so = p.tick("Let moderators type !so @name", s.shoutout.command);
-      var fewest = p.number(s.shoutout.minViewers, 0, 100000, "Fewest raiders"), words = p.text(s.shoutout.message, "Shoutout message: {name} {login} {viewers}", { "class": "grow" });
-      view.appendChild(p.card("Commands", [commandHost, p.row([button("Add a command", function () { addCommand({ name: "!", reply: "" }); })])]));
-      view.appendChild(p.card("Timed messages", [live.node, timerHost, p.row([button("Add a timed message", function () { addTimer({}); })])]));
-      view.appendChild(p.card("Shoutouts", [raid.node, p.row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), p.row([words]), official.node, so.node]));
-      view.appendChild(p.row([button("Save the chat bot", function () {
-        ui.api("chatbot", {
-          commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, access: c.access.value, cooldown: parseInt(c.cooldown.value, 10), on: c.on.box.checked }; }),
-          timers: timers.map(function (t) { return { text: t.text.value, minutes: parseInt(t.minutes.value, 10), lines: parseInt(t.lines.value, 10), on: t.on.box.checked }; }),
-          liveOnly: live.box.checked,
-          shoutout: { raid: raid.box.checked, official: official.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10), message: words.value }
-        }).then(function () { ui.toast("Saved."); }).catch(ui.failed);
-      }, "primary")]));
-      s.commands.forEach(addCommand); s.timers.forEach(addTimer);
-    }).catch(ui.failed);
   }
 
   function streams(ui) {
@@ -189,5 +143,5 @@
     }
   }
 
-  Object.assign(window.StreamViews, { ready: ready, control: control, chatbot: chatbot, streams: streams, rewards: rewards, obs: obs });
+  Object.assign(window.StreamViews, { ready: ready, control: control, streams: streams, rewards: rewards, obs: obs });
 }());

@@ -22,7 +22,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application without its secret signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to give shoutouts, to manage channel point rewards, and to make clips and stream markers.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to manage channel point rewards, and to make clips and stream markers.
 
 With a **Public** application there is no client secret to keep. If you already have a **Confidential** one, such as the Song Request Bot's, you can use it instead: choose the bot's `config.json` under **Connections**, or paste the Client ID and client secret. The secret is then kept in `logins.json` with the sign-in. Either way you approve a new code, since Stream Machine asks for more permissions than the bot did. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -67,7 +67,22 @@ Add **Alert Box** for follows, subs, resubs, gifts, bits, tips, raids and channe
 
 ## Chat bot
 
-Under **Chat bot**: your own commands with `{user}`, `{arg}` and a `{count}`, who may use each and how often, timed messages that wait for chat to be talking and, unless you say otherwise, for you to be live, and shoutouts for raiders or by `!so @name`. It writes as your channel. Moderation is left to Twitch's AutoMod and your usual tools.
+Under **Chat bot** it comes stocked with commands in groups: about the stream (`!uptime`, `!game`, `!followage`), fun (`!hug`, `!8ball`, `!dice`), looking after each other (`!lurk`, `!hydrate`, `!breathe`), counters for moderators (`!deaths`, `!wins`) and your own links (`!discord`, `!socials`, `!schedule`). **The ones that need nothing from you are on from the start**, so if another bot already answers the same words, switch one of the two off. The link commands stay off until you replace the part in square brackets.
+
+**Build** beside a reply opens the expression builder, which puts parts in for you and shows what would be said as you type:
+
+| Part | What it says |
+| --- | --- |
+| `{user}`, `{target}`, `{arg}` | Who used it, who they named (or "chat"), and what they typed |
+| `{channel}`, `{game}`, `{title}`, `{uptime}`, `{viewers}` | About you and the stream |
+| `{followage}`, `{count}`, `{time}`, `{date}`, `{commands}` | How long they have followed, times used, the time, the date, and the commands anyone can use |
+| `{random:a\|b\|c}`, `{number:1-20}` | One of several, or a number |
+| `{if:{arg}\|yes\|no}`, `{or:{arg}\|nothing}` | One thing or another |
+| `{until:2026-12-25}` | Days until a date |
+
+Parts can sit inside one another. Only your reply is read for them: what a viewer types is put in as plain words, so nobody can make the bot work something out for them.
+
+It also has timed messages that wait for chat to be talking and, unless you say otherwise, for you to be live, and shoutouts for raiders, by `!so @name` or from the dock. A shoutout posts your message as an **announcement** and gives Twitch's own `/shoutout` too; when Twitch will not give that one, such as offline or too soon after another, the announcement is made on its own. It writes as your channel. Moderation is left to Twitch's AutoMod and your usual tools.
 
 ## Rewards
 

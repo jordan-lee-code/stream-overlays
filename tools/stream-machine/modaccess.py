@@ -17,7 +17,7 @@ GET = [rf"web/[a-z]+\.(js|css)", "dock", r"icon\.png", r"queue\.json", rf"media/
        "api/(state|activity|themes|songs|control|chatbot|history|actions|ready)"]
 POST = ["api/overlays", rf"api/overlays/{NAME}", rf"api/overlays/{NAME}/(button|follow|import)", "api/themes",
         "api/control/(press|command|replay|say|shout|songbot|requests|music|chatbot|alerts|marker|clip|reward)",
-        "api/songs/(queue|block|unblock|settings)", "api/chatbot(/reset)?", "api/history/(report|trends|sheet)",
+        "api/songs/(queue|block|unblock|settings)", "api/chatbot(/(reset|preview|stock))?", "api/history/(report|trends|sheet)",
         "api/actions(/test)?", "api/ready"]
 DELETE = [rf"api/themes/{NAME}"]
 SONG_SETTINGS = ("commands", "limits")       # not which Spotify application it uses, nor the reward

@@ -1,20 +1,26 @@
 """The chat bot's basics: commands with their own replies and counters, messages on a timer, and shoutouts for raiders. It
 speaks as the signed-in channel, through Twitch's own API, and everything it can do is off until it is set up."""
 import collections
+import datetime
 import re
 import threading
 import time
 import urllib.parse
 
+import expressions
+import readymade
 from twitch import TwitchError
 
 ACCESS = ("everyone", "subscriber", "vip", "mod", "broadcaster")
 NAME = re.compile(r"^![a-z0-9_]{1,30}$")
+GROUP = "Your own"
+ASKED_EVERY = 30                  # seconds what Twitch says about the stream is remembered for
 LONGEST = 450
+ALLOW = "Sign out of Twitch and sign in again, so the bot is allowed to do that."
 SPACING = 1.5                     # seconds between two messages, so a busy moment never runs into Twitch's limits
 SHOUTOUT = "Go and show {name} some love at https://twitch.tv/{login}"
 DEFAULTS = {"commands": [], "timers": [], "liveOnly": True,
-            "shoutout": {"raid": False, "minViewers": 2, "message": SHOUTOUT, "official": True, "command": False}}
+            "shoutout": {"raid": False, "minViewers": 2, "message": SHOUTOUT, "command": False}}
 
 
 def fill(template, **values):
@@ -27,6 +33,17 @@ def fill(template, **values):
 
 def number(value, low, high, fallback):
     return value if isinstance(value, int) and not isinstance(value, bool) and low <= value <= high else fallback
+
+
+def spoken(seconds):
+    """A length of time as somebody would say it, to its two largest parts."""
+    minutes = int(max(0, seconds) // 60)
+    parts = []
+    for size, word in ((525600, "year"), (43200, "month"), (1440, "day"), (60, "hour"), (1, "minute")):
+        many, minutes = divmod(minutes, size)
+        if many:
+            parts.append(f"{many} {word}{'' if many == 1 else 's'}")
+    return " and ".join(parts[:2]) or "less than a minute"
 
 
 def tidy(sent):
@@ -43,10 +60,16 @@ def tidy(sent):
             raise ValueError(f"{name} is there twice.")
         if not reply:
             raise ValueError(f"{name} needs something to say.")
+        trouble = expressions.problem(reply)
+        if trouble:
+            raise ValueError(f"{name}: {trouble}")
+        if row.get("on") is not False and any(mark in reply for mark in readymade.UNFILLED):
+            raise ValueError(f"{name} still has a part in square brackets for you to fill in. Fill it in, or leave it off.")
         seen.add(name)
         access = row.get("access", "everyone")
         commands.append({"name": name, "reply": reply, "access": access if access in ACCESS else "everyone",
-                         "cooldown": number(row.get("cooldown"), 0, 3600, 10), "on": row.get("on") is not False})
+                         "cooldown": number(row.get("cooldown"), 0, 3600, 10), "on": row.get("on") is not False,
+                         "group": str(row.get("group") or GROUP)[:40]})
     timers = []
     for row in sent.get("timers") or []:
         text = str(row.get("text", "")).strip()[:LONGEST]
@@ -54,11 +77,11 @@ def tidy(sent):
             continue
         timers.append({"text": text, "minutes": number(row.get("minutes"), 5, 720, 20),
                        "lines": number(row.get("lines"), 0, 1000, 5), "on": row.get("on") is not False})
-    if len(commands) > 200 or len(timers) > 30:
+    if len(commands) > 300 or len(timers) > 30:
         raise ValueError("That is more than the bot can look after.")
     given = sent.get("shoutout") if isinstance(sent.get("shoutout"), dict) else {}
     shout = dict(DEFAULTS["shoutout"])
-    shout.update(raid=given.get("raid") is True, official=given.get("official") is not False,
+    shout.update(raid=given.get("raid") is True,
                  command=given.get("command") is True, minViewers=number(given.get("minViewers"), 0, 100000, 2),
                  message=str(given.get("message", SHOUTOUT)).strip()[:LONGEST])
     return {"commands": commands, "timers": timers, "liveOnly": sent.get("liveOnly") is not False, "shoutout": shout}
@@ -73,6 +96,20 @@ class ChatBot:
         self.lines = 0
         self.timed = {}                # the text of a timer -> (when it last spoke, chat lines seen by then)
         self.problem = ""
+        self.asked = {}                # what Twitch last said about the stream, and when
+        if self.settings.get("chatbot_stocked") is not True:
+            self.stock()
+            self.settings.set("chatbot_stocked", True)
+
+    def stock(self):
+        """Add the ready-made commands that are not there. One you already have by the same word is left as yours.
+        Returns how many were added."""
+        config = dict(DEFAULTS, **self.settings.get("chatbot", {}))
+        have = {row["name"] for row in config["commands"]}
+        added = [dict(row) for row in readymade.COMMANDS if row["name"] not in have]
+        config["commands"] = (list(config["commands"]) + added)[:300]
+        self.settings.set("chatbot", config)
+        return len(added)
 
     def config(self):
         return dict(DEFAULTS, **self.settings.get("chatbot", {}))
@@ -96,7 +133,7 @@ class ChatBot:
         self.settings.set("chatbot_counts", counts)
 
     def status(self):
-        return {"on": self.on(), "settings": self.config(), "counts": self.counts(), "problem": self.problem, "access": list(ACCESS)}
+        return {"on": self.on(), "settings": self.config(), "blanks": expressions.BLANKS, "functions": expressions.FUNCTIONS, "counts": self.counts(), "problem": self.problem, "access": list(ACCESS)}
 
     # ---- saying things -------------------------------------------------------------------------------------------
 
@@ -110,19 +147,37 @@ class ChatBot:
         user = self.account.saved().get("user_id", "")
         try:
             if kind == "say":
-                answer = self.account.helix("chat/messages", "POST",
-                                            {"broadcaster_id": user, "sender_id": user, "message": what})
-                row = (answer.get("data") or [{}])[0]
-                self.sent.append(row.get("message_id"))
-                if row.get("is_sent") is False:
-                    raise TwitchError(str((row.get("drop_reason") or {}).get("message") or "Twitch dropped the message."))
+                self.message(user, what)
+            elif kind == "announce":
+                try:
+                    query = urllib.parse.urlencode({"broadcaster_id": user, "moderator_id": user})
+                    self.account.helix("chat/announcements?" + query, "POST", {"message": what, "color": "primary"})
+                except TwitchError as error:
+                    # The words still reach chat, as an ordinary message, and what stopped the announcement is said.
+                    self.message(user, what)
+                    raise error
             else:
                 query = urllib.parse.urlencode({"from_broadcaster_id": user, "to_broadcaster_id": what, "moderator_id": user})
-                self.account.helix("chat/shoutouts?" + query, "POST")
+                try:
+                    self.account.helix("chat/shoutouts?" + query, "POST")
+                except TwitchError as error:
+                    if self.refused(error):
+                        raise
+                    return                  # offline, too soon after another, and the like: the announcement stands alone
             self.problem = ""
         except TwitchError as error:
-            self.problem = ("Sign out of Twitch and sign in again, so the bot is allowed to do that."
-                            if "scope" in error.detail.lower() else str(error))
+            self.problem = ALLOW if self.refused(error) else str(error)
+
+    @staticmethod
+    def refused(error):
+        return "scope" in error.detail.lower()
+
+    def message(self, user, text):
+        answer = self.account.helix("chat/messages", "POST", {"broadcaster_id": user, "sender_id": user, "message": text})
+        row = (answer.get("data") or [{}])[0]
+        self.sent.append(row.get("message_id"))
+        if row.get("is_sent") is False:
+            raise TwitchError(str((row.get("drop_reason") or {}).get("message") or "Twitch dropped the message."))
 
     def send_waiting(self):
         while self.outbox and not self.stopped.is_set():
@@ -156,13 +211,80 @@ class ChatBot:
                 if not staff and now - self.used.get(word, -1e12) < row["cooldown"]:
                     return
                 self.used[word] = now
-                count = ""
-                if "{count}" in row["reply"]:
-                    counts = dict(self.counts())
-                    count = counts[word] = counts.get(word, 0) + 1
-                    self.settings.set("chatbot_counts", counts)
-                self.say(fill(row["reply"], user=event.get("chatter_user_name", ""), arg=rest[:100], count=count))
+                counted = []
+
+                def count():
+                    if not counted:                    # once a use, however often the reply mentions it
+                        counts = dict(self.counts())
+                        counts[word] = counts.get(word, 0) + 1
+                        self.settings.set("chatbot_counts", counts)
+                        counted.append(counts[word])
+                    return counted[0]
+                self.say(expressions.evaluate(row["reply"], self.values(
+                    str(event.get("chatter_user_name", "")), str(event.get("chatter_user_id", "")), rest[:100], count)))
                 return
+
+    # ---- what fills the blanks -----------------------------------------------------------------------------------
+
+    def ask(self, path):
+        """Something Twitch knows about the stream, asked for no more than twice a minute."""
+        now = self.clock()
+        kept = self.asked.get(path)
+        if kept and now - kept[0] < ASKED_EVERY:
+            return kept[1]
+        try:
+            found = self.account.helix(path).get("data") or []
+        except TwitchError:
+            found = []
+        if len(self.asked) > 500:
+            self.asked.clear()
+        self.asked[path] = (now, found)
+        return found
+
+    def values(self, user, user_id, arg, count):
+        """What each blank in a reply stands for, worked out only when the reply asks for it."""
+        saved = self.account.saved()
+        me = saved.get("user_id", "")
+
+        def stream(key):
+            found = self.ask("streams?user_id=" + me) if me else []
+            return found[0].get(key, "") if found else ""
+
+        def channel(key):
+            found = self.ask("channels?broadcaster_id=" + me) if me else []
+            return found[0].get(key, "") if found else ""
+
+        def since(text):
+            try:
+                began = datetime.datetime.strptime(str(text), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+            except ValueError:
+                return ""
+            return spoken(self.clock() - began.timestamp())
+
+        def followed():
+            found = self.ask(f"channels/followers?broadcaster_id={me}&user_id={user_id}") if me and user_id else []
+            return since(found[0].get("followed_at", "")) if found else ""
+
+        def anyone():
+            names = [r["name"] for r in self.config()["commands"] if r["on"] and r["access"] == "everyone" and r["name"] != "!commands"]
+            return " ".join(names)
+        named = arg.split()[0].lstrip("@") if arg.split() else ""
+        answers = {"user": lambda: user, "arg": lambda: arg, "target": lambda: named or "chat", "count": count,
+                   "channel": lambda: saved.get("name") or saved.get("login") or "the streamer",
+                   "uptime": lambda: since(stream("started_at")), "viewers": lambda: stream("viewer_count"),
+                   "game": lambda: channel("game_name"), "title": lambda: channel("title"), "followage": followed,
+                   "time": lambda: time.strftime("%H:%M", time.localtime(self.clock())),
+                   "date": lambda: time.strftime("%A %d %B", time.localtime(self.clock())), "commands": anyone}
+        return lambda name: answers[name]() if name in answers else ""
+
+    def preview(self, reply, user="Alice", arg=""):
+        """A reply as it would be said just now, without saying it or counting it."""
+        trouble = expressions.problem(reply)
+        if trouble:
+            return {"said": "", "problem": trouble}
+        user = str(user)[:40] or "Alice"
+        said = expressions.evaluate(str(reply)[:LONGEST], self.values(user, "", str(arg)[:100], lambda: 7))
+        return {"said": said, "problem": ""}
 
     @staticmethod
     def may(badges, level):
@@ -186,12 +308,13 @@ class ChatBot:
             return
         if not found:
             return
-        shout = self.config()["shoutout"]
-        self.say(fill(shout["message"], name=found.get("display_name", login), login=found.get("login", login),
-                      viewers=viewers))
-        if shout["official"]:
-            self.outbox.append(("shoutout", found.get("id", "")))
-            self.waiting.set()
+        # Both: an announcement in your own words, and Twitch's shoutout, which only works while live and not too often.
+        words = fill(self.config()["shoutout"]["message"], name=found.get("display_name", login),
+                     login=found.get("login", login), viewers=viewers)
+        if words:
+            self.outbox.append(("announce", words))
+        self.outbox.append(("shoutout", found.get("id", "")))
+        self.waiting.set()
 
     # ---- on a timer ----------------------------------------------------------------------------------------------
 

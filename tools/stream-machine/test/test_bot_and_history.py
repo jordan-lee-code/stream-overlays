@@ -23,6 +23,9 @@ class Account:
     def said(self):
         return [body["message"] for _, path, body in self.calls if path == "chat/messages"]
 
+    def announced(self):
+        return [body["message"] for _, path, body in self.calls if path.startswith("chat/announcements?")]
+
 
 def message(text, who="7", name="Vee", badges=(), **more):
     return dict({"chatter_user_id": who, "chatter_user_name": name, "broadcaster_user_id": "42",
@@ -99,7 +102,32 @@ class Bot(helpers.Case):
         self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 3})
         self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 12})
         self.bot.send_waiting()
-        self.assertEqual(self.account.said(), ["see Friend (12)"])
+        self.assertEqual((self.account.announced(), self.account.said()), (["see Friend (12)"], []))
+        self.assertTrue(any("chat/shoutouts?" in path for _, path, _ in self.account.calls))
+
+    def test_without_twitchs_shoutout_the_announcement_is_made_on_its_own(self):
+        usual = self.account.helix
+
+        def helix(path, method="GET", body=None):
+            if path.startswith("chat/shoutouts"):
+                raise twitch.TwitchError("no", 400, "The broadcaster is not live")
+            return usual(path, method, body)
+        self.account.helix = helix
+        self.bot.shout("friend")
+        self.bot.send_waiting()
+        self.assertEqual((len(self.account.announced()), self.account.said(), self.bot.problem), (1, [], ""))
+
+    def test_if_announcing_is_not_allowed_the_words_still_reach_chat(self):
+        usual = self.account.helix
+
+        def helix(path, method="GET", body=None):
+            if path.startswith("chat/announcements"):
+                raise twitch.TwitchError("no", 401, "Missing scope: moderator:manage:announcements")
+            return usual(path, method, body)
+        self.account.helix = helix
+        self.bot.shout("friend")
+        self.bot.send_waiting()
+        self.assertEqual(len(self.account.said()), 1)
         self.assertTrue(any("chat/shoutouts?" in path for _, path, _ in self.account.calls))
 
     def test_a_missing_permission_is_explained(self):
