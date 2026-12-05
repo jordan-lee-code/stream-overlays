@@ -15,10 +15,13 @@ if not defined RUNNER (
     if not errorlevel 1 set "RUNNER=python"
 )
 
+rem The windowless twin of that Python, so the app opens without a black console window behind it.
+if "%RUNNER%"=="py -3" set "QUIET=pyw -3"
+if "%RUNNER%"=="python" set "QUIET=pythonw"
+
 if defined RUNNER (
-    %RUNNER% -X utf8 launcher.py
-    if errorlevel 1 pause
-    exit /b
+    start "" %QUIET% -X utf8 launcher.py
+    exit /b 0
 )
 
 echo.

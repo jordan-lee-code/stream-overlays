@@ -192,6 +192,9 @@
   function extras(ui) {
     var el = ui.el, button = ui.button, view = ui.view, p = parts(ui), s = ui.state();
     view.appendChild(p.card("Addresses", [p.soft("Your overlays are at http://127.0.0.1:" + s.port + "/o/ followed by their names. The port is remembered and never changes by itself, so OBS does not need setting up again, even after an update or a restore. If something else takes it, the app says so and does not move.")]));
+    var stops = p.tick("Closing the window stops Stream Machine (never while you are live)", s.window.stops);
+    stops.box.addEventListener("change", function () { ui.api("window", { stops: stops.box.checked }).then(function () { ui.toast("Saved."); return ui.load(); }).catch(ui.failed); });
+    view.appendChild(p.card("The app's window", [stops.node, p.soft("The dashboard opens in a window of its own, with no address bar. Sharing a single game or window does not include it, but sharing your whole screen does, so close or minimise it first. Opening Stream Machine again brings it back.")]));
     var emotes = ["7tv", "bttv", "ffz"].map(function (k) { return { key: k, tick: p.tick({ "7tv": "7TV", bttv: "BetterTTV", ffz: "FrankerFaceZ" }[k], s.emotes[k]) }; });
     var count = p.soft(s.emotes.count + " extra emotes loaded. " + s.emotes.note);
     view.appendChild(p.card("Extra emotes in chat", [p.soft("Switching one on asks that service for its emotes and your channel's, which tells it your channel's number.")].concat(emotes.map(function (e) {

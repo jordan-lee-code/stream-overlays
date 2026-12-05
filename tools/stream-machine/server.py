@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import backup
 import library
+import window
 import ws
 from twitch import TwitchError
 
@@ -183,12 +184,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.page(tangia_page(said, query)) if status == 200 else self.answer(status)
         if head in ("dock", "stage") and not rest:
             return self.file(WEB / ("control.html" if head == "dock" else "stage.html"))
+        if head == "icon.png" and not rest:
+            return self.answer(200, (WEB.parent / "icon.png").read_bytes(), "image/png")
         if head == "queue.json" and not rest:
             return self.json(app.songs.feed())
         if head == "ws" and not rest:
             return self.socket(query)
         if head == "api":
             if rest == ["state"]:
+                if self.headers.get("Sec-Fetch-Site") == "same-origin":       # the dashboard itself, and not a probe
+                    app.dashboard_seen = time.time()
                 return self.json(app.state())
             if len(rest) == 2 and rest[0] == "fields":
                 return self.json({"fields": app.library.fields(rest[1])})
@@ -333,6 +338,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.updates.status())
         if rest == ["shortcut"]:
             return self.json({"said": app.shortcut(sent.get("action"), sent.get("kind"))})
+        if rest == ["window"]:
+            if "stops" in sent:
+                app.data.settings.set("window", {"stops": sent.get("stops") is True})
+                return self.json({})
+            return self.json({"opened": app.open_window()})
+        if rest == ["open"]:
+            window.outside(sent.get("url", ""))
+            return self.json({})
         if rest == ["blerp"]:
             app.set_blerp(sent.get("on", True), sent.get("name", ""))
             return self.json({})

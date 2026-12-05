@@ -6,6 +6,7 @@ song requests for Spotify built in.
 
 Python 3.9 or newer, and nothing else to install."""
 import argparse
+import json
 import os
 import secrets
 import socket
@@ -34,6 +35,7 @@ import songs            # noqa: E402
 import server           # noqa: E402
 import themes           # noqa: E402
 import tips             # noqa: E402
+import window           # noqa: E402
 from hub import Hub     # noqa: E402
 from store import Data, load_json  # noqa: E402
 from twitch import Account, EventSub, TwitchError  # noqa: E402
@@ -77,6 +79,8 @@ class App:
         self.goals.tell()
         self.songs = songs.Songs(data_folder, self.account)
         self.exit_code = 0
+        self.dashboard_seen = 0.0
+        self.window = window.Window(self.data.folder / "window", self.stays_open, self.quit, lambda: self.dashboard_seen)
         self.updates = selfupdate.Updates(HERE, self.data.settings, self.restart)
         self.web = server.Server(self, port)
         self.port = self.web.server_address[1]
@@ -418,6 +422,18 @@ class App:
             say("Updates", "warn", f"Version {update['latest']} is waiting. Better now than in the middle of a stream.")
         return found
 
+    # ---- the dashboard's own window ----------------------------------------------------------------------------------
+
+    def closing_stops(self):
+        return self.data.settings.get("window", {}).get("stops", True) is not False
+
+    def stays_open(self):
+        """Why closing the window must not stop the app: you asked for that, or you are live."""
+        return not self.closing_stops() or self.history.live()
+
+    def open_window(self):
+        return self.window.open(f"http://127.0.0.1:{self.port}/")
+
     # ---- shortcuts ---------------------------------------------------------------------------------------------------
 
     def shortcut(self, action, kind=""):
@@ -534,7 +550,8 @@ class App:
         return {"overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
-                "report": self.unseen_report(), "port": self.port, "mod": self.remote_status(), "emotes": self.emotes.status(), "restored": self.restored,
+                "report": self.unseen_report(), "window": {"stops": self.closing_stops(), "own": self.window.process is not None},
+                "port": self.port, "mod": self.remote_status(), "emotes": self.emotes.status(), "restored": self.restored,
                 "stage": {"url": self.stage_url(), "open": counts.get("stage", 0)},
                 "menu": self.songs.sr.where_names() if self.songs.sr else "applications menu",
                 "tips": {name: tip.status() for name, tip in self.tips.items()},
@@ -567,6 +584,7 @@ class App:
         self.quit()
 
     def close(self):
+        self.window.close()
         self.eventsub.stopped.set()
         self.updates.stopped.set()
         self.songs.close()
@@ -578,6 +596,25 @@ class App:
         self.web.shutdown()
         if self.public:
             self.public.shutdown()
+
+
+def tell(words):
+    """Say something to the person, who may have no console window to read it in."""
+    if sys.stdout is not None:
+        print(words)
+    elif os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, words, NAME, 0x30)
+
+
+def show_running(port):
+    """Ask the copy already running to bring up its window."""
+    try:
+        request = urllib.request.Request(f"http://127.0.0.1:{port}/api/window", b"{}", {"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=10) as answer:
+            return json.load(answer).get("opened") is True
+    except (OSError, ValueError):
+        return False
 
 
 def already_running(port):
@@ -611,14 +648,18 @@ def first_port(kept, asked, usual=PORT, spare=SPARE, is_free=free, is_ours=alrea
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Stream overlays served from your own computer.")
     parser.add_argument("--no-browser", action="store_true", help="do not open the dashboard")
+    parser.add_argument("--browser", action="store_true", help="open the dashboard as a tab in your usual browser")
     parser.add_argument("--port", type=int, default=int(os.environ.get("STREAM_MACHINE_PORT", 0)),
                         help="the port for the dashboard and overlays. It is remembered")
     parser.add_argument("--kofi-port", type=int, default=int(os.environ.get("STREAM_MACHINE_KOFI_PORT", 0)))
     parser.add_argument("--data", default=os.environ.get("STREAM_MACHINE_DATA", str(HERE / "data")))
     args = parser.parse_args(argv)
+    if sys.stderr is None:                      # opened without a console, so what goes wrong is written down instead
+        Path(args.data).mkdir(parents=True, exist_ok=True)
+        sys.stderr = open(Path(args.data) / "app.log", "a", encoding="utf-8", buffering=1)
     overlays = library.find_folder()
     if not overlays:
-        print("The overlays folder is missing. Unzip the whole download, and keep its folders together.")
+        tell("The overlays folder is missing. Unzip the whole download, and keep its folders together.")
         return 1
     kept = load_json(Path(args.data) / "settings.json", {}).get("ports", {})
     port = first_port(kept.get("web"), args.port)
@@ -626,23 +667,23 @@ def main(argv=None):
     address = f"http://127.0.0.1:{port}/"
     if already_running(port):
         print(f"Stream Machine is already running at {address}")
-        if not args.no_browser:
+        if not args.no_browser and (args.browser or not show_running(port)):
             webbrowser.open(address)
         return 0
     try:
         app = App(args.data, overlays, port, kofi)
     except OSError as error:
-        print(f"Stream Machine could not use port {port}: {error.strerror or error}")
-        print("Your overlays' addresses in OBS use that port, so it has not moved to another. Close the program that is "
-              "using it and open Stream Machine again, or start with --port and a new number and update OBS to match.")
+        tell(f"Stream Machine could not use port {port}: {error.strerror or error}\n"
+             "Your overlays' addresses in OBS use that port, so it has not moved to another. Close the program that is "
+             "using it and open Stream Machine again, or start with --port and a new number and update OBS to match.")
         time.sleep(1)
         return 1
     app.data.settings.set("ports", dict(app.data.settings.get("ports", {}), web=port, kofi=kofi, mod=app.remote_port))
     app.start()
     print(f"Stream Machine is running. The dashboard is at {address}")
-    print("Leave this window open while you stream. Press Ctrl+C, or Quit on the dashboard, to stop.")
+    print("Close the app's window, or press Quit on it, to stop. While you are live it carries on until you press Quit.")
     if not args.no_browser:
-        threading.Timer(0.5, webbrowser.open, [address]).start()
+        threading.Timer(0.5, webbrowser.open if args.browser else (lambda _: app.open_window()), [address]).start()
     try:
         app.serve()
     except KeyboardInterrupt:

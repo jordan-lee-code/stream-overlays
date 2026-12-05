@@ -8,7 +8,9 @@ The overlays are the same ones you may already use in StreamElements, with the s
 
 1. Install Python 3.9 or newer, if you do not have it. On Windows, tick **Add python.exe to PATH** in the installer.
 2. Unzip the download and open `Open-Stream-Machine.cmd` on Windows, or run `./start.sh` on Linux or macOS.
-3. Your browser opens the dashboard at `http://127.0.0.1:8920/`. Leave the app's window open while you stream.
+3. The dashboard opens in a window of its own, with no address bar or tabs. It uses Edge, Chrome, Chromium or Brave, whichever the computer has; with none of those it opens as a tab in your usual browser, as `--browser` also does.
+
+Closing the window stops Stream Machine, **except while you are live**, when it carries on so your overlays stay up, and opening it again brings the window back. You can have it carry on always, under **App and updates**. Sharing one game or window on a call or stream does not include the app's window, but sharing your whole screen does, so close or minimise it first.
 
 ## Signing in to Twitch
 

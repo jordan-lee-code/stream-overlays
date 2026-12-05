@@ -88,7 +88,7 @@ class Updating(helpers.Case):
         self.assertEqual(launcher.main([], run=run, root=self.root), 0)
         self.assertEqual([version for version, _ in ran], ["0.2.0", "0.1.0"])
 
-    def test_asking_to_restart_puts_the_update_in_and_opens_no_second_tab(self):
+    def test_asking_to_restart_puts_the_update_in_and_opens_as_before(self):
         ran = []
 
         def run(arguments):
@@ -98,4 +98,4 @@ class Updating(helpers.Case):
                 return launcher.RESTART, 90
             return 0, 90
         launcher.main([], run=run, root=self.root)
-        self.assertEqual(ran, [("0.1.0", []), ("0.2.0", ["--no-browser"])])
+        self.assertEqual(ran, [("0.1.0", []), ("0.2.0", [])])

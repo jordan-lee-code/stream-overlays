@@ -700,13 +700,20 @@
   ui.wanted = function () { return wantedReport; };
   ui.openReport = function (id) { wantedReport = id; go("report"); };
   document.getElementById("report").addEventListener("click", function () { ui.openReport(state.report); });
+  // In the app's own window, Twitch's and Spotify's pages open in your usual browser, where you are signed in to them.
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[target="_blank"]');
+    if (!a || !(state && state.window.own) || !/^https:/.test(a.href)) return;
+    e.preventDefault();
+    api("open", { url: a.href }).catch(failed);
+  });
   var updateButton = document.getElementById("update");
   updateButton.addEventListener("click", function () { go("app"); });
 
   Array.prototype.forEach.call(document.querySelectorAll("nav > button"), function (b) { b.addEventListener("click", function () { go(b.getAttribute("data-view")); }); });
   document.getElementById("quit").addEventListener("click", function () {
     if (!window.confirm("Stop Stream Machine? The overlays stop updating until it is opened again.")) return;
-    api("quit", {}).then(function () { clearInterval(poll); document.body.textContent = "Stream Machine has stopped. You can close this tab."; }).catch(failed);
+    api("quit", {}).then(function () { clearInterval(poll); document.body.textContent = "Stream Machine has stopped. You can close this window."; }).catch(failed);
   });
   window.addEventListener("beforeunload", function (e) { if (view.querySelector(".top button.primary:not(:disabled)")) { e.preventDefault(); e.returnValue = ""; } });
   var poll;

@@ -29,9 +29,7 @@ def main(arguments=(), run=run_app, root=HERE, updates=selfupdate):
     for _ in range(5):
         code, seconds = run(arguments)
         if code == RESTART:
-            updates.settle(root)
-            if "--no-browser" not in arguments:
-                arguments.append("--no-browser")       # the dashboard that asked is still open
+            updates.settle(root)                       # the window closed with the app, and opens again with it
             continue
         if not updates.base.on_probation(root):
             return code
