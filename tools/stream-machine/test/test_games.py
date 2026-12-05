@@ -87,8 +87,8 @@ class Importing(AppCase):
             places = "".join(games.lie_places(count, random.Random(seed)))
             tallies = [places.count(c) for c in "ABC"]
             self.assertLessEqual(max(tallies) - min(tallies), 1, places)
-            for letter in "ABC":
-                self.assertNotIn(letter * 3, places)
+            for run in ("AAA", "BBB", "CCC", "ABC"):
+                self.assertNotIn(run, places)
             for at in range(len(places) - 5):
                 block = places[at:at + 3]
                 self.assertFalse(len(set(block)) == 3 and places[at + 3:at + 6] == block, places)

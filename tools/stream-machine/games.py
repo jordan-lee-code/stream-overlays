@@ -84,15 +84,15 @@ LETTERS = "ABC"
 
 def lie_places(count, rand):
     """Which letter each person's lie goes under. The three letters come up as evenly as the number of people allows, the
-    same one is never there three times running, and a run of A, B, C in some order never repeats itself straight away,
-    so that nobody watching can work out the next one from the last few."""
+    same one is never there three times running, they never read A, B, C straight through as though nothing had been
+    shuffled, and a run of all three never repeats itself straight away."""
     for _ in range(1000):
         left = {letter: count // 3 for letter in LETTERS}
         for letter in rand.sample(LETTERS, count % 3):
             left[letter] += 1
         found = []
         while len(found) < count:
-            fits = [c for c in LETTERS if left[c] and found[-2:] != [c, c]
+            fits = [c for c in LETTERS if left[c] and found[-2:] != [c, c] and not (c == "C" and found[-2:] == ["A", "B"])
                     and not (len(found) >= 5 and found[-5:-2] == found[-2:] + [c] and len(set(found[-5:-2])) == 3)]
             if not fits:
                 break                      # painted into a corner right at the end: deal again
