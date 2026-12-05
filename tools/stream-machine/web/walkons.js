@@ -14,9 +14,10 @@
     function text(value, label, more) { return el("input", Object.assign({ type: "text", value: value || "", "aria-label": label, placeholder: label }, more || {})); }
     function number(value, min, max, label, step) { return el("input", { type: "number", value: value, min: min, max: max, step: step || 1, "aria-label": label, style: "width:80px" }); }
     function pick(value, choices, label) { return el("select", { "aria-label": label }, Object.keys(choices).map(function (k) { return el("option", { value: k, text: choices[k], selected: k === value }); })); }
-    function chooser(input, accept, label) {
-      var file = el("input", { type: "file", accept: accept, style: "display:none", "aria-label": label + " file", onchange: function () { if (file.files[0]) ui.upload(file.files[0], input, function () {}); file.value = ""; } });
-      return [button(label, function () { file.click(); }), file];
+    // `whose` names the person's own folder, from the name as it stands in the box.
+    function chooser(input, accept, label, kind, whose) {
+      var file = el("input", { type: "file", accept: accept, style: "display:none", "aria-label": label + " file", onchange: function () { if (file.files[0]) ui.upload(file.files[0], input, function () {}, whose); file.value = ""; } });
+      return [button(label, function () { file.click(); }), ui.mine(kind, input, function () {}, whose), file];
     }
 
     view.appendChild(el("h2", { text: "Walk-ons" }));
@@ -25,7 +26,7 @@
     view.appendChild(host);
 
     // One walk-on's choices. `read` gives them back as the app keeps them.
-    function editor(walk) {
+    function editor(walk, whose) {
       var sound = text(walk.sound, "Track", { "class": "grow" }), start = number(walk.start, 0, 3600, "Start at, seconds", 0.1), seconds = number(walk.seconds, 1, 60, "Lasts, seconds"), volume = number(walk.volume, 0, 100, "Volume");
       var fade = tick("Fade in and out", walk.fade);
       var picture = text(walk.picture, "Video or picture", { "class": "grow" }), place = pick(walk.place, PLACES, "Where it goes"), size = number(walk.size, 10, 100, "Size, percent of the screen");
@@ -38,9 +39,9 @@
       var shout = tick("Give them a shoutout too", walk.shoutout);
       var heard = null;
       var nodes = [
-        row([sound].concat(chooser(sound, ".mp3,.wav,.ogg,.m4a,.webm", "Choose a track"), [button("Hear it", function () {
+        row([sound].concat(chooser(sound, ".mp3,.wav,.ogg,.m4a,.webm", "Add a track", "sound", whose), [button("Hear it", function () {
           if (heard) { heard.pause(); heard = null; return; }
-          if (!sound.value) return ui.toast("Choose a track first.", true);
+          if (!sound.value) return ui.toast("Add or pick a track first.", true);
           heard = new Audio(sound.value); heard.volume = Math.max(0, Math.min(1, (parseInt(volume.value, 10) || 0) / 100));
           var from = parseFloat(start.value) || 0, mine = heard;
           heard.addEventListener("loadedmetadata", function () { mine.currentTime = from; }, { once: true });
@@ -48,7 +49,7 @@
           setTimeout(function () { mine.pause(); if (heard === mine) heard = null; }, (parseInt(seconds.value, 10) || 8) * 1000);
         })])),
         row([el("span", { text: "Play from" }), start, el("span", { text: "seconds in, for" }), seconds, el("span", { text: "seconds, volume" }), volume, fade.node]),
-        row([picture].concat(chooser(picture, ".mp4,.webm,.png,.jpg,.jpeg,.gif,.webp", "Choose a video or picture"))),
+        row([picture].concat(chooser(picture, ".mp4,.webm,.png,.jpg,.jpeg,.gif,.webp", "Add a video or picture", "picture", whose))),
         row([place, el("span", { text: "size %" }), size, effect, layer]),
         row([words]), row([message]), row([shout.node])];
       return { nodes: nodes, read: function () {
@@ -76,7 +77,7 @@
 
       // One person's walk-on. `opened` shows it unfolded, as when it has just been added.
       function add(person, opened) {
-        var login = text(person.login, "Their Twitch name", { style: "width:200px" }), on = tick("On", person.on !== false), e = editor(person), summary = el("summary");
+        var login = text(person.login, "Their Twitch name", { style: "width:200px" }), on = tick("On", person.on !== false), e = editor(person, function () { return "walkons:" + login.value.trim(); }), summary = el("summary");
         function name() { summary.textContent = (login.value || "A new person") + (on.box.checked ? "" : " (off)"); }
         var one = { login: login, on: on, editor: e };
         var box = el("details", {}, [summary].concat([row([login, on.node])], e.nodes, [row([

@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import assets
 import backup
 import beat
 import dataset
@@ -226,6 +227,11 @@ class Handler(BaseHTTPRequestHandler):
             if kind and (app.data.media / rest[0]).is_file():
                 return self.media((app.data.media / rest[0]).read_bytes(), kind)
             raise KeyError(rest[0])
+        if head == "assets" and rest:
+            path = app.assets.find(rest)
+            if not path:
+                raise KeyError(rest[-1])
+            return self.media(path.read_bytes(), MEDIA[path.suffix.lower()])
         if head == "tangia" and len(rest) == 1:
             status, said = app.extensions.tangia(rest[0], urlsplit(self.path).query)
             return self.page(tangia_page(said, query)) if status == 200 else self.answer(status)
@@ -260,6 +266,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"fields": app.library.fields(rest[1])})
             if rest == ["totals"]:
                 return self.json(app.totals())
+            if rest == ["assets"]:
+                return self.json({"files": app.assets.listing(query.get("kind", ["any"])[0], query.get("for", [""])[0])})
+            if rest == ["assets", "folder"]:
+                return self.json(app.assets.status())
+            if rest == ["folders"]:
+                return self.json(assets.folders(query.get("path", [""])[0]))
             if rest == ["themes"]:
                 return self.json({"themes": app.themes.all(), "default": app.themes.default()})
             simple = {"control": app.control, "chatbot": app.chatbot.status, "history": app.history.summary,
@@ -342,6 +354,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.restore()
         sent = self.sent()
         sent = sent if isinstance(sent, dict) else {}
+        if rest == ["assets", "folder"]:
+            copied = app.assets.choose(sent.get("path", ""), sent.get("bring") is not False)
+            for person in app.walkons.config()["people"]:
+                app.assets.person(person["login"])
+            return self.json(dict(app.assets.status(), copied=copied))
+        if rest == ["assets", "open"]:
+            app.open_folder()
+            return self.json({})
         if rest == ["totals", "preview"]:
             return self.json({"data": dataset.pretend(sent.get("events"), app.dataset.config())})
         if rest == ["totals"]:
@@ -366,6 +386,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.change(rest[1], sent.get("name"), sent.get("settings")))
         if rest == ["walkons"]:
             app.walkons.save(sent)
+            for person in app.walkons.config()["people"]:
+                app.assets.person(person["login"])
             return self.json(app.walkons.status())
         if rest == ["walkons", "test"]:
             app.walkons.test(str(sent.get("login", "")))
@@ -688,12 +710,8 @@ class Handler(BaseHTTPRequestHandler):
         suffix = given.suffix.lower()
         if suffix not in MEDIA:
             raise Problem(415, "Sounds can be mp3, wav, ogg, m4a or webm files, pictures png, jpg, gif or webp, and videos mp4 or webm.")
-        data = self.body(UPLOAD)
-        stem = re.sub(r"[^A-Za-z0-9_-]+", "-", given.stem).strip("-")[:40] or "file"
-        name = f"{stem}-{secrets.token_hex(3)}{suffix}"
-        self.app.data.media.mkdir(parents=True, exist_ok=True)
-        (self.app.data.media / name).write_bytes(data)
-        self.json({"url": f"/media/{name}"})
+        url = self.app.assets.add(given.name, self.body(UPLOAD), query.get("for", [""])[0], self.app.name_of)
+        self.json({"url": url})
 
     # ---- the overlays' own connection ----------------------------------------------------------------------------
 

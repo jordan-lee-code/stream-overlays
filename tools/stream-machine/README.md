@@ -249,6 +249,24 @@ The [Unified Bar](../../overlays/unified-bar) has a **Cards** board above its se
 
 **Unified Column** is the same overlay with its parts stacked, for the side of the screen. Add it to OBS at about 480 by 600.
 
+## Files
+
+One folder holds your sounds, pictures and videos, and it is where the app looks whenever a file is wanted. Choose where it is on the **Files** page, which is also a step of the setup guide. Until you do, it sits inside the app's own data.
+
+| Folder | What goes in it |
+| --- | --- |
+| `Sounds` | Sounds for chat commands |
+| `Pictures`, `Videos` | Anything to use anywhere |
+| `Walk-ons` | A folder for each person with a walk-on, named after them |
+| `Rewards` | What channel point rewards play and show |
+| `Overlays` | A folder for each overlay you have given a file of its own |
+
+- **Add** buttons around the app keep a file in the right folder under its own name. **My files** picks from what is already there, with a person's own folder first on their walk-on.
+- You can drop files into any of these folders yourself and pick them straight away.
+- Choosing another folder can copy your files across. Nothing in either folder is moved, renamed or deleted, and a file already there is never written over.
+- If the folder is on a drive that is unplugged, the ready check says so, and the app does not make a new one in its place.
+- Backups carry the files too, up to the backup's size limit, so keep your own copy of a large collection.
+
 ## Walk-ons
 
 On the **Walk-ons** page you give people an entrance of their own, played with their first message of a stream. Every walk-on belongs to a person. **Who gets walk-ons**, at the top, is either Tier 3 subscribers only or Tier 2 and Tier 3, and a walk-on goes with its owner as their subscription goes up or down. Somebody below that tier keeps theirs on the page, ready for when they are back.
@@ -360,6 +378,6 @@ The app looks for a new version when it opens and about every hour. When there i
 
 ## Your files
 
-Everything of yours is in the `data` folder beside the app: your overlays and their settings, themes, what they have counted, the sounds you added, song request settings and blocked songs in `data/songs`, and your sign-ins, which only your own user account can read on Linux and macOS.
+Everything of yours is in the `data` folder beside the app: your overlays and their settings, themes, what they have counted, your files folder until you choose another (see [Files](#files)), song request settings and blocked songs in `data/songs`, and your sign-ins, which only your own user account can read on Linux and macOS.
 
 The dashboard answers only this computer. If another program already uses port 8920, start the app with `--port` and a different number, and the overlay addresses change to match.

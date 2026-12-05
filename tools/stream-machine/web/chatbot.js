@@ -55,10 +55,10 @@
       function soundPicker(one) {
         var shown = el("input", { type: "text", "class": "grow", value: one.sound.value, placeholder: "No sound", "aria-label": "The sound it plays" });
         var loud = el("input", { type: "range", min: "0", max: "100", value: one.volume.value, "aria-label": "How loud" });
-        var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () { if (file.files[0]) ui.upload(file.files[0], shown, keep); } });
+        var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () { if (file.files[0]) ui.upload(file.files[0], shown, keep, "sounds"); } });
         function keep() { one.sound.value = shown.value.trim(); one.badge.textContent = one.sound.value ? "\u266a sound" : ""; }
         shown.addEventListener("input", keep); loud.addEventListener("input", function () { one.volume.value = loud.value; });
-        return el("div", {}, [row([shown, button("Choose a file", function () { file.click(); }), file, button("Hear it here", function () { if (!shown.value) return ui.toast("Choose a sound first.", true); var a = new Audio(shown.value); a.volume = loud.value / 100; a.play().catch(ui.failed); }),
+        return el("div", {}, [row([shown, button("Add a file", function () { file.click(); }), ui.mine("sound", shown, keep, "sounds"), file, button("Hear it here", function () { if (!shown.value) return ui.toast("Choose a sound first.", true); var a = new Audio(shown.value); a.volume = loud.value / 100; a.play().catch(ui.failed); }),
           button("No sound", function () { shown.value = ""; keep(); })]), row([el("span", { text: "Volume" }), loud]),
           soft("On stream it plays through the stage browser source. See the Sounds page for how to hear it in OBS.")]);
       }

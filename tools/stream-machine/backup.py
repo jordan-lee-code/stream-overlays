@@ -3,12 +3,14 @@ have counted, past streams, sounds and pictures, and song request settings. Sign
 anywhere without handing anybody an account."""
 import io
 import json
+import os
 import re
 import shutil
 import time
 import zipfile
 from pathlib import Path
 
+import assets
 import modaccess
 
 MARK = "stream-machine-backup.json"
@@ -21,6 +23,22 @@ MOST = 2000
 
 
 VIDEO = (".mp4", ".webm")
+
+
+def asset(name):
+    """Whether a name in a backup is a file of the files folder, and nothing that could land anywhere else."""
+    parts = name.split("/")
+    return (1 < len(parts) <= assets.DEEP + 2 and parts[0] == "assets" and parts[-1].lower().endswith(assets.EVERY)
+            and all(p and not p.startswith(".") and p == assets.tidy_name(p, longest=200) for p in parts[1:]))
+
+
+def chosen(settings):
+    """The files folder named in some settings, if this computer has it."""
+    try:
+        found = json.loads(settings.decode("utf-8-sig")).get("assets", "")
+    except (ValueError, AttributeError):
+        return None
+    return Path(found) if found and Path(found).is_dir() else None
 
 
 def without_keys(settings):
@@ -50,6 +68,23 @@ def make(folder, videos=True):
                     archive.writestr(name, without_keys((folder / name).read_bytes()))
                 else:
                     archive.write(folder / name, name)
+        try:
+            root = chosen((folder / "settings.json").read_bytes()) or folder / "assets"
+        except OSError:
+            root = folder / "assets"
+        held, count = packed.tell(), 0
+        for here, folders, files in os.walk(root):
+            folders[:] = sorted(f for f in folders if not f.startswith("."))
+            for file in sorted(files):
+                path = Path(here, file)
+                name = "assets/" + path.relative_to(root).as_posix()
+                if not asset(name) or path.is_symlink() or (not videos and name.lower().endswith(VIDEO)):
+                    continue
+                # A folder of the streamer's own can hold far more than a backup should. What does not fit is left out.
+                if count >= MOST // 2 or held + path.stat().st_size > LARGEST * 3 // 4:
+                    continue
+                archive.write(path, name)
+                held, count = held + path.stat().st_size, count + 1
     return packed.getvalue()
 
 
@@ -65,7 +100,7 @@ def stage(folder, data):
     if MARK not in names or sizes > LARGEST or len(names) > MOST:
         raise ValueError("That is not a Stream Machine backup, or it is too large.")
     wanted = [n for n in names if n != MARK]
-    if any(n not in FILES and not MEDIA.match(n) for n in wanted) or "settings.json" not in wanted:
+    if any(n not in FILES and not MEDIA.match(n) and not asset(n) for n in wanted) or "settings.json" not in wanted:
         raise ValueError("That backup holds something it should not, so none of it was used.")
     contents = {}
     for name in wanted:
@@ -92,6 +127,20 @@ def take_up(folder):
         shutil.rmtree(waiting, ignore_errors=True)
         return False
     shutil.rmtree(before, ignore_errors=True)
+    try:
+        root = chosen((waiting / "settings.json").read_bytes()) or folder / "assets"
+    except OSError:
+        root = folder / "assets"
+    for path in sorted((waiting / "assets").rglob("*")):
+        target = root / path.relative_to(waiting / "assets")
+        if path.is_file() and not target.exists():                      # never over a file already there
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+    if root == folder / "assets" and (waiting / "settings.json").is_file():
+        # The folder named in the backup is not on this computer, so the usual place is used.
+        data = json.loads((waiting / "settings.json").read_text(encoding="utf-8-sig"))
+        if isinstance(data, dict) and data.pop("assets", None):
+            (waiting / "settings.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     for name in list(FILES) + [f"media/{p.name}" for p in (waiting / "media").glob("*")]:
         if not (waiting / name).is_file():
             continue

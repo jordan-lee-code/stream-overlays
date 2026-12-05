@@ -24,6 +24,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import actions          # noqa: E402
+import assets           # noqa: E402
 import autobackup       # noqa: E402
 import beat             # noqa: E402
 import backup           # noqa: E402
@@ -108,6 +109,11 @@ class App:
         self.sounds = soundboard.Soundboard(self.data.settings, self.hub, lambda: self.chatbot.config()["commands"])
         self.chatbot.sounds = self.sounds
         self.moderation = moderation.Moderation(self.account, self.data.settings, self.chatbot.say)
+        self.assets = assets.Assets(data_folder, self.data.settings)
+        try:
+            self.assets.prepare()
+        except OSError:
+            pass                                        # the ready check says so, and the app still opens
         self.ledger = ledger.Ledger(self.data.ledger)
         self.hub.ledger = self.ledger
         self.dataset = dataset.Dataset(self.data.dataset, self.history, self.goals.current)
@@ -641,6 +647,8 @@ class App:
             say(one["name"], "good" if many == 1 else "warn",
                 "Open." if many == 1 else f"Running {many} times over. If it is on a canvas and also a source of its own, or on two canvases, it only needs one."
                 if many else "Not open anywhere. Is its browser source in OBS, and showing?")
+        if not self.assets.there():
+            say("Files folder", "warn", f"{self.assets.root()} is not there, so sounds and pictures kept in it will not play. See Files.")
         walking = self.walkons.config()["on"]
         if self.actions.rules() or walking or self.sounds.board():
             say("Stage", "good" if counts.get("stage") else "warn",
@@ -947,6 +955,24 @@ class App:
             self.goals.tell()
         threading.Thread(target=self.reload_some, args=(wanted,), daemon=True).start()
 
+    def name_of(self, ident):
+        found = self.instances().get(ident)
+        return found["name"] if found else ident
+
+    def open_folder(self):
+        """Shows the files folder in the computer's own file manager."""
+        folder = str(self.assets.root())
+        if not self.assets.prepare():
+            raise ValueError("That folder is not there.")
+        try:
+            if os.name == "nt":
+                os.startfile(folder)                                          # nosec B606
+            else:
+                subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", folder],      # nosec B603
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as error:
+            raise ValueError(f"It could not be opened. It is at {folder}") from error
+
     def totals(self):
         return {"data": self.dataset.snapshot(), "goals": self.dataset.config(), "twitchGoal": self.goals.current(),
                 "overlays": [{"id": i, "name": f["name"]} for i, f in self.live.instances().items()]}
@@ -1022,7 +1048,7 @@ class App:
         return {"setup": {"offer": fresh}, "games": {name: self.games.config(name)["on"] for name in ("wheel", "lie")},
                 "canvases": boards, "overlays": overlays, "library": self.library.all(), "variants": self.variants(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
-                "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
+                "songs": self.songs.summary(), "assets": self.assets.status(), "update": self.updates.status(), "live": self.history.live(),
                 "report": self.unseen_report(), "shortcuts": self.shortcuts(), "startup": self.startup_status(),
                 "tunnels": {name: one.status() for name, one in self.tunnels.items()},
                 "window": {"close": self.close_choice(), "own": self.window.process is not None, "taskbar": self.has_taskbar()},

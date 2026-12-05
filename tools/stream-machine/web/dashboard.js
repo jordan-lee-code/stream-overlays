@@ -407,13 +407,19 @@
     api("overlays/" + encodeURIComponent(id)).then(function (d) { if (current.name === "overlay:" + id) editor(id, d); }).catch(failed);
   }
 
-  function upload(chosen, input, change) {
-    fetch("/api/media?name=" + encodeURIComponent(chosen.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: chosen })
+  // A button that offers what is already in the files folder. `purpose` may be a function, for a name still being typed.
+  function mine(kind, input, change, purpose) {
+    return button("My files", function () {
+      window.StreamFiles.picker(ui, kind, typeof purpose === "function" ? purpose() : purpose, function (url) { input.value = url; change(url); });
+    });
+  }
+  function upload(chosen, input, change, purpose) {
+    fetch("/api/media?for=" + encodeURIComponent((typeof purpose === "function" ? purpose() : purpose) || "") + "&name=" + encodeURIComponent(chosen.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: chosen })
       .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error); input.value = x.url; change(x.url); }); }).catch(failed);
   }
 
   // The input for one setting, as its kind asks for. `change` is told each new value.
-  function control(k, f, v, change) {
+  function control(k, f, v, change, purpose) {
     var label = f.label || k, input;
     if (f.type === "checkbox") input = el("input", { type: "checkbox", checked: v === true || v === "true", onchange: function () { change(input.checked); } });
     else if (f.type === "dropdown") {
@@ -434,17 +440,17 @@
     } else if (f.type === "image-input") {
       input = el("input", { type: "text", value: v || "", placeholder: "No picture", onchange: function () { change(input.value); } });
       var picture = el("input", { type: "file", accept: ".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm", style: "display:none", onchange: function () {
-        if (picture.files[0]) upload(picture.files[0], input, change);
+        if (picture.files[0]) upload(picture.files[0], input, change, purpose);
       } });
       input.setAttribute("aria-label", label);
-      return [input, button("Choose a picture or video", function () { picture.click(); }), picture];
+      return [input, button("Add a picture or video", function () { picture.click(); }), mine("picture", input, change, purpose), picture];
     } else if (f.type === "sound-input") {
       input = el("input", { type: "text", value: v || "", placeholder: "No sound", onchange: function () { change(input.value); } });
       var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () {
-        if (file.files[0]) upload(file.files[0], input, change);
+        if (file.files[0]) upload(file.files[0], input, change, purpose);
       } });
       input.setAttribute("aria-label", label);
-      return [input, button("Choose a file", function () { file.click(); }), button("Play", function () { if (input.value) new Audio(input.value).play().catch(function () { toast("That sound could not be played.", true); }); }), file];
+      return [input, button("Add a file", function () { file.click(); }), mine("sound", input, change, purpose), button("Play", function () { if (input.value) new Audio(input.value).play().catch(function () { toast("That sound could not be played.", true); }); }), file];
     } else if (String(f.value || "").length > 70) {
       input = el("textarea", { rows: "3", value: v, onchange: function () { change(input.value); } });
     } else input = el("input", { type: "text", value: v === undefined || v === null ? "" : v, onchange: function () { change(input.value); } });
@@ -701,7 +707,7 @@
           }
           var row = el("div", { "class": "field" + (draft[k] !== f.value ? " changed" : "") + (f.type === "sound-input" || String(f.value || "").length > 70 ? " wide" : "") });
           row.appendChild(el("label", { text: f.label || k }));
-          var holder = el("div", { "class": "control" }, control(k, f, draft[k], function (v) { set(k, v, row); }));
+          var holder = el("div", { "class": "control" }, control(k, f, draft[k], function (v) { set(k, v, row); }, "overlay:" + id));
           holder.appendChild(el("button", { type: "button", "class": "quiet", title: "Back to how it comes", "aria-label": "Reset " + (f.label || k), text: "↺", onclick: function () { draft[k] = f.value; rows(); mark(); show(); } }));
           row.appendChild(holder);
           box.appendChild(row);
@@ -903,7 +909,7 @@
       return api("obs/add", { id: id, scene: seen.current, width: width || seen.width, height: height || seen.height });
     }).then(function (r) { toast(r.said); }).catch(function (e) { toast(e.message + " See the OBS page.", true); });
   }
-  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, addToObs: addToObs, shape: function (id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return o && SHAPES[o.overlay] ? sizeOf(id) : null; },
+  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, mine: mine, addToObs: addToObs, shape: function (id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return o && SHAPES[o.overlay] ? sizeOf(id) : null; },
     state: function () { return state; }, onRefresh: function (fn) { refresh = fn; } };
   var wantedReport = null, wantedTab = "";
   ui.go = go;

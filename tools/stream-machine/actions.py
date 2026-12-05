@@ -3,9 +3,10 @@ chat. The sound and picture play on a browser source of the app's own, called th
 import re
 import threading
 
+from assets import URL
 from chatbot import fill
 
-MEDIA = re.compile(r"^(https://|/media/[A-Za-z0-9_-]+\.[a-z0-9]+$)")
+MEDIA = re.compile(r"^(https://|/media/[A-Za-z0-9_-]+\.[a-z0-9]+$|" + URL + "$)")
 
 
 def tidy(sent):

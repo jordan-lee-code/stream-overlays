@@ -248,7 +248,7 @@ class Safety(AppCase):
         headers = {"Content-Type": "application/octet-stream"}
         status, made = self.ask("/api/media?name=../../Ta%20da.mp3", b"ID3data", headers=headers)
         self.assertEqual(status, 200)
-        self.assertRegex(made["url"], r"^/media/Ta-da-[0-9a-f]+\.mp3$")
+        self.assertEqual(made["url"], "/assets/Sounds/Ta%20da.mp3")
         self.assertEqual(self.ask(made["url"])[1], b"ID3data")
         self.assertEqual(self.ask("/api/media?name=x.html", b"<script>", headers=headers)[0], 415)
 

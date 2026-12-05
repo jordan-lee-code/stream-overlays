@@ -5,6 +5,7 @@
   "use strict";
   var STEPS = [
     { view: "connections", title: "Sign in to Twitch", words: "This is how the overlays and the bot hear your stream. Follow the Twitch card below.", done: function (s) { return s.twitch.signedIn; } },
+    { view: "files", title: "Choose where your files live", words: "Pick the folder Stream Machine looks in for sounds, pictures and videos, such as walk-on music. Its folders are made for you.", done: function (s) { return !!(s.assets && s.assets.chosen && s.assets.there); } },
     { view: "add", title: "Add your first overlay", words: "Pick any one. You can add more, or take it away, whenever you like.", done: function (s) { return s.overlays.length > 0; } },
     { view: "obs", title: "Put it in OBS", words: "Connect to OBS and add the browser source from here, or copy an overlay's address into OBS yourself.", done: function (s) { return s.overlays.some(function (o) { return o.open; }); } },
     { view: "songs", title: "Song requests and Spotify", optional: true, words: "Only if you take song requests. Skip it if you do not.", done: function (s) { return s.songs.spotify; } },

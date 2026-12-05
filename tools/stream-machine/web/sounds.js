@@ -45,9 +45,11 @@
       var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () {
         if (!file.files[0]) return;
         if (!name.value) name.value = "!" + file.files[0].name.replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9_]+/g, "").slice(0, 30);
-        ui.upload(file.files[0], url, function () {});
+        ui.upload(file.files[0], url, function () {}, "sounds");
       } });
-      adding.appendChild(row([button("Choose a file", function () { file.click(); }, "primary"), file, url]));
+      adding.appendChild(row([button("Add a file", function () { file.click(); }, "primary"), ui.mine("sound", url, function () {
+        if (!name.value) name.value = "!" + decodeURIComponent(url.value.split("/").pop()).replace(/\.[^.]*$/, "").toLowerCase().replace(/[^a-z0-9_]+/g, "").slice(0, 30);
+      }, "sounds"), file, url]));
       adding.appendChild(row([el("span", { text: "Typed as" }), name, el("span", { text: "by" }), access, el("span", { text: "waiting" }), wait, el("span", { text: "seconds between" })]));
       adding.appendChild(row([el("span", { text: "Volume" }), loud, button("Hear it here", function () { if (url.value) hear(url.value, loud.value); else ui.toast("Choose a sound first.", true); })]));
       adding.appendChild(row([button("Add this sound", function () {
