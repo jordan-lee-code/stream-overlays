@@ -9,6 +9,7 @@ import urllib.parse
 
 import expressions
 import readymade
+import shoutouts
 from twitch import TwitchError
 
 ACCESS = ("everyone", "subscriber", "vip", "mod", "broadcaster")
@@ -18,9 +19,8 @@ ASKED_EVERY = 30                  # seconds what Twitch says about the stream is
 LONGEST = 450
 ALLOW = "Sign out of Twitch and sign in again, so the bot is allowed to do that."
 SPACING = 1.5                     # seconds between two messages, so a busy moment never runs into Twitch's limits
-SHOUTOUT = "Go and show {name} some love at https://twitch.tv/{login}"
 DEFAULTS = {"commands": [], "timers": [], "liveOnly": True,
-            "shoutout": {"raid": False, "minViewers": 2, "message": SHOUTOUT, "command": False}}
+            "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False)}
 
 
 def fill(template, **values):
@@ -80,10 +80,8 @@ def tidy(sent):
     if len(commands) > 300 or len(timers) > 30:
         raise ValueError("That is more than the bot can look after.")
     given = sent.get("shoutout") if isinstance(sent.get("shoutout"), dict) else {}
-    shout = dict(DEFAULTS["shoutout"])
-    shout.update(raid=given.get("raid") is True,
-                 command=given.get("command") is True, minViewers=number(given.get("minViewers"), 0, 100000, 2),
-                 message=str(given.get("message", SHOUTOUT)).strip()[:LONGEST])
+    shout = dict(shoutouts.tidy(given), raid=given.get("raid") is True, command=given.get("command") is True,
+                 minViewers=number(given.get("minViewers"), 0, 100000, 2))
     return {"commands": commands, "timers": timers, "liveOnly": sent.get("liveOnly") is not False, "shoutout": shout}
 
 
@@ -115,7 +113,11 @@ class ChatBot:
         return len(added)
 
     def config(self):
-        return dict(DEFAULTS, **self.settings.get("chatbot", {}))
+        found = dict(DEFAULTS, **self.settings.get("chatbot", {}))
+        saved = found["shoutout"] or {}
+        found["shoutout"] = dict(DEFAULTS["shoutout"], **saved)
+        found["shoutout"].update(shoutouts.kept(saved))
+        return found
 
     def save(self, sent):
         self.settings.set("chatbot", tidy(sent))
@@ -325,12 +327,52 @@ class ChatBot:
         if not found:
             return
         # Both: an announcement in your own words, and Twitch's shoutout, which only works while live and not too often.
-        words = fill(self.config()["shoutout"]["message"], name=found.get("display_name", login),
-                     login=found.get("login", login), viewers=viewers)
+        words = self.shout_words(found, viewers)
         if words:
             self.outbox.append(("announce", words))
         self.outbox.append(("shoutout", found.get("id", "")))
         self.waiting.set()
+
+    def last_doing(self, ident):
+        """What a channel was last streaming: its category and title. Both empty when Twitch will not say."""
+        try:
+            found = (self.account.helix("channels?broadcaster_id=" + str(ident)).get("data") or [{}])[0]
+        except TwitchError:
+            return "", ""
+        return str(found.get("game_name", "")), str(found.get("title", ""))
+
+    def shout_words(self, found, viewers="", words=None, game=None):
+        title = ""
+        if game is None:
+            game, title = self.last_doing(found.get("id", ""))
+        login = str(found.get("login", ""))
+        about = {"name": str(found.get("display_name") or login), "login": login, "game": game, "title": title,
+                 "viewers": str(viewers or "")}
+        own = self.values(about["name"], "", "", lambda: "")
+        return shoutouts.say(words or self.config()["shoutout"], about, own, variables=self.variables())
+
+    def try_shoutout(self, words, login="", game=""):
+        """What a shoutout would say, with the words as they are being edited. Nothing is sent. A real channel is looked
+        up when one is named without a category to pretend."""
+        words = shoutouts.tidy(words)
+        login = str(login).strip().lstrip("@").lower()
+        found = {"login": login or "alice", "display_name": login or "Alice", "id": ""}
+        real = False
+        if re.match(r"^\w{2,25}$", login) and not game and self.account.saved():
+            try:
+                seen = (self.account.helix("users?login=" + login).get("data") or [None])[0]
+            except TwitchError:
+                seen = None
+            if seen:
+                found, real = seen, True
+        trial = expressions.Variables(self.settings.get("chatbot_variables", {}))
+        title = ""
+        if real:
+            game, title = self.last_doing(found["id"])
+        about = {"name": str(found.get("display_name") or found["login"]), "login": found["login"], "game": str(game),
+                 "title": title, "viewers": "12"}
+        own = self.values(about["name"], "", "", lambda: "")
+        return {"said": shoutouts.say(words, about, own, variables=trial), "game": str(game), "real": real}
 
     # ---- on a timer ----------------------------------------------------------------------------------------------
 

@@ -198,13 +198,30 @@
       running.box.addEventListener("change", function () { api("control/chatbot", { on: running.box.checked }).then(function () { ui.toast("Saved."); }).catch(ui.failed); });
       var live = tick("Only while the stream is live", s.liveOnly);
       var raid = tick("Shout out raiders", s.shoutout.raid), so = tick("Let moderators type !so @name", s.shoutout.command);
-      var fewest = number(s.shoutout.minViewers, 0, 100000, "Fewest raiders"), words = text(s.shoutout.message, "Shoutout message: {name} {login} {viewers}", { "class": "grow" });
+      var fewest = number(s.shoutout.minViewers, 0, 100000, "Fewest raiders");
+      var gameWords = text(s.shoutout.message, "When they were playing a game", { "class": "grow", maxlength: "450" });
+      var noWords = text(s.shoutout.noGame, "When there is no category", { "class": "grow", maxlength: "450" });
+      var categoryHost = el("div"), categories = [];
+      function addCategory(c) {
+        var one = { category: text(c.category, "Category, as Twitch names it", { style: "width:230px", maxlength: "100" }), message: text(c.message, "What to say", { "class": "grow", maxlength: "450" }) };
+        one.node = row([one.category, one.message, button("Try", function () { tryIt(one.category.value.split(";")[0].trim()); }),
+          button("Remove", function () { categories.splice(categories.indexOf(one), 1); one.node.remove(); }, "danger")]);
+        categories.push(one); categoryHost.appendChild(one.node);
+      }
+      function shoutWords() { return { message: gameWords.value, noGame: noWords.value, categories: categories.map(function (c) { return { category: c.category.value, message: c.message.value }; }) }; }
+      var tryName = text("", "A channel name (optional)", { style: "width:200px" }), tryGame = text("Stardew Valley", "A category to pretend", { style: "width:220px", list: "shout-categories" });
+      var tried = el("p", { style: "font-weight:700" });
+      function tryIt(game, login) {
+        api("chatbot/shoutout", { shoutout: shoutWords(), game: game, login: login === undefined ? tryName.value : login }).then(function (r) {
+          tried.textContent = (r.real ? "For their last category, " + (r.game || "none") + ": " : "") + (r.said || "(nothing would be announced)");
+        }).catch(function (e) { tried.textContent = e.message; });
+      }
 
       function everything() {
         return { commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, access: c.access.value, cooldown: parseInt(c.cooldown.value, 10), on: c.on.box.checked, group: c.group }; }),
           timers: timers.map(function (t) { return { text: t.text.value, minutes: parseInt(t.minutes.value, 10), lines: parseInt(t.lines.value, 10), on: t.on.box.checked }; }),
           liveOnly: live.box.checked,
-          shoutout: { raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10), message: words.value } };
+          shoutout: Object.assign({ raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10) }, shoutWords()) };
       }
       function save() { return api("chatbot", everything()).then(function () { ui.toast("Saved."); }); }
 
@@ -218,7 +235,16 @@
       view.appendChild(card("Variables and counters", [soft("Shared by every command: {add:deaths} in one and {var:deaths} in another speak of the same number."), variableHost]));
       drawVariables();
       view.appendChild(card("Timed messages", [live.node, timerHost, row([button("Add a timed message", function () { addTimer({}); })])]));
-      view.appendChild(card("Shoutouts", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), row([words]), soft("A shoutout posts your message as an announcement and gives Twitch's own /shoutout as well. When Twitch will not give that one, such as while you are offline or too soon after another, the announcement is made on its own."), so.node]));
+      view.appendChild(card("Shoutouts", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), so.node,
+        soft("A shoutout posts your message as an announcement and gives Twitch's own /shoutout as well. When Twitch will not give that one, such as while you are offline or too soon after another, the announcement is made on its own."),
+        soft("What it says depends on what they were last doing. Write {name}, {login}, {game}, {title} or {viewers}, and any part from the command builder, such as {random:a|b}."),
+        el("h3", { text: "When they were playing a game" }), row([gameWords, button("Try", function () { tryIt("Stardew Valley"); })]),
+        el("h3", { text: "Categories that are not games" }), soft("Matched on the category's name. Put several for one message with semicolons between."), categoryHost,
+        row([button("Add a category", function () { addCategory({ category: "", message: "" }); })]),
+        el("h3", { text: "When there is no category" }), row([noWords, button("Try", function () { tryIt("", ""); })]),
+        el("h3", { text: "Try it, without sending anything" }),
+        row([tryName, el("span", { text: "their last category, or pretend:" }), tryGame, el("datalist", { id: "shout-categories" }), button("Try", function () { tryIt(tryName.value.trim() ? "" : tryGame.value); }, "primary")]), tried]));
+      s.shoutout.categories.forEach(addCategory);
       view.appendChild(row([button("Save the chat bot", function () { save().catch(ui.failed); }, "primary")]));
       s.commands.forEach(function (c) { addCommand(c); }); s.timers.forEach(addTimer);
     }).catch(ui.failed);

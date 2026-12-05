@@ -19,7 +19,8 @@ FUNCTIONS = (("random", "One of several, at random: {random:yes|no|maybe}"), ("n
              ("var", "What a variable holds, or nothing: {var:deaths}"), ("add", "Add to a counter and say the new total: {add:deaths} or {add:jar|5}"),
              ("sub", "Take away from a counter and say the new total: {sub:deaths}"), ("set", "Keep words in a variable, saying nothing: {set:today|{arg}}"),
              ("reset", "Empty a variable, saying nothing: {reset:deaths}"))
-NAMES = {name for name, _ in BLANKS} | {name for name, _ in FUNCTIONS}
+ABOUT_OTHERS = ("name", "login")            # only a shoutout has somebody else to speak of
+NAMES = {name for name, _ in BLANKS} | {name for name, _ in FUNCTIONS} | set(ABOUT_OTHERS)
 TOKEN = re.compile(r"\{([a-z0-9]+)([:}])|\||\}")
 DEEPEST = 6
 LONGEST = 450

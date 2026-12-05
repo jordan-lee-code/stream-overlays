@@ -7,7 +7,7 @@ import twitch
 
 class Account:
     def __init__(self):
-        self.calls, self.error = [], None
+        self.calls, self.error, self.game = [], None, "Stardew Valley"
 
     def saved(self):
         return {"user_id": "42"}
@@ -16,6 +16,8 @@ class Account:
         self.calls.append((method, path, body))
         if self.error:
             raise self.error
+        if path.startswith("channels?"):
+            return {"data": [{"game_name": self.game, "title": "t"}]}
         if path.startswith("users"):
             return {"data": [{"id": "9", "login": "friend", "display_name": "Friend"}]}
         return {"data": [{"message_id": f"sent{len(self.calls)}", "is_sent": True}]}
@@ -104,6 +106,45 @@ class Bot(helpers.Case):
         self.bot.send_waiting()
         self.assertEqual((self.account.announced(), self.account.said()), (["see Friend (12)"], []))
         self.assertTrue(any("chat/shoutouts?" in path for _, path, _ in self.account.calls))
+
+    def announce(self, game):
+        self.account.game = game
+        self.bot.shout("friend", viewers=7)
+        self.bot.send_waiting()
+        return self.account.announced()[-1]
+
+    def test_a_game_is_named_and_other_categories_have_words_of_their_own(self):
+        self.assertEqual(self.announce("Stardew Valley"), "Go and show Friend some love! They were last playing Stardew Valley: https://twitch.tv/friend")
+        self.assertIn("Just Chatting, so go and pull up a chair", self.announce("Just Chatting"))
+        for name in ("Pools, Hot Tubs, and Beaches", "hot tubs"):
+            self.assertIn("making a splash", self.announce(name))
+        self.assertIn("cooking up something tasty", self.announce("Food & Drink"))
+        self.assertEqual(self.announce(""), "Go and show Friend some love at https://twitch.tv/friend")
+        self.assertIn("last playing Mario Kart", self.announce("Mario Kart"), "a game with Art in its name is not Art")
+
+    def test_the_words_are_yours_to_change_and_add_to(self):
+        self.set(shoutout={"message": "{name} played {game} with {viewers}", "noGame": "{name}!",
+                           "categories": [{"category": "Retro; Chess", "message": "{name} was at the board: {title}"}]})
+        self.assertEqual(self.announce("Chess"), "Friend was at the board: t")
+        self.assertEqual(self.announce("Just Chatting"), "Friend played Just Chatting with 7")
+        for bad in ([{"category": "x", "message": ""}], [{"category": "x", "message": "{random:a"}]):
+            with self.assertRaises(ValueError):
+                self.set(shoutout={"categories": bad})
+
+    def test_what_their_title_says_is_never_worked_out_and_trying_sends_nothing(self):
+        found = self.bot.try_shoutout({"message": "{name}: {game}"}, game="{followage}")
+        self.assertEqual(found["said"], "Alice: {followage}")
+        found = self.bot.try_shoutout({}, login="friend")
+        self.assertEqual((found["real"], found["game"]), (True, "Stardew Valley"))
+        self.assertIn("Stardew Valley", found["said"])
+        self.assertEqual((self.account.announced(), self.account.said(), len(self.bot.outbox)), ([], [], 0))
+
+    def test_the_one_message_from_before_gives_way_but_your_own_stays(self):
+        self.bot.settings.set("chatbot", {"commands": [], "shoutout": {"raid": True, "message": "Go and show {name} some love at https://twitch.tv/{login}"}})
+        self.assertIn("{game}", self.bot.config()["shoutout"]["message"])
+        self.assertTrue(self.bot.config()["shoutout"]["categories"])
+        self.bot.settings.set("chatbot", {"shoutout": {"message": "mine"}})
+        self.assertEqual(self.bot.config()["shoutout"]["message"], "mine")
 
     def test_without_twitchs_shoutout_the_announcement_is_made_on_its_own(self):
         usual = self.account.helix

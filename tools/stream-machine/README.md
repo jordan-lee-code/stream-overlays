@@ -94,7 +94,9 @@ The samples include a death counter (`!died`, `!deathcount`, `!deathundo`, `!dea
 
 Parts can sit inside one another. Only your reply is read for them: what a viewer types is put in as plain words, so nobody can make the bot work something out for them.
 
-It also has timed messages that wait for chat to be talking and, unless you say otherwise, for you to be live, and shoutouts for raiders, by `!so @name` or from the dock. A shoutout posts your message as an **announcement** and gives Twitch's own `/shoutout` too; when Twitch will not give that one, such as offline or too soon after another, the announcement is made on its own. It writes as your channel. Moderation is left to Twitch's AutoMod and your usual tools.
+It also has timed messages that wait for chat to be talking and, unless you say otherwise, for you to be live, and shoutouts for raiders, by `!so @name` or from the dock. A shoutout posts your message as an **announcement** and gives Twitch's own `/shoutout` too; when Twitch will not give that one, such as offline or too soon after another, the announcement is made on its own.
+
+What it says depends on what the other streamer was last doing. A game is named ("They were last playing Stardew Valley!"). Categories that are not games, such as Just Chatting, Pools, Hot Tubs, and Beaches, ASMR, Music, Art or Food & Drink, each have their own words, which you can change, remove or add to, and a channel with no category gets a message that needs none. Messages can use `{name}`, `{login}`, `{game}`, `{title}`, `{viewers}` and any part from the builder, and you can try one against a real channel or a pretend category without sending anything. It writes as your channel. Moderation is left to Twitch's AutoMod and your usual tools.
 
 ## Rewards
 
