@@ -1,0 +1,26 @@
+{
+  "title": "Live Stream Goals",
+  "description": "Stream Goals drawn from the central record: subs, bits, tips and follows towards their goals.",
+  "category": "live",
+  "base": "stream-goals",
+  "replay": true,
+  "keep": "stream",
+  "force": {
+    "resetMode": "manual"
+  },
+  "without": [
+    "resetMode",
+    "gapHours",
+    "targetSubs",
+    "raiseSubs",
+    "growthSubs",
+    "targetBits",
+    "raiseBits",
+    "growthBits"
+  ],
+  "corrections": {
+    "bits": "set bits",
+    "subs": "set subs"
+  },
+  "goals": true
+}

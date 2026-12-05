@@ -40,6 +40,7 @@ import history          # noqa: E402
 import hypetrain        # noqa: E402
 import moderation       # noqa: E402
 import soundboard       # noqa: E402
+import ledger           # noqa: E402
 import library          # noqa: E402
 import live             # noqa: E402
 import obs              # noqa: E402
@@ -107,7 +108,12 @@ class App:
         self.sounds = soundboard.Soundboard(self.data.settings, self.hub, lambda: self.chatbot.config()["commands"])
         self.chatbot.sounds = self.sounds
         self.moderation = moderation.Moderation(self.account, self.data.settings, self.chatbot.say)
+        self.ledger = ledger.Ledger(self.data.ledger)
+        self.hub.ledger = self.ledger
         self.dataset = dataset.Dataset(self.data.dataset, self.history, self.goals.current)
+        self.dataset.adopted, self.dataset.began, self.dataset.corrected = self.take_in, self.start_over, self.put_right
+        self.dataset.retargeted = self.new_goals
+        self.hub.dressers.append(lambda listener, event: self.dataset.tick())      # a change of stream comes before what arrives in it
         self.live = live.Live(self)
         self.dataset.tell = self.live.push
         self.hub.watchers.append(self.dataset.event)
@@ -223,13 +229,23 @@ class App:
                     fields[key] = dict(fields[key], type="hidden")
         return fields
 
+    def forced(self, overlay, values):
+        """What a live version's settings must be, whatever was kept: it is the app that says when a count starts again."""
+        made = self.library.replayed(overlay)
+        if made:
+            values.update(made.get("force") or {})
+        if made and made.get("goals"):                        # its sub and bit goals are the ones on the This stream page
+            for what, goal in self.dataset.goals().items():
+                values.update({"target" + what.title(): goal["target"], "raise" + what.title(): goal["step"], "growth" + what.title(): 1})
+        return values
+
     def live_field_data(self, instance):
         """The settings a browser source is given. While the app reads Blerp for every overlay, an overlay that can also
         read it for itself is told not to, or its bits would count twice."""
         values = self.field_data(instance)
         if "blerpBits" in values and self.extensions.blerp_settings()["on"]:
             values["blerpBits"] = False
-        return values
+        return self.forced(instance["overlay"], values)
 
     def set_blerp(self, on, name):
         self.extensions.set_blerp(on, name)
@@ -318,7 +334,7 @@ class App:
         counts, found = self.hub.open_counts(), []
         for ident, one in self.instances().items():
             if self.library.has(one.get("overlay")):
-                buttons, typing = self.dock.overlay(ident, one["overlay"], self.library.fields(one["overlay"]))
+                buttons, typing = self.dock.overlay(ident, self.library.base(one["overlay"]), self.library.fields(one["overlay"]))
                 found.append({"id": ident, "name": one["name"], "overlay": one["overlay"], "open": counts.get(ident, 0),
                               "buttons": buttons, "showCommand": typing,
                               "command": self.field_data(self.instance(ident)).get("command", "")})
@@ -416,6 +432,12 @@ class App:
             raise ValueError("Type a command first.")
         who = self.channel()
         count = self.hub.open_counts().get(ident, 0)
+        if self.library.replayed(instance["overlay"]):
+            self.hub.direct(ident, "message", {"data": {
+                "text": text, "nick": who["username"] or "streamer", "displayName": who["displayName"] or "Streamer",
+                "userId": who["providerId"], "msgId": "control-" + secrets.token_hex(4), "badges": [{"type": "broadcaster"}],
+                "emotes": [], "tags": {"mod": "1"}}})
+            return count
         if self.library.native(instance["overlay"]):             # a live one's commands are carried out by the app
             if text.split()[0].lower() == dataset.COMMAND:
                 self.dataset.chat({"text": text, "badges": [{"type": "broadcaster"}]})
@@ -738,8 +760,9 @@ class App:
     # ---- counting from a goal set on Twitch ------------------------------------------------------------------------------
 
     def followers(self):
+        shared = self.dataset.config()["follow"] if hasattr(self, "dataset") else False
         return [ident for ident, found in list(self.instances().items())
-                if found.get("follow") and found.get("overlay") in FOLLOWS]
+                if (found.get("follow") and found.get("overlay") in FOLLOWS) or (shared and self.shares_goals(found.get("overlay")))]
 
     def follow(self, ident, on):
         with self.lock:
@@ -787,8 +810,10 @@ class App:
                 ident = f"{overlay}-{secrets.token_hex(2)}"
             every[ident] = {"overlay": overlay, "name": str(name or self.library.describe(overlay)["title"])[:60],
                             "settings": settings, "rev": secrets.token_hex(4), "follow": follow}
+            if self.library.replayed(overlay):
+                every[ident]["since"] = self.dataset.stream["since"]      # one added halfway through has the whole stream
             self._keep(every)
-            if follow:
+            if follow or (self.shares_goals(overlay) and self.dataset.config()["follow"]):
                 self.goals.tell()
             self.games.retime()
             self.hypetrain.changed(again=True)
@@ -813,26 +838,112 @@ class App:
             return {"id": ident, "name": every[ident]["name"], "settings": every[ident]["settings"]}
 
     def make_live(self, ident):
-        """Turns a Unified Bar into a Live Bar. It keeps its name, its address, its cards and its look, so nothing in OBS
-        needs touching, and its goals are taken as the usual ones if none have been set for the dataset yet."""
+        """Turns an overlay into its live version. It keeps its name, its address, its settings and its look, so nothing in
+        OBS needs touching. A Unified Bar's goals are taken as the usual ones if none have been set for the dataset yet."""
         with self.lock:
             instance = self.instance(ident)
-            if instance["overlay"] != "unified-bar":
-                raise ValueError("Only a Unified Bar can be made live.")
-            if not self.dataset.configured():
+            made = self.live_form(instance["overlay"])
+            if not made:
+                raise ValueError("There is no live version of that overlay.")
+            if instance["overlay"] == "unified-bar" and not self.dataset.configured():
                 values = self.field_data(instance)
                 self.dataset.configure({what: {"target": values.get(what + "Target"), "step": values.get(what + "Step")} for what in ("bits", "subs")})
             every = self.instances()
-            fields = self.library.fields("live-bar")
-            every[ident].update(overlay="live-bar", settings=library.changed_only(fields, instance.get("settings") or {}), rev=secrets.token_hex(4), follow=False)
+            every[ident].update(overlay=made, settings=library.changed_only(self.library.fields(made), instance.get("settings") or {}),
+                                rev=secrets.token_hex(4), since=self.dataset.stream["since"],
+                                follow=bool(instance.get("follow")) and made in FOLLOWS)
             self._keep(every)
             self.hub.forget(ident)
             self.live.sent.pop(ident, None)
+            if every[ident]["follow"] and instance["overlay"] == "stream-goals":
+                self.dataset.configure({"follow": True})          # it was counting from Twitch's goal, so the shared goal does
+            self.goals.tell()
             self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
             self.hypetrain.changed(again=True)
             self.feeds.soon()
             self.live.push()
             return {"id": ident}
+
+    def live_form(self, overlay):
+        """The live version of an overlay, or None."""
+        return next((name for name, made in self.library.natives().items() if made["base"] == overlay), None)
+
+    # ---- the central record, and the live versions played from it --------------------------------------------------------
+
+    def replays(self):
+        """The live versions that are played the record, by instance."""
+        return {ident: found for ident, found in list(self.instances().items()) if self.library.replayed(found.get("overlay"))}
+
+    def keeps(self, ident):
+        found = self.instance(ident)
+        return self.field_data(found).get("keepFor")
+
+    def facts_for(self, ident):
+        """This live version's part of the record: this stream's, or everything since it was last started again."""
+        found = self.instance(ident)
+        since = found.get("since", 0)
+        if self.keeps(ident) != "reset":
+            since = max(since, self.dataset.stream["since"])
+        return self.ledger.since(since, to=ident)
+
+    def start_over(self):
+        """The counts have started afresh, so the live versions that count by the stream load again."""
+        self.ledger.new_stream()
+        # On its own thread: this can be called while the hub is busy passing an event on.
+        threading.Thread(target=lambda: self.reload_some([ident for ident in self.replays() if self.keeps(ident) != "reset"]), daemon=True).start()
+
+    def reload_some(self, wanted):
+        with self.lock:
+            every = self.instances()
+            wanted = [ident for ident in wanted if ident in every]
+            if not wanted:
+                return
+            for ident in wanted:
+                every[ident]["rev"] = secrets.token_hex(4)
+            self._keep(every)
+            for ident in wanted:
+                self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
+
+    def start_again(self, ident):
+        """One live version starts its count from nothing."""
+        with self.lock:
+            if not self.library.replayed(self.instance(ident)["overlay"]):
+                raise ValueError("Only a live version has a count of its own to start again.")
+            every = self.instances()
+            every[ident]["since"] = time.time()
+            self._keep(every)
+            self.reload_some([ident])
+        return {}
+
+    def take_in(self, since):
+        """A stream has begun with things already in hand. The stream's report and !subs and !bits count them too."""
+        held = [(f["listener"], f["event"]) for f in self.ledger.since(since)]
+        for listener, event in held:
+            self.history.event(listener, event)
+        self.tally.adopt(held)
+
+    def put_right(self, counts):
+        """A count put right on the This stream page is passed to the live versions that can be told it, as their own command."""
+        for ident, found in self.replays().items():
+            known = self.library.replayed(found["overlay"]).get("corrections") or {}
+            for what, amount in counts.items():
+                if what in known:
+                    self.command(ident, f"{self.field_data(self.instance(ident)).get('command')} {known[what]} {amount}")
+
+    def shares_goals(self, overlay):
+        made = self.library.replayed(overlay)
+        return bool(made and made.get("goals"))
+
+    def new_goals(self):
+        """The goals on the This stream page have changed, so what takes its goals from there is told and loads again."""
+        wanted = [ident for ident, found in self.replays().items() if self.shares_goals(found["overlay"])]
+        following = self.dataset.config()["follow"]
+        for ident in wanted:
+            if not following:
+                self.goals.release(ident)
+        if following:
+            self.goals.tell()
+        threading.Thread(target=self.reload_some, args=(wanted,), daemon=True).start()
 
     def totals(self):
         return {"data": self.dataset.snapshot(), "goals": self.dataset.config(), "twitchGoal": self.goals.current(),
@@ -854,7 +965,10 @@ class App:
         if (self.library.fields(instance["overlay"]).get(field) or {}).get("type") != "button":
             raise ValueError("That overlay has no such button.")
         count = self.hub.open_counts().get(ident, 0)
-        self.hub.tell({"t": "event", "listener": "widget-button", "event": {"field": field}}, instance=ident)
+        if self.library.replayed(instance["overlay"]):
+            self.hub.direct(ident, "widget-button", {"field": field})
+        else:
+            self.hub.tell({"t": "event", "listener": "widget-button", "event": {"field": field}}, instance=ident)
         return count
 
     def remember(self, key, value, sender=None):
@@ -892,6 +1006,8 @@ class App:
         for ident, found in self.instances().items():
             if self.library.has(found.get("overlay")):
                 overlays.append({"id": ident, "name": found["name"], "overlay": found["overlay"],
+                                 "base": self.library.base(found["overlay"]), "replay": bool(self.library.replayed(found["overlay"])),
+                                 "liveForm": self.live_form(found["overlay"]),
                                  "url": self.url(ident), "open": counts.get(ident, 0),
                                  "followable": found["overlay"] in FOLLOWS, "follow": bool(found.get("follow")),
                                  "down": (found.get("settings") or {}).get("direction") == "down",

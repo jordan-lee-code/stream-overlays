@@ -26,6 +26,7 @@ class Client:
         self.catch_up = CATCH_UP_SECONDS if catch_up is None else catch_up
         self.ready = False
         self.events = True                    # a live overlay is told how things stand, and is sent no events at all
+        self.replay = None                    # or, for one played the central record, what gives it its part of that
         self.outbox = queue.Queue(maxsize=2000)
         self.thread = threading.Thread(target=self._drain, daemon=True)
         self.thread.start()
@@ -58,6 +59,7 @@ class Hub:
         self.data, self.clock = data, clock
         self.lock = threading.RLock()
         self.clients = []
+        self.ledger = None              # the central record, written as things are published
         self.watchers = []              # other parts of the app that want to hear of what happens
         self.dressers = []              # those that add to an event before anybody is told of it
         self.standing = {}               # what an overlay is told whenever it is ready, as it stands now, by listener
@@ -92,6 +94,7 @@ class Hub:
             except Exception:                  # what it would have added is not worth losing the event for
                 pass
         with self.lock:
+            number = self.ledger.record(listener, event) if self.ledger else None
             message = {"t": "event", "listener": listener, "event": event}
             if listener not in translate.CHAT:
                 self.seq += 1
@@ -102,7 +105,7 @@ class Hub:
                 self._save()
             for client in self.clients:
                 if client.ready and client.events:   # one still loading catches up when it says it is ready
-                    client.send(message)
+                    client.send(message if not client.replay or number is None else dict(message, n=number))
         for watch in self.watchers:
             try:
                 watch(listener, event)
@@ -137,10 +140,12 @@ class Hub:
                 return 0
             others = any(c.ready and c.instance == client.instance for c in self.clients)
             since = self.cursors.get(client.instance, self.seq)
-            missed = [] if others or not client.events else [e for e in self.log
+            missed = [] if others or not client.events or client.replay else [e for e in self.log
                                         if e["seq"] > since and self.clock() - e["at"] <= client.catch_up]
             for message in self.standing.get(client.instance, {}).values():   # first, since it can change what the missed events mean
                 client.send(message)
+            if client.replay:
+                client.send({"t": "ledger", "facts": client.replay()})
             for entry in missed:
                 client.send({"t": "event", "listener": entry["listener"], "event": entry["event"], "seq": entry["seq"],
                              "missed": True})
@@ -173,6 +178,14 @@ class Hub:
             for client in self.clients:
                 if client.ready and client.instance == instance:
                     client.send(message)
+
+    def direct(self, instance, listener, event):
+        """Something done to one live version alone, such as a button of its own: written down for it, and told to it."""
+        with self.lock:
+            number = self.ledger.record(listener, event, to=instance) if self.ledger else None
+            for client in self.clients:
+                if client.ready and client.instance == instance:
+                    client.send({"t": "event", "listener": listener, "event": event, "n": number or 0})
 
     def forget(self, instance):
         with self.lock:

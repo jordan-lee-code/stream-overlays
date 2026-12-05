@@ -34,7 +34,8 @@ class Live:
         self.sent = {}                       # instance -> what it was last told
 
     def instances(self):
-        return {ident: found for ident, found in list(self.app.instances().items()) if self.app.library.native(found.get("overlay"))}
+        return {ident: found for ident, found in list(self.app.instances().items())
+                if self.app.library.native(found.get("overlay")) and not self.app.library.replayed(found.get("overlay"))}
 
     def push(self):
         """Tells every live overlay how things stand, where that differs from what it was last told."""

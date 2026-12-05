@@ -1,0 +1,10 @@
+{
+  "title": "Live Sub Goals",
+  "description": "Sub Goals drawn from the central record: rewards that unlock as the subs come in.",
+  "category": "live",
+  "base": "sub-goals",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

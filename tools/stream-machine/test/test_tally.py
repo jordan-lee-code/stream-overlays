@@ -45,8 +45,8 @@ class Counting(AppCase):
         self.cheer("Ann", 100)
         self.app.history.began()
         self.cheer("Ann", 50)
-        self.assertEqual((self.count.of("Ann")["bits"], self.count.of("Ann")["now"]["bits"]), (150, 50))
-        self.assertIn("150 bits, 50 of them this stream", self.count.reply("bits", "ann"))
+        self.assertEqual((self.count.of("Ann")["bits"], self.count.of("Ann")["now"]["bits"]), (150, 150))   # what came while waiting is this stream's
+        self.assertIn("150 bits", self.count.reply("bits", "ann"))
         self.app.history.finished()
         self.app.history.clock = lambda: __import__("time").time() + 100000
         self.app.history.began()

@@ -227,8 +227,11 @@ Most overlays here are the same files you would paste into StreamElements, and e
 | **Live Bar** | The Unified Bar's cards across the screen | 1920 by 120 |
 | **Live Column** | The same, stacked for the side of the screen | 480 by 600 |
 | **Live Goals** | The bits goal and sub goal, one above the other | 480 by 300 |
+| **Live Stream Goals**, **Live Sub Goals**, **Live Subathon**, **Live Leaderboard**, **Live Recent Activity**, **Live End Credits**, **Live Rage Bar**, **Live Hype Meter**, **Live Spin Wheel**, **Live Squat Tracker** | Each is the overlay of the same name, fed from the app's central record | As that overlay |
 
-Find them at the top of **Add an overlay**. They have the same Cards board, themes and `!bar` commands as the Unified Bar, and a change made from chat shows on the board. A Unified Bar you already have can be turned into one with **Make this one live** on its page, which keeps its name, address, cards and look.
+Find them at the top of **Add an overlay**, or turn one you already have into its live version with **Make this one live** on its page, which keeps its name, address, settings and look. The three bars have the same Cards board, themes and `!bar` commands as the Unified Bar, and a change made from chat shows on the board.
+
+The app keeps one record of every sub, gift, cheer, tip, raid, follow and redemption, with the commands given in chat and who has spoken (never what ordinary chat said). A live version named after an overlay runs that overlay unchanged: when its source loads it is played its part of the record, quietly, and then follows along. So closing OBS loses nothing, and one added halfway through a stream is complete. Under **Counting** in its settings, each counts **this stream** or **across streams until you start it again**; Live Subathon comes set to the second. The Hype Meter drains all the time and ordinary chat is not recorded, so after reloading it can differ a little from one left open.
 
 The **This stream** page holds their numbers:
 
@@ -236,7 +239,7 @@ The **This stream** page holds their numbers:
 - **Goals for every stream** sets the usual targets, how far each moves on when reached, and whether the bits goal is counted from your Twitch bits goal.
 - **Put a count right** fixes it everywhere at once. You and your moderators can do the same from chat with `!totals bits 2000`, `!totals subs 12`, `!totals bitsgoal 8000`, `!totals subsgoal 20` and `!totals reset`.
 
-The other overlays still count for themselves, so Stream Goals or a leaderboard may show a different figure from these.
+The stream reports and `!subs` and `!bits` count the same things, including what arrived while you were getting ready. Live Stream Goals also takes its sub and bit goals, and whether to follow your Twitch bits goal, from **This stream**; its tips and follows goals stay its own. A count put right there is passed to the bars and Live Stream Goals; the others are corrected with their own commands. Overlays that are not live versions still count for themselves, as they do in StreamElements.
 
 ## The Unified Bar and Tier 3 Spotlight
 

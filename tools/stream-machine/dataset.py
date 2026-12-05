@@ -48,10 +48,15 @@ class Dataset:
         self.document, self.history, self.goal, self.clock = document, history, goal, clock
         self.lock = threading.RLock()
         self.tell = lambda: None              # told after anything changes
+        self.adopted = lambda since: None     # told when a stream takes in what arrived while waiting for it
+        self.began = lambda: None             # told when the counts start afresh
+        self.corrected = lambda counts: None  # told when a count is put right by hand
+        self.retargeted = lambda: None        # told when a goal changes
         saved = document.get("stream")
         self.stream = dict(blank("", clock()), **saved) if isinstance(saved, dict) else blank("", clock())
         self.serial = whole(document.get("serial", 0), high=10 ** 15)
         self.now = {}                          # what is true just now: never written down
+        self.after = []                        # what a change of stream still has to tell
 
     # ---- settings ------------------------------------------------------------------------------------------------
 
@@ -67,6 +72,12 @@ class Dataset:
     def configured(self):
         return self.document.get("goals") is not None
 
+    def goals(self):
+        """The goals as they stand for this stream, before any stepping on: a target changed for this stream alone wins."""
+        config = self.config()
+        with self.lock:
+            return {what: {"target": self.stream["targets"].get(what, config[what]["target"]), "step": config[what]["step"]} for what in ("bits", "subs")}
+
     def configure(self, sent):
         config = self.config()
         with self.lock:
@@ -79,6 +90,7 @@ class Dataset:
                 config["follow"] = sent["follow"] is True
             self.document.set("goals", config)
             self.save()
+        self.retargeted()
         self.tell()
 
     # ---- streams -------------------------------------------------------------------------------------------------
@@ -100,20 +112,31 @@ class Dataset:
                 return False
             if key == "" and now - self.stream["since"] < WAITING_KEEPS:
                 self.stream["key"] = wanted                       # what came in while waiting to start belongs to this stream
+                self.after.append(lambda since=self.stream["since"]: self.adopted(since))
             else:
                 self.stream = blank(wanted, now)
+                self.after.append(self.began)
         else:
             over = key and (not last or str(last["started"]) != key or now - (last["ended"] or now) >= SAME_STREAM)
             stale = not key and now - self.stream["since"] >= WAITING_KEEPS
             if not over and not stale:
                 return False
             self.stream = blank("", now)
+            self.after.append(self.began)
         self.save()
         return True
+
+    def settle(self):
+        """Tells the rest of the app what a change of stream calls for, once the numbers are no longer being held."""
+        with self.lock:
+            due, self.after = self.after, []
+        for tell in due:
+            tell()
 
     def tick(self):
         with self.lock:
             changed = self.turn()
+        self.settle()
         if changed:
             self.tell()
 
@@ -121,7 +144,9 @@ class Dataset:
         with self.lock:
             self.turn()
             self.stream = blank(self.stream["key"], self.clock())
+            self.after.append(self.began)
             self.save()
+        self.settle()
         self.tell()
 
     # ---- counting ------------------------------------------------------------------------------------------------
@@ -219,6 +244,7 @@ class Dataset:
             counted = self.count(listener, event, following)
             if counted:
                 self.save()
+        self.settle()
         if counted or turned:
             self.tell()
 
@@ -252,6 +278,10 @@ class Dataset:
                 if key + "Target" in sent:
                     self.stream["targets"][key] = whole(sent[key + "Target"], self.config()[key]["target"], 1)
             self.save()
+        self.settle()
+        if "bitsTarget" in sent or "subsTarget" in sent:
+            self.retargeted()
+        self.corrected({key: whole(sent[key]) for key in ("bits", "subs") if key in sent})
         self.tell()
 
     def chat(self, data):

@@ -1,0 +1,10 @@
+{
+  "title": "Live Spin Wheel",
+  "description": "The Spin Wheel drawn from the central record, entries and winners and all.",
+  "category": "live",
+  "base": "spin-wheel",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

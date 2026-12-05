@@ -1,0 +1,10 @@
+{
+  "title": "Live Leaderboard",
+  "description": "The Leaderboard drawn from the central record: top gifters, cheerers and tippers.",
+  "category": "live",
+  "base": "leaderboard",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

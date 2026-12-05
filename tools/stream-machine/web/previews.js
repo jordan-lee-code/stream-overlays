@@ -129,5 +129,5 @@
     "task-list": { sections: [types(cmd("!task", ["add say hello", "add play the new game", "done 1", "clear", "add stretch", "done 1", "undo 1", "remove 1", "clear all"]))] }
   };
 
-  window.StreamPreviews = { of: function (overlay) { return OVERLAYS[overlay] || { sections: [] }; }, names: Object.keys(OVERLAYS) };
+  window.StreamPreviews = { of: function (overlay) { return OVERLAYS[overlay] || OVERLAYS[overlay.replace(/^live-/, "")] || { sections: [] }; }, names: Object.keys(OVERLAYS) };
 }());

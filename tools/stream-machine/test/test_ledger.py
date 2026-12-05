@@ -1,0 +1,145 @@
+"""The central record, and the live versions of overlays that are played from it."""
+import json
+import threading
+from pathlib import Path
+
+import ledger
+from test_app import AppCase
+from test_dataset import Socket
+
+
+def chat(text, name="viewer", **tags):
+    return {"data": {"text": text, "nick": name, "displayName": name, "emotes": [{"name": "x"}], "badges": [], "tags": tags}}
+
+
+class Record(AppCase):
+    def setUp(self):
+        super().setUp()
+        self.path = Path(self.folder()) / "ledger.jsonl"
+        self.now = 1000.0
+        self.record = ledger.Ledger(self.path, lambda: self.now)
+
+    def test_what_counts_is_written_and_ordinary_chat_is_not(self):
+        self.record.record("cheer-latest", {"name": "Bo", "amount": 5})
+        self.record.record("message", chat("!goals add subs 2", "Bo"))
+        self.record.record("message", chat("my secret thoughts", "Cass"))
+        self.record.record("message", chat("and more of them", "Cass"))
+        self.record.record("delete-message", {"msgId": "1"})
+        self.record.record("message", chat("cheer100 hi", "Cass", bits="100"))
+        kept = self.record.since(0)
+        self.assertEqual([f["listener"] for f in kept], ["cheer-latest", "message", "message", "message"])
+        self.assertEqual((kept[2]["event"]["data"]["text"], kept[2]["event"]["data"]["nick"]), ("", "Cass"), "only that they spoke")
+        self.assertNotIn("secret", self.path.read_text())
+
+    def test_it_is_read_back_and_survives_a_torn_line(self):
+        self.record.record("cheer-latest", {"amount": 1})
+        with self.path.open("a") as out:
+            out.write('{"n": 9, "at": ')
+        again = ledger.Ledger(self.path, lambda: self.now)
+        self.assertEqual(len(again.since(0)), 1)
+        self.assertEqual(again.record("cheer-latest", {"amount": 2}), 2)
+
+    def test_what_is_for_one_overlay_is_only_for_it(self):
+        self.record.record("widget-button", {"field": "a"}, to="one")
+        self.assertEqual((len(self.record.since(0, to="one")), len(self.record.since(0, to="two")), len(self.record.since(0))), (1, 0, 0))
+
+
+class LiveVersions(AppCase):
+    def listeners(self, ident):
+        return [f["listener"] for f in self.app.facts_for(ident)]
+
+    def join(self, ident):
+        socket = Socket()
+        client = self.app.hub.join(socket, ident)
+        client.replay = lambda: self.app.facts_for(ident)
+        self.app.hub.ready(client)
+        return socket, client
+
+    def told(self, socket, count):
+        for _ in range(100):
+            if len(socket.got) >= count:
+                break
+            threading.Event().wait(0.02)
+        return socket.got
+
+    def test_one_added_halfway_through_is_played_everything_then_follows_along(self):
+        self.app.hub.publish("cheer-latest", {"name": "early", "amount": 40})
+        ident = self.add("live-stream-goals")
+        socket, client = self.join(ident)
+        self.app.hub.publish("cheer-latest", {"name": "late", "amount": 2})
+        got = self.told(socket, 2)
+        self.assertEqual((got[0]["t"], [f["event"]["name"] for f in got[0]["facts"]]), ("ledger", ["early"]))
+        self.assertEqual((got[1]["event"]["name"], got[1]["n"]), ("late", got[0]["facts"][0]["n"] + 1))
+        self.app.hub.leave(client)
+
+    def test_per_stream_or_until_started_again(self):
+        stream, long = self.add("live-sub-goals"), self.add("live-subathon")
+        self.app.hub.publish("subscriber-latest", {"name": "a", "tier": "1000"})
+        self.app.dataset.reset()
+        self.app.hub.publish("subscriber-latest", {"name": "b", "tier": "1000"})
+        self.assertEqual((len(self.listeners(stream)), len(self.listeners(long))), (1, 2))
+        self.ask(f"/api/overlays/{long}", {"settings": {"keepFor": "stream"}})
+        self.assertEqual(len(self.listeners(long)), 1)
+        self.ask(f"/api/overlays/{long}", {"settings": {}})
+        self.assertEqual(self.ask(f"/api/overlays/{long}/again", {})[0], 200)
+        self.assertEqual(self.listeners(long), [])
+        self.assertEqual(self.ask(f"/api/overlays/{self.add()}/again", {})[0], 400)
+
+    def test_its_buttons_and_commands_are_its_own_and_are_remembered(self):
+        one, two = self.add("live-stream-goals"), self.add("live-stream-goals")
+        self.app.press(one, "btnReset")
+        self.app.command(one, "!goals add subs 1")
+        self.assertEqual((self.listeners(one), self.listeners(two)), (["widget-button", "message"], []))
+
+    def test_a_count_put_right_is_passed_on(self):
+        ident = self.add("live-stream-goals")
+        self.ask("/api/totals", {"correct": {"subs": 12}})
+        self.assertEqual(self.app.facts_for(ident)[-1]["event"]["data"]["text"], "!goals set subs 12")
+
+    def test_a_stream_that_begins_takes_in_what_was_waiting_everywhere(self):
+        self.app.hub.publish("cheer-latest", {"name": "Bo", "amount": 30})
+        self.app.history.began()
+        self.app.dataset.tick()
+        self.assertEqual(self.app.history.streams[-1]["bits"], 30)
+        row = self.app.tally.people["bo"]
+        self.assertEqual((row["bits"], row["now"]["bits"]), (30, 30), "once all along, and in this stream")
+
+    def test_any_overlay_with_a_live_version_can_be_turned_in_place(self):
+        ident = self.add("stream-goals")
+        self.ask(f"/api/overlays/{ident}", {"settings": {"themePreset": "midnight", "resetMode": "load", "targetSubs": 9}})
+        listed = next(o for o in self.ask("/api/state")[1]["overlays"] if o["id"] == ident)
+        self.assertEqual(listed["liveForm"], "live-stream-goals")
+        self.assertEqual(self.ask(f"/api/overlays/{ident}/live", {})[0], 200)
+        made = self.app.instance(ident)
+        self.assertEqual((made["overlay"], made["settings"]), ("live-stream-goals", {"themePreset": "midnight"}))
+        self.assertEqual(self.app.live_field_data(made)["resetMode"], "manual")
+        page = self.ask(f"/o/{ident}")[1]
+        self.assertIn(b"/web/replay.js", page)
+        self.assertNotIn(b"/web/shim.js", page)
+        self.assertIn(b"/web/shim.js", self.ask(f"/o/{ident}?preview=1")[1])
+
+    def test_live_stream_goals_takes_its_goals_from_this_stream(self):
+        ident = self.add("live-stream-goals")
+        before = self.app.instance(ident)["rev"]
+        self.ask("/api/totals", {"goals": {"subs": {"target": 80, "step": 5}, "follow": True}})
+        values = self.app.live_field_data(self.app.instance(ident))
+        self.assertEqual((values["targetSubs"], values["raiseSubs"], values["growthSubs"], values["targetBits"]), (80, 5, 1, 5000))
+        self.assertIn(ident, self.app.followers())
+        self.ask("/api/totals", {"correct": {"subsTarget": 12}})
+        self.assertEqual(self.app.live_field_data(self.app.instance(ident))["targetSubs"], 12)
+        for _ in range(100):
+            if self.app.instance(ident)["rev"] != before:
+                break
+            threading.Event().wait(0.02)
+        self.assertNotEqual(self.app.instance(ident)["rev"], before, "open ones load again")
+        self.ask("/api/totals", {"goals": {"follow": False}})
+        self.assertNotIn(ident, self.app.followers())
+
+    def test_every_counting_overlay_has_a_live_version(self):
+        bases = {made["base"] for made in self.app.library.natives().values()}
+        for name in self.app.library.names():
+            if self.app.library.native(name) or name in ("alert-box", "tier3-spotlight"):      # one shows events, one the roster the app already holds
+                continue
+            script = self.app.library.read(name, "widget.js")
+            if any(f'"{kind}-latest"' in script for kind in ("subscriber", "cheer", "tip")):
+                self.assertIn(name, bases)

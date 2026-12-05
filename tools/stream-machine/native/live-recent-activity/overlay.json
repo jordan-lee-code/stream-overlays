@@ -1,0 +1,10 @@
+{
+  "title": "Live Recent Activity",
+  "description": "Recent Activity drawn from the central record, full from the moment it opens.",
+  "category": "live",
+  "base": "recent-activity",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

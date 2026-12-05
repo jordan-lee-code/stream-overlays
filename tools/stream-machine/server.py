@@ -56,7 +56,13 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
     config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
               "fieldData": app.pointed(instance, app.field_data(instance) if preview else app.live_field_data(instance)),
               "channel": app.channel()}
-    live = bool(app.library.native(name))
+    made = app.library.native(name)
+    replay = bool(made and made.get("replay"))
+    live = bool(made) and not replay
+    if replay:
+        config["fieldData"] = app.forced(name, config["fieldData"])
+        if preview:
+            config["overlay"] = made["base"]              # its preview is the ordinary one's, pretend players and all
     music = name in beat.SUPPORTED
     if music:
         config["beat"] = instance.get("beat") or {}
@@ -76,7 +82,8 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
             f"{app.library.read(name, 'widget.html')}\n"
             f"<script nonce=\"{nonce}\">window.__streamMachine = {embed(config)};</script>\n"
             + ("<script src=\"/web/pretend.js\"></script>\n" if preview and not live else "") +
-            ("<script src=\"/web/look.js\"></script>\n<script src=\"/web/native.js\"></script>\n" if live else "<script src=\"/web/shim.js\"></script>\n")
+            ("<script src=\"/web/look.js\"></script>\n<script src=\"/web/native.js\"></script>\n" if live else
+             "<script src=\"/web/replay.js\"></script>\n" if replay and not preview else "<script src=\"/web/shim.js\"></script>\n")
             + ("<script src=\"/web/beat.js\"></script>\n" if music else "")
             + ("<script src=\"/web/spotify.js\"></script>\n" if through else "") +
             f"<script src=\"/overlay/{name}/widget.js\"></script>\n</body>\n</html>\n")
@@ -345,6 +352,8 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(sent.get("correct"), dict):
                 app.dataset.correct(sent["correct"])
             return self.json(app.totals())
+        if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "again":
+            return self.json(app.start_again(rest[1]))
         if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "live":
             return self.json(app.make_live(rest[1]))
         if rest == ["canvases"]:
@@ -703,7 +712,10 @@ class Handler(BaseHTTPRequestHandler):
         socket = ws.WebSocket(self.rfile, self.wfile, self.connection, masked=False)
         hub = self.app.hub
         client = hub.join(socket, ident, 0 if ident == "stage" or board else CATCH_UP.get(instance["overlay"]))
-        client.events = not self.app.library.native(instance["overlay"])
+        if self.app.library.replayed(instance["overlay"]):
+            client.replay = lambda: self.app.facts_for(ident)
+        else:
+            client.events = not self.app.library.native(instance["overlay"])
         client.send({"t": "layout", "canvas": board} if board else {"t": "hello", "rev": instance["rev"]})
         try:
             while True:

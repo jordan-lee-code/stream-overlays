@@ -35,6 +35,7 @@ class Tally:
         self.people = document.get("people", {})            # name in small letters -> its row
         self.stream = document.get("stream", "")
         self.used = {}
+        self.adopting = False                               # taking in what the all along totals already have
 
     def on(self):
         return self.settings.get("tally", {}).get("on", True) is not False
@@ -75,7 +76,8 @@ class Tally:
             if row is None:
                 return
             for what, amount in amounts.items():
-                row[what] = min(MOST, row.get(what, 0) + amount)
+                if not self.adopting:
+                    row[what] = min(MOST, row.get(what, 0) + amount)
                 if live:
                     now = row.setdefault("now", {})
                     now[what] = min(MOST, now.get(what, 0) + amount)
@@ -98,6 +100,16 @@ class Tally:
                 self.add(event.get("sender", ""), subs=1, gifted=1)
             else:
                 self.add(event.get("name", ""), subs=1)
+
+    def adopt(self, events):
+        """Counts, in the stream just begun, what arrived while waiting for it. The all along totals already have it."""
+        with self.lock:
+            self.adopting = True
+            try:
+                for listener, event in events:
+                    self.event(listener, event)
+            finally:
+                self.adopting = False
 
     # ---- watch time --------------------------------------------------------------------------------------------------
 

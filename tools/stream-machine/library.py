@@ -61,6 +61,16 @@ class Library:
         """What a live overlay is made of, or None for one of the ordinary kind."""
         return self.natives().get(name) if isinstance(name, str) else None
 
+    def replayed(self, name):
+        """What a live version that is played the central record is made of, or None."""
+        made = self.native(name)
+        return made if made and made.get("replay") else None
+
+    def base(self, name):
+        """The overlay a name stands on: itself, unless it is a live version of another."""
+        made = self.native(name)
+        return made["base"] if made else name
+
     def look_code(self):
         """The theme code every overlay carries, made into a script the live overlays can share."""
         code = self.read("unified-bar", "widget.js")
@@ -82,12 +92,16 @@ class Library:
             raise KeyError(name)
         made = self.native(name)
         if made:
-            if file == "widget.js":
+            if file == "widget.js" and not made.get("replay"):
                 return (NATIVE / name / file).read_text(encoding="utf-8")
-            text = self.read(made["base"], file)
+            text = self.read(made["base"], file)              # a replayed one runs the very script it grew from
             if file != "fields.json":
                 return text
-            return json.dumps({k: v for k, v in json.loads(text).items() if k not in made["without"]}, ensure_ascii=False)
+            fields = {k: v for k, v in json.loads(text).items() if k not in made["without"]}
+            if made.get("replay"):
+                fields = dict(keepFor={"type": "dropdown", "label": "How long this one counts", "value": made["keep"], "group": "Counting",
+                                       "options": {"stream": "This stream, starting afresh with the next", "reset": "Across streams, until you start it again"}}, **fields)
+            return json.dumps(fields, ensure_ascii=False)
         return (self.folder / name / "widget" / file).read_text(encoding="utf-8")
 
     def fields(self, name):

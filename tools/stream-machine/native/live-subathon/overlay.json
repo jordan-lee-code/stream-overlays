@@ -1,0 +1,10 @@
+{
+  "title": "Live Subathon",
+  "description": "The Subathon timer and goals drawn from the central record, so closing OBS loses nothing.",
+  "category": "live",
+  "base": "subathon",
+  "replay": true,
+  "keep": "reset",
+  "force": {},
+  "without": []
+}

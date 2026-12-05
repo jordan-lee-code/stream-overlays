@@ -1,0 +1,10 @@
+{
+  "title": "Live Squat Tracker",
+  "description": "The Squat Tracker drawn from the central record.",
+  "category": "live",
+  "base": "squat-tracker",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

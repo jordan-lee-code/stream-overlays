@@ -1,0 +1,10 @@
+{
+  "title": "Live End Credits",
+  "description": "End Credits drawn from the central record, with everyone from the whole stream.",
+  "category": "live",
+  "base": "end-credits",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

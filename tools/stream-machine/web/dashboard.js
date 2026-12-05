@@ -401,7 +401,7 @@
   function isBar(overlay) { return overlay === "unified-bar" || overlay === "live-bar"; }
   // A bar set to run down wants a tall box, as tall as its parts need.
   function shapeOf(overlay, down, parts) { return isBar(overlay) && down ? [480, 150 * Math.max(2, Math.min(4, parts || 4))] : SHAPES[overlay] ? SHAPES[overlay].slice() : [640, 480]; }
-  function sizeOf(id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return SIZES[id] || (o ? shapeOf(o.overlay, o.down, o.parts) : [640, 480]); }
+  function sizeOf(id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return SIZES[id] || (o ? shapeOf(o.replay ? o.base : o.overlay, o.down, o.parts) : [640, 480]); }
 
   function editorView(id) {
     api("overlays/" + encodeURIComponent(id)).then(function (d) { if (current.name === "overlay:" + id) editor(id, d); }).catch(failed);
@@ -597,13 +597,18 @@
     if (d.instance.overlay === "live-bar") view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
       el("p", { style: "margin:0", text: "This one is drawn from Stream Machine's own numbers. Its goals and counts are shared with your other live overlays." }),
       el("div", { "class": "row" }, [button("Goals and counts", function () { go("totals"); })])]));
-    if (d.instance.overlay === "unified-bar") view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
-      el("p", { style: "margin:0", text: "There is a live version of this, drawn from Stream Machine's own numbers, so it agrees with your other live overlays and starts afresh each stream. It keeps this one's name, address, cards and look." }),
-      el("div", { "class": "row" }, [button("Make this one live", function () {
-        if (dirty()) return toast("Save or discard your changes first.", true);
-        if (!window.confirm("Make " + d.instance.name + " live? Its counts so far are left behind, and it cannot be turned back.")) return;
-        api("overlays/" + id + "/live", {}).then(function () { leaving = null; window.removeEventListener("message", onReady); return load().then(function () { go("overlay", id); }); }).catch(failed);
-      })])]));
+    var here = state.overlays.filter(function (o) { return o.id === id; })[0] || {};
+    function turned(path, words) {
+      if (dirty()) return toast("Save or discard your changes first.", true);
+      if (!window.confirm(words)) return;
+      api("overlays/" + id + "/" + path, {}).then(function () { leaving = null; window.removeEventListener("message", onReady); return load().then(function () { go("overlay", id); }); }).catch(failed);
+    }
+    if (here.replay) view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
+      el("p", { style: "margin:0", text: "This is a live version: it is drawn from Stream Machine's central record, so it is complete from the moment its source loads, and closing OBS loses nothing. How long it counts is under Counting in its settings." }),
+      el("div", { "class": "row" }, [button("Start this one's count again", function () { turned("again", "Start " + d.instance.name + " again from nothing?"); }), button("This stream", function () { go("totals"); })])]));
+    if (here.liveForm) view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
+      el("p", { style: "margin:0", text: "There is a live version of this, drawn from Stream Machine's central record, so it agrees with your other live overlays. It keeps this one's name, address, settings and look." }),
+      el("div", { "class": "row" }, [button("Make this one live", function () { turned("live", "Make " + d.instance.name + " live? Its counts so far are left behind, and it cannot be turned back."); })])]));
 
     // Bits can be counted from a goal set on Twitch. It is the app's own choice, and takes effect at once.
     var listed = state.overlays.filter(function (o) { return o.id === id; })[0];
