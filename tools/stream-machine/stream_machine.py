@@ -672,7 +672,8 @@ class App:
                                  "url": self.url(ident), "open": counts.get(ident, 0),
                                  "followable": found["overlay"] in FOLLOWS, "follow": bool(found.get("follow"))})
         kofi_port = self.public.server_address[1] if self.public else None
-        return {"overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
+        fresh = not overlays and not self.account.saved() and not self.data.settings.get("setup_done", False)
+        return {"setup": {"offer": fresh}, "overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
                 "report": self.unseen_report(), "shortcuts": self.shortcuts(), "startup": self.startup_status(),

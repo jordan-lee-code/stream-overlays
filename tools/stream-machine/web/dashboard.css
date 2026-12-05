@@ -16,6 +16,8 @@ nav { width: 230px; flex: 0 0 230px; border-right: 1px solid var(--rule); paddin
 nav ul { list-style: none; margin: 4px 0; padding: 0; flex: 1 0 auto; }
 nav li button { width: 100%; text-align: left; background: none; border-color: transparent; display: flex; align-items: center; }
 nav button[aria-current="page"] { border-color: var(--accent); background: var(--card); }
+#main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#wizard:not(:empty) { padding: 12px 18px 0; }
 main { flex: 1; overflow: auto; padding: 18px; min-width: 0; }
 button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--rule); border-radius: 9px; padding: 6px 12px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }

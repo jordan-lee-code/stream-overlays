@@ -32,6 +32,7 @@
           soft("Sharing a single game or window does not include Stream Machine, but sharing your whole screen does, so minimise it first.")]));
         var auto = tick("Start Stream Machine when this computer is signed in to", s.startup.on), script = el("p", { "class": "soft" });
         auto.box.addEventListener("change", function () { api("startup", { on: auto.box.checked }).then(function () { ui.toast("Saved."); return ui.load(); }).catch(function (e) { auto.box.checked = !auto.box.checked; ui.failed(e); }); });
+        body.appendChild(card("Setting up", [soft("Walk through Twitch, an overlay, OBS, song requests and tips again."), row([button("Open the setup guide", function () { ui.setUp(); })])]));
         body.appendChild(card("Starting by itself", [auto.node, soft("It starts quietly in the taskbar, with no window."),
           row([button("Make a script that starts it with OBS", function () {
             api("startup/obs", {}).then(function (r) { script.textContent = "In OBS, open Tools, then Scripts, press +, and choose " + r.path; }).catch(ui.failed);

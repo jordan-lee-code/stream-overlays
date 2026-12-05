@@ -437,6 +437,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.updates.status())
         if rest == ["shortcut"]:
             return self.json({"said": app.shortcut(sent.get("action"), sent.get("kind"))})
+        if rest == ["setup"]:
+            app.data.settings.set("setup_done", sent.get("done") is True)
+            return self.json({})
         if rest == ["startup"]:
             app.set_startup(sent.get("on") is True)
             return self.json(app.startup_status())

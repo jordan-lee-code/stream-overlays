@@ -76,6 +76,7 @@ def state(full):
     out["shortcuts"] = {"desktop": None, "menu": None}
     out["startup"] = {"on": False, "script": ""}
     out["tunnels"] = {}
+    out["setup"] = {"offer": False}
     out["remote"] = True
     return out
 

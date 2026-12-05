@@ -760,7 +760,9 @@
     api("quit", {}).then(function () { clearInterval(poll); document.body.textContent = "Stream Machine has stopped. You can close this window."; }).catch(failed);
   });
   window.addEventListener("beforeunload", function (e) { if (view.querySelector(".top button.primary:not(:disabled)")) { e.preventDefault(); e.returnValue = ""; } });
+  var guide = window.StreamWizard(ui);
+  ui.setUp = function () { guide.start(); };
   var poll;
-  load().then(function () { if (state.report) return ui.openReport(state.report); go(state.overlays.length ? "overlay" : state.twitch.signedIn || state.remote ? "add" : "connections", state.overlays.length ? state.overlays[0].id : undefined); }).catch(failed);
-  poll = setInterval(function () { if (state) load().catch(function () { document.getElementById("status").textContent = "The app is not running"; document.getElementById("status").className = "pill bad"; }); }, 2000);
+  load().then(function () { if (state.setup.offer) return guide.start(); if (state.report) return ui.openReport(state.report); go(state.overlays.length ? "overlay" : state.twitch.signedIn || state.remote ? "add" : "connections", state.overlays.length ? state.overlays[0].id : undefined); }).catch(failed);
+  poll = setInterval(function () { if (state) load().then(guide.draw).catch(function () { document.getElementById("status").textContent = "The app is not running"; document.getElementById("status").className = "pill bad"; }); }, 2000);
 }());

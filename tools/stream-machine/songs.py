@@ -405,7 +405,8 @@ class Songs:
                 "playing": bool((feed.get("now") or {}).get("playing"))}
 
     def summary(self):
-        return {"available": bool(self.sr), "on": self.on(), "state": self.state, "detail": self.detail}
+        return {"available": bool(self.sr), "on": self.on(), "state": self.state, "detail": self.detail,
+                "spotify": bool(self.sr) and bool(self.signed_in_to_spotify())}
 
     def everything(self):
         sr = self.need()

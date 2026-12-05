@@ -150,6 +150,10 @@ Switched on under **Chat bot**, viewers gather points while you are live, a litt
 
 Also under **Chat bot**, the messages sent with cheers, tips, resubs and rewards can be read out by the **Alert Box**, using your computer's own voice (Windows and macOS have one; on Linux install `espeak-ng`). Links are not spelled out, a message with a word you have listed is not read, and `!alert skip` stops it. Viewers type these words, so try it before trusting it on stream.
 
+## Setting up
+
+The first time it opens, a guide along the top walks through signing in to Twitch, adding an overlay, putting it in OBS, song requests and tips, ticking each off as it is done. It can be opened again under **Settings**, **General**.
+
 ## Games
 
 The **Giveaway Wheel** and **Two Truths and a Lie** each need a small service beside them, and the **Games** page runs it for you. Switch one on, add its overlay, and an overlay with no server address of its own is pointed at it.
