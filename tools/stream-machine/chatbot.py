@@ -11,6 +11,7 @@ import expressions
 import quotes as quotebook
 import readymade
 import shoutouts
+import soundboard
 from twitch import TwitchError
 
 ACCESS = ("everyone", "subscriber", "vip", "mod", "broadcaster")
@@ -81,8 +82,9 @@ def tidy(sent):
             raise ValueError(f"{name or 'A command'}: use ! followed by letters, numbers or underscores.")
         if name in seen:
             raise ValueError(f"{name} is there twice.")
-        if not reply:
-            raise ValueError(f"{name} needs something to say.")
+        sound = soundboard.source(row.get("sound"))
+        if not reply and not sound:
+            raise ValueError(f"{name} needs something to say, or a sound to play.")
         trouble = expressions.problem(reply)
         if trouble:
             raise ValueError(f"{name}: {trouble}")
@@ -94,6 +96,8 @@ def tidy(sent):
                          "cooldown": number(row.get("cooldown"), 0, 3600, 10), "on": row.get("on") is not False,
                          "group": str(row.get("group") or GROUP)[:40]})
         commands[-1]["how"] = row.get("how") if row.get("how") in HOW else "say"
+        if sound:
+            commands[-1].update(sound=sound, volume=number(row.get("volume"), 0, 100, 70))
         if number(row.get("cost"), 1, 10 ** 9, 0):
             commands[-1]["cost"] = row["cost"]
     timers = []
@@ -124,6 +128,7 @@ class ChatBot:
         self.points = None             # loyalty points, when the app gives the bot them
         self.tally = None              # who has given how many subs and bits, likewise
         self.hypetrain = None          # how the Hype Train stands
+        self.sounds = None             # what plays a command's sound
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
         if had and not self.settings.get("chatbot_styled"):
@@ -328,10 +333,17 @@ class ChatBot:
                 now, staff = self.clock(), badges & {"broadcaster", "moderator"}
                 if not staff and now - self.used.get(word, -1e12) < row["cooldown"]:
                     return
+                sound = row.get("sound") if self.sounds else ""
+                if sound and not self.sounds.ready(bool(staff)):
+                    if not row["reply"]:
+                        return                          # nothing would come of it, so nothing is charged for it
+                    sound = ""
                 if row.get("cost") and self.points and self.points.on() and "broadcaster" not in badges:
                     if not self.points.spend(event.get("chatter_user_id", ""), row["cost"]):
                         return self.answer("reply", self.points.short(str(event.get("chatter_user_name", "")), word, row["cost"]), event)
                 self.used[word] = now
+                if sound:
+                    self.sounds.play(sound, row.get("volume", 70))
                 counted = []
 
                 def count():

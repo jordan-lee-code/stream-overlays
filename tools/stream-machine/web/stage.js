@@ -81,7 +81,7 @@
     }
     if (one.layer) { layer.src = (one.layer.indexOf("canvas-") === 0 ? "/c/" : "/o/") + encodeURIComponent(one.layer) + "?preview=1&own=1"; layer.hidden = false; }
     words.hidden = !one.words; words.textContent = one.words || "";
-    if (one.sound) { try { sound = track(one); } catch (e) { /* a sound that will not play stops nothing */ } }
+    if (one.sound) { try { sound = track(one); current = sound; } catch (e) { /* a sound that will not play stops nothing */ } }
     if (one.effect && one.effect !== "none") extra = effect(one.effect, one.seconds || 8);
     window.setTimeout(function () {
       if (sound) sound.stop();
@@ -92,10 +92,28 @@
       window.setTimeout(function () { busy = false; next(); }, 300);
     }, Math.max(1, one.seconds || 8) * 1000);
   }
+  // A command's sound, or a button's: played at once, over whatever else is going on, so it never waits its turn behind a
+  // picture. The same one is not stacked on itself, and only a few can sound together.
+  var playing = {};
+  function hush(url) { var one = playing[url]; if (!one) return; window.clearTimeout(one.timer); one.audio.pause(); one.audio.removeAttribute("src"); delete playing[url]; }
+  function ping(one) {
+    if (!one.sound || playing[one.sound] || Object.keys(playing).length >= 4) return;
+    try {
+      var audio = new Audio(one.sound), url = one.sound;
+      audio.volume = loud(one);
+      playing[url] = { audio: audio, timer: window.setTimeout(function () { hush(url); }, Math.max(1, one.max || 30) * 1000) };
+      audio.addEventListener("ended", function () { hush(url); });
+      audio.addEventListener("error", function () { hush(url); });
+      var started = audio.play(); if (started) started.catch(function () { hush(url); });
+    } catch (e) { /* a sound that will not play stops nothing */ }
+  }
+  var current = null;
+  function quiet() { Object.keys(playing).forEach(hush); waiting.length = 0; if (current) current.stop(); }
+
   function connect() {
     var socket = new WebSocket("ws://" + window.location.host + "/ws?overlay=stage");
     socket.onopen = function () { wait = 1000; socket.send(JSON.stringify({ t: "ready" })); };
-    socket.onmessage = function (e) { var m = JSON.parse(e.data); if (m.t === "play" && waiting.length < 20) { waiting.push(m); next(); } };
+    socket.onmessage = function (e) { var m = JSON.parse(e.data); if (m.t === "play" && waiting.length < 20) { waiting.push(m); next(); } else if (m.t === "sound") ping(m); else if (m.t === "quiet") quiet(); };
     socket.onclose = function () { window.setTimeout(connect, wait); wait = Math.min(wait * 2, 10000); };
   }
   connect();

@@ -6,6 +6,7 @@ NOT_FOR_A_DOCK = re.compile(r"test|demo|sample|example|pretend|snapshot", re.I)
 
 # The parts of the page, and whether each shows to begin with.
 SECTIONS = (("after", "How the stream went, once it ends", True), ("bots", "Start and stop the bots", True), ("quick", "Hold alerts, mark a moment, make a clip", True),
+            ("modes", "Chat modes: slow, followers only, shield and clear", True), ("sounds", "Sound buttons", True),
             ("stream", "Stream title and category", True), ("polls", "Polls and predictions", False), ("ads", "Run an ad", False),
             ("songs", "Song requests", True), ("queue", "The list of songs waiting", True),
             ("overlays", "Overlay buttons", True), ("recent", "Just happened, with replay", True),

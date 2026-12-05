@@ -24,22 +24,29 @@
   </header>
   <div id="layout">
     <nav aria-label="Main">
+      <button type="button" data-view="home" data-icon="&#x2302;">Home</button>
+      <p class="group">Overlays</p>
       <button type="button" data-view="add" class="primary">Add an overlay</button>
       <button type="button" id="new-canvas">New canvas</button>
       <ul id="mine"></ul>
-      <button type="button" data-view="ready">Ready check</button>
-      <button type="button" data-view="control">Control</button>
-      <button type="button" data-view="songs">Song requests</button>
-      <button type="button" data-view="chatbot">Chat bot</button>
-      <button type="button" data-view="games">Games</button>
-      <button type="button" data-view="walkons">Walk-ons</button>
-      <button type="button" data-view="hypetrain">Hype Train</button>
-      <button type="button" data-view="rewards">Rewards</button>
-      <button type="button" data-view="streams">Streams</button>
-      <button type="button" data-view="obs">OBS</button>
-      <button type="button" data-view="themes">Themes</button>
-      <button type="button" data-view="connections">Connections</button>
-      <button type="button" data-view="activity">Activity</button>
+      <p class="group">While you stream</p>
+      <button type="button" data-view="control" data-icon="&#x25B6;">Control</button>
+      <button type="button" data-view="ready" data-icon="&#x2714;">Ready check</button>
+      <button type="button" data-view="sounds" data-icon="&#x266A;">Sounds</button>
+      <button type="button" data-view="hypetrain" data-icon="&#x2605;">Hype Train</button>
+      <button type="button" data-view="streams" data-icon="&#x25A4;">Streams</button>
+      <button type="button" data-view="activity" data-icon="&#x2261;">Activity</button>
+      <p class="group">Chat and community</p>
+      <button type="button" data-view="chatbot" data-icon="&#x275D;">Chat bot</button>
+      <button type="button" data-view="moderation" data-icon="&#x26E8;">Chat protection</button>
+      <button type="button" data-view="songs" data-icon="&#x266B;">Song requests</button>
+      <button type="button" data-view="games" data-icon="&#x2680;">Games</button>
+      <button type="button" data-view="walkons" data-icon="&#x2728;">Walk-ons</button>
+      <button type="button" data-view="rewards" data-icon="&#x25C6;">Rewards</button>
+      <p class="group">Set up</p>
+      <button type="button" data-view="connections" data-icon="&#x26AD;">Connections</button>
+      <button type="button" data-view="obs" data-icon="&#x25CE;">OBS</button>
+      <button type="button" data-view="themes" data-icon="&#x25D1;">Themes</button>
     </nav>
     <div id="main">
       <div id="wizard"></div>
@@ -55,6 +62,9 @@
   <script src="/web/chatbot.js"></script>
   <script src="/web/games.js"></script>
   <script src="/web/walkons.js"></script>
+  <script src="/web/home.js"></script>
+  <script src="/web/sounds.js"></script>
+  <script src="/web/moderation.js"></script>
   <script src="/web/hypetrain.js"></script>
   <script src="/web/wizard.js"></script>
   <script src="/web/canvases.js"></script>

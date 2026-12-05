@@ -205,6 +205,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, app.library.read(rest[0], rest[1]).encode(), library.FILES[rest[1]] + "; charset=utf-8")
         if head == "speech" and len(rest) == 1:
             return self.answer(200, app.speech.sound(rest[0]), "audio/wav")
+        if head == "card" and len(rest) == 1 and re.fullmatch(r"[a-z0-9-]+\.png", rest[0]):
+            picture = app.library.folder / rest[0][:-4] / "docs" / "card.png"
+            if not app.library.has(rest[0][:-4]) or not picture.is_file():
+                raise KeyError(rest[0])
+            return self.answer(200, picture.read_bytes(), "image/png")
         if head == "media" and len(rest) == 1 and re.match(r"^[A-Za-z0-9_-]+\.[a-z0-9]+$", rest[0]):
             kind = MEDIA.get(Path(rest[0]).suffix)
             if kind and (app.data.media / rest[0]).is_file():
@@ -268,6 +273,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.tally.status())
             if rest == ["hypetrain"]:
                 return self.json(dict(app.hypetrain.status(), words=app.hypetrain.words()))
+            if rest == ["sounds"]:
+                return self.json(app.sound_page())
+            if rest == ["moderation"]:
+                return self.json(app.moderation.status())
+            if rest == ["stream", "chat"]:
+                return self.json({"modes": app.stream.chat_modes()})
             if rest == ["stream"]:
                 return self.json({"found": app.stream.look()})
             if rest == ["backups"]:
@@ -360,7 +371,7 @@ class Handler(BaseHTTPRequestHandler):
         if rest[:1] == ["control"] and len(rest) == 2:
             if rest[1] == "press":
                 return self.json({"sent": app.press(sent.get("id"), sent.get("field"))})
-            if rest[1] in ("songbot", "requests", "music", "chatbot", "alerts", "walkons", "marker", "clip", "reward"):
+            if rest[1] in ("songbot", "requests", "music", "chatbot", "alerts", "walkons", "marker", "clip", "reward", "sound", "quiet", "sounds"):
                 return self.json(app.quick(rest[1], sent))
             if rest[1] == "dock":
                 if sent.get("reset") is True:
@@ -379,6 +390,19 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 raise KeyError(rest[1])
             return self.json({})
+        if rest == ["sounds"]:
+            app.sounds.configure(sent)
+            return self.json(app.sound_page())
+        if rest == ["sounds", "command"]:
+            app.add_sound(sent)
+            return self.json(app.sound_page())
+        if rest == ["moderation"]:
+            app.moderation.configure(sent)
+            return self.json(app.moderation.status())
+        if rest == ["stream", "chat"]:
+            return self.json({"said": app.stream.chat_mode(str(sent.get("mode", "")), sent.get("on") is True)["said"], "modes": app.stream.chat_modes()})
+        if rest == ["stream", "clear"]:
+            return self.json(app.stream.clear_chat())
         if rest == ["chatbot"]:
             app.chatbot.save(sent)
             return self.json({})

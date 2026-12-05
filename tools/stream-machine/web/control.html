@@ -8,23 +8,34 @@
   <link rel="stylesheet" href="/web/control.css">
 </head>
 <body>
-  <header><span id="status" class="dot">Starting</span><span class="grow"></span><span id="numbers" class="soft" hidden></span><span id="live" hidden>LIVE</span><button id="gear" type="button" aria-expanded="false" hidden>Settings</button></header>
+  <div id="top">
+    <header><span id="status" class="dot">Starting</span><span class="grow"></span><span id="numbers" class="soft" hidden></span><span id="live" hidden>LIVE</span><button id="gear" type="button" aria-expanded="false" hidden>Settings</button></header>
+    <nav id="tabs" aria-label="Parts of the dock">
+      <button type="button" data-tab="live"><i aria-hidden="true">&#x25B6;</i>Live</button>
+      <button type="button" data-tab="sounds"><i aria-hidden="true">&#x266A;</i>Sounds</button>
+      <button type="button" data-tab="overlays"><i aria-hidden="true">&#x25A3;</i>Overlays</button>
+      <button type="button" data-tab="stream"><i aria-hidden="true">&#x270E;</i>Stream</button>
+      <button type="button" data-tab="feed"><i aria-hidden="true">&#x2261;</i>Feed</button>
+    </nav>
+  </div>
   <p id="said" role="status" aria-live="polite"></p>
   <div id="settings" hidden><div></div></div>
   <div id="main">
-  <details id="after" open><summary>How that stream went</summary><div></div></details>
-  <details id="bots" open><summary>Bots</summary><div></div></details>
-  <details id="quick" open><summary>Quick</summary><div></div></details>
-  <details id="stream" open><summary>Title and category</summary><div></div></details>
-  <details id="polls" open><summary>Polls and predictions</summary><div></div></details>
-  <details id="ads" open><summary>Ads</summary><div></div></details>
-  <details id="hypetrain" open><summary>Hype Train</summary><div></div></details>
-  <details id="songs" open><summary>Song requests</summary><div></div></details>
-  <details id="alerts" open><summary>Alerts and overlays</summary><div></div></details>
-  <details id="chat"><summary>Chat</summary><div></div></details>
-  <details id="rewards" open><summary>Rewards</summary><div></div></details>
-  <details id="mod" open><summary>Moderators</summary><div></div></details>
-  <details id="recent" open><summary>Just happened</summary><div></div></details>
+  <section id="after" data-tab="live"><h2>How that stream went</h2><div></div></section>
+  <section id="quick" data-tab="live"><h2>Quick buttons</h2><div></div></section>
+  <section id="bots" data-tab="live"><h2>Bots</h2><div></div></section>
+  <section id="modes" data-tab="live"><h2>Chat modes</h2><div></div></section>
+  <section id="hypetrain" data-tab="live"><h2>Hype Train</h2><div></div></section>
+  <section id="songs" data-tab="live"><h2>Song requests</h2><div></div></section>
+  <section id="sounds" data-tab="sounds"><h2>Sounds</h2><div></div></section>
+  <section id="rewards" data-tab="sounds"><h2>Rewards</h2><div></div></section>
+  <section id="alerts" data-tab="overlays"><h2>Alerts and overlays</h2><div></div></section>
+  <section id="stream" data-tab="stream"><h2>Title and category</h2><div></div></section>
+  <section id="polls" data-tab="stream"><h2>Polls and predictions</h2><div></div></section>
+  <section id="ads" data-tab="stream"><h2>Ads</h2><div></div></section>
+  <section id="chat" data-tab="stream"><h2>Chat</h2><div></div></section>
+  <section id="mod" data-tab="stream"><h2>Moderators</h2><div></div></section>
+  <section id="recent" data-tab="feed"><h2>Just happened</h2><div></div></section>
   </div>
   <script src="/web/control.js"></script>
 </body>

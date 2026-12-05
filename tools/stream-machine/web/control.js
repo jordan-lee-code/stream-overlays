@@ -39,6 +39,11 @@
     build(host);
   }
 
+  // A big button: a mark, what it does and, under it, how things stand. `mood` is "on" or "off" for something switched.
+  function tile(icon, label, under, mood, fn) {
+    return el("button", { type: "button", "class": "tile" + (mood ? " " + mood : ""), onclick: fn }, [el("i", { "aria-hidden": "true", text: icon }), el("strong", { text: label }), under ? el("small", { text: under }) : null]);
+  }
+  function tiles(list) { return el("div", { "class": "tiles" }, list); }
   function toggle(on, startWords, stopWords, fn) {
     var b = button(on ? stopWords : startWords, fn);
     b.className = on ? "stop" : "go";
@@ -57,48 +62,75 @@
   function bots(b, show) {
     if (!part("bots", show.bots)) return;
     draw("bots", b, function (host) {
-      var s = b.song;
+      var s = b.song, list = [];
+      list.push(tile("\u275d", "Chat bot", b.chat.on ? "Running, press to stop" : "Stopped, press to start", b.chat.on ? "on" : "off", function () { act("chatbot", { on: !b.chat.on }, b.chat.on ? "The chat bot is quiet." : "The chat bot is back."); }));
       if (s.available) {
-        var words = !s.on ? "Song bot: stopped" : s.state === "connected" ? "Song bot: running" : "Song bot: " + (s.detail || s.state);
-        var rows = [el("div", { "class": "row" }, [el("span", { "class": "grow dot " + (!s.on ? "" : s.state === "connected" ? "good" : "warn"), text: words }),
-          toggle(s.on, "Start", "Stop", function () { act("songbot", { on: !s.on }, s.on ? "Stopping the song bot." : "Starting the song bot."); })])];
-        if (s.state === "connected") rows.push(el("div", { "class": "row" }, [
-          button(s.requests ? "Close requests" : "Open requests", function () { act("requests", { on: !s.requests }, s.requests ? "Closing requests." : "Opening requests."); }),
-          button(s.playing ? "Pause music" : "Play music", function () { act("music", { on: !s.playing }, s.playing ? "Pausing." : "Playing."); })]));
-        host.appendChild(el("div", { "class": "one" }, rows));
+        list.push(tile("\u266b", "Song bot", !s.on ? "Stopped, press to start" : s.state === "connected" ? "Running, press to stop" : s.detail || s.state, s.on ? "on" : "off", function () { act("songbot", { on: !s.on }, s.on ? "Stopping the song bot." : "Starting the song bot."); }));
+        if (s.state === "connected") {
+          list.push(tile("\u2709", "Requests", s.requests ? "Open" : "Closed", s.requests ? "on" : "off", function () { act("requests", { on: !s.requests }, s.requests ? "Closing requests." : "Opening requests."); }));
+          list.push(tile(s.playing ? "\u2759\u2759" : "\u25b6", s.playing ? "Pause music" : "Play music", "", "", function () { act("music", { on: !s.playing }, s.playing ? "Pausing." : "Playing."); }));
+        }
       }
-      var c = [el("div", { "class": "row" }, [el("span", { "class": "grow dot " + (!b.chat.on ? "" : b.chat.problem ? "warn" : "good"), text: "Chat bot: " + (b.chat.on ? "running" : "stopped") }),
-        toggle(b.chat.on, "Start", "Stop", function () { act("chatbot", { on: !b.chat.on }, b.chat.on ? "The chat bot is quiet." : "The chat bot is back."); })])];
-      if (b.chat.problem) c.push(el("p", { "class": "soft", text: b.chat.problem }));
-      host.appendChild(el("div", { "class": "one" }, c));
+      host.appendChild(tiles(list));
+      if (b.chat.problem) host.appendChild(el("p", { "class": "soft", text: b.chat.problem }));
     });
   }
   function train(h, show) {
     if (!part("hypetrain", show.hypetrain && h)) return;
     draw("hypetrain", [h.words], function (host) { host.appendChild(el("p", { text: h.words })); });
   }
-  function quick(a, show, walk) {
+  function quick(a, show, walk, sounds) {
     if (!part("quick", show.quick)) return;
-    draw("quick", [a, walk], function (host) {
-      var row = el("div", { "class": "row" });
-      if (walk && walk.set) row.appendChild(toggle(walk.on, "Let walk-ons play", "Hold walk-ons", function () { act("walkons", { on: !walk.on }, walk.on ? "Walk-ons are held." : "Walk-ons will play."); }));
-      if (a.boxes) row.appendChild(toggle(!a.held, "Let alerts show", "Hold all alerts", function () { act("alerts", { hold: !a.held }, a.held ? "Alerts are showing again." : "Alerts are held."); }));
-      row.appendChild(button("Mark this moment", function () { act("marker", {}, "Marked."); }));
-      row.appendChild(button("Make a clip", function () {
+    draw("quick", [a, walk, sounds && sounds.on], function (host) {
+      var list = [tile("\u2702", "Clip it", "The last moments", "", function () {
         act("clip", {}, "Twitch is making the clip.").then(function (r) {
           var said = document.getElementById("said");
           if (r && r.link) said.appendChild(el("a", { href: r.link, target: "_blank", rel: "noopener", text: " Open it" }));
         });
-      }));
-      host.appendChild(row);
+      }), tile("\u2691", "Mark", "This moment", "", function () { act("marker", {}, "Marked."); })];
+      if (a.boxes) list.push(tile("\u2757", "Alerts", a.held ? "Held, press to show" : "Showing, press to hold", a.held ? "off" : "on", function () { act("alerts", { hold: !a.held }, a.held ? "Alerts are showing again." : "Alerts are held."); }));
+      if (walk && walk.set) list.push(tile("\u2728", "Walk-ons", walk.on ? "Playing, press to hold" : "Held, press to play", walk.on ? "on" : "off", function () { act("walkons", { on: !walk.on }, walk.on ? "Walk-ons are held." : "Walk-ons will play."); }));
+      if (sounds && sounds.names.length) list.push(tile("\u25a0", "Stop sounds", "Right now", "", function () { act("quiet", {}, "Quiet."); }));
+      host.appendChild(tiles(list));
+    });
+  }
+  function board(s, show) {
+    if (!part("sounds", show.sounds && s)) return;
+    draw("sounds", s, function (host) {
+      if (!s.names.length) return host.appendChild(el("p", { "class": "soft", text: "No sounds yet. Add some on the dashboard's Sounds page." }));
+      if (!s.open) host.appendChild(el("p", { "class": "soft", text: "The stage is not open in OBS, so nothing will be heard." }));
+      host.appendChild(tiles(s.names.map(function (n) { return tile("\u266a", n, "", "", function () { act("sound", { name: n }, "Playing " + n + "."); }); }).concat([
+        tile("\u25a0", "Stop", "Every sound", "", function () { act("quiet", {}, "Quiet."); }),
+        tile(s.on ? "\u2714" : "\u2716", "Sounds", s.on ? "On, press to mute" : "Muted, press for on", s.on ? "on" : "off", function () { act("sounds", { on: !s.on }, s.on ? "Sounds are muted." : "Sounds are on."); })])));
     });
   }
   function rewards(list, show) {
     if (!part("rewards", show.rewards)) return;
     draw("rewards", list, function (host) {
       if (!list.length) host.appendChild(el("p", { "class": "soft", text: "No reward actions set up." }));
-      host.appendChild(el("div", { "class": "row" }, list.map(function (name, i) { return button(name, function () { act("reward", { index: i }, "Playing " + name + "."); }); })));
+      host.appendChild(tiles(list.map(function (name, i) { return tile("\u25c6", name, "", "", function () { act("reward", { index: i }, "Playing " + name + "."); }); })));
     });
+  }
+  var modeAt = 0, modeFound = null, modeTrouble = "";
+  var MODES = [["slow", "\u23f3", "Slow mode"], ["followers", "\u2665", "Followers only"], ["subscribers", "\u2605", "Subs only"], ["emotes", "\u263a", "Emotes only"], ["unique", "\u2260", "No repeats"], ["shield", "\u26e8", "Shield mode"]];
+  function drawModes() {
+    draw("modes", [modeFound, modeTrouble], function (host) {
+      if (!modeFound) return host.appendChild(el("p", { "class": "soft", text: modeTrouble || "Asking Twitch." }));
+      host.appendChild(tiles(MODES.map(function (m) {
+        var is = !!modeFound[m[0]];
+        return tile(m[1], m[2], is ? "On" : "Off", is ? "on" : "", function () {
+          if (m[0] === "shield" && !is && !window.confirm("Switch Shield Mode on? Twitch applies your strictest settings at once.")) return;
+          twitch("chat", { mode: m[0], on: !is }).then(function (r) { if (r) { modeFound = r.modes; drawModes(); } });
+        });
+      }).concat([tile("\u2718", "Clear chat", "Every message", "", function () { if (window.confirm("Clear every message from chat?")) twitch("clear"); })])));
+    });
+  }
+  function modes(show, signedIn) {
+    if (!part("modes", show.modes && signedIn)) return;
+    if (Date.now() - modeAt > 20000) {
+      modeAt = Date.now();
+      ask("/api/stream/chat").then(function (r) { modeFound = r.modes; modeTrouble = ""; drawModes(); }, function (e) { modeFound = null; modeTrouble = e.message; drawModes(); });
+    } else drawModes();
   }
   function moderators(on, show) {
     if (!part("mod", show.mod)) return;
@@ -174,7 +206,7 @@
   }
   function ads() {
     draw("ads", 1, function (host) {
-      host.appendChild(el("div", { "class": "row" }, [30, 60, 90, 180].map(function (n) { return button(n + " seconds", function () { if (window.confirm("Run a " + n + " second ad now?")) twitch("ad", { length: n }); }); })));
+      host.appendChild(tiles([30, 60, 90, 180].map(function (n) { return tile("\u25b6", n + " sec", "Run an ad", "", function () { if (window.confirm("Run a " + n + " second ad now?")) twitch("ad", { length: n }); }); })));
     });
   }
   function twitchParts(show, signedIn) {
@@ -200,6 +232,12 @@
       });
     });
   }
+  // A mark for an overlay's button, from what it says it does.
+  function mark(words) {
+    var found = [[/skip|next/i, "\u23ed"], [/pause|hold/i, "\u2759\u2759"], [/resume|start|live|roll|spin|open/i, "\u25b6"], [/stop|end|close|hide|off/i, "\u25a0"], [/reset|again|replay/i, "\u21bb"],
+      [/clear|cancel|nope|bin/i, "\u2718"], [/plus|add|\+/i, "\uff0b"], [/minus|take|remove/i, "\u2212"], [/show|\bon\b/i, "\u25ce"]].filter(function (m) { return m[0].test(words); })[0];
+    return found ? found[1] : "\u25cf";
+  }
   function overlays(list, show) {
     document.getElementById("alerts").hidden = !show.overlays;
     var wanted = list.map(function (o) { return Object.assign({}, o, { buttons: o.buttons.filter(function (b) { return b.show; }), command: o.showCommand ? o.command : "" }); })
@@ -208,8 +246,10 @@
       if (!wanted.length) host.appendChild(el("p", { "class": "soft", text: mod ? "No Alert Box is set up." : "Nothing chosen. Add overlays, or switch their buttons on in the dock's settings." }));
       wanted.sort(function (a, b) { return (b.overlay === "alert-box") - (a.overlay === "alert-box"); }).forEach(function (o) {
         var box = el("div", { "class": "one" }, [el("div", { "class": "dot " + (o.open ? "good" : "warn"), text: o.name + (o.open ? "" : " (not open)") })]);
-        if (o.buttons.length) box.appendChild(el("div", { "class": "row" }, o.buttons.map(function (b) {
-          return button(b.label, function () {
+        if (o.buttons.length) box.appendChild(tiles(o.buttons.map(function (b) {
+          // The label's own aside, in brackets, goes under it in small words, so the button itself reads at a glance.
+          var parts = /^(.*?)\s*(?:\((.*)\))?$/.exec(b.label);
+          return tile(mark(b.field + " " + parts[1]), parts[1], parts[2] || "", "", function () {
             if (/reset|clear|cancel|forfeit|strike|veto|start again|bin /i.test(b.field + " " + b.label) && !window.confirm(b.label + " on " + o.name + "?")) return;
             act("press", { id: o.id, field: b.field });
           });
@@ -287,17 +327,32 @@
       s.sections.forEach(function (x) { show[x.key] = x.show; });
       document.getElementById("main").hidden = choosing;
       document.getElementById("settings").hidden = !choosing;
-      if (!mod) { after(s.report, show); bots(s.bots, show); quick(s.alerts, show, s.walkons); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); }
-      else ["after", "bots", "quick", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
+      if (!mod) { after(s.report, show); bots(s.bots, show); quick(s.alerts, show, s.walkons, s.sounds); board(s.sounds, show); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); modes(show, s.twitch.signedIn); }
+      else ["after", "bots", "quick", "sounds", "modes", "hypetrain", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
       numbers(s.numbers, show);
       if (!mod) twitchParts(show, s.twitch.signedIn); else ["stream", "polls", "ads"].forEach(function (id) { document.getElementById(id).hidden = true; });
       songs(s.songs, show); overlays(s.overlays, show); chat(s.chatbot.problem, show); recent(s.activity, show);
+      tabs();
       if (choosing) settings(s);
     }).catch(function (e) {
       var status = document.getElementById("status");
       status.textContent = mod ? e.message : "Stream Machine is not running"; status.className = "dot bad";
     });
   }
+  // A tab with nothing on it is left off, and the one last looked at is come back to.
+  var on = "live";
+  try { on = window.localStorage.getItem("stream-machine-tab") || "live"; } catch (e) { /* remembered only until it is closed */ }
+  function tabs() {
+    var buttons = Array.prototype.slice.call(document.querySelectorAll("#tabs button"));
+    var used = buttons.filter(function (b) { return Array.prototype.some.call(document.querySelectorAll('section[data-tab="' + b.getAttribute("data-tab") + '"]'), function (s) { return !s.hidden; }); });
+    var shownTab = used.some(function (b) { return b.getAttribute("data-tab") === on; }) ? on : used.length ? used[0].getAttribute("data-tab") : "live";
+    buttons.forEach(function (b) { b.hidden = used.indexOf(b) === -1; b.setAttribute("aria-selected", String(b.getAttribute("data-tab") === shownTab)); });
+    document.getElementById("tabs").hidden = choosing || used.length < 2;
+    document.getElementById("main").setAttribute("data-on", shownTab);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) {
+    b.addEventListener("click", function () { on = b.getAttribute("data-tab"); try { window.localStorage.setItem("stream-machine-tab", on); } catch (e) { /* as above */ } tabs(); window.scrollTo(0, 0); });
+  });
   var gear = document.getElementById("gear");
   gear.hidden = mod;
   var guest = false;                     // a moderator with full access: what the dock shows stays the streamer's choice

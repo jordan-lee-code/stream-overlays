@@ -37,6 +37,8 @@ import feeds            # noqa: E402
 import games            # noqa: E402
 import history          # noqa: E402
 import hypetrain        # noqa: E402
+import moderation       # noqa: E402
+import soundboard       # noqa: E402
 import library          # noqa: E402
 import obs              # noqa: E402
 import points           # noqa: E402
@@ -91,6 +93,9 @@ class App:
         self.hypetrain = hypetrain.HypeTrain(self.data.hypetrain, self.data.settings, self.account, self.history, self.chatbot.say)
         self.hub.watchers.append(self.hypetrain.event)
         self.chatbot.hypetrain = self.hypetrain
+        self.sounds = soundboard.Soundboard(self.data.settings, self.hub, lambda: self.chatbot.config()["commands"])
+        self.chatbot.sounds = self.sounds
+        self.moderation = moderation.Moderation(self.account, self.data.settings, self.chatbot.say)
         self.hypetrain.tell = self.tell_trains
         self.speech = speech.Speech(self.data.settings)
         self.hub.dressers.append(self.speech.decorate)
@@ -243,6 +248,8 @@ class App:
         elif kind.startswith("stream."):
             self.history.twitch(kind, event)
         elif kind == "channel.chat.message":
+            if event.get("message_id") not in self.chatbot.sent and self.moderation.chat(event):
+                return                          # a message being removed sets nothing off
             if event.get("message_id") not in self.chatbot.sent:
                 self.history.chat(event)
             if self.points.config()["on"] and event.get("message_id") not in self.chatbot.sent:
@@ -304,6 +311,8 @@ class App:
                          "chat": {"on": self.chatbot.on(), "problem": self.chatbot.problem}},
                 "alerts": {"boxes": len(boxes), "held": held},
                 "hypetrain": dict(self.hypetrain.status(), words=self.hypetrain.words()),
+                "sounds": {"on": self.sounds.config()["on"], "names": [s["name"] for s in self.sounds.board() if s["on"]],
+                           "open": counts.get("stage", 0)},
                 "walkons": {"on": self.walkons.config()["on"], "set": any(t["on"] for t in self.walkons.config()["tiers"].values())},
                 "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
                 "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
@@ -354,6 +363,12 @@ class App:
             field = "btnPause" if sent.get("hold") is True else "btnResume"
             boxes = [i for i, f in self.instances().items() if f.get("overlay") == "alert-box"]
             return {"sent": sum(self.press(ident, field) for ident in boxes)}
+        elif what == "sound":
+            self.sounds.press(str(sent.get("name", "")))
+        elif what == "quiet":
+            self.sounds.stop()
+        elif what == "sounds":
+            self.sounds.configure({"on": sent.get("on") is True})
         elif what == "walkons":
             self.walkons.turn(sent.get("on") is True)
         elif what in ("marker", "clip"):
@@ -581,15 +596,15 @@ class App:
                 "Open." if many == 1 else f"Running {many} times over. If it is on a canvas and also a source of its own, or on two canvases, it only needs one."
                 if many else "Not open anywhere. Is its browser source in OBS, and showing?")
         walking = self.walkons.config()["on"]
-        if self.actions.rules() or walking:
+        if self.actions.rules() or walking or self.sounds.board():
             say("Stage", "good" if counts.get("stage") else "warn",
-                "Open." if counts.get("stage") else "The stage is not open, so reward sounds, pictures and walk-ons will not play.")
+                "Open." if counts.get("stage") else "The stage is not open, so command and reward sounds, pictures and walk-ons will not play.")
         if walking:
             self.walkons.can_check()
         if walking and self.walkons.problem:
             say("Walk-ons", "warn", self.walkons.problem)
         for name, problem in (("Chat bot", self.chatbot.problem), ("Reward actions", self.actions.problem),
-                              ("Emotes", self.emotes.note), ("Moderators' page", self.remote_problem)):
+                              ("Chat protection", self.moderation.problem), ("Emotes", self.emotes.note), ("Moderators' page", self.remote_problem)):
             if problem:
                 say(name, "warn", problem)
         if ask_obs:
@@ -654,6 +669,41 @@ class App:
         except (OSError, RuntimeError) as error:
             raise ValueError(f"The shortcut could not be changed. {error}") from None
         raise ValueError("That is not something shortcuts can do.")
+
+    # ---- sounds ------------------------------------------------------------------------------------------------------
+
+    def sound_page(self):
+        return {"settings": self.sounds.config(), "sounds": self.sounds.board(), "url": self.stage_url(),
+                "open": self.hub.open_counts().get("stage", 0), "access": list(chatbot.ACCESS)}
+
+    def add_sound(self, sent):
+        """A new command that plays a sound, made in one step from the Sounds page, or one taken away."""
+        with self.lock:
+            config = self.chatbot.config()
+            name = str(sent.get("name", "")).strip().lower()
+            if name and not name.startswith("!"):
+                name = "!" + name
+            commands = list(config["commands"])
+            there = next((c for c in commands if c["name"] == name), None)
+            if sent.get("remove") is True:
+                if not there or not there.get("sound"):
+                    raise ValueError("That sound has gone.")
+                if there["reply"]:
+                    there = {k: v for k, v in there.items() if k not in ("sound", "volume")}
+                    commands = [there if c["name"] == name else c for c in commands]
+                else:
+                    commands = [c for c in commands if c["name"] != name]
+            else:
+                sound = soundboard.source(sent.get("sound"))
+                if not sound:
+                    raise ValueError("Choose a sound file first.")
+                made = dict(there or {"name": name, "reply": "", "access": "everyone", "cooldown": 30, "how": "say", "group": "Sounds", "on": True},
+                            sound=sound, volume=sent.get("volume", 70))
+                for key in ("access", "cooldown"):
+                    if key in sent:
+                        made[key] = sent[key]
+                commands = [made if c["name"] == name else c for c in commands] if there else commands + [made]
+            self.chatbot.save(dict(config, commands=commands))
 
     def tell_trains(self, shown):
         for ident, found in self.instances().items():

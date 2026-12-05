@@ -99,6 +99,7 @@
     current.name = id ? name + ":" + id : name;
     view.textContent = "";
     sidebar();
+    view.scrollTop = 0;
     if (name === "canvas") window.StreamCanvas(ui, id); else if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else if (window.StreamViews[name]) window.StreamViews[name](ui); else if (name === "themes") themesView(); else if (name === "theme") themeEditor(); else editorView(id);
   }
 
@@ -107,19 +108,31 @@
   function addView() {
     view.appendChild(el("h2", { text: "Add an overlay" }));
     view.appendChild(el("p", { "class": "soft", text: "Each one you add gets its own address to use as a browser source in OBS, and its own settings. Add the same overlay twice to have it two ways." }));
+    var find = el("input", { type: "search", placeholder: "Find an overlay", "aria-label": "Find an overlay", style: "width:100%;max-width:420px", oninput: function () { list(); } }), host = el("div");
+    view.appendChild(find);
+    view.appendChild(host);
+    list();
+    function list() {
+    var term = find.value.trim().toLowerCase();
+    host.textContent = "";
     CATEGORIES.forEach(function (c) {
-      var some = state.library.filter(function (o) { return o.category === c[0] || (c[0] === "hosted" && !CATEGORIES.some(function (x) { return x[0] === o.category; })); });
+      var some = state.library.filter(function (o) { return o.category === c[0] || (c[0] === "hosted" && !CATEGORIES.some(function (x) { return x[0] === o.category; })); })
+        .filter(function (o) { return !term || (o.title + " " + o.description).toLowerCase().indexOf(term) !== -1; });
       if (!some.length) return;
-      view.appendChild(el("h3", { text: c[1] }));
-      view.appendChild(el("div", { "class": "cards" }, some.map(function (o) {
+      host.appendChild(el("h3", { text: c[1] }));
+      host.appendChild(el("div", { "class": "cards" }, some.map(function (o) {
+        var picture = el("img", { src: "/card/" + encodeURIComponent(o.name) + ".png", alt: "", loading: "lazy" });
+        picture.addEventListener("error", function () { picture.remove(); });
         return el("button", { type: "button", "class": "card", onclick: function () {
           api("overlays", { overlay: o.name }).then(function (made) {
             return dressNew(made.id).catch(function (e) { toast("Added, though the default theme could not be put on it. " + e.message, true); })
               .then(load).then(function () { go("overlay", made.id); });
           }).catch(failed);
-        } }, [el("strong", { text: o.title }), el("span", { "class": "soft", text: o.description })]);
+        } }, [picture, el("strong", { text: o.title }), el("span", { "class": "soft", text: o.description })]);
       })));
     });
+    if (!host.firstChild) host.appendChild(el("p", { "class": "soft", text: "No overlay matches that." }));
+    }
   }
 
   // ---- themes ---------------------------------------------------------------------------------------------------------
@@ -380,6 +393,8 @@
   var NAMES = ["Alice", "Bea", "Cass", "Dev", "Eli", "Fern", "Gus", "Hana"], turn = 0;
   function who() { return NAMES[turn++ % NAMES.length]; }
   var SIZES = {};
+  var SHAPES = { "unified-bar": [1920, 120], "hype-train": [600, 200], "tier3-spotlight": [420, 200] };
+  function sizeOf(id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return SIZES[id] || (o && SHAPES[o.overlay] ? SHAPES[o.overlay].slice() : [640, 480]); }
 
   function editorView(id) {
     api("overlays/" + encodeURIComponent(id)).then(function (d) { if (current.name === "overlay:" + id) editor(id, d); }).catch(failed);
@@ -553,7 +568,7 @@
           api("overlays/" + id, undefined, "DELETE").then(function () { leaving = null; window.removeEventListener("message", onReady); return load().then(function () { go("add"); }); }).catch(failed);
         }, "danger")].filter(function (b) { return !(state.remote && b.textContent === "Remove"); })),
       state.remote ? null : el("div", { "class": "row", style: "margin-top:8px" }, [el("span", { text: "Browser source:" }), url, button("Copy", function () { copyText(d.url); }),
-        button("Add to OBS", function () { var s = SIZES[id] || [640, 480]; ui.addToObs(id, s[0], s[1]); })])
+        button("Add to OBS", function () { var s = sizeOf(id); ui.addToObs(id, s[0], s[1]); })])
     ]));
 
     if (d.instance.overlay === "now-playing" && state.songs.spotify) view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
@@ -684,7 +699,7 @@
       }, "danger")])]);
 
     // The preview, with pretend events. None of it reaches the stream or the real counts.
-    var size = SIZES[id] || [640, 480];
+    var size = sizeOf(id);
     var holder = el("div", { "class": "holder" }, [frame]), stage = el("div", { "class": "stage" }, [holder]), zoom = el("span", { "class": "soft" }), watcher;
     // The overlay is laid out at the size the browser source will be, then shrunk to what there is room for.
     function fit() {
@@ -899,6 +914,6 @@
   ui.setUp = function () { guide.start(); };
   document.getElementById("guide").addEventListener("click", ui.setUp);
   var poll;
-  load().then(function () { if (state.setup.offer) return guide.start(); if (state.report) return ui.openReport(state.report); go(state.overlays.length ? "overlay" : state.twitch.signedIn || state.remote ? "add" : "connections", state.overlays.length ? state.overlays[0].id : undefined); }).catch(failed);
+  load().then(function () { if (state.setup.offer) return guide.start(); if (state.report) return ui.openReport(state.report); go(state.overlays.length || state.twitch.signedIn || state.remote ? "home" : "connections"); }).catch(failed);
   poll = setInterval(function () { if (state) load().then(guide.draw).catch(function () { document.getElementById("status").textContent = "The app is not running"; document.getElementById("status").className = "pill bad"; }); }, 2000);
 }());

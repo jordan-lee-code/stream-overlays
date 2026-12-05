@@ -196,6 +196,28 @@ The **Hype Train** page, the OBS dock, `!hypetrain` in chat and the [Hype Train 
 
 Twitch does not tell apps how a channel has set its kickoff, so enter the number of people (3 to begin with) and the window (5 minutes) as they are in your Creator Dashboard. The people count is therefore the app's reckoning, and a train has only started when Twitch says so. Tips taken outside Twitch do not move a Twitch Hype Train, and are only counted if you ask. It needs signing in to Twitch again once.
 
+## Sounds
+
+Any chat command can play a sound, with or without saying something. Make one on the **Sounds** page, or choose a file in the command builder. That page and the dock also have a button for each sound, a **Stop** button, a master volume and a gap between sounds so chat cannot stack them up.
+
+**Hearing them in OBS.** Sounds play through the stage, `/stage`, which is a browser source. Stream Machine itself makes no noise and has no audio output, so there is no application audio of its own to capture.
+
+1. Press **Add to OBS** on the Sounds page. This ticks **Control audio via OBS**, so the stage has its own fader in the Audio Mixer and goes out on stream.
+2. To hear it yourself, open **Advanced Audio Properties** and set the stage's **Audio Monitoring** to **Monitor and Output**.
+3. Put the same stage source in every scene where sounds should be heard.
+
+If you added the stage by hand, tick **Control audio via OBS** in its properties.
+
+## Chat protection and chat modes
+
+The **Chat protection** page removes links (apart from sites you allow), messages mostly in capitals, long runs of one character, and words you list. Repeat offenders can be timed out. Moderators and you are never touched, VIPs are left alone unless you say otherwise, and `!permit name` allows a link for 90 seconds. It is all off until switched on.
+
+Slow mode, followers only, subscribers only, emotes only, no repeats, Shield Mode and clearing chat are one press each, there and in the dock. These need signing in to Twitch again once.
+
+## The dock
+
+Five tabs of large buttons: **Live**, **Sounds**, **Overlays**, **Stream** and **Feed**. A switched thing is green when on and red when held or stopped, and says what pressing it will do. **Settings** chooses what appears.
+
 ## The Unified Bar and Tier 3 Spotlight
 
 Both are overlays on the **Overlays** page. The app reads your subscriber list every ten minutes, and soon after a new Tier 3 sub, so only people subscribed now are shown. Your own channel is left out. While a bar is open and Spotify is connected, it is also told what is playing.

@@ -6,7 +6,10 @@
   // Each page, its extra words, and the headings and switches on it, each with words somebody might type instead. A test
   // checks that every heading named here is still on a page.
   var PAGES = [
+    { view: "home", title: "Home", words: "start overview", parts: [] },
     { view: "add", title: "Add an overlay", words: "new widget", parts: [] },
+    { view: "sounds", title: "Sounds", words: "sound board soundboard audio alerts command noise", parts: [["Your sounds", "play board"], ["Add a sound", "upload command mp3"], ["Hearing them in OBS", "audio mixer stage monitor"], ["All sounds", "volume mute stop"]] },
+    { view: "moderation", title: "Chat protection", words: "moderation links caps spam banned words permit timeout", parts: [["Rules", "links caps words"], ["Chat modes", "slow followers subscribers emote shield clear"], ["Removed lately", "deleted messages"]] },
     { view: "ready", title: "Ready check", words: "go live problems before stream", parts: [] },
     { view: "control", title: "Control", words: "dock buttons obs dock", parts: [] },
     { view: "songs", title: "Song requests", words: "music spotify song bot queue", parts: [["Spotify", "connect client id sign in"], ["Coming from the Song Request Bot", "import bring config"], ["Channel Points reward (optional)", "redeem"]] },

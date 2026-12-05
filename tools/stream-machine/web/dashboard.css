@@ -21,7 +21,7 @@ header #settings { margin-left: auto; }
 #found li[aria-selected="true"] small { color: #fff; }
 #view .pointed { outline: 3px solid var(--warn); outline-offset: 3px; border-radius: 6px; }
 #layout { flex: 1; display: flex; min-height: 0; }
-nav { width: 230px; flex: 0 0 230px; border-right: 1px solid var(--rule); padding: 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+nav { scrollbar-width: thin; width: 230px; flex: 0 0 230px; border-right: 1px solid var(--rule); padding: 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
 nav ul { list-style: none; margin: 4px 0; padding: 0; flex: 1 0 auto; }
 nav li button { width: 100%; text-align: left; background: none; border-color: transparent; display: flex; align-items: center; }
 nav button[aria-current="page"] { border-color: var(--accent); background: var(--card); }
@@ -122,3 +122,26 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--
 .bar-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .bar-chip .grow { flex: 1; }
 .bar-chip button { padding: 2px 5px; }
+
+/* The menu, in groups. */
+nav ul { flex: 0 0 auto; }
+nav { gap: 2px; }
+nav li button { padding: 4px 10px; }
+nav .group { margin: 8px 0 0; padding: 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+nav > button { flex: 0 0 auto; text-align: left; display: flex; align-items: center; gap: 9px; background: none; border-color: transparent; padding: 3px 10px; }
+nav > button::before { content: attr(data-icon); width: 1.3em; text-align: center; color: var(--accent); }
+nav > button.primary { justify-content: center; background: var(--btn); border-color: var(--btn); }
+nav > button.primary::before { content: none; }
+nav > button.primary, nav > #new-canvas { padding: 6px 10px; }
+nav > #new-canvas { justify-content: center; border-color: var(--rule); }
+nav > #new-canvas::before { content: none; }
+/* Big buttons, for the home page, the sound board and chat's modes. */
+.bigs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-bottom: 8px; }
+button.big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 108px; padding: 14px; border-radius: 16px; text-align: center; background: var(--card); width: 100%; }
+button.big .icon { font-size: 28px; line-height: 1.1; color: var(--accent); }
+button.big strong { font-size: 15px; }
+button.big[aria-pressed="true"] .soft, button.big[aria-pressed="true"] .icon { color: #fff; }
+.sound .row { justify-content: center; }
+.todo { padding: 7px 0; border-top: 1px solid var(--rule); }
+/* The overlays that can be added, each with a picture. */
+.cards .card img { width: 100%; height: 96px; object-fit: contain; border-radius: 8px; background: #2b2638; margin-bottom: 6px; }

@@ -51,6 +51,18 @@
         return box;
       }
       function options(list, tag) { return el("datalist", { id: tag }, list.map(function (n) { return el("option", { value: n }); })); }
+      // The sound a command plays. With one chosen, the reply may be left empty.
+      function soundPicker(one) {
+        var shown = el("input", { type: "text", "class": "grow", value: one.sound.value, placeholder: "No sound", "aria-label": "The sound it plays" });
+        var loud = el("input", { type: "range", min: "0", max: "100", value: one.volume.value, "aria-label": "How loud" });
+        var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () { if (file.files[0]) ui.upload(file.files[0], shown, keep); } });
+        function keep() { one.sound.value = shown.value.trim(); one.badge.textContent = one.sound.value ? "\u266a sound" : ""; }
+        shown.addEventListener("input", keep); loud.addEventListener("input", function () { one.volume.value = loud.value; });
+        return el("div", {}, [row([shown, button("Choose a file", function () { file.click(); }), file, button("Hear it here", function () { if (!shown.value) return ui.toast("Choose a sound first.", true); var a = new Audio(shown.value); a.volume = loud.value / 100; a.play().catch(ui.failed); }),
+          button("No sound", function () { shown.value = ""; keep(); })]), row([el("span", { text: "Volume" }), loud]),
+          soft("On stream it plays through the stage browser source. See the Sounds page for how to hear it in OBS.")]);
+      }
+
       function builder(one, done) {
         var box = el("textarea", { rows: "3", style: "width:100%", value: one.reply.value, "aria-label": "What it says" });
         var who = text("Alice", "Who uses it", { style: "width:130px" }), typed = text("@Bea", "What they type after it", { "class": "grow" });
@@ -124,7 +136,8 @@
           el("strong", { text: "Details that fill themselves in" }), el("div", { "class": "tiles parts" }, d.blanks.map(function (b) { return el("button", { type: "button", "class": "card", onclick: function () { insert("{" + b[0] + "}"); } }, [el("strong", { text: "{" + b[0] + "}" }), el("span", { "class": "soft", text: b[1] })]); })),
           el("strong", { text: "Chance and choices" }), tiles(parts),
           el("strong", { text: "Counters and variables" }), tiles(kept), options(Object.keys(variables), "bot-variables"), form,
-          el("h3", { text: "6. What would be said" }), row([el("span", { text: "If" }), who, el("span", { text: "typed" }), typed]), said,
+          el("h3", { text: "6. A sound to play (optional)" }), soundPicker(one),
+          el("h3", { text: "7. What would be said" }), row([el("span", { text: "If" }), who, el("span", { text: "typed" }), typed]), said,
           el("p", { "class": "soft", text: "Trying it here changes no counter or variable." }),
           el("details", {}, [el("summary", { text: "Every part, and how it is written" }), el("table", {}, d.blanks.concat(d.functions).map(function (b) { return el("tr", {}, [el("td", {}, [el("code", { text: "{" + b[0] + "}" })]), el("td", { "class": "soft", text: b[1] })]); }))]),
           row([onTick.node, el("span", { "class": "grow" }), button("Save this command", function () { done(true); }, "primary"), button("Close", function () { done(false); })])
@@ -144,13 +157,15 @@
       function addCommand(c, opened) {
         var one = { group: c.group || "Your own", name: text(c.name, "!command", { style: "width:130px" }), reply: text(c.reply, "What it says", { "class": "grow", maxlength: "450" }),
           access: el("select", { "aria-label": "Who may use it" }, d.access.map(function (a) { return el("option", { value: a, text: a, selected: a === c.access }); })),
-          cooldown: number(c.cooldown === undefined ? 10 : c.cooldown, 0, 3600, "Seconds between uses"), cost: number(c.cost || 0, 0, 1000000000, "Loyalty points it costs"), how: howPicker(c.how || "say", "How it answers"), on: tick("On", c.on !== false) };
+          cooldown: number(c.cooldown === undefined ? 10 : c.cooldown, 0, 3600, "Seconds between uses"), cost: number(c.cost || 0, 0, 1000000000, "Loyalty points it costs"), how: howPicker(c.how || "say", "How it answers"), on: tick("On", c.on !== false),
+          sound: el("input", { type: "hidden", value: c.sound || "" }), volume: el("input", { type: "hidden", value: String(c.volume === undefined ? 70 : c.volume) }) };
         var building = el("div"), used = d.counts[c.name];
         function openBuilder() {
           building.textContent = "";
           building.appendChild(builder(one, function (keep) { if (!keep) { building.textContent = ""; return; } save().then(function () { building.textContent = ""; return refreshVariables(); }).catch(ui.failed); }));
         }
-        var line = row([one.on.node, one.name, one.reply, button("Build", function () { if (building.firstChild) building.textContent = ""; else openBuilder(); }), one.how, one.access, one.cooldown, one.cost,
+        one.badge = el("span", { "class": "soft", title: "Plays a sound", text: c.sound ? "\u266a sound" : "" });
+        var line = row([one.on.node, one.name, one.reply, one.badge, button("Build", function () { if (building.firstChild) building.textContent = ""; else openBuilder(); }), one.how, one.access, one.cooldown, one.cost,
           used ? button("Count " + used + ", start again", function (e) { api("chatbot/reset", { name: c.name }).then(function () { e.target.remove(); }).catch(ui.failed); }) : null,
           button("Remove", function () { commands.splice(commands.indexOf(one), 1); one.node.remove(); groupBox(one.group).label(); }, "danger")]);
         one.node = el("div", {}, [line, building]);
@@ -299,7 +314,7 @@
       }
 
       function everything() {
-        return { commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, access: c.access.value, how: c.how.value, cooldown: parseInt(c.cooldown.value, 10), cost: parseInt(c.cost.value, 10) || 0, on: c.on.box.checked, group: c.group }; }),
+        return { commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, sound: c.sound.value, volume: parseInt(c.volume.value, 10), access: c.access.value, how: c.how.value, cooldown: parseInt(c.cooldown.value, 10), cost: parseInt(c.cost.value, 10) || 0, on: c.on.box.checked, group: c.group }; }),
           timers: timers.map(function (t) { return { text: t.text.value, minutes: parseInt(t.minutes.value, 10), lines: parseInt(t.lines.value, 10), on: t.on.box.checked }; }),
           liveOnly: live.box.checked, builtinHow: builtin.value,
           shoutout: Object.assign({ raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10) }, shoutWords()) };

@@ -10,6 +10,13 @@ AD_LENGTHS = (30, 60, 90, 120, 150, 180)
 REMEMBERED = 25                 # categories kept for the drop down
 
 
+# Chat's modes: the setting Twitch has for each, and what goes with switching it on.
+MODES = {"slow": ("slow_mode", {"slow_mode_wait_time": 30}), "followers": ("follower_mode", {"follower_mode_duration": 10}),
+         "subscribers": ("subscriber_mode", {}), "emotes": ("emote_mode", {}), "unique": ("unique_chat_mode", {})}
+MODE_WORDS = {"slow": "Slow mode (30 seconds)", "followers": "Followers only (10 minutes)", "subscribers": "Subscribers only",
+              "emotes": "Emotes only", "unique": "Unique messages only"}
+
+
 def words(value, longest):
     return " ".join(str(value or "").split())[:longest]
 
@@ -176,6 +183,38 @@ class StreamTools:
         self.ask("predictions", "PATCH", body)
         return self.done({"lock": "No more guesses are being taken.", "cancel": "Called off, and the points returned.",
                           "resolve": "Paid out."}[how])
+
+    # ---- how chat is set -------------------------------------------------------------------------------------------
+
+    def chat_modes(self):
+        me = self.me()
+        who = f"broadcaster_id={me}&moderator_id={me}"
+        found = self.one("chat/settings?" + who)
+        shield = self.one("moderation/shield_mode?" + who)
+        modes = {name: found.get(key) is True for name, (key, _) in MODES.items()}
+        modes["shield"] = shield.get("is_active") is True
+        return modes
+
+    def chat_mode(self, name, on):
+        me = self.me()
+        who = f"broadcaster_id={me}&moderator_id={me}"
+        if name == "shield":
+            self.ask("moderation/shield_mode?" + who, "PUT", {"is_active": on is True})
+            return self.done("Shield mode is on." if on is True else "Shield mode is off.")
+        if name not in MODES:
+            raise ValueError("Chat has no mode by that name.")
+        key, extra = MODES[name]
+        body = {key: on is True}
+        if on is True:
+            body.update(extra)
+        self.ask("chat/settings?" + who, "PATCH", body)
+        label = MODE_WORDS[name]
+        return self.done(f"{label} is on." if on is True else f"{label} is off.")
+
+    def clear_chat(self):
+        me = self.me()
+        self.ask(f"moderation/chat?broadcaster_id={me}&moderator_id={me}", "DELETE")
+        return self.done("Chat is cleared.")
 
     def ad(self, length):
         if length not in AD_LENGTHS:
