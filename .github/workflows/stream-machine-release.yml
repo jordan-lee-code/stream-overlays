@@ -9,9 +9,7 @@ on:
     paths: ["tools/stream-machine/VERSION"]
     tags: ["stream-machine-v*"]
 
-permissions:
-  contents: write
-  actions: write
+permissions: {}
 
 concurrency:
   group: stream-machine-release
@@ -20,13 +18,17 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write         # to publish the release, which makes its tag
+      actions: write          # to ask for the website to be rebuilt
     outputs:
       tag: ${{ steps.made.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - name: Work out the version, and whether it still has to be released
@@ -56,7 +58,7 @@ jobs:
         run: |
           git fetch origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4  # zizmor: ignore[cache-poisoning] nothing is cached unless asked for, and nothing here asks
         with:
           node-version: 22
       - name: Run the app's tests, and the song bot's, which it is made with
@@ -86,8 +88,10 @@ jobs:
         run: gh workflow run pages.yml --ref main
 
   installer:
+    permissions:
+      contents: write         # to attach the installer to the release
     needs: release
     if: needs.release.outputs.tag != ''
-    uses: ./.github/workflows/stream-machine-installer.yml
+    uses: ./.github/workflows/stream-machine-installer.yml # zizmor: ignore[self-repository] the long-standing way to name a file in this repository
     with:
       tag: ${{ needs.release.outputs.tag }}

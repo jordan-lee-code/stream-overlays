@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 def ask(port, path, body=None, timeout=5):
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data, {"Content-Type": "application/json"} if data else {})
-    with urllib.request.urlopen(request, timeout=timeout) as answer:
+    with urllib.request.urlopen(request, timeout=timeout) as answer:  # nosec B310  # this computer only
         return json.load(answer)
 
 

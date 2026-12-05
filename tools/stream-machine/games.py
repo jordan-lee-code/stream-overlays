@@ -342,7 +342,7 @@ class Games:
 
     def get(self, game, path):
         try:
-            with urllib.request.urlopen(self.address(game) + path, timeout=5) as answer:
+            with urllib.request.urlopen(self.address(game) + path, timeout=5) as answer:  # nosec B310  # this computer only
                 return answer.read(100000).decode("utf-8", "replace")
         except (urllib.error.URLError, OSError):
             return ""

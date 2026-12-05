@@ -45,7 +45,7 @@ def request(url, method="GET", headers=None, form=None, body=None, timeout=15):
         data = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers, method=method),
+        with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers, method=method),  # nosec B310  # only fixed https addresses are passed in
                                     timeout=timeout) as answer:
             raw = answer.read(4 * 1024 * 1024)
             return json.loads(raw) if raw else {}

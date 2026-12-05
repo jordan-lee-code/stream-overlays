@@ -760,7 +760,7 @@ def show_running(port):
     """Ask the copy already running to bring up its window."""
     try:
         request = urllib.request.Request(f"http://127.0.0.1:{port}/api/window", b"{}", {"Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=10) as answer:
+        with urllib.request.urlopen(request, timeout=10) as answer:  # nosec B310  # this computer only
             return json.load(answer).get("opened") is True
     except (OSError, ValueError):
         return False
@@ -768,7 +768,7 @@ def show_running(port):
 
 def already_running(port):
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=3) as answer:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=3) as answer:  # nosec B310  # this computer only
             return answer.headers.get("Server", "").startswith("StreamMachine")
     except (OSError, ValueError):
         return False

@@ -1,0 +1,3 @@
+# Looked at by hand: both are made-up values in tests, a wrong client secret and a placeholder webhook address.
+48b17d32071f1d58f627963a515435c00ff6afcc:tools/stream-machine/test/test_connections.py:generic-api-key:141
+31a27e3d66fd54da642bfff6fb6246671a7627c6:kit/test/test.js:generic-api-key:694

@@ -223,7 +223,7 @@ def request(url, method="GET", headers=None, form=None, body=None, query=None):
         data = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
     try:
-        with urlopen(Request(url, data=data, headers=headers, method=method), timeout=8) as result:
+        with urlopen(Request(url, data=data, headers=headers, method=method), timeout=8) as result:  # nosec B310  # only fixed https addresses are passed in
             raw = result.read()
             if not raw.strip():
                 return {}
@@ -1266,7 +1266,7 @@ def send_command(root, command):
 
 def fetch_queue(port, timeout=3):
     """The queue as the bot shares it, from this computer's own address. Raises OSError or ValueError when it cannot be had."""
-    with urlopen(f"http://127.0.0.1:{int(port)}/queue.json", timeout=timeout) as answer:
+    with urlopen(f"http://127.0.0.1:{int(port)}/queue.json", timeout=timeout) as answer:  # nosec B310  # this computer only
         data = json.loads(answer.read(2_000_000).decode("utf-8"))
     if not isinstance(data, dict):
         raise ValueError("The bot's queue was not readable.")

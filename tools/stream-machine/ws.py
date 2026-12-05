@@ -26,7 +26,8 @@ class Closed(Exception):
 
 
 def accept_key(key):
-    return base64.b64encode(hashlib.sha1((key + GUID).encode()).digest()).decode()
+    # The WebSocket handshake is defined with SHA-1. Nothing is protected by it.
+    return base64.b64encode(hashlib.sha1((key + GUID).encode(), usedforsecurity=False).digest()).decode()
 
 
 def frame(opcode, payload, masked):
