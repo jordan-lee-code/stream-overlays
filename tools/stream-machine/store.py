@@ -66,4 +66,5 @@ class Data:
         self.events = Document(self.folder / "events.json")                      # recent subs, bits and so on, for catching up
         self.logins = Document(self.folder / "logins.json", private=True)        # Twitch and tip service sign-ins
         self.points = Document(self.folder / "points.json")                      # viewers' loyalty points
+        self.hypetrain = Document(self.folder / "hypetrain.json")                # Hype Trains seen, and when the next may start
         self.tally = Document(self.folder / "tally.json")                        # who has given how many subs and bits

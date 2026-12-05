@@ -13,6 +13,7 @@
     { view: "chatbot", title: "Chat bot", words: "commands replies", parts: [["Commands", "new command builder"], ["Variables and counters", "counter deaths jar"], ["Quote book", "quotes addquote"], ["Loyalty points", "currency viewers reward"], ["Subs and bits", "topsubs topbits watchtime watch time leaderboard gifted cheers"], ["Reading messages aloud", "text to speech tts voice"], ["Timed messages", "timers repeat"], ["Shoutouts", "raid so announcement"]] },
     { view: "games", title: "Games", words: "wheel truths", streamer: true, parts: [["Giveaway Wheel", "spin raffle enter"], ["Two Truths and a Lie", "lie running order"], ["Import from a CSV file", "csv spreadsheet truths"], ["Running order", "answers"]] },
     { view: "walkons", title: "Walk-ons", words: "entrance intro tier subscriber theme song", parts: [["Tier 2 walk-ons", "subscriber"], ["Tier 3 walk-ons", "subscriber"], ["Walk-ons of their own", "person personal custom"]] },
+    { view: "hypetrain", title: "Hype Train", words: "hypetrain level cooldown eligibility kickoff", parts: [["Right now", "hype train level"], ["Trains seen", "history best level"], ["Your channel's rules", "cooldown people window bits tips"]] },
     { view: "rewards", title: "Rewards", words: "channel points redemption sound picture video scene", parts: [] },
     { view: "streams", title: "Streams", words: "history report analytics averages spreadsheet", parts: [["Each stream", "past totals"]] },
     { view: "obs", title: "OBS", words: "websocket browser source scene", streamer: true, parts: [] },

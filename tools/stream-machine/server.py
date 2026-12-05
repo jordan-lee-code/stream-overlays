@@ -225,6 +225,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.file(WEB / "canvas.html")
         if head in ("dock", "stage") and not rest:
             return self.file(WEB / ("control.html" if head == "dock" else "stage.html"))
+        if head == "hypetrain" and not rest:
+            return self.file(WEB / "train.html")
+        if head == "hypetrain" and rest == ["state"]:
+            return self.json(app.hypetrain.status())
         if head == "icon.png" and not rest:
             return self.answer(200, (WEB.parent / "icon.png").read_bytes(), "image/png")
         if head == "spotify" and rest == ["now"]:
@@ -266,6 +270,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.points.status())
             if rest == ["tally"]:
                 return self.json(app.tally.status())
+            if rest == ["hypetrain"]:
+                return self.json(dict(app.hypetrain.status(), words=app.hypetrain.words()))
             if rest == ["stream"]:
                 return self.json({"found": app.stream.look()})
             if rest == ["backups"]:
@@ -453,6 +459,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.speech.status())
         if rest == ["speech", "try"]:
             return self.json({"url": app.speech.offer(speech.readable(sent.get("words", ""), app.speech.config()["blocked"]) or "That would not be read.")})
+        if rest == ["hypetrain"]:
+            app.hypetrain.configure(sent)
+            return self.json(dict(app.hypetrain.status(), words=app.hypetrain.words()))
         if rest == ["tally"]:
             app.tally.turn(sent.get("on") is True)
             return self.json(app.tally.status())

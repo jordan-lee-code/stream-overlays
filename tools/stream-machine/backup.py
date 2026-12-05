@@ -12,7 +12,7 @@ from pathlib import Path
 import modaccess
 
 MARK = "stream-machine-backup.json"
-FILES = ("settings.json", "overlay-memory.json", "events.json", "history.json", "points.json", "tally.json", "songs/config.json",
+FILES = ("settings.json", "overlay-memory.json", "events.json", "history.json", "points.json", "tally.json", "hypetrain.json", "songs/config.json",
          "songs/blacklist.json", "songs/request-state.json",
          "services/lie/running-order.json", "services/lie/state.json", "services/wheel/wheel-state.json")
 MEDIA = re.compile(r"^media/[A-Za-z0-9_-]+\.(mp3|wav|ogg|m4a|webm|mp4|png|jpg|jpeg|gif|webp)$")

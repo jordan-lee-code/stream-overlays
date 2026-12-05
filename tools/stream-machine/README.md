@@ -24,7 +24,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application without its secret signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to change your title and category, to run polls, predictions and ads, to see who is in chat for loyalty points, to check subscriptions before a walk-on, to send whispers if a command asks for one, to manage channel point rewards, and to make clips and stream markers.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to change your title and category, to run polls, predictions and ads, to see who is in chat for loyalty points, to check subscriptions before a walk-on, to send whispers if a command asks for one, to follow Hype Trains, to manage channel point rewards, and to make clips and stream markers.
 
 With a **Public** application there is no client secret to keep. If you already have a **Confidential** one, such as the Song Request Bot's, you can use it instead: choose the bot's `config.json` under **Connections**, or paste the Client ID and client secret. The secret is then kept in `logins.json` with the sign-in. Either way you approve a new code, since Stream Machine asks for more permissions than the bot did. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -185,6 +185,16 @@ The box along the top finds anything in the dashboard: pages and the parts on th
 **New canvas** makes one browser source of whatever size you like, 1080p to begin with, and several overlays placed on it, which suits the things that are always there. Drag them about on the picture, where they snap to the canvas's sides and middle and to each other (and to a grid, if you pick one; hold Alt to place freely), nudge them a pixel at a time with the arrow keys or the buttons beneath, zoom in with Ctrl and the mouse wheel, or type their position and size. The chosen overlay can be lined up with another or with the canvas (sides, centres, tops, middles), given the same width or height, or put right beside it. Its handles stretch it one way or both, with Shift keeping its proportions, and it can be scaled by a percentage. Normally an overlay lays itself out afresh to suit its box; **Stretch as a picture** instead draws it as it is and stretches that, text and all. Then then use the canvas's address or **Add to OBS**. They are grouped under the canvas in the list on the left, which folds away.
 
 An overlay on a canvas is the same overlay everywhere, with one set of settings and counts, and is on a canvas only once. To have a canvas in several scenes, add the same source to each (**Add to OBS** does this, as does OBS's **Add Existing**), and it runs once. Two *different* canvases are two browser sources, so an overlay on both runs in each; the ready check points that out when both are open.
+
+## Hype Trains
+
+The **Hype Train** page, the OBS dock, `!hypetrain` in chat and a browser source of its own at `/hypetrain` show where things stand:
+
+- **Running:** the level, progress to the next, time left, top contributors, and Golden Kappa, Treasure, Mythic or shared trains.
+- **Cooling down:** when the next can start. After a train ends Twitch says this exactly; before the app has seen one end, it cannot know.
+- **Ready or building:** how many different people have subbed, gifted or cheered 100 bits or more within the window, and how long they still count for.
+
+Twitch does not tell apps how a channel has set its kickoff, so enter the number of people (3 to begin with) and the window (5 minutes) as they are in your Creator Dashboard. The people count is therefore the app's reckoning, and a train has only started when Twitch says so. Tips taken outside Twitch do not move a Twitch Hype Train, and are only counted if you ask. It needs signing in to Twitch again once.
 
 ## Walk-ons
 

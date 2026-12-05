@@ -35,6 +35,7 @@ import extensions       # noqa: E402
 import goals            # noqa: E402
 import games            # noqa: E402
 import history          # noqa: E402
+import hypetrain        # noqa: E402
 import library          # noqa: E402
 import obs              # noqa: E402
 import points           # noqa: E402
@@ -86,6 +87,9 @@ class App:
         self.tally = tally.Tally(self.data.tally, self.data.settings, self.account, self.history, self.points.watching, self.points.ignored)
         self.hub.watchers.append(self.tally.event)
         self.chatbot.tally = self.tally
+        self.hypetrain = hypetrain.HypeTrain(self.data.hypetrain, self.data.settings, self.account, self.history, self.chatbot.say)
+        self.hub.watchers.append(self.hypetrain.event)
+        self.chatbot.hypetrain = self.hypetrain
         self.speech = speech.Speech(self.data.settings)
         self.hub.dressers.append(self.speech.decorate)
         self.obs = obs.Obs(self.data.settings, self.data.logins)
@@ -227,6 +231,9 @@ class App:
     def heard(self, kind, event):
         if kind == "connected":
             self.history.check(self.account)
+            self.hypetrain.check()
+        elif kind.startswith("channel.hype_train."):
+            self.hypetrain.twitch(kind, event)
         elif kind.startswith("stream."):
             self.history.twitch(kind, event)
         elif kind == "channel.chat.message":
@@ -290,6 +297,7 @@ class App:
         return {"bots": {"song": self.songs.controls(),
                          "chat": {"on": self.chatbot.on(), "problem": self.chatbot.problem}},
                 "alerts": {"boxes": len(boxes), "held": held},
+                "hypetrain": dict(self.hypetrain.status(), words=self.hypetrain.words()),
                 "walkons": {"on": self.walkons.config()["on"], "set": any(t["on"] for t in self.walkons.config()["tiers"].values())},
                 "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
                 "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
@@ -528,6 +536,8 @@ class App:
     def add_to_obs(self, ident, scene, width, height):
         if self.canvases.has(str(ident)):
             name, url = f"SM {self.canvases.get(ident)['name']}", self.canvas_url(ident)
+        elif ident == "hypetrain":
+            name, url = "Stream Machine Hype Train", f"http://127.0.0.1:{self.port}/hypetrain"
         elif ident == "stage":
             name, url = "Stream Machine stage", self.stage_url()
         else:
@@ -774,6 +784,7 @@ class App:
         self.autobackup.start()
         self.points.start()
         self.tally.start()
+        self.hypetrain.start()
         self.games.begin()
         self.beat.start()
         self.watch_viewers()
@@ -804,6 +815,7 @@ class App:
         self.autobackup.stopped.set()
         self.points.stopped.set()
         self.tally.stopped.set()
+        self.hypetrain.stopped.set()
         self.games.close()
         self.beat.stopped.set()
         self.points.save()

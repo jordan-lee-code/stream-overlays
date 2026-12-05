@@ -15,8 +15,8 @@ PINNED = ("serverUrl",)
 
 NAME = r"[A-Za-z0-9_-]+"
 GET = [rf"web/[a-z]+\.(js|css)", "dock", r"icon\.png", r"queue\.json", rf"media/{NAME}\.[a-z0-9]+", rf"speech/{NAME}", rf"overlay/{NAME}/widget\.(js|css)",
-       rf"try/{NAME}", rf"o/{NAME}", rf"c/{NAME}", "games/(wheel|lie)/state", rf"api/canvases/{NAME}", rf"api/fields/{NAME}", rf"api/overlays/{NAME}", "api/store/[^/]+",
-       "api/(state|activity|themes|songs|control|chatbot|history|actions|ready|stream|speech|points|walkons|tally)"]
+       rf"try/{NAME}", rf"o/{NAME}", rf"c/{NAME}", "hypetrain(/state)?", "games/(wheel|lie)/state", rf"api/canvases/{NAME}", rf"api/fields/{NAME}", rf"api/overlays/{NAME}", "api/store/[^/]+",
+       "api/(state|activity|themes|songs|control|chatbot|history|actions|ready|stream|speech|points|walkons|tally|hypetrain)"]
 POST = [rf"api/canvases(/{NAME})?", "api/overlays", rf"api/overlays/{NAME}", rf"api/overlays/{NAME}/(button|follow|import)", "api/themes(/default)?",
         "api/control/(press|command|replay|say|shout|songbot|requests|music|chatbot|alerts|walkons|marker|clip|reward)",
         "api/songs/(queue|block|unblock|settings)", "api/chatbot(/(reset|preview|stock|variable|shoutout|quote))?", "api/history/(report|trends|sheet)",

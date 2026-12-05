@@ -9,6 +9,7 @@ SECTIONS = (("after", "How the stream went, once it ends", True), ("bots", "Star
             ("stream", "Stream title and category", True), ("polls", "Polls and predictions", False), ("ads", "Run an ad", False),
             ("songs", "Song requests", True), ("queue", "The list of songs waiting", True),
             ("overlays", "Overlay buttons", True), ("recent", "Just happened, with replay", True),
+            ("hypetrain", "Hype Train", True),
             ("chat", "Say something in chat, and shoutouts", False), ("rewards", "Play a reward's sound or picture", False),
             ("numbers", "Viewers and time live", False), ("mod", "Turn the moderators' page on and off", False))
 

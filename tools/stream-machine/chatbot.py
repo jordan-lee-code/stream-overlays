@@ -123,6 +123,7 @@ class ChatBot:
         self.problem = ""
         self.points = None             # loyalty points, when the app gives the bot them
         self.tally = None              # who has given how many subs and bits, likewise
+        self.hypetrain = None          # how the Hype Train stands
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
         if had and not self.settings.get("chatbot_styled"):
@@ -317,6 +318,11 @@ class ChatBot:
             said = self.points.command(word, rest, str(event.get("chatter_user_id", "")), str(event.get("chatter_user_name", "")), badges)
             if said is not None:
                 return self.answer(config["builtinHow"], fill(said), event) if said else None
+        if word == "!hypetrain" and self.hypetrain and not mine:
+            if badges & {"broadcaster", "moderator"} or self.clock() - self.used.get(word, -1e12) >= 15:
+                self.used[word] = self.clock()
+                self.answer(config["builtinHow"], fill(self.hypetrain.words()), event)
+            return
         for row in config["commands"]:
             if row["name"] == word and row["on"] and self.may(badges, row["access"]):
                 now, staff = self.clock(), badges & {"broadcaster", "moderator"}

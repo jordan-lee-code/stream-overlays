@@ -73,6 +73,10 @@
       host.appendChild(el("div", { "class": "one" }, c));
     });
   }
+  function train(h, show) {
+    if (!part("hypetrain", show.hypetrain && h)) return;
+    draw("hypetrain", [h.words], function (host) { host.appendChild(el("p", { text: h.words })); });
+  }
   function quick(a, show, walk) {
     if (!part("quick", show.quick)) return;
     draw("quick", [a, walk], function (host) {
@@ -283,7 +287,7 @@
       s.sections.forEach(function (x) { show[x.key] = x.show; });
       document.getElementById("main").hidden = choosing;
       document.getElementById("settings").hidden = !choosing;
-      if (!mod) { after(s.report, show); bots(s.bots, show); quick(s.alerts, show, s.walkons); rewards(s.rewards, show); moderators(s.mod, show); }
+      if (!mod) { after(s.report, show); bots(s.bots, show); quick(s.alerts, show, s.walkons); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); }
       else ["after", "bots", "quick", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
       numbers(s.numbers, show);
       if (!mod) twitchParts(show, s.twitch.signedIn); else ["stream", "polls", "ads"].forEach(function (id) { document.getElementById(id).hidden = true; });
