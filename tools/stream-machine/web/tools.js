@@ -1,0 +1,154 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+/* The dashboard's pages for getting ready, running the stream, past streams, rewards and OBS. Names from chat
+ * are only ever put on the page as text. */
+(function () {
+  "use strict";
+
+  function parts(ui) {
+    var el = ui.el;
+    return {
+      card: function (title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); },
+      soft: function (text) { return el("p", { "class": "soft", text: text }); },
+      row: function (kids) { return el("div", { "class": "row", style: "margin-top:6px" }, kids); },
+      field: function (label, input) { return el("div", { "class": "field" }, [el("label", { text: label }), el("div", { "class": "control" }, [input])]); },
+      tick: function (label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; },
+      number: function (value, min, max, label) { return el("input", { type: "number", value: value, min: min, max: max, "aria-label": label, style: "width:90px" }); },
+      text: function (value, label, more) { return el("input", Object.assign({ type: "text", value: value || "", "aria-label": label, placeholder: label }, more || {})); },
+      found: function (path) { return ui.api(path).then(function (d) { return d.found; }); }
+    };
+  }
+
+  function ready(ui) {
+    var el = ui.el, button = ui.button, view = ui.view, p = parts(ui), list = el("div");
+    function show(found) {
+      list.textContent = "";
+      var order = { bad: 0, warn: 1, good: 2 };
+      found.slice().sort(function (a, b) { return order[a.state] - order[b.state]; }).forEach(function (x) {
+        list.appendChild(el("div", { "class": "row", style: "padding:6px 0;border-bottom:1px solid var(--rule)" }, [el("span", { "class": "dot " + x.state }), el("strong", { text: x.name }), el("span", { "class": "soft", text: x.detail })]));
+      });
+    }
+    function check() { ui.api("ready", {}).then(function (d) { show(d.found); ui.toast("Checked."); }).catch(ui.failed); }
+    view.appendChild(el("h2", { text: "Ready to go live?" }));
+    view.appendChild(p.row([button("Check again, OBS too", check, "primary"), button("Show a test alert", function () {
+      var boxes = ui.state().overlays.filter(function (o) { return o.overlay === "alert-box" && o.open; });
+      if (!boxes.length) { ui.toast("No Alert Box is open in OBS.", true); return; }
+      boxes.forEach(function (o) { ui.api("control/press", { id: o.id, field: "testFollow" }).catch(ui.failed); });
+      ui.toast("Sent. Look for it on stream.");
+    })]));
+    view.appendChild(list);
+    p.found("ready").then(show).catch(ui.failed);
+  }
+
+  function control(ui) {
+    var el = ui.el, button = ui.button, view = ui.view, p = parts(ui);
+    var address = "http://127.0.0.1:" + ui.state().port + "/dock";
+    view.appendChild(el("h2", { text: "Control" }));
+    if (ui.state().remote) { view.appendChild(el("iframe", { src: "/dock", title: "Control", style: "width:100%;max-width:640px;height:75vh;border:1px solid var(--rule);border-radius:12px" })); return; }
+    view.appendChild(p.soft("Press Settings at its top to choose what it shows. This is also an OBS dock. In OBS, open Docks, then Custom Browser Docks, give it a name, paste this address and press Apply."));
+    view.appendChild(p.row([p.text(address, "OBS dock address", { readonly: "readonly", "class": "url" }), button("Copy", function () { ui.copyText(address); })]));
+    view.appendChild(el("iframe", { src: "/dock", title: "Control", style: "margin-top:12px;width:100%;max-width:640px;height:70vh;border:1px solid var(--rule);border-radius:12px" }));
+  }
+
+  function streams(ui) {
+    var el = ui.el, button = ui.button, view = ui.view, p = parts(ui);
+    view.appendChild(el("h2", { text: "Streams" }));
+    view.appendChild(p.soft("What happened while each stream was live and the app was running. Subs include gifted ones."));
+    var averages = el("div", { "class": "card", style: "margin-bottom:18px" });
+    view.appendChild(averages);
+    window.StreamTrends(ui, averages);
+    view.appendChild(el("h2", { text: "Each stream" }));
+    p.found("history").then(function (list) {
+      if (!list.length) view.appendChild(p.soft("No streams yet. The first appears when you next go live with the app open."));
+      list.forEach(function (s) {
+        var tips = Object.keys(s.tips).map(function (c) { return s.tips[c] + " " + c; }).join(", ") || "none";
+        var kids = [el("p", { text: "Subs " + s.subs + " (" + s.gifted + " gifted) · Bits " + s.bits + " · Tips " + tips + " · Follows " + s.follows + " · Raids " + s.raids + " (" + s.raiders + " viewers) · Redemptions " + s.redemptions })];
+        [["gift", "Top gifters"], ["bits", "Top cheerers"], ["tip", "Top tippers"]].forEach(function (k) {
+          if (s.top[k[0]]) kids.push(p.soft(k[1] + ": " + s.top[k[0]].map(function (x) { return x[0] + " " + x[1]; }).join(", ")));
+        });
+        kids.push(button("See the report", function () { ui.openReport(s.id); }, "primary"));
+        kids.push(button("Download as a spreadsheet", function () {
+          ui.api("history/sheet", { index: s.index }).then(function (d) { ui.save("stream-" + new Date(s.started * 1000).toISOString().slice(0, 10) + ".csv", new Blob([d.csv], { type: "text/csv" })); }).catch(ui.failed);
+        }));
+        view.appendChild(p.card(new Date(s.started * 1000).toLocaleString() + (s.ended ? "" : " (live)"), kids));
+      });
+    }).catch(ui.failed);
+  }
+
+  function rewards(ui) {
+    var el = ui.el, button = ui.button, view = ui.view, p = parts(ui), rules = [], host = el("div");
+    var stage = ui.state().stage;
+    view.appendChild(el("h2", { text: "Rewards" }));
+    view.appendChild(p.soft("What a channel point reward sets off. Sounds, pictures and words play on the stage, a browser source of its own: make it the size of your canvas, above everything else."));
+    view.appendChild(p.row([p.text(stage.url, "Stage address", { readonly: "readonly", "class": "url" }), button("Copy", function () { ui.copyText(stage.url); }),
+      button("Add to OBS", function () { ui.addToObs("stage"); }), el("span", { "class": "soft", text: stage.open ? "Open." : "Not open yet." })]));
+    var scenes = el("datalist", { id: "scenes" });
+    ui.api("obs/look", {}).then(function (d) { d.scenes.forEach(function (s) { scenes.appendChild(el("option", { value: s })); }); }).catch(function () {});
+    function add(r) {
+      var one = { reward: p.text(r.reward, "Reward name, exactly as on Twitch", { "class": "grow" }), words: p.text(r.words, "Words on stream: {user} {input} {reward}", { "class": "grow" }),
+        message: p.text(r.message, "Say in chat: {user} {input} {reward}", { "class": "grow" }), sound: p.text(r.sound, "Sound", { "class": "grow" }), picture: p.text(r.picture, "Picture", { "class": "grow" }),
+        scene: p.text(r.scene, "Change OBS to this scene", { list: "scenes", "class": "grow" }), volume: p.number(r.volume === undefined ? 70 : r.volume, 0, 100, "Volume"),
+        seconds: p.number(r.seconds || 8, 1, 120, "Seconds"), back: p.tick("Change back afterwards", r.back), on: p.tick("On", r.on !== false) };
+      function chooser(input, accept, label, kind) {
+        var file = el("input", { type: "file", accept: accept, style: "display:none", onchange: function () { if (file.files[0]) ui.upload(file.files[0], input, function () {}, "rewards"); } });
+        return [button(label, function () { file.click(); }), ui.mine(kind, input, function () {}, "rewards"), file];
+      }
+      one.node = el("div", { "class": "card", style: "margin-top:12px" }, [p.row([one.reward, one.on.node]), p.row([one.words]),
+        p.row([one.sound].concat(chooser(one.sound, ".mp3,.wav,.ogg,.m4a,.webm", "Add a sound", "sound"), [el("span", { text: "volume" }), one.volume])),
+        p.row([one.picture].concat(chooser(one.picture, ".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm", "Add a picture or video", "picture"), [el("span", { text: "seconds" }), one.seconds])),
+        p.row([one.scene, one.back.node]), p.row([one.message]),
+        p.row([button("Test (save first)", function () {
+          ui.api("actions/test", { index: rules.indexOf(one) }).then(function (d) { ui.toast(d.problem || (d.open ? "Played." : "The stage is not open."), !!d.problem || !d.open); }).catch(ui.failed);
+        }), button("Remove", function () { rules.splice(rules.indexOf(one), 1); one.node.remove(); }, "danger")])]);
+      rules.push(one); host.appendChild(one.node);
+    }
+    view.appendChild(scenes); view.appendChild(host);
+    view.appendChild(p.row([button("Add a reward action", function () { add({}); }), button("Save", function () {
+      ui.api("actions", { rules: rules.map(function (r) {
+        return { reward: r.reward.value, words: r.words.value, message: r.message.value, sound: r.sound.value, picture: r.picture.value, scene: r.scene.value,
+          volume: parseInt(r.volume.value, 10), seconds: parseInt(r.seconds.value, 10), back: r.back.box.checked, on: r.on.box.checked };
+      }) }).then(function () { ui.toast("Saved."); }).catch(ui.failed);
+    }, "primary")]));
+    p.found("actions").then(function (d) { d.rules.forEach(add); if (d.problem) ui.toast(d.problem, true); }).catch(ui.failed);
+  }
+
+  function obs(ui) {
+    var el = ui.el, button = ui.button, view = ui.view, p = parts(ui), list = el("div");
+    view.appendChild(el("h2", { text: "OBS" }));
+    view.appendChild(p.soft("In OBS, open Tools, WebSocket Server Settings, tick Enable WebSocket server, and copy its password. Then your overlays can be added from here."));
+    p.found("obs").then(function (d) {
+      var address = p.text(d.address, "OBS address", { "class": "url" });
+      var password = el("input", { type: "password", "aria-label": "OBS WebSocket password", autocomplete: "off", style: "min-width:240px" });
+      var held = p.soft("");
+      function saved(has) {
+        password.placeholder = has ? "Saved: leave empty to keep it" : "Password";
+        held.textContent = has ? "\u2713 A password is saved, and is used each time. The box stays empty so it is never shown." : "No password is saved yet.";
+      }
+      saved(d.password);
+      view.appendChild(p.row([address, password, button("Save and connect", function () {
+        var sent = { address: address.value }; if (password.value) sent.password = password.value;
+        ui.api("obs", sent).then(function () { saved(d.password = d.password || !!password.value); password.value = ""; look(); }).catch(ui.failed);
+      }, "primary")]));
+      view.appendChild(held);
+      view.appendChild(list);
+      look();
+    }).catch(ui.failed);
+    function look() {
+      list.textContent = "Looking for OBS.";
+      ui.api("obs/look", {}).then(function (d) {
+        list.textContent = "";
+        var scene = el("select", { "aria-label": "Scene to add to" }, d.scenes.map(function (s) { return el("option", { value: s, text: s, selected: s === d.current }); }));
+        list.appendChild(p.row([el("span", { text: "Add to the scene" }), scene]));
+        var all = ui.state().overlays.map(function (o) { return { id: o.id, name: o.name, url: o.url, w: 640, h: 480 }; }).concat([{ id: "stage", name: "Stage (reward sounds and pictures)", url: ui.state().stage.url, w: d.width, h: d.height }]);
+        all.forEach(function (o) {
+          var w = p.number(o.w, 50, 7680, "Width"), h = p.number(o.h, 50, 7680, "Height"), there = d.addresses.indexOf(o.url) !== -1;
+          list.appendChild(p.row([el("span", { "class": "dot " + (there ? "good" : "") }), el("span", { "class": "grow", text: o.name + (there ? " (in OBS)" : "") }), w, el("span", { text: "×" }), h,
+            button(there ? "Update" : "Add", function () {
+              ui.api("obs/add", { id: o.id, scene: scene.value, width: parseInt(w.value, 10), height: parseInt(h.value, 10) }).then(function (r) { ui.toast(r.said); look(); }).catch(ui.failed);
+            })]));
+        });
+      }).catch(function (e) { list.textContent = e.message; });
+    }
+  }
+
+  Object.assign(window.StreamViews, { ready: ready, control: control, streams: streams, rewards: rewards, obs: obs });
+}());

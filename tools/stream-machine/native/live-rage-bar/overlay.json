@@ -1,0 +1,10 @@
+{
+  "title": "Live Rage Bar",
+  "description": "The Rage Bar drawn from the central record.",
+  "category": "live",
+  "base": "rage-bar",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

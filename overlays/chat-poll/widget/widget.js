@@ -1086,7 +1086,7 @@
       var cls = "vote-option";
       if (decided) cls += isWinner[i] ? " win" : " lost";
 
-      return '<li class="' + cls + '" style="--seg:' + segColor(i) + '"' +
+      return '<li class="' + cls + '" style="--seg:' + escapeHtml(segColor(i)) + '"' +
         ' data-index="' + i + '" data-votes="' + o.votes + '" data-pct="' + pct + '">' +
         '<span class="vote-key">' + LETTERS[i] + '</span>' +
         (keysOnly ? "" : '<span class="vote-label">' + escapeHtml(o.label) + '</span>') +

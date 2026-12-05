@@ -1,0 +1,40 @@
+{
+  "width": 420,
+  "height": 170,
+  "fields": {
+    "animate": false
+  },
+  "script": "var n=Date.now()/1000;se('hype-train',{phase:'running',train:{id:'a',level:3,progress:1380,goal:2300,expires:n+196,type:'golden_kappa',top:[{name:'Mossy'}]},best:{level:7},kickoff:{},settings:{cooldown:90}});",
+  "pictures": [
+    {
+      "file": "default.png",
+      "width": 420,
+      "height": 170,
+      "base": "scene",
+      "fields": {
+        "animate": false
+      }
+    },
+    {
+      "file": "building.png",
+      "width": 420,
+      "height": 170,
+      "base": "fields",
+      "fields": {
+        "animate": false
+      },
+      "script": "var n=Date.now()/1000;se('hype-train',{phase:'building',kickoff:{count:2,needed:3,window:5,drops:n+211,who:[{name:'Pip'},{name:'Mossy'}]},best:{level:7},settings:{bits:100}});"
+    },
+    {
+      "file": "cooldown.png",
+      "width": 420,
+      "height": 170,
+      "base": "fields",
+      "fields": {
+        "animate": false,
+        "themePreset": "midnight"
+      },
+      "script": "var n=Date.now()/1000;se('hype-train',{phase:'cooldown',until:n+3420,kickoff:{},best:{level:7},settings:{cooldown:60}});"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "width": 420,
+  "height": 220,
+  "fields": {
+    "animate": false,
+    "duration": 60
+  },
+  "script": "se('cheer-latest',{name:'Alice',amount:500,message:'Love the stream!'});",
+  "pictures": [
+    {
+      "file": "default.png",
+      "width": 420,
+      "height": 220,
+      "fields": {
+        "animate": false,
+        "duration": 60
+      },
+      "script": "se('cheer-latest',{name:'Alice',amount:500,message:'Love the stream!'});"
+    },
+    {
+      "file": "custom.png",
+      "width": 420,
+      "height": 220,
+      "fields": {
+        "animate": false,
+        "duration": 60,
+        "themePreset": "custom",
+        "colorPanel": "#3a1030",
+        "panelOpacity": 0.9,
+        "cText": "#FFE3F1",
+        "cAccent": "#FF8FC7",
+        "fontFamily": "Lobster",
+        "radius": 36,
+        "decoration": "hearts"
+      },
+      "script": "gift(10);"
+    }
+  ]
+}

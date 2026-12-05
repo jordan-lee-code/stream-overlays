@@ -1,0 +1,32 @@
+{
+  "name": "hype-train-overlay",
+  "version": "1.0.0",
+  "description": "A Hype Train tracker for Stream Machine: whether one can start, how close chat is to starting it, and the level it reaches.",
+  "category": "goals",
+  "private": true,
+  "license": "MIT",
+  "author": "Jordan Lee",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jordan-lee-code/stream-overlays.git",
+    "directory": "overlays/hype-train"
+  },
+  "bugs": {
+    "url": "https://github.com/jordan-lee-code/stream-overlays/issues"
+  },
+  "homepage": "https://github.com/jordan-lee-code/stream-overlays/tree/main/overlays/hype-train",
+  "keywords": [
+    "twitch",
+    "overlay",
+    "widget",
+    "hype-train"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "funding": "https://ko-fi.com/journeyingjordan",
+  "scripts": {
+    "test": "node test/test-widget.js",
+    "dev": "python3 -m http.server 8000"
+  }
+}

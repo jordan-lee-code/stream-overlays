@@ -1,0 +1,235 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+/* Every value below is a custom property that widget.js sets from the editor fields, so
+   the defaults can be restyled from the settings panel without touching this file. */
+
+#ub-root {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  /* The width reference for the cqw sizes below. A container's own cqw units resolve
+     against its parent, so the card cannot be the container itself. */
+  container-type: inline-size;
+  -webkit-font-smoothing: antialiased;
+}
+#ub-root * { box-sizing: border-box; }
+#ub-root [hidden] { display: none !important; }
+/* With nothing to show the whole widget goes. The rule above only reaches what is inside the root, and the root's own
+   display would otherwise beat the browser's hiding, leaving an empty card on screen. */
+#ub-root[hidden] { display: none !important; }
+
+/* The Animate field: when it is off, nothing moves or eases. */
+#ub-root.no-motion,
+#ub-root.no-motion * {
+  animation: none !important;
+  transition: none !important;
+}
+
+#ub-app {
+  --w-bg: rgba(0, 0, 0, 0.55);
+  --w-text: #FFFFFF;
+  --w-accent: #FFFFFF;
+  --w-track: #444444;
+  --w-alarm: #D64545;
+  --w-font: "BioRhyme", Georgia, serif;
+  --w-radius: 24px;
+  --w-inset: max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
+  --w-pad: 0.5;
+  --w-weight: 800;
+  --w-border: 0 solid #FFFFFF;
+  --w-shadow: none;
+
+  flex: 0 0 auto;
+  width: 100%;
+  padding: max(calc(var(--w-pad) * 1em), var(--w-inset, 0px)) max(3cqw, var(--w-inset, 0px));
+  font-family: var(--w-font);
+  color: var(--w-text);
+  background: var(--w-bg);
+  background-image: var(--w-bgimg, none);
+  border: var(--w-border);
+  border-radius: var(--w-radius);
+  box-shadow: var(--w-shadow);
+  line-height: 1.15;
+  font-size: var(--ub-size, 4.2cqw);
+  text-align: center;
+}
+/* The words start at the left, so that the title stays where it is as the clock beside it comes and goes. */
+/* The bar is a row of parts, each as wide as the others. A part with nothing to say leaves, and the rest share its room. */
+#ub-root #ub-app.ub-app, #ub-root.fill #ub-app.ub-app { display: flex; flex-direction: row; align-items: center; justify-content: center; text-align: left; }
+/* A column stacks the parts. Filling the box, they share its height; otherwise each is as tall as its card. */
+#ub-root #ub-app.ub-app.column, #ub-root.fill #ub-app.ub-app.column { flex-direction: column; align-items: stretch; }
+.ub-slot { position: relative; flex: 1 1 0; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 0 0.7em; }
+.ub-app.lines .ub-slot + .ub-slot::before { content: ""; position: absolute; left: 0; top: 18%; bottom: 18%; width: 1px; background: var(--w-text); opacity: 0.22; }
+.ub-app.column .ub-slot { flex: 0 0 auto; padding: 0.55em 0; }
+#ub-root.fill .ub-app.column .ub-slot { flex: 1 0 auto; }
+.ub-app.column.lines .ub-slot + .ub-slot::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 1px; }
+.ub-app.column .ub-body { text-align: left; }
+/* Every card in a column is as tall as the next, with or without a bar or a second line, and a part holding an overlay keeps
+   the same room whichever of its cards is up, so that taking turns moves nothing. */
+.ub-app.column .ub-card { height: 3.7em; }
+.ub-app.column .ub-slot.framed { min-height: 9.1em; }
+#ub-root.fill .ub-app.column .ub-slot.framed { flex: 1 0 9.1em; }
+.ub-card { display: flex; align-items: center; gap: 0.7em; min-width: 0; }
+.ub-slot.in .ub-card, .ub-slot.in .ub-frame { animation: ub-in 0.5s ease both; }
+@keyframes ub-in { from { opacity: 0; transform: translateY(0.4em); } }
+.ub-icon { position: relative; flex: 0 0 auto; width: 3em; height: 3em; border-radius: 0.7em; background: var(--w-track); }
+.ub-icon::before { content: ""; position: absolute; inset: 20%; background: var(--w-flag, var(--w-accent)); -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+.ub-icon.train::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5h9v5h5l3 3v5H3zM5 7v4h5V7zM16 3h3v6h-3z'/%3E%3Ccircle cx='7' cy='20' r='2.4'/%3E%3Ccircle cx='16' cy='20' r='2.4'/%3E%3C/svg%3E"); }
+.ub-icon.gem::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1L20 13L12 23L4 13Z'/%3E%3C/svg%3E"); }
+.ub-icon.circles::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='6' opacity='.9'/%3E%3Ccircle cx='8' cy='15' r='6' opacity='.65'/%3E%3Ccircle cx='16' cy='15' r='6' opacity='.65'/%3E%3C/svg%3E"); }
+.ub-icon.gift::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 8h8v4H3zM13 8h8v4h-8zM4 13h7v9H4zM13 13h7v9h-7zM7 3c3 0 5 4 5 4s2-4 5-4 2 4-1 4H8C5 7 4 3 7 3Z'/%3E%3C/svg%3E"); }
+.ub-icon.heart::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21C5 15 1 11.5 1 7.5C1 4.5 3.3 2.5 6 2.5C8.5 2.5 10.7 4 12 6C13.3 4 15.5 2.5 18 2.5C20.7 2.5 23 4.5 23 7.5C23 11.5 19 15 12 21Z'/%3E%3C/svg%3E"); }
+.ub-icon.star::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5L14.9 8.6L22.5 9.2L16.7 14.2L18.5 21.6L12 17.6L5.5 21.6L7.3 14.2L1.5 9.2L9.1 8.6Z'/%3E%3C/svg%3E"); }
+.ub-icon.crown::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 7l5 5 5-9 5 9 5-5-2 13H4z'/%3E%3C/svg%3E"); }
+.ub-icon.note::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4l12-2v13.5a3 3 0 1 1-2-2.8V6.4l-8 1.4v10.7a3 3 0 1 1-2-2.8z'/%3E%3C/svg%3E"); }
+.ub-icon.list::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 4h13v2.6H2zM2 10.7h13v2.6H2zM2 17.4h8v2.6H2zM17 9l6-1.5v2.8l-3.8 1V18a3 3 0 1 1-2.2-2.9z'/%3E%3C/svg%3E"); }
+.ub-icon.clock::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm1 5v6l4 3-1.2 1.6L11 13V6z'/%3E%3C/svg%3E"); }
+.ub-icon.megaphone::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h4l11-6v18l-11-6H3zM7 16h3l1 6H8zM20 9h3v6h-3z'/%3E%3C/svg%3E"); }
+.ub-badge { position: absolute; top: -0.3em; right: -0.3em; min-width: 1.5em; padding: 0 0.3em; border-radius: 99px; background: var(--w-alarm); color: #fff; font-size: 0.75em; font-weight: 800; line-height: 1.5em; text-align: center; text-shadow: none; }
+.ub-body { flex: 1 1 0; min-width: 0; text-align: center; }
+/* Each line keeps one row of a fixed height, so long words get smaller and the bar keeps its height. */
+.ub-head, .ub-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ub-head {
+  height: calc(var(--ub-head, 1.5) * var(--ub-size, 1.15cqw) * 1.25);
+  line-height: calc(var(--ub-head, 1.5) * var(--ub-size, 1.15cqw) * 1.25);
+  font-size: calc(1em * var(--ub-head, 1.5) * var(--line-fit, 1));
+  font-weight: var(--w-weight);
+  font-variant-numeric: tabular-nums;
+}
+.ub-sub {
+  height: calc(var(--ub-line, 0.9) * var(--ub-size, 1.15cqw) * 1.3);
+  line-height: calc(var(--ub-line, 0.9) * var(--ub-size, 1.15cqw) * 1.3);
+  font-size: calc(1em * var(--ub-line, 0.9) * var(--line-fit, 1));
+  font-weight: 700;
+  opacity: 0.9;
+}
+.ub-bar { height: 0.22em; margin: 0.15em 0; border-radius: 99px; background: var(--w-track); overflow: hidden; }
+.ub-fill { height: 100%; width: 0; border-radius: inherit; background: var(--w-flag, var(--w-accent)); transition: width 0.6s ease; }
+#ub-root #ub-app.ub-app.slim { border-width: max(2px, 0.14cqw); }
+#ub-root #ub-app.ub-app.slim::after { inset: calc(max(2px, 0.14cqw) * -1); padding: max(2px, 0.14cqw); }
+/* Another overlay shown in a part of the bar. It keeps its own settings and look. */
+.ub-frame { position: absolute; left: 0.7em; right: 0.7em; top: 0; bottom: 0; width: calc(100% - 1.4em); height: 100%; border: 0; background: transparent; }
+.ub-app.column .ub-frame { top: 0.55em; bottom: 0.55em; height: calc(100% - 1.1em); }
+
+#ub-app { position: relative; }
+
+/* Fill the height of the box: the panel is as tall as the box, with its content in the middle. */
+#ub-root.fill #ub-app { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; }
+
+/* The outer frame in a pride preset: the flag's stripes, as a ring over the panel's edge that follows its corners. It is the
+   panel's padding box with the inside masked out. A preset with no flag has no ring, and its frame is the border. */
+#ub-app::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--w-frame-w, 0px) * -1);
+  padding: var(--w-frame-w, 0px);
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--w-frame-img, none);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+
+/* A line that comes and goes while live keeps its place while it is away, so nothing else on the card moves. */
+#ub-root .keep[hidden] { display: block !important; visibility: hidden; }
+#ub-root .keep:empty::before { content: "\00a0"; }
+
+/* ---- decorations, shared by every overlay in this set ---- */
+/* The shapes widget.js draws behind a panel's words. Each takes its position, size, colour and timing from custom properties. */
+.w-deco {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
+.w-di {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  /* A share of the panel's width, but never more than a share of the box's, so a small sticker and a wide card both get shapes that suit them. */
+  --wd: min(calc(var(--w-deco-size, 1) * var(--s, 1) * 18%), calc(var(--w-deco-size, 1) * var(--s, 1) * 4.6cqw));
+  width: var(--wd);
+  aspect-ratio: 1;
+  background: var(--c, currentColor);
+  opacity: var(--w-deco-opacity, 0.5);
+  -webkit-mask-image: var(--m);
+  mask-image: var(--m);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+/* On the border: nothing is clipped, and each shape is centred on its point, so half of it is outside the panel. There has to be
+   room round the widget in its box for that half to show. */
+.w-deco.outside { overflow: visible; }
+.w-deco.outside .w-di { margin: calc(var(--wd) * -0.5) 0 0 calc(var(--wd) * -0.5); }
+.w-di.sparkles { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E"); }
+.w-di.hearts { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21C5 15 1 11.5 1 7.5C1 4.5 3.3 2.5 6 2.5C8.5 2.5 10.7 4 12 6C13.3 4 15.5 2.5 18 2.5C20.7 2.5 23 4.5 23 7.5C23 11.5 19 15 12 21Z'/%3E%3C/svg%3E"); }
+.w-di.stars { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5L14.9 8.6L22.5 9.2L16.7 14.2L18.5 21.6L12 17.6L5.5 21.6L7.3 14.2L1.5 9.2L9.1 8.6Z'/%3E%3C/svg%3E"); }
+.w-di.flowers { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='5.8' r='4.6'/%3E%3Ccircle cx='18.2' cy='10.3' r='4.6'/%3E%3Ccircle cx='15.8' cy='17.6' r='4.6'/%3E%3Ccircle cx='8.2' cy='17.6' r='4.6'/%3E%3Ccircle cx='5.8' cy='10.3' r='4.6'/%3E%3Ccircle cx='12' cy='12' r='3.4'/%3E%3C/svg%3E"); }
+.w-di.moons { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 14.5A9 9 0 1 1 9.5 4A7 7 0 0 0 20 14.5Z'/%3E%3C/svg%3E"); }
+.w-di.snowflakes { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M12 2V22M3.3 7L20.7 17M3.3 17L20.7 7'/%3E%3C/g%3E%3C/svg%3E"); }
+.w-di.bubbles { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3Cpath d='M7.5 10A5 5 0 0 1 10.5 7' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.w-di.butterflies { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 11C9 3 2 2 2 8C2 12 6 13 12 12C6 13 3 17 5 20C7 23 11 18 12 13C13 18 17 23 19 20C21 17 18 13 12 12C18 13 22 12 22 8C22 2 15 3 12 11Z'/%3E%3Crect x='11.1' y='5' width='1.8' height='14' rx='0.9'/%3E%3C/svg%3E"); }
+.w-di.clouds { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 19A4.5 4.5 0 0 1 6 10A6 6 0 0 1 17.2 8.2A4.8 4.8 0 0 1 18 19Z'/%3E%3C/svg%3E"); }
+.w-di.leaves { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20 3C9 3 4 9 4 15C4 17 5 19 6 20C7 14 11 10 17 8C12 11 9 15 8 21C16 21 21 14 20 3Z'/%3E%3C/svg%3E"); }
+.w-di.paws { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='16' rx='5.2' ry='4.4'/%3E%3Ccircle cx='5' cy='10' r='2.2'/%3E%3Ccircle cx='9.3' cy='5.8' r='2.3'/%3E%3Ccircle cx='14.7' cy='5.8' r='2.3'/%3E%3Ccircle cx='19' cy='10' r='2.2'/%3E%3C/svg%3E"); }
+.w-di.notes { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M8.5 17V5L20 3V15'/%3E%3C/g%3E%3Ccircle cx='6' cy='17.5' r='3'/%3E%3Ccircle cx='17.5' cy='15.5' r='3'/%3E%3C/svg%3E"); }
+.w-di.bows { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12C8 5 2 5 2 10C2 15 8 15 12 12C16 15 22 15 22 10C22 5 16 5 12 12Z'/%3E%3Cpath d='M11 13L7 21L10 19.5L12 22L14 19.5L17 21L13 13Z'/%3E%3C/svg%3E"); }
+.w-deco.twinkle .w-di { animation: w-twinkle var(--d, 3s) ease-in-out var(--dl, 0s) infinite; }
+.w-deco.drift .w-di { animation: w-drift var(--d, 8s) linear var(--dl, 0s) infinite; }
+.w-deco.still .w-di { animation: none; }
+@keyframes w-twinkle {
+  0%, 100% { opacity: calc(var(--w-deco-opacity, 0.5) * 0.55); transform: scale(0.75); }
+  50% { opacity: calc(var(--w-deco-opacity, 0.5) * 1.1); transform: scale(1.1); }
+}
+@keyframes w-drift {
+  0% { opacity: 0; transform: translateY(1.5cqw) scale(0.8); }
+  25%, 70% { opacity: calc(var(--w-deco-opacity, 0.5) * 1.05); }
+  100% { opacity: 0; transform: translateY(-4cqw) scale(1.05); }
+}
+/* A flake is a soft dot at the top of a strip as tall as the panel. Moving the strip by its own height takes the dot all the way
+   down, whatever the panel's size, without laying the page out again. */
+.w-di.snowfall { top: 0; width: 0; height: 100%; aspect-ratio: auto; background: none; opacity: calc(var(--w-deco-opacity, 0.5) * var(--a, 1)); transform: translate(0, var(--y, 0%)); }
+.w-di.snowfall::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--w-deco-size, 1) * var(--s, 1) * 1.15cqw);
+  height: calc(var(--w-deco-size, 1) * var(--s, 1) * 1.15cqw);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--c, currentColor) 45%, transparent);
+}
+.w-deco.twinkle .w-di.snowfall, .w-deco.drift .w-di.snowfall { animation: w-snow var(--d, 18s) linear var(--dl, 0s) infinite; }
+.w-deco.still .w-di.snowfall { animation: none; }
+@keyframes w-snow {
+  0% { transform: translate(0, -4%); }
+  100% { transform: translate(var(--sway, 0cqw), 101%); }
+}
+/* A panel gradient set to sway: lightest towards the bottom right, then round through the bottom to the bottom left, and back.
+   The steps linger at each side and cross the bottom more quickly. */
+@property --pg-angle { syntax: "<angle>"; inherits: true; initial-value: 128deg; }
+:root.pg-sway { animation: pg-sway 5s linear infinite alternate; }
+@keyframes pg-sway {
+  0% { --pg-angle: 128deg; }
+  30% { --pg-angle: 140deg; }
+  40% { --pg-angle: 157deg; }
+  50% { --pg-angle: 189deg; }
+  60% { --pg-angle: 224deg; }
+  70% { --pg-angle: 242deg; }
+  80% { --pg-angle: 250deg; }
+  100% { --pg-angle: 254deg; }
+}
+/* ---- end of the decorations ---- */

@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stream Machine</title>
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="stylesheet" href="/web/dashboard.css">
+</head>
+<body>
+  <header>
+    <h1>Stream Machine</h1>
+    <span id="status" class="pill">Starting</span>
+    <button id="update" type="button" class="pill good" hidden></button>
+    <button id="report" type="button" class="pill good" hidden>How that stream went</button>
+    <div class="search">
+      <input id="search" type="search" placeholder="Search everything (Ctrl+K)" aria-label="Search everything" role="combobox" aria-expanded="false" aria-controls="found" autocomplete="off" spellcheck="false">
+      <ul id="found" role="listbox" aria-label="Search results" hidden></ul>
+    </div>
+    <button id="settings" type="button">&#9881; Settings</button>
+    <button id="guide" type="button">Setup guide</button>
+    <button id="quit" type="button" class="quiet">Quit</button>
+  </header>
+  <div id="layout">
+    <nav aria-label="Main">
+      <button type="button" data-view="home" data-icon="&#x2302;">Home</button>
+      <p class="group">Overlays</p>
+      <button type="button" data-view="add" class="primary">Add an overlay</button>
+      <button type="button" id="new-canvas">New canvas</button>
+      <ul id="mine"></ul>
+      <p class="group">While you stream</p>
+      <button type="button" data-view="control" data-icon="&#x25B6;">Control</button>
+      <button type="button" data-view="ready" data-icon="&#x2714;">Ready check</button>
+      <button type="button" data-view="totals" data-icon="&#x2211;">This stream</button>
+      <button type="button" data-view="sounds" data-icon="&#x266A;">Sounds</button>
+      <button type="button" data-view="hypetrain" data-icon="&#x2605;">Hype Train</button>
+      <button type="button" data-view="streams" data-icon="&#x25A4;">Streams</button>
+      <button type="button" data-view="activity" data-icon="&#x2261;">Activity</button>
+      <p class="group">Chat and community</p>
+      <button type="button" data-view="chatbot" data-icon="&#x275D;">Chat bot</button>
+      <button type="button" data-view="moderation" data-icon="&#x26E8;">Chat protection</button>
+      <button type="button" data-view="songs" data-icon="&#x266B;">Song requests</button>
+      <button type="button" data-view="games" data-icon="&#x2680;">Games</button>
+      <button type="button" data-view="walkons" data-icon="&#x2728;">Walk-ons</button>
+      <button type="button" data-view="rewards" data-icon="&#x25C6;">Rewards</button>
+      <p class="group">Set up</p>
+      <button type="button" data-view="connections" data-icon="&#x26AD;">Connections</button>
+      <button type="button" data-view="obs" data-icon="&#x25CE;">OBS</button>
+      <button type="button" data-view="files" data-icon="&#x25A3;">Files</button>
+      <button type="button" data-view="themes" data-icon="&#x25D1;">Themes</button>
+    </nav>
+    <div id="main">
+      <div id="wizard"></div>
+      <main id="view" tabindex="-1"></main>
+    </div>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/web/design.js"></script>
+  <script src="/web/presets.js"></script>
+  <script src="/web/songs.js"></script>
+  <script src="/web/tools.js"></script>
+  <script src="/web/report.js"></script>
+  <script src="/web/chatbot.js"></script>
+  <script src="/web/games.js"></script>
+  <script src="/web/walkons.js"></script>
+  <script src="/web/home.js"></script>
+  <script src="/web/sounds.js"></script>
+  <script src="/web/moderation.js"></script>
+  <script src="/web/hypetrain.js"></script>
+  <script src="/web/totals.js"></script>
+  <script src="/web/files.js"></script>
+  <script src="/web/wizard.js"></script>
+  <script src="/web/canvases.js"></script>
+  <script src="/web/search.js"></script>
+  <script src="/web/settings.js"></script>
+  <script src="/web/barboard.js"></script>
+  <script src="/web/previews.js"></script>
+  <script src="/web/dashboard.js"></script>
+</body>
+</html>

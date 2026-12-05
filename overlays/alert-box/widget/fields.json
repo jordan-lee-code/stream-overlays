@@ -1,0 +1,1103 @@
+{
+  "command": {
+    "type": "text",
+    "label": "Command word",
+    "value": "!alert",
+    "group": "Commands"
+  },
+  "whoCanManage": {
+    "type": "dropdown",
+    "label": "Who can use it",
+    "value": "mods",
+    "options": {
+      "broadcaster": "Broadcaster only",
+      "mods": "Broadcaster + moderators"
+    },
+    "group": "Commands"
+  },
+  "duration": {
+    "type": "number",
+    "label": "Seconds each alert stays on screen",
+    "group": "Timing",
+    "value": 6,
+    "min": 1,
+    "max": 60,
+    "step": 0.5
+  },
+  "gap": {
+    "type": "number",
+    "label": "Seconds of quiet between one alert and the next",
+    "group": "Timing",
+    "value": 0.6,
+    "min": 0,
+    "max": 30,
+    "step": 0.1
+  },
+  "showMessage": {
+    "type": "checkbox",
+    "label": "Show the message that came with a sub, cheer, tip or redemption",
+    "group": "Messages",
+    "value": true
+  },
+  "maxMessage": {
+    "type": "number",
+    "label": "Longest message shown, in letters",
+    "group": "Messages",
+    "value": 160,
+    "min": 10,
+    "max": 500
+  },
+  "showFollow": {
+    "type": "checkbox",
+    "label": "Alert for follows",
+    "group": "Follows",
+    "value": true
+  },
+  "textFollow": {
+    "type": "text",
+    "label": "Wording ({name})",
+    "group": "Follows",
+    "value": "{name} followed!"
+  },
+  "imageFollow": {
+    "type": "image-input",
+    "label": "Picture or video above the words (empty for none)",
+    "group": "Follows",
+    "value": ""
+  },
+  "showSub": {
+    "type": "checkbox",
+    "label": "Alert for new subs",
+    "group": "Subs",
+    "value": true
+  },
+  "textSub": {
+    "type": "text",
+    "label": "Wording ({name})",
+    "group": "Subs",
+    "value": "{name} subscribed!"
+  },
+  "imageSub": {
+    "type": "image-input",
+    "label": "Picture or video above the words (empty for none)",
+    "group": "Subs",
+    "value": ""
+  },
+  "showResub": {
+    "type": "checkbox",
+    "label": "Alert for resubs",
+    "group": "Resubs",
+    "value": true
+  },
+  "textResub": {
+    "type": "text",
+    "label": "Wording ({name}, {months})",
+    "group": "Resubs",
+    "value": "{name} subscribed for {months} months!"
+  },
+  "imageResub": {
+    "type": "image-input",
+    "label": "Picture or video above the words (empty for none)",
+    "group": "Resubs",
+    "value": ""
+  },
+  "showGift": {
+    "type": "checkbox",
+    "label": "Alert for gifted subs",
+    "group": "Gift subs",
+    "value": true
+  },
+  "textGift": {
+    "type": "text",
+    "label": "Wording ({name} is the giver, {amount}, {recipient})",
+    "group": "Gift subs",
+    "value": "{name} gifted {amount} subs!"
+  },
+  "imageGift": {
+    "type": "image-input",
+    "label": "Picture or video above the words (empty for none)",
+    "group": "Gift subs",
+    "value": ""
+  },
+  "showBits": {
+    "type": "checkbox",
+    "label": "Alert for cheers and Power-ups",
+    "group": "Bits",
+    "value": true
+  },
+  "textBits": {
+    "type": "text",
+    "label": "Wording ({name}, {amount})",
+    "group": "Bits",
+    "value": "{name} cheered {amount} bits!"
+  },
+  "imageBits": {
+    "type": "image-input",
+    "label": "Picture or video above the words (empty for none)",
+    "group": "Bits",
+    "value": ""
+  },
+  "minBits": {
+    "type": "number",
+    "label": "Fewest bits that raise an alert",
+    "group": "Bits",
+    "value": 1,
+    "min": 1
+  },
+  "showTip": {
+    "type": "checkbox",
+    "label": "Alert for tips",
+    "group": "Tips",
+    "value": true
+  },
+  "textTip": {
+    "type": "text",
+    "label": "Wording ({name}, {amount})",
+    "group": "Tips",
+    "value": "{name} tipped {amount}!"
+  },
+  "imageTip": {
+    "type": "image-input",
+    "label": "Picture or video above the words (empty for none)",
+    "group": "Tips",
+    "value": ""
+  },
+  "minTip": {
+    "type": "number",
+    "label": "Smallest tip that raises an alert",
+    "group": "Tips",
+    "value": 0,
+    "min": 0,
+    "step": 0.5
+  },
+  "currency": {
+    "type": "text",
+    "label": "Currency symbol",
+    "group": "Tips",
+    "value": "£"
+  },
+  "currencyAfter": {
+    "type": "checkbox",
+    "label": "Put the symbol after the amount",
+    "group": "Tips",
+    "value": false
+  },
+  "showRaid": {
+    "type": "checkbox",
+    "label": "Alert for raids",
+    "group": "Raids",
+    "value": true
+  },
+  "textRaid": {
+    "type": "text",
+    "label": "Wording ({name}, {amount} viewers)",
+    "group": "Raids",
+    "value": "{name} is raiding with {amount}!"
+  },
+  "imageRaid": {
+    "type": "image-input",
+    "label": "Picture or video above the words (empty for none)",
+    "group": "Raids",
+    "value": ""
+  },
+  "minRaid": {
+    "type": "number",
+    "label": "Fewest raiders that raise an alert",
+    "group": "Raids",
+    "value": 1,
+    "min": 0
+  },
+  "showRedemption": {
+    "type": "checkbox",
+    "label": "Alert for channel point redemptions",
+    "group": "Channel points",
+    "value": false
+  },
+  "textRedemption": {
+    "type": "text",
+    "label": "Wording ({name}, {item})",
+    "group": "Channel points",
+    "value": "{name} redeemed {item}"
+  },
+  "imageRedemption": {
+    "type": "image-input",
+    "label": "Picture or video above the words (empty for none)",
+    "group": "Channel points",
+    "value": ""
+  },
+  "rewardNames": {
+    "type": "text",
+    "label": "Only these rewards, by name, separated by commas (empty for every reward)",
+    "group": "Channel points",
+    "value": ""
+  },
+  "v1Kind": {
+    "type": "dropdown",
+    "label": "Variation 1: which alert it changes",
+    "group": "Variation 1",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v1Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 1",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v1Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 1",
+    "value": ""
+  },
+  "v1Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 1",
+    "value": ""
+  },
+  "v2Kind": {
+    "type": "dropdown",
+    "label": "Variation 2: which alert it changes",
+    "group": "Variation 2",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v2Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 2",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v2Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 2",
+    "value": ""
+  },
+  "v2Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 2",
+    "value": ""
+  },
+  "v3Kind": {
+    "type": "dropdown",
+    "label": "Variation 3: which alert it changes",
+    "group": "Variation 3",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v3Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 3",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v3Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 3",
+    "value": ""
+  },
+  "v3Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 3",
+    "value": ""
+  },
+  "v4Kind": {
+    "type": "dropdown",
+    "label": "Variation 4: which alert it changes",
+    "group": "Variation 4",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v4Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 4",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v4Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 4",
+    "value": ""
+  },
+  "v4Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 4",
+    "value": ""
+  },
+  "v5Kind": {
+    "type": "dropdown",
+    "label": "Variation 5: which alert it changes",
+    "group": "Variation 5",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v5Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 5",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v5Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 5",
+    "value": ""
+  },
+  "v5Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 5",
+    "value": ""
+  },
+  "v6Kind": {
+    "type": "dropdown",
+    "label": "Variation 6: which alert it changes",
+    "group": "Variation 6",
+    "value": "off",
+    "options": {
+      "off": "Not used",
+      "follow": "Follow",
+      "sub": "New sub",
+      "resub": "Resub (amount is months)",
+      "gift": "Gift subs (amount is how many)",
+      "bits": "Bits",
+      "tip": "Tip",
+      "raid": "Raid (amount is viewers)",
+      "redemption": "Channel points (amount is the cost)"
+    }
+  },
+  "v6Min": {
+    "type": "number",
+    "label": "From this amount up",
+    "group": "Variation 6",
+    "value": 0,
+    "min": 0,
+    "step": 1
+  },
+  "v6Text": {
+    "type": "text",
+    "label": "Its wording (empty keeps the usual)",
+    "group": "Variation 6",
+    "value": ""
+  },
+  "v6Image": {
+    "type": "image-input",
+    "label": "Its picture or video (empty keeps the usual)",
+    "group": "Variation 6",
+    "value": ""
+  },
+  "textSize": {
+    "type": "number",
+    "label": "Text size",
+    "group": "Size",
+    "value": 6,
+    "min": 2,
+    "step": 0.5
+  },
+  "messageScale": {
+    "type": "number",
+    "label": "Message size, compared with the wording",
+    "group": "Size",
+    "value": 0.7,
+    "min": 0.3,
+    "step": 0.05
+  },
+  "imageHeight": {
+    "type": "number",
+    "label": "Tallest a picture may be, as a share of the width",
+    "group": "Size",
+    "value": 30,
+    "min": 5,
+    "max": 90
+  },
+  "btnSkip": {
+    "type": "button",
+    "label": "Skip the alert on screen",
+    "group": "Manual controls"
+  },
+  "btnReplay": {
+    "type": "button",
+    "label": "Show the last alert again",
+    "group": "Manual controls"
+  },
+  "btnPause": {
+    "type": "button",
+    "label": "Hold alerts back",
+    "group": "Manual controls"
+  },
+  "btnResume": {
+    "type": "button",
+    "label": "Let alerts show again",
+    "group": "Manual controls"
+  },
+  "btnClear": {
+    "type": "button",
+    "label": "Throw away every alert waiting",
+    "group": "Manual controls"
+  },
+  "testFollow": {
+    "type": "button",
+    "label": "Test: follows",
+    "group": "Manual controls"
+  },
+  "testSub": {
+    "type": "button",
+    "label": "Test: subs",
+    "group": "Manual controls"
+  },
+  "testResub": {
+    "type": "button",
+    "label": "Test: resubs",
+    "group": "Manual controls"
+  },
+  "testGift": {
+    "type": "button",
+    "label": "Test: gift subs",
+    "group": "Manual controls"
+  },
+  "testBits": {
+    "type": "button",
+    "label": "Test: bits",
+    "group": "Manual controls"
+  },
+  "testTip": {
+    "type": "button",
+    "label": "Test: tips",
+    "group": "Manual controls"
+  },
+  "testRaid": {
+    "type": "button",
+    "label": "Test: raids",
+    "group": "Manual controls"
+  },
+  "testRedemption": {
+    "type": "button",
+    "label": "Test: channel points",
+    "group": "Manual controls"
+  },
+  "themePreset": {
+    "type": "dropdown",
+    "label": "Style preset (the same twenty-two are in every overlay in this set)",
+    "value": "glass",
+    "options": {
+      "glass": "Soft black (default)",
+      "textonly": "Text only (no box)",
+      "frost": "Soft white",
+      "midnight": "Midnight blue",
+      "sunset": "Sunset",
+      "forest": "Forest",
+      "ocean": "Ocean",
+      "rose": "Rose",
+      "neon": "Neon",
+      "cosycabin": "Cosy cabin",
+      "pastel": "Cosy summer pastel",
+      "celestial": "Celestial",
+      "pastelgoth": "Pastel goth",
+      "pastelpink": "Pastel pink",
+      "pastelsage": "Pastel sage",
+      "faegreen": "Fae green",
+      "pride": "Rainbow pride",
+      "trans": "Trans pride",
+      "bi": "Bi pride",
+      "pan": "Pan pride",
+      "enby": "Non-binary pride",
+      "lesbian": "Lesbian pride",
+      "ace": "Ace pride",
+      "custom": "Custom (use the colours below)"
+    },
+    "group": "Look"
+  },
+  "fontFamily": {
+    "type": "googleFont",
+    "label": "Font (used when the style preset is Custom)",
+    "value": "BioRhyme",
+    "group": "Look"
+  },
+  "weight": {
+    "type": "number",
+    "label": "Boldness (100 to 900)",
+    "value": 800,
+    "min": 100,
+    "max": 900,
+    "step": 100,
+    "group": "Look"
+  },
+  "radius": {
+    "type": "number",
+    "label": "Corner roundness, in pixels",
+    "value": 24,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "group": "Look"
+  },
+  "pad": {
+    "type": "number",
+    "label": "Padding above and below",
+    "value": 0.5,
+    "min": 0,
+    "max": 3,
+    "step": 0.05,
+    "group": "Look"
+  },
+  "outerFrame": {
+    "type": "checkbox",
+    "label": "An outer frame round the widget in the accent colour, or the flag's stripes in a pride preset. Untick it for none",
+    "value": true,
+    "group": "Look"
+  },
+  "borderWidth": {
+    "type": "number",
+    "label": "Frame and outline thickness in pixels. At 0 the frame has a default thickness that grows with the box, and with the frame unticked there is no outline",
+    "value": 0,
+    "min": 0,
+    "max": 20,
+    "step": 1,
+    "group": "Look"
+  },
+  "borderColor": {
+    "type": "colorpicker",
+    "label": "Outline colour, used when the outer frame is unticked and the thickness is above 0 (the frame itself is always the accent colour)",
+    "value": "#FFFFFF",
+    "group": "Look"
+  },
+  "shadow": {
+    "type": "checkbox",
+    "label": "Shadow",
+    "value": false,
+    "group": "Look"
+  },
+  "animate": {
+    "type": "checkbox",
+    "label": "Animate",
+    "value": true,
+    "group": "Look"
+  },
+  "fit": {
+    "type": "checkbox",
+    "label": "Shrink to fit the box: when the box is too short for everything, the whole card gets smaller instead of running off the bottom",
+    "value": true,
+    "group": "Look"
+  },
+  "fillBox": {
+    "type": "checkbox",
+    "label": "Fill the height of the box: the panel is always as tall as the box you draw, with its list starting at the top so that its heading holds still, so it stays put in OBS as things come and go (untick for a panel as tall as its content). If there is too much for the box, Shrink to fit makes it smaller",
+    "value": true,
+    "group": "Look"
+  },
+  "colorPanel": {
+    "type": "colorpicker",
+    "label": "Panel colour (used when the style preset is Custom)",
+    "value": "#000000",
+    "group": "Custom colours"
+  },
+  "usePanelGradient": {
+    "type": "checkbox",
+    "label": "Blend a second colour softly into the panel, growing from the top left to the bottom right (used when the style preset is Custom)",
+    "value": false,
+    "group": "Custom colours"
+  },
+  "panelGradient": {
+    "type": "colorpicker",
+    "label": "The colour to blend into the panel (used when the style preset is Custom and the box above it is ticked)",
+    "value": "#555577",
+    "group": "Custom colours"
+  },
+  "panelGradientSway": {
+    "type": "checkbox",
+    "label": "Slowly sway that gradient, from lightest at the bottom right to the bottom left and back (needs the blend ticked, and holds still with Animate off)",
+    "value": false,
+    "group": "Custom colours"
+  },
+  "usePanelOpacity": {
+    "type": "checkbox",
+    "label": "Use the panel opacity below with the style preset too, not only with Custom",
+    "value": false,
+    "group": "Custom colours"
+  },
+  "panelOpacity": {
+    "type": "number",
+    "label": "Panel opacity, 0 to 1 (used when the style preset is Custom, or with any preset if the box above it is ticked)",
+    "value": 0.55,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "Custom colours"
+  },
+  "cText": {
+    "type": "colorpicker",
+    "label": "Text (used when the style preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "cAccent": {
+    "type": "colorpicker",
+    "label": "Accent (used when the style preset is Custom)",
+    "value": "#FFFFFF",
+    "group": "Custom colours"
+  },
+  "cTrack": {
+    "type": "colorpicker",
+    "label": "Bars and chips (used when the style preset is Custom)",
+    "value": "#444444",
+    "group": "Custom colours"
+  },
+  "cWarn": {
+    "type": "colorpicker",
+    "label": "Alert colour (used when the style preset is Custom)",
+    "value": "#D64545",
+    "group": "Custom colours"
+  },
+  "decoration": {
+    "type": "dropdown",
+    "label": "Decorations drawn behind the words, in the accent colour (or the flag's colours in a pride preset)",
+    "value": "none",
+    "options": {
+      "none": "None",
+      "sparkles": "Sparkles",
+      "hearts": "Hearts",
+      "stars": "Stars",
+      "flowers": "Flowers",
+      "moons": "Moons",
+      "snowflakes": "Snowflakes",
+      "snowfall": "Falling snow (four flakes for each of How many)",
+      "bubbles": "Bubbles",
+      "butterflies": "Butterflies",
+      "clouds": "Clouds",
+      "leaves": "Leaves",
+      "paws": "Paw prints",
+      "notes": "Music notes",
+      "bows": "Bows",
+      "mixed": "Sparkles, hearts and stars"
+    },
+    "group": "Decorations"
+  },
+  "decorationCount": {
+    "type": "number",
+    "label": "How many decorations (1 to 24)",
+    "value": 8,
+    "min": 1,
+    "max": 24,
+    "step": 1,
+    "group": "Decorations"
+  },
+  "decorationSize": {
+    "type": "number",
+    "label": "Decoration size, as a multiple of the usual",
+    "value": 1,
+    "min": 0.3,
+    "max": 4,
+    "step": 0.1,
+    "group": "Decorations"
+  },
+  "decorationMotion": {
+    "type": "dropdown",
+    "label": "How decorations move (with Animate off they stay still)",
+    "value": "twinkle",
+    "options": {
+      "twinkle": "Twinkle in place",
+      "drift": "Drift upwards and fade",
+      "still": "Stay still"
+    },
+    "group": "Decorations"
+  },
+  "decorationPlacement": {
+    "type": "dropdown",
+    "label": "Where the decorations go",
+    "value": "scatter",
+    "options": {
+      "scatter": "Scattered over the panel",
+      "edges": "Along the inside of the edges",
+      "corners": "In the corners",
+      "offset": "A little way in from the corners (top right and bottom right first)",
+      "border": "On the border, half outside it (leave a little room round the widget)"
+    },
+    "group": "Decorations"
+  },
+  "decorationColor": {
+    "type": "dropdown",
+    "label": "Decoration colour",
+    "value": "accent",
+    "options": {
+      "accent": "The accent colour (a pride preset's flag colours)",
+      "text": "The text colour",
+      "mixed": "The accent and text colours, in turn",
+      "custom": "The colour picked below"
+    },
+    "group": "Decorations"
+  },
+  "decorationTint": {
+    "type": "colorpicker",
+    "label": "Decoration colour to use when the colour above is the one picked here",
+    "value": "#FFB6D9",
+    "group": "Decorations"
+  },
+  "decorationOpacity": {
+    "type": "number",
+    "label": "Decoration opacity, 0.1 to 1 (separate from the panel's opacity, and 1 is fully solid). Twinkling dips a little and drifting fades in and out, so choose Stay still to keep them fully solid",
+    "value": 0.5,
+    "min": 0.1,
+    "max": 1,
+    "step": 0.05,
+    "group": "Decorations"
+  },
+  "soundFollow": {
+    "type": "sound-input",
+    "label": "Sound for follows",
+    "group": "Sounds",
+    "value": ""
+  },
+  "soundFollowVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_soundFollow": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "soundSub": {
+    "type": "sound-input",
+    "label": "Sound for subs",
+    "group": "Sounds",
+    "value": ""
+  },
+  "soundSubVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_soundSub": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "soundResub": {
+    "type": "sound-input",
+    "label": "Sound for resubs",
+    "group": "Sounds",
+    "value": ""
+  },
+  "soundResubVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_soundResub": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "soundGift": {
+    "type": "sound-input",
+    "label": "Sound for gift subs",
+    "group": "Sounds",
+    "value": ""
+  },
+  "soundGiftVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_soundGift": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "soundBits": {
+    "type": "sound-input",
+    "label": "Sound for bits",
+    "group": "Sounds",
+    "value": ""
+  },
+  "soundBitsVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_soundBits": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "soundTip": {
+    "type": "sound-input",
+    "label": "Sound for tips",
+    "group": "Sounds",
+    "value": ""
+  },
+  "soundTipVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_soundTip": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "soundRaid": {
+    "type": "sound-input",
+    "label": "Sound for raids",
+    "group": "Sounds",
+    "value": ""
+  },
+  "soundRaidVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_soundRaid": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "soundRedemption": {
+    "type": "sound-input",
+    "label": "Sound for channel points",
+    "group": "Sounds",
+    "value": ""
+  },
+  "soundRedemptionVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_soundRedemption": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v1Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 1 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v1SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v1Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v2Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 2 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v2SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v2Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v3Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 3 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v3SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v3Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v4Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 4 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v4SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v4Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v5Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 5 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v5SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v5Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "v6Sound": {
+    "type": "sound-input",
+    "label": "Sound for variation 6 (empty keeps the usual)",
+    "group": "Sounds",
+    "value": ""
+  },
+  "v6SoundVol": {
+    "type": "number",
+    "label": "Its volume, 0 to 100, also used for its video",
+    "group": "Sounds",
+    "value": 70,
+    "min": 0,
+    "max": 100
+  },
+  "test_v6Sound": {
+    "type": "button",
+    "label": "Play it",
+    "group": "Sounds"
+  },
+  "readAloud": {
+    "type": "checkbox",
+    "label": "Read messages aloud when they come as sound, as Stream Machine can make them",
+    "group": "Sounds",
+    "value": true
+  },
+  "speechVol": {
+    "type": "number",
+    "label": "Volume of the reading voice, 0 to 100",
+    "group": "Sounds",
+    "value": 80,
+    "min": 0,
+    "max": 100
+  },
+  "mute": {
+    "type": "checkbox",
+    "label": "Mute every sound",
+    "value": false,
+    "group": "Sounds"
+  },
+  "debug": {
+    "type": "checkbox",
+    "label": "Log every event to the browser-source console",
+    "value": false,
+    "group": "Troubleshooting"
+  }
+}
