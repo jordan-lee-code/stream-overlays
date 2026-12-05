@@ -31,6 +31,14 @@ There is no client secret to keep. If the app is not opened for 30 days, Twitch 
 
 Nothing you try in the preview reaches your stream or your real counts. **Duplicate** gives you a second copy with its own address and settings. As in StreamElements, two copies of one overlay share what they have counted unless their settings give them different storage names.
 
+## Themes
+
+A theme is a look: the style preset, font, colours, shape, frame and decorations. The dashboard loads the same files the overlays' dev pages save, so a profile you made there can be used here.
+
+- On an overlay, choose **Load theme files**, or pick one already loaded beside **Theme**. It goes into the preview, and **Save to stream** puts it on stream.
+- Under **Themes**, **Put on every overlay** gives all of them the same look at once, straight away. There you can also paste the text from **Copy design**.
+- Wording, goals, commands and sounds are left as they are. A theme replaces the whole look, so nothing of the previous one is left behind.
+
 ## Coming from StreamElements
 
 In StreamElements, open the widget's settings, choose **Open Editor**, and copy everything on its **Data** tab. On the same overlay in Stream Machine, open **Bring settings across from StreamElements**, paste it, check the preview and save. Counts and goals already reached in StreamElements do not come across, so set those with the overlay's own commands.

@@ -66,7 +66,7 @@
     current.name = id ? name + ":" + id : name;
     view.textContent = "";
     sidebar();
-    if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else editorView(id);
+    if (name === "add") addView(); else if (name === "connections") connectionsView(); else if (name === "activity") activityView(); else if (name === "themes") themesView(); else editorView(id);
   }
 
   // ---- adding ---------------------------------------------------------------------------------------------------------
@@ -84,6 +84,73 @@
         } }, [el("strong", { text: o.title }), el("span", { "class": "soft", text: o.description })]);
       })));
     });
+  }
+
+  // ---- themes ---------------------------------------------------------------------------------------------------------
+  // What a theme sets on an overlay, worked out as choosing a profile on a dev page does: the overlay's own look first, so nothing
+  // of the last theme is left, then the theme over it, then any parts the overlay colours one by one.
+  function themed(overlay, fields, theme) {
+    var D = window.StreamDesign, own = D.pick(fields);
+    var fit = D.choose(D.lookFor(own, theme.settings), fields), said = D.choose(theme.settings, fields);
+    var parts = D.partsFor(overlay, D.coloursFor(own, theme.settings, fit.values), D.ownParts(overlay, fields));
+    return { values: D.merge(fit.values, parts), used: Object.keys(said.values).length, skipped: said.skipped };
+  }
+  function themeList() { return api("themes").then(function (d) { return d.themes; }); }
+  // Keeps each chosen file as a theme named after it. Gives back the names that were read.
+  function readThemeFiles(files) {
+    var names = [];
+    return Array.prototype.reduce.call(files, function (before, file) {
+      return before.then(function () { return file.text(); }).then(function (text) {
+        return api("themes", { name: file.name, text: text }).then(function (r) { names.push(r.name); }, function (e) { toast(file.name + ": " + e.message, true); });
+      });
+    }, Promise.resolve()).then(function () { return names; });
+  }
+  function themePicker(done) {
+    var file = el("input", { type: "file", accept: ".json,application/json", multiple: "multiple", style: "display:none", onchange: function () {
+      readThemeFiles(file.files).then(function (names) { file.value = ""; if (names.length) done(names); }).catch(failed);
+    } });
+    return [button("Load theme files", function () { file.click(); }, "primary"), file];
+  }
+  // Saves a theme on one overlay, keeping its other settings.
+  function putOn(id, theme) {
+    return api("overlays/" + encodeURIComponent(id)).then(function (d) {
+      var made = themed(d.instance.overlay, d.fields, theme);
+      if (!made.used) return false;
+      return api("overlays/" + encodeURIComponent(id), { settings: window.StreamDesign.merge(d.fieldData, made.values) }).then(function () { return true; });
+    });
+  }
+
+  function themesView() {
+    view.appendChild(el("h2", { text: "Themes" }));
+    view.appendChild(el("p", { "class": "soft", text: "A theme is a look: the style preset, font, colours, shape, frame and decorations. Load the profile or design.json files saved from the overlays' dev pages. Wording, goals and commands are left as they are." }));
+    var host = el("div"), name = el("input", { type: "text", "aria-label": "Name for the pasted theme", placeholder: "Name" });
+    var pasted = el("textarea", { rows: "5", style: "width:100%", "aria-label": "A pasted theme", placeholder: "Or paste the text from Copy design here" });
+    function draw() {
+      themeList().then(function (every) {
+        host.textContent = "";
+        var names = Object.keys(every).sort();
+        if (!names.length) host.appendChild(el("p", { "class": "soft", text: "No themes loaded yet." }));
+        names.forEach(function (n) {
+          var look = every[n].settings;
+          host.appendChild(el("div", { "class": "card", style: "margin-top:10px" }, [el("div", { "class": "row" }, [
+            el("strong", { text: n }), el("span", { "class": "soft grow", text: [look.themePreset, look.fontFamily].filter(Boolean).join(", ") }),
+            button("Put on every overlay", function () {
+              if (!window.confirm("Put " + n + " on every overlay you have added? It changes what is on stream straight away.")) return;
+              state.overlays.reduce(function (before, o) { return before.then(function (count) { return putOn(o.id, every[n]).then(function (did) { return count + (did ? 1 : 0); }); }); }, Promise.resolve(0))
+                .then(function (count) { toast(n + " is on " + count + " overlay" + (count === 1 ? "" : "s") + "."); }).catch(failed);
+            }),
+            button("Remove", function () { api("themes/" + encodeURIComponent(n), undefined, "DELETE").then(draw).catch(failed); }, "danger")])]));
+        });
+      }).catch(failed);
+    }
+    view.appendChild(el("div", { "class": "row" }, themePicker(function (names) { toast("Loaded " + names.join(", ") + "."); draw(); })));
+    view.appendChild(host);
+    view.appendChild(el("h3", { text: "Paste one" }));
+    view.appendChild(pasted);
+    view.appendChild(el("div", { "class": "row" }, [name, button("Keep this theme", function () {
+      api("themes", { name: name.value, text: pasted.value }).then(function (r) { pasted.value = ""; name.value = ""; toast("Loaded " + r.name + "."); draw(); }).catch(failed);
+    })]));
+    draw();
   }
 
   // ---- one overlay ----------------------------------------------------------------------------------------------------
@@ -150,6 +217,27 @@
       };
       refresh();
     }
+
+    // A theme goes on the draft, so it can be seen in the preview before it is saved to the stream.
+    var themeSelect = el("select", { "aria-label": "Theme" }), themes = {};
+    function useTheme(n) {
+      var made = themed(d.instance.overlay, fields, themes[n]);
+      if (!made.used) { toast("Nothing in " + n + " is used by this overlay.", true); return; }
+      Object.keys(made.values).forEach(function (k) { draft[k] = made.values[k]; });
+      rows(); mark(); show();
+      toast(n + " is in the preview. Save to stream to use it." + (made.skipped.length ? " " + made.skipped.join(", ") + " could not be used here." : ""));
+    }
+    function listThemes(chosen) {
+      return themeList().then(function (every) {
+        themes = every; themeSelect.textContent = "";
+        themeSelect.appendChild(el("option", { value: "", text: Object.keys(every).length ? "Choose a theme" : "No themes loaded yet" }));
+        Object.keys(every).sort().forEach(function (n) { themeSelect.appendChild(el("option", { value: n, text: n, selected: n === chosen })); });
+      });
+    }
+    themeSelect.addEventListener("change", function () { if (themeSelect.value) useTheme(themeSelect.value); });
+    view.appendChild(el("div", { "class": "row", style: "margin-bottom:14px" }, [el("span", { text: "Theme:" }), themeSelect].concat(
+      themePicker(function (names) { listThemes(names[0]).then(function () { useTheme(names[0]); }).catch(failed); }))));
+    listThemes().catch(failed);
 
     // The settings, grouped as the overlay groups them.
     var search = el("input", { type: "search", placeholder: "Find a setting", "aria-label": "Find a setting", style: "width:100%", oninput: function () { rows(); } });

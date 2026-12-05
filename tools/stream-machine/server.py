@@ -148,6 +148,10 @@ class Handler(BaseHTTPRequestHandler):
         if not parts:
             return self.file(WEB / "dashboard.html")
         head, rest = parts[0], parts[1:]
+        if head == "web" and rest == ["design.js"]:
+            # The dev pages' script hands itself to whatever is called `module`, so one is lent to it here.
+            code = "(function () {\nvar module = { exports: {} };\n" + app.library.design_code() + "\nwindow.StreamDesign = module.exports;\n}());\n"
+            return self.answer(200, code.encode(), "text/javascript; charset=utf-8")
         if head == "web" and len(rest) == 1 and re.match(r"^[a-z]+\.(js|css)$", rest[0]):
             return self.file(WEB / rest[0])
         if head == "o" and len(rest) == 1:
@@ -167,6 +171,8 @@ class Handler(BaseHTTPRequestHandler):
         if head == "api":
             if rest == ["state"]:
                 return self.json(app.state())
+            if rest == ["themes"]:
+                return self.json({"themes": app.themes.all()})
             if rest == ["activity"]:
                 return self.json({"events": app.hub.recent()})
             if len(rest) == 2 and rest[0] == "overlays":
@@ -212,6 +218,8 @@ class Handler(BaseHTTPRequestHandler):
         if len(rest) == 2 and rest[0] == "store":
             app.remember(rest[1], sent.get("value"), sent.get("from"))
             return self.json({})
+        if rest == ["themes"]:
+            return self.json({"name": app.themes.add(sent.get("name"), sent.get("text", ""))})
         if rest == ["blerp"]:
             app.set_blerp(sent.get("on", True), sent.get("name", ""))
             return self.json({})
@@ -230,6 +238,9 @@ class Handler(BaseHTTPRequestHandler):
         raise KeyError(self.path)
 
     def delete(self, parts, query):
+        if len(parts) == 3 and parts[:2] == ["api", "themes"]:
+            self.app.themes.remove(parts[2])
+            return self.json({})
         if len(parts) == 3 and parts[:2] == ["api", "overlays"]:
             self.app.remove(parts[2])
             return self.json({})

@@ -20,6 +20,7 @@ import extensions       # noqa: E402
 import goals            # noqa: E402
 import library          # noqa: E402
 import server           # noqa: E402
+import themes           # noqa: E402
 import tips             # noqa: E402
 from hub import Hub     # noqa: E402
 from store import Data  # noqa: E402
@@ -34,6 +35,7 @@ class App:
         self.data = Data(data_folder)
         self.library = library.Library(overlays_folder)
         self.hub = Hub(self.data)
+        self.themes = themes.Themes(self.data.settings)
         self.account = Account(self.data.logins)
         self.extensions = extensions.Extensions(self.data.settings, self.data.logins, self.hub)
         self.goals = goals.Goals(self.account, self.hub, self.data.settings, self.followers)

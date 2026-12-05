@@ -329,12 +329,15 @@ asection("the website");
     fs.writeFileSync(path.join(one, "README.md"), "# The Thing Overlay\n");
     fs.writeFileSync(path.join(one, "widget", "fields.json"), "{}");
     fs.writeFileSync(path.join(one, "test", "test-widget.js"), "TESTFILE");
+    fs.mkdirSync(path.join(fake, "kit", "shared"), { recursive: true });
+    fs.writeFileSync(path.join(fake, "kit", "shared", "design-panel.js"), "DESIGNCODE");
     const out = fs.mkdtempSync(path.join(os.tmpdir(), "server-out-"));
     site.build(out, fake);
     const zipped = fs.readFileSync(path.join(out, "tools", "host", "host.zip")).toString("latin1");
     assert.ok(zipped.indexOf("host/overlays/thing/widget/fields.json") !== -1, "the widget is missing");
     assert.ok(zipped.indexOf('{"title":"The Thing","description":"Shows a thing.","category":"info"}') !== -1, "the words about it are wrong");
     assert.ok(zipped.indexOf("TESTFILE") === -1 && zipped.indexOf("SOMEWHERE") === -1, "more than the widget went in");
+    assert.ok(zipped.indexOf("host/overlays/design-panel.js") !== -1 && zipped.indexOf("DESIGNCODE") !== -1, "the code that reads themes is missing");
   });
   atest("nothing the website serves links back to where its code is kept", () => {
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).reduce((all, e) => all.concat(e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]), []);

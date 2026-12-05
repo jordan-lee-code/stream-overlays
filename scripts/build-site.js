@@ -103,12 +103,15 @@ function describeTool(root, name) {
 // A tool that serves the overlays itself, as Stream Machine does, takes their widget files with it in its zip, and a few words
 // about each so it can list them. Nothing else of an overlay's folder goes in.
 function overlayEntries(folder, under) {
-  return fs.readdirSync(folder).sort().filter(n => fs.existsSync(path.join(folder, n, "widget", "fields.json"))).reduce((all, name) => {
+  // The code that reads a design file and puts it on an overlay, so that an app's themes behave as the dev pages' profiles do.
+  const design = path.join(path.dirname(folder), "kit", "shared", "design-panel.js");
+  const shared = fs.existsSync(design) ? [{ name: under + "design-panel.js", data: fs.readFileSync(design) }] : [];
+  return shared.concat(fs.readdirSync(folder).sort().filter(n => fs.existsSync(path.join(folder, n, "widget", "fields.json"))).reduce((all, name) => {
     const about = describe(path.dirname(folder), name);
     const words = about.description.replace(/^A StreamElements custom widget(:\s*|\s+(that|which)\s+|\s+)/, "").replace(/^./, c => c.toUpperCase());
     const files = fs.readdirSync(path.join(folder, name, "widget")).sort().map(f => ({ name: under + name + "/widget/" + f, data: fs.readFileSync(path.join(folder, name, "widget", f)) }));
     return all.concat(files, { name: under + name + "/overlay.json", data: Buffer.from(JSON.stringify({ title: about.title, description: words, category: about.category }) + "\n") });
-  }, []);
+  }, []));
 }
 
 function toolCardHtml(t) {

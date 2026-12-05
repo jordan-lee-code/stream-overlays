@@ -69,6 +69,29 @@ class TwitchGoal(AppCase):
         self.assertNotIn(bar, self.app.hub.standing)
 
 
+class Themes(AppCase):
+    def test_a_design_file_is_kept_by_its_name_and_can_be_removed(self):
+        design = json.dumps({"stream-overlays-design": 1, "from": "Chat Counter",
+                             "settings": {"themePreset": "midnight", "radius": 8, "odd": {"nested": 1}}})
+        status, said = self.ask("/api/themes", {"name": "Kateooo_.json", "text": "\ufeff" + design})
+        self.assertEqual((status, said["name"]), (200, "Kateooo_"))
+        kept = self.ask("/api/themes")[1]["themes"]["Kateooo_"]
+        self.assertEqual(kept["settings"], {"themePreset": "midnight", "radius": 8})
+        self.assertEqual(self.ask("/api/themes/Kateooo_", method="DELETE")[0], 200)
+        self.assertEqual(self.ask("/api/themes")[1]["themes"], {})
+
+    def test_what_is_not_a_design_is_refused(self):
+        empty = json.dumps({"stream-overlays-design": 1, "settings": {}})
+        for name, text in (("a", "not json"), ("a", '{"themePreset": "x"}'), ("a", empty), ("...", empty)):
+            self.assertEqual(self.ask("/api/themes", {"name": name, "text": text})[0], 400, (name, text))
+
+    def test_the_dashboard_is_given_the_dev_pages_design_code(self):
+        status, code = self.ask("/web/design.js")
+        self.assertEqual(status, 200)
+        self.assertIn(b"window.StreamDesign", code)
+        self.assertIn(b"function partsFor", code)
+
+
 class Overlays(AppCase):
     def test_every_overlay_gets_a_page_with_its_own_files(self):
         names = self.app.library.names()

@@ -30,6 +30,13 @@ class Library:
     def __init__(self, folder):
         self.folder = Path(folder) if folder else None
 
+    def design_code(self):
+        """The script the overlays' dev pages use for designs. A downloaded copy has it beside the overlays."""
+        for path in (self.folder / "design-panel.js", self.folder.parent / "kit" / "shared" / "design-panel.js"):
+            if path.is_file():
+                return path.read_text(encoding="utf-8")
+        raise KeyError("design-panel.js")
+
     def names(self):
         if not self.folder:
             return []
