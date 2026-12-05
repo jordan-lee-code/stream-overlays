@@ -14,6 +14,10 @@
     <span id="status" class="pill">Starting</span>
     <button id="update" type="button" class="pill good" hidden></button>
     <button id="report" type="button" class="pill good" hidden>How that stream went</button>
+    <div class="search">
+      <input id="search" type="search" placeholder="Search everything (Ctrl+K)" aria-label="Search everything" role="combobox" aria-expanded="false" aria-controls="found" autocomplete="off" spellcheck="false">
+      <ul id="found" role="listbox" aria-label="Search results" hidden></ul>
+    </div>
     <button id="settings" type="button">&#9881; Settings</button>
     <button id="quit" type="button" class="quiet">Quit</button>
   </header>
@@ -48,6 +52,7 @@
   <script src="/web/games.js"></script>
   <script src="/web/wizard.js"></script>
   <script src="/web/canvases.js"></script>
+  <script src="/web/search.js"></script>
   <script src="/web/settings.js"></script>
   <script src="/web/previews.js"></script>
   <script src="/web/dashboard.js"></script>

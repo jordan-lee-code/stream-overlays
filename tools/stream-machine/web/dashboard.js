@@ -787,6 +787,8 @@
     api("quit", {}).then(function () { clearInterval(poll); document.body.textContent = "Stream Machine has stopped. You can close this window."; }).catch(failed);
   });
   window.addEventListener("beforeunload", function (e) { if (view.querySelector(".top button.primary:not(:disabled)")) { e.preventDefault(); e.returnValue = ""; } });
+  ui.openSettings = function (tab) { wantedTab = tab; go("app"); };
+  window.StreamSearch(ui);
   var guide = window.StreamWizard(ui);
   ui.setUp = function () { guide.start(); };
   var poll;

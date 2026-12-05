@@ -11,6 +11,15 @@ header h1 { font-size: 18px; margin: 0; }
 .pill.warn::before, .dot.warn { background: var(--warn); }
 .pill.bad::before, .dot.bad { background: var(--bad); }
 header #settings { margin-left: auto; }
+.search { position: relative; flex: 1; min-width: 120px; max-width: 520px; margin: 0 auto; }
+.search input { width: 100%; }
+#found { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 2000; margin: 0; padding: 4px; list-style: none; background: var(--card); border: 1px solid var(--accent); border-radius: 12px; max-height: min(70vh, 520px); overflow: auto; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); }
+#found li { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+#found li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#found li small { color: var(--soft); white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
+#found li[aria-selected="true"] { background: var(--btn); color: #fff; }
+#found li[aria-selected="true"] small { color: #fff; }
+#view .pointed { outline: 3px solid var(--warn); outline-offset: 3px; border-radius: 6px; }
 #layout { flex: 1; display: flex; min-height: 0; }
 nav { width: 230px; flex: 0 0 230px; border-right: 1px solid var(--rule); padding: 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
 nav ul { list-style: none; margin: 4px 0; padding: 0; flex: 1 0 auto; }

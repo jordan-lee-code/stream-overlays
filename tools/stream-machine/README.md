@@ -156,6 +156,10 @@ Also under **Chat bot**, the messages sent with cheers, tips, resubs and rewards
 
 The first time it opens, a guide along the top walks through signing in to Twitch, adding an overlay, putting it in OBS, song requests and tips, ticking each off as it is done. It can be opened again under **Settings**, **General**.
 
+## Search
+
+The box along the top finds anything in the dashboard: pages and the parts on them, your overlays and every one of their settings, canvases, overlays you could add, chat commands, variables, quotes, themes and rewards. Press **Ctrl+K** (or `/`), type, and choose a result to be taken there with it pointed out.
+
 ## Canvases
 
 **New canvas** makes one browser source of whatever size you like, 1080p to begin with, and several overlays placed on it, which suits the things that are always there. Drag them about on the picture, where they snap to the canvas's sides and middle and to each other (and to a grid, if you pick one; hold Alt to place freely), nudge them a pixel at a time with the arrow keys or the buttons beneath, zoom in with Ctrl and the mouse wheel, or type their position and size. The chosen overlay can be lined up with another or with the canvas (sides, centres, tops, middles), given the same width or height, or put right beside it. Its handles stretch it one way or both, with Shift keeping its proportions, and it can be scaled by a percentage. Normally an overlay lays itself out afresh to suit its box; **Stretch as a picture** instead draws it as it is and stretches that, text and all. Then then use the canvas's address or **Add to OBS**. They are grouped under the canvas in the list on the left, which folds away.
