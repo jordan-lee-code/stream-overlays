@@ -529,6 +529,8 @@
         button("Add to OBS", function () { var s = SIZES[id] || [640, 480]; ui.addToObs(id, s[0], s[1]); })])
     ]));
 
+    if (d.instance.overlay === "now-playing" && state.songs.spotify) view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
+      el("p", { style: "margin:0", text: "With the source set to Spotify, this reads through the app's own Spotify connection, from the Song requests page, so there is no client ID or token to enter here." })]));
     if (["now-playing", "song-queue"].indexOf(d.instance.overlay) !== -1 && !state.remote) view.appendChild(beatCard(id, d.instance, frame));
 
     // The two games run inside the app, so there is no address to give: only whether it is listening to chat.

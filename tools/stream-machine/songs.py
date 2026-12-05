@@ -23,6 +23,7 @@ CHAT_SCOPES = {"chat:read", "chat:edit"}
 SIGN_IN_AGAIN = "Sign out of Twitch and sign in again, so that the bot is allowed to write in your chat."
 CARRIED = ("spotify_client_id", "commands", "limits", "reward_id")      # what comes across from the old bot's config.json
 EMPTY = {"ok": False, "now": None, "queue": []}
+NOW_KEPT = 3                    # seconds one look at what is playing is shared by every overlay that asks
 
 
 def load_bot():
@@ -90,6 +91,9 @@ class Songs:
         self.bot = None
         self.state, self.detail = "off", ""
         self.spotify_note = ""
+        self.spotify_changed = lambda: None                  # told when Spotify is connected or disconnected
+        self.held, self.looked = None, (-1e9, None, None)    # the one Spotify connection, and the last look
+        self.looking = threading.Lock()
         self.tasks = queue.Queue(maxsize=50)
         self.halt, self.wake, self.closing = threading.Event(), threading.Event(), threading.Event()
         self.recent = Recent()
@@ -211,10 +215,46 @@ class Songs:
                 sr.save_json(sr.BLACKLIST, kept)
                 taken.append("blocked songs")
             self.keep(config)
+        self.renewed()
         self.restart()
         return taken
 
     # ---- Spotify -------------------------------------------------------------------------------------------------
+
+    def spotify(self):
+        """The app's one connection to Spotify, shared by the song bot and the overlays. Spotify may swap the sign-in's
+        key for a new one when it is used, so only one thing may ever hold it."""
+        sr = self.need()
+        config = self.config()
+        with self.lock:
+            if self.held is None or self.held.client_id != config.get("spotify_client_id"):
+                if not config.get("spotify_client_id") or not self.signed_in_to_spotify():
+                    raise ValueError("Connect Spotify first, on the Song requests page.")
+                self.held = sr.OAuth("spotify", config)
+            return self.held
+
+    def renewed(self):
+        """The sign-in has changed, so what was held is let go and those using it are told."""
+        with self.lock:
+            self.held, self.looked = None, (-1e9, None, None)
+        self.spotify_changed()
+
+    def now_playing(self, clock=time.monotonic):
+        """What Spotify says is playing, as Spotify says it. Several overlays asking at once cost one question."""
+        with self.looking:
+            at, found, trouble = self.looked
+            if clock() - at < NOW_KEPT:
+                if trouble:
+                    raise ValueError(trouble)
+                return found
+            try:
+                found = self.spotify().api("https://api.spotify.com/v1/me/player/currently-playing") or {}
+            except (SystemExit, Exception) as error:
+                trouble = f"Spotify did not say what is playing. {error}"[:300]
+                self.looked = (clock(), None, trouble)
+                raise ValueError(trouble) from None
+            self.looked = (clock(), found, None)
+            return found
 
     def connect_spotify(self, background=True):
         sr = self.need()
@@ -227,6 +267,7 @@ class Songs:
             try:
                 sr.OAuth("spotify", config).login()
                 self.spotify_note = ""
+                self.renewed()
                 self.restart()
             except (SystemExit, Exception) as error:
                 self.spotify_note = f"Spotify was not connected. {error}"
@@ -241,6 +282,7 @@ class Songs:
         except OSError:
             pass
         self.spotify_note = ""
+        self.renewed()
         self.restart()
 
     # ---- running the bot -----------------------------------------------------------------------------------------
@@ -264,7 +306,7 @@ class Songs:
         _, found = twitch.details()
         if not CHAT_SCOPES <= set(found.get("scopes") or []):
             raise ValueError(SIGN_IN_AGAIN)
-        spotify = sr.OAuth("spotify", config)
+        spotify = self.spotify()
         spotify.access()
         return sr.Bot(config, spotify, twitch, {"user_id": found["user_id"], "login": found["login"]})
 
@@ -357,7 +399,7 @@ class Songs:
         said = []
         with self.lock:
             try:
-                sr.block_links(sr.OAuth("spotify", self.config()), links, say=said.append)
+                sr.block_links(self.spotify(), links, say=said.append)
             except SystemExit as error:
                 raise ValueError(str(error)) from None
         return said

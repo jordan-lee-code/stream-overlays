@@ -156,6 +156,10 @@ Also under **Chat bot**, the messages sent with cheers, tips, resubs and rewards
 
 The first time it opens, a guide along the top walks through signing in to Twitch, adding an overlay, putting it in OBS, song requests and tips, ticking each off as it is done. **Setup guide** at the top of the window opens it again at any time, starting at the first thing still to do, and any step can be picked from its row.
 
+## Now Playing and Spotify
+
+Once Spotify is connected on the **Song requests** page, a **Now Playing** overlay with its source set to Spotify reads through that one connection. There is no client ID or refresh token to type into the overlay, the overlay never holds the sign-in, and it cannot sign the song bot out by renewing the same key.
+
 ## Moving with the music
 
 The **Now Playing** and **Song Queue** overlays can move in time with what is playing: the cover or song pulsing, a glow, level bars, and a bounce of the card. Open one, and under **Move with the music** switch it on and choose the audio source in OBS that plays your music.

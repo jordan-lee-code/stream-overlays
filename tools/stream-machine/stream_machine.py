@@ -99,6 +99,7 @@ class App:
         self.lock = threading.RLock()
         self.goals.tell()
         self.songs = songs.Songs(data_folder, self.account)
+        self.songs.spotify_changed = lambda: self.reload(lambda overlay: overlay == "now-playing")
         self.games = games.Games(data_folder, self.data.settings, self.data.logins, self.account,
                                  lambda: self.eventsub.state == "connected", self.chatbot.say,
                                  lambda wanted: self.reload(lambda overlay: overlay == wanted), self.wheel_timings)
@@ -168,9 +169,17 @@ class App:
                     return None
         return None
 
+    def through_spotify(self, overlay, values):
+        """Whether a Now Playing set to read Spotify reads it through the app, which holds the one sign-in."""
+        return overlay == "now-playing" and values.get("source") == "spotify" and self.songs.signed_in_to_spotify()
+
     def shown_fields(self, overlay):
         """An overlay's settings as the dashboard offers them. Where the app runs the game itself there is no server to name."""
         fields = self.library.fields(overlay)
+        if overlay == "now-playing" and self.songs.signed_in_to_spotify():
+            for key in ("spotifyClientId", "spotifyRefreshToken"):
+                if key in fields:
+                    fields[key] = dict(fields[key], type="hidden")
         if overlay in ("giveaway-wheel", "spot-the-lie"):
             for key in ("serverUrl", "serverKey"):
                 if key in fields:

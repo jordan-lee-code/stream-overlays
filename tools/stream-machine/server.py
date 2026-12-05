@@ -58,6 +58,10 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
     music = name in beat.SUPPORTED
     if music:
         config["beat"] = instance.get("beat") or {}
+    through = not preview and app.through_spotify(name, config["fieldData"])
+    if through:
+        # The overlay is never given the sign-in. These only need to be something, and its requests are answered here.
+        config["fieldData"] = dict(config["fieldData"], spotifyClientId="app", spotifyRefreshToken="app")
     if guest:
         config["fieldData"] = modaccess.without_secrets(config["fieldData"])
     # An overlay shows what strangers type and shares an address with the dashboard, so only the app's own scripts may run
@@ -71,7 +75,8 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
             f"<script nonce=\"{nonce}\">window.__streamMachine = {embed(config)};</script>\n"
             + ("<script src=\"/web/pretend.js\"></script>\n" if preview else "") +
             "<script src=\"/web/shim.js\"></script>\n"
-            + ("<script src=\"/web/beat.js\"></script>\n" if music else "") +
+            + ("<script src=\"/web/beat.js\"></script>\n" if music else "")
+            + ("<script src=\"/web/spotify.js\"></script>\n" if through else "") +
             f"<script src=\"/overlay/{name}/widget.js\"></script>\n</body>\n</html>\n")
 
 
@@ -220,6 +225,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.file(WEB / ("control.html" if head == "dock" else "stage.html"))
         if head == "icon.png" and not rest:
             return self.answer(200, (WEB.parent / "icon.png").read_bytes(), "image/png")
+        if head == "spotify" and rest == ["now"]:
+            return self.json(app.songs.now_playing())
         if head == "queue.json" and not rest:
             return self.json(app.songs.feed())
         if head == "ws" and not rest:
