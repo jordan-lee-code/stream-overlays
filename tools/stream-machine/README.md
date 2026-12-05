@@ -144,9 +144,9 @@ Backups leave out sign-ins, and the keys some overlays hold (for Last.fm, Pear, 
 
 `!quote` says one at random, or `!quote 12`, or `!quote pancakes` for one with that word. Moderators add with `!addquote` and remove with `!delquote 12`, and the **Chat bot** page lists them all. Each keeps the game and the day, and when one is removed the quotes after it move down a number, so there are never gaps.
 
-## Subs and bits
+## Subs, bits and watch time
 
-The app counts who has given how many, and chat can ask: `!subs` and `!bits` (or `!bit`) for your own count, or with a name for somebody else's, and `!topsubs` and `!topbits` for the top ten of each. A sub counts for whoever paid for it, their own or one they gave; anything anonymous counts for nobody. The lists, all time and this stream, are on the **Chat bot** page, where the commands can be switched off.
+The app counts who has given how many, and chat can ask: `!subs` and `!bits` (or `!bit`) for your own count, or with a name for somebody else's, and `!topsubs` and `!topbits` for the top ten of each. A sub counts for whoever paid for it, their own or one they gave; anything anonymous counts for nobody. `!watchtime` (or with a name) says how long somebody has watched: while you are live, everybody in chat is credited about once a minute, leaving out you and the bots listed under loyalty points. `!followage` is one of the ready-made commands. The lists, all time and this stream, are on the **Chat bot** page, where the commands can be switched off.
 
 Counting starts when the app does. **Fill in past bits from Twitch** brings in Twitch's all-time top hundred for bits; Twitch offers nothing like it for subs given. Bits spent in extensions are counted from now on too. A command of your own by one of these words takes its place.
 

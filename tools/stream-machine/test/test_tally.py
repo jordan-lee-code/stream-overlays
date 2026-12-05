@@ -2,6 +2,7 @@
 import events
 import modaccess
 import tally
+import twitch
 from test_app import AppCase
 
 
@@ -74,6 +75,32 @@ class Counting(AppCase):
         self.ask("/api/tally", {"on": False})
         ask("!topbits", badges=("broadcaster",))
         self.assertEqual(len(said), before)
+
+    def test_watch_time_is_counted_only_while_live_and_not_for_bots_or_you(self):
+        now, there = [1000.0], [("1", "Me", "me"), ("2", "Ann", "ann"), ("3", "Nightbot", "nightbot")]
+        self.app.account.logins.set("twitch", {"access": "a", "user_id": "1"})
+        self.count.clock, self.count.chatters = lambda: now[0], lambda: there
+
+        def minute(times=1):
+            for _ in range(times):
+                now[0] += 60
+                self.count.watch()
+        minute(3)
+        self.assertEqual(self.count.top("watch"), [])
+        self.app.history.began()
+        minute(91)
+        self.assertEqual(self.count.top("watch"), [{"name": "Ann", "amount": 5400}])
+        now[0] += 7200                                                     # the computer slept
+        self.count.watch()
+        self.assertEqual(self.count.of("ann")["watch"], 5550)
+        self.assertEqual(self.count.reply("watch", "Ann"), "Ann has watched for 1 hour and 32 minutes, 1 hour and 32 minutes of it this stream. That is number 1 on the list.")
+        self.assertIn("no watch time", self.count.reply("watch", "Zed"))
+
+        def refused():
+            raise twitch.TwitchError("no", 401, "Missing scope: moderator:read:chatters")
+        self.count.chatters = refused
+        minute()
+        self.assertIn("sign in again", self.count.status()["problem"])
 
     def test_past_bits_come_from_twitch_without_lowering_anything(self):
         self.cheer("Ann", 900)

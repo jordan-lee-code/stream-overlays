@@ -83,7 +83,7 @@ class App:
         self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)
         self.points = points.Points(self.data.points, self.data.settings, self.account, self.history.live)
         self.chatbot.points = self.points
-        self.tally = tally.Tally(self.data.tally, self.data.settings, self.account, self.history)
+        self.tally = tally.Tally(self.data.tally, self.data.settings, self.account, self.history, self.points.watching, self.points.ignored)
         self.hub.watchers.append(self.tally.event)
         self.chatbot.tally = self.tally
         self.speech = speech.Speech(self.data.settings)
@@ -773,6 +773,7 @@ class App:
         self.chatbot.start()
         self.autobackup.start()
         self.points.start()
+        self.tally.start()
         self.games.begin()
         self.beat.start()
         self.watch_viewers()
@@ -802,6 +803,7 @@ class App:
         self.chatbot.stopped.set()
         self.autobackup.stopped.set()
         self.points.stopped.set()
+        self.tally.stopped.set()
         self.games.close()
         self.beat.stopped.set()
         self.points.save()
