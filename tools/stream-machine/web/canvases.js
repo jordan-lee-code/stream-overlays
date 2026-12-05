@@ -21,6 +21,22 @@
     if (best) return best;
     return { by: grid ? Math.round(edges[0] / grid) * grid - edges[0] : 0, line: null };
   }
+  /* Where an overlay goes to line up with something: another overlay, or the whole canvas. */
+  function align(item, other, how) {
+    var to = {
+      left: ["x", other.x], centre: ["x", other.x + (other.w - item.w) / 2], right: ["x", other.x + other.w - item.w],
+      top: ["y", other.y], middle: ["y", other.y + (other.h - item.h) / 2], bottom: ["y", other.y + other.h - item.h],
+      before: ["x", other.x - item.w], after: ["x", other.x + other.w], above: ["y", other.y - item.h], below: ["y", other.y + other.h]
+    }[how];
+    if (to) item[to[0]] = Math.round(to[1]);
+    if (how === "width" || how === "size") item.w = other.w;
+    if (how === "height" || how === "size") item.h = other.h;
+  }
+  /* A new size for an overlay about its own middle. */
+  function scaled(item, by) {
+    var w = Math.max(20, Math.round(item.w * by)), h = Math.max(20, Math.round(item.h * by));
+    item.x += Math.round((item.w - w) / 2); item.y += Math.round((item.h - h) / 2); item.w = w; item.h = h;
+  }
   function kept(key, usual) { var v = window.localStorage.getItem("stream-machine-canvas-" + key); return v === null ? usual : v; }
   function keep(key, value) { window.localStorage.setItem("stream-machine-canvas-" + key, value); }
 
@@ -30,7 +46,7 @@
 
     function edit(canvas, address) {
       var saved = JSON.stringify(canvas), draft = JSON.parse(saved), boxes = {}, chosen = null, scale = 1, watcher;
-      var zoom = 0, snapping = kept("snap", "on") === "on", grid = parseInt(kept("grid", "0"), 10) || 0;      // a zoom of 0 fits the room there is
+      var lockShape = false, against = "", zoom = 0, snapping = kept("snap", "on") === "on", grid = parseInt(kept("grid", "0"), 10) || 0;      // a zoom of 0 fits the room there is
       var remote = ui.state().remote;
       function names() { var out = {}; ui.state().overlays.forEach(function (o) { out[o.id] = o; }); return out; }
       function number(value, label, change) {
@@ -96,7 +112,7 @@
 
       var down = el("div", { "class": "guide down", hidden: "hidden" }), across = el("div", { "class": "guide across", hidden: "hidden" });
       var board = el("div", { "class": "board" }, [down, across]), holder = el("div", { "class": "holder" }, [board]), stage = el("div", { "class": "stage board-stage" }, [holder]);
-      var list = el("div"), nudges = el("div", { "class": "row", style: "margin-top:6px" });
+      var list = el("div"), nudges = el("div");
 
       var zoomPick = el("select", { "aria-label": "Zoom" });
       zoomPick.addEventListener("change", function () { zoomTo(parseFloat(zoomPick.value)); });
@@ -108,7 +124,7 @@
         el("label", { "class": "row" }, [snapTick, el("span", { text: "Snap to edges and centres" })]), gridPick]));
       view.appendChild(stage);
       view.appendChild(nudges);
-      view.appendChild(el("p", { "class": "soft", text: "Drag an overlay to move it, or its corner to resize it; hold Alt while dragging to stop it snapping. With one chosen, the arrow keys move it a pixel, or ten with Shift, and with Alt they resize it. Zoom with Ctrl and the mouse wheel, and drag the empty canvas to look around. Overlays lower in the list sit in front." }));
+      view.appendChild(el("p", { "class": "soft", text: "Drag an overlay to move it, or a handle to stretch it one way or both; Shift keeps its proportions, and Alt stops it snapping. With one chosen, the arrow keys move it a pixel, or ten with Shift, and with Alt they resize it. Zoom with Ctrl and the mouse wheel, and drag the empty canvas to look around. Overlays lower in the list sit in front." }));
       view.appendChild(list);
 
       function fitted() { return Math.min(1, Math.max(200, stage.clientWidth - 26) / draft.width, (stage.clientHeight - 26) / draft.height); }
@@ -163,6 +179,7 @@
           var box = boxes[item.overlay];
           if (!box) return;
           box.style.left = item.x + "px"; box.style.top = item.y + "px"; box.style.width = item.w + "px"; box.style.height = item.h + "px"; box.style.zIndex = String(depth + 1);
+          shape(box.querySelector("iframe"), item);
           box.classList.toggle("chosen", item.overlay === chosen);
         });
       }
@@ -177,55 +194,103 @@
         return out;
       }
       function guide(node, key, line) { node.hidden = line === null; if (line !== null) node.style[key] = line + "px"; }
-      function settle(item, was, resizing, free) {
-        [["x", "w", "width", down, "left"], ["y", "h", "height", across, "top"]].forEach(function (axis) {
-          var at = axis[0], size = axis[1], found = { by: 0, line: null };
-          if (snapping && !free) {
-            var edges = resizing ? [item[at] + item[size]] : [item[at], item[at] + item[size] / 2, item[at] + item[size]];
-            found = snap(edges, linesFor(item, at, size, draft[axis[2]]), REACH / scale, grid);
-          } else if (grid && !free) found = snap([resizing ? item[at] + item[size] : item[at]], [], 0, grid);
-          item[resizing ? size : at] += found.by;
-          guide(axis[3], axis[4], found.line);
-        });
+      // Stretched as a picture, the overlay keeps the size it was laid out at and is drawn to fill its place.
+      function shape(frame, item) {
+        frame.style.width = item.sw ? item.sw + "px" : "100%"; frame.style.height = item.sh ? item.sh + "px" : "100%";
+        frame.style.transform = item.sw ? "scale(" + item.w / item.sw + "," + item.h / item.sh + ")" : "none";
+      }
+      // Along one axis, how far to adjust and which line was caught. `edges` are the places on the overlay that may line up.
+      function caught(item, axis, edges, free) {
+        var x = axis === "x";
+        if (free) return { by: 0, line: null };
+        if (snapping) return snap(edges, linesFor(item, axis, x ? "w" : "h", x ? draft.width : draft.height), REACH / scale, grid);
+        return snap([edges[0]], [], 0, grid);
+      }
+      function show(found, across_) { guide(across_ ? across : down, across_ ? "top" : "left", found.line); }
+      function move(item, was, dx, dy, free) {
+        item.x = was.x + dx; item.y = was.y + dy;
+        var fx = caught(item, "x", [item.x, item.x + item.w / 2, item.x + item.w], free), fy = caught(item, "y", [item.y, item.y + item.h / 2, item.y + item.h], free);
+        item.x += fx.by; item.y += fy.by; show(fx, false); show(fy, true);
         limit(item);
       }
-      function drag(box, item, resizing, e) {
+      // `side` names the handle: some of n, s, e and w. The opposite side stays where it is.
+      function stretch(item, was, side, dx, dy, keepShape, free) {
+        var sx = side.indexOf("e") !== -1 ? 1 : side.indexOf("w") !== -1 ? -1 : 0, sy = side.indexOf("s") !== -1 ? 1 : side.indexOf("n") !== -1 ? -1 : 0;
+        var w = was.w + sx * dx, h = was.h + sy * dy, none = { by: 0, line: null };
+        var fx = sx ? caught(item, "x", [sx > 0 ? was.x + w : was.x + was.w - w], free) : none;
+        var fy = sy ? caught(item, "y", [sy > 0 ? was.y + h : was.y + was.h - h], free) : none;
+        w = Math.max(20, w + sx * fx.by); h = Math.max(20, h + sy * fy.by);
+        if (keepShape) {
+          // One way leads and the other follows it: the one dragged, or of a corner, the one dragged further.
+          var wide = sx && (!sy || Math.abs(w / was.w - 1) >= Math.abs(h / was.h - 1)), k = wide ? w / was.w : h / was.h;
+          w = was.w * k; h = was.h * k;
+          if (wide) fy = none; else fx = none;
+        }
+        item.w = w; item.h = h;
+        item.x = sx < 0 ? was.x + was.w - w : sx ? was.x : was.x + (keepShape ? (was.w - w) / 2 : 0);
+        item.y = sy < 0 ? was.y + was.h - h : sy ? was.y : was.y + (keepShape ? (was.h - h) / 2 : 0);
+        show(fx, false); show(fy, true);
+        limit(item);
+      }
+      function drag(box, item, side, e) {
         e.preventDefault();
         var fromX = e.clientX, fromY = e.clientY, was = { x: item.x, y: item.y, w: item.w, h: item.h }, moving = false;
         box.setPointerCapture(e.pointerId);
-        function move(m) {
+        function follow(m) {
           // A click that wobbles must not move anything, least of all by snapping it somewhere.
           if (!moving && Math.abs(m.clientX - fromX) < 3 && Math.abs(m.clientY - fromY) < 3) return;
           moving = true;
           var dx = (m.clientX - fromX) / scale, dy = (m.clientY - fromY) / scale;
-          if (resizing) { item.w = was.w + dx; item.h = was.h + dy; } else { item.x = was.x + dx; item.y = was.y + dy; }
-          settle(item, was, resizing, m.altKey);
+          if (side) stretch(item, was, side, dx, dy, lockShape !== m.shiftKey, m.altKey); else move(item, was, dx, dy, m.altKey);
           position(); mark();
         }
-        function done() { box.removeEventListener("pointermove", move); box.removeEventListener("pointerup", done); down.hidden = across.hidden = true; rows(); }
-        box.addEventListener("pointermove", move); box.addEventListener("pointerup", done);
+        function done() { box.removeEventListener("pointermove", follow); box.removeEventListener("pointerup", done); down.hidden = across.hidden = true; rows(); }
+        box.addEventListener("pointermove", follow); box.addEventListener("pointerup", done);
       }
       function nudge(item, dx, dy, resizing) {
         if (resizing) { item.w += dx; item.h += dy; } else { item.x += dx; item.y += dy; }
         limit(item); position(); rows(); mark();
       }
-      // Buttons for the smallest changes to the chosen overlay, for when a drag is too coarse.
+      // For the chosen overlay: the smallest changes, lining it up with another or with the canvas, and its size.
       function fine() {
-        var item = draft.items.filter(function (i) { return i.overlay === chosen; })[0];
+        var item = draft.items.filter(function (i) { return i.overlay === chosen; })[0], known = names();
         nudges.textContent = "";
-        if (!item) return nudges.appendChild(el("span", { "class": "soft", text: "Choose an overlay on the canvas to fine tune it." }));
-        function press(label, words, dx, dy, resizing) {
-          var b = button(label, function (e) { var by = e.shiftKey ? 10 : 1; nudge(item, dx * by, dy * by, resizing); var again = nudges.querySelector('[aria-label="' + words + '"]'); if (again) again.focus(); });
-          b.setAttribute("aria-label", words); b.title = words + " by 1 pixel, or 10 with Shift";
-          return b;
+        if (!item) return nudges.appendChild(el("span", { "class": "soft", text: "Choose an overlay on the canvas to fine tune it, line it up or stretch it." }));
+        function label(ident) { return (known[ident] || {}).name || ident; }
+        function soft(words) { return el("span", { "class": "soft", text: words }); }
+        function line(kids) { nudges.appendChild(el("div", { "class": "row", style: "margin-top:6px" }, kids)); }
+        function named(b, words) { b.setAttribute("aria-label", words); b.title = words; return b; }
+        function after(words) { return function () { limit(item); all(); var again = nudges.querySelector('[aria-label="' + words + '"]'); if (again) again.focus(); }; }
+        function press(text, words, dx, dy, resizing) {
+          return named(button(text, function (e) { var by = e.shiftKey ? 10 : 1; nudge(item, dx * by, dy * by, resizing); var again = nudges.querySelector('[aria-label="' + words + '"]'); if (again) again.focus(); }), words);
         }
-        [el("strong", { text: (names()[item.overlay] || {}).name || item.overlay }), el("span", { "class": "soft", text: "Move" }),
+        line([el("strong", { text: label(item.overlay) }), soft(item.x + ", " + item.y + " at " + item.w + " x " + item.h), soft("Move"),
           press("\u2190", "Move left", -1, 0), press("\u2192", "Move right", 1, 0), press("\u2191", "Move up", 0, -1), press("\u2193", "Move down", 0, 1),
-          el("span", { "class": "soft", text: "Width" }), press("\u2212", "Narrower", -1, 0, true), press("+", "Wider", 1, 0, true),
-          el("span", { "class": "soft", text: "Height" }), press("\u2212", "Shorter", 0, -1, true), press("+", "Taller", 0, 1, true),
-          button("Centre across", function () { item.x = (draft.width - item.w) / 2; limit(item); all(); }),
-          button("Centre down", function () { item.y = (draft.height - item.h) / 2; limit(item); all(); }),
-          el("span", { "class": "soft", text: item.x + ", " + item.y + " at " + item.w + " x " + item.h })].forEach(function (n) { nudges.appendChild(n); });
+          soft("Width"), press("\u2212", "Narrower", -1, 0, true), press("+", "Wider", 1, 0, true),
+          soft("Height"), press("\u2212", "Shorter", 0, -1, true), press("+", "Taller", 0, 1, true)]);
+
+        var others = draft.items.filter(function (i) { return i !== item; });
+        if (against && !others.some(function (i) { return i.overlay === against; })) against = "";
+        var pick = el("select", { "aria-label": "Line up with" }, [el("option", { value: "", text: "the canvas", selected: !against })].concat(others.map(function (i) { return el("option", { value: i.overlay, text: label(i.overlay), selected: i.overlay === against }); })));
+        pick.addEventListener("change", function () { against = pick.value; fine(); });
+        var other = others.filter(function (i) { return i.overlay === against; })[0] || { x: 0, y: 0, w: draft.width, h: draft.height };
+        function lineUp(text, how, words) { return named(button(text, function () { align(item, other, how); after(words)(); }), words); }
+        line([soft("Line up with"), pick, lineUp("Left", "left", "Line up left sides"), lineUp("Centre", "centre", "Line up centres"), lineUp("Right", "right", "Line up right sides"),
+          lineUp("Top", "top", "Line up tops"), lineUp("Middle", "middle", "Line up middles"), lineUp("Bottom", "bottom", "Line up bottoms")]);
+        line([soft("Match its"), lineUp("Width", "width", "Match width"), lineUp("Height", "height", "Match height"), lineUp("Both", "size", "Match size")].concat(
+          against ? [soft("Put it"), lineUp("To the left", "before", "Put to the left of it"), lineUp("To the right", "after", "Put to the right of it"), lineUp("Above", "above", "Put above it"), lineUp("Below", "below", "Put below it")] : []));
+
+        var lock = el("input", { type: "checkbox", checked: lockShape, "aria-label": "Keep proportions" });
+        lock.addEventListener("change", function () { lockShape = lock.checked; });
+        var percent = el("input", { type: "number", value: 100, min: 5, max: 1000, "aria-label": "Scale in percent", style: "width:80px" });
+        var picture = el("input", { type: "checkbox", checked: !!item.sw, "aria-label": "Stretch as a picture" });
+        picture.addEventListener("change", function () { if (picture.checked) { item.sw = item.w; item.sh = item.h; } else { delete item.sw; delete item.sh; } after("Stretch as a picture")(); });
+        line([soft("Scale"), percent, soft("%"), named(button("Apply", function () { var by = parseFloat(percent.value) / 100; if (by > 0) { scaled(item, by); after("Apply the scale")(); } }), "Apply the scale"),
+          named(button("Fit inside the canvas", function () { scaled(item, Math.min(draft.width / item.w, draft.height / item.h)); item.x = Math.round((draft.width - item.w) / 2); item.y = Math.round((draft.height - item.h) / 2); after("Fit inside the canvas")(); }), "Fit inside the canvas"),
+          named(button("Stretch to fill", function () { item.x = 0; item.y = 0; item.w = draft.width; item.h = draft.height; after("Stretch to fill")(); }), "Stretch to fill"),
+          el("label", { "class": "row" }, [lock, soft("Keep proportions")]),
+          el("label", { "class": "row", title: "Off, the overlay lays itself out afresh to suit its box. On, it is drawn as it is now and stretched, text and all." }, [picture, soft("Stretch as a picture")])]);
+        if (item.sw) line([soft("Laid out at " + item.sw + " x " + item.sh + ", drawn at " + Math.round(item.w / item.sw * 100) + "% across and " + Math.round(item.h / item.sh * 100) + "% down.")]);
       }
       function draw() {
         var known = names(), wanted = {};
@@ -233,11 +298,11 @@
           wanted[item.overlay] = true;
           if (boxes[item.overlay]) return;
           var label = (known[item.overlay] || {}).name || item.overlay;
-          var grip = el("span", { "class": "grip", "aria-hidden": "true" });
+          var grips = ["n", "s", "e", "w", "ne", "nw", "se", "sw"].map(function (side) { return el("span", { "class": "grip " + side, "data-side": side, "aria-hidden": "true" }); });
           var box = el("div", { "class": "placed", tabindex: "0", role: "group", "aria-label": label }, [
-            el("iframe", { title: "Preview of " + label, src: "/o/" + encodeURIComponent(item.overlay) + "?preview=1&own=1", tabindex: "-1" }), el("span", { "class": "tag", text: label }), grip]);
+            el("iframe", { title: "Preview of " + label, src: "/o/" + encodeURIComponent(item.overlay) + "?preview=1&own=1", tabindex: "-1" }), el("span", { "class": "tag", text: label })].concat(grips));
           function mine() { return draft.items.filter(function (i) { return i.overlay === item.overlay; })[0]; }
-          box.addEventListener("pointerdown", function (e) { chosen = item.overlay; position(); fine(); drag(box, mine(), e.target === grip, e); box.focus({ preventScroll: true }); });
+          box.addEventListener("pointerdown", function (e) { chosen = item.overlay; position(); fine(); drag(box, mine(), e.target.getAttribute("data-side") || "", e); box.focus({ preventScroll: true }); });
           box.addEventListener("focus", function () { if (chosen !== item.overlay) { chosen = item.overlay; position(); fine(); } });
           box.addEventListener("keydown", function (e) {
             var by = e.shiftKey ? 10 : 1, to = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key];
@@ -274,5 +339,6 @@
   }
 
   canvasView.snap = snap;
+  canvasView.align = align;
   window.StreamCanvas = canvasView;
 }());

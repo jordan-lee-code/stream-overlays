@@ -57,7 +57,10 @@ class Canvases:
                 raise ValueError(f"{name} is already on this canvas. It only needs to be there once.")
             ids.add(ident)
             names.add(name.lower())
-            kept.append({"overlay": ident, "x": whole(item.get("x"), -7680, 7680, "Left"), "y": whole(item.get("y"), -7680, 7680, "Top"),
+            picture = {}
+            if item.get("sw") is not None or item.get("sh") is not None:      # stretched as a picture: the size it is laid out at
+                picture = {"sw": whole(item.get("sw"), 20, 7680, "The laid out width"), "sh": whole(item.get("sh"), 20, 7680, "The laid out height")}
+            kept.append({**picture, "overlay": ident, "x": whole(item.get("x"), -7680, 7680, "Left"), "y": whole(item.get("y"), -7680, 7680, "Top"),
                          "w": whole(item.get("w"), 20, 7680, "Width"), "h": whole(item.get("h"), 20, 7680, "Height")})
         return kept
 

@@ -26,7 +26,9 @@
         frame.src = "/o/" + encodeURIComponent(item.overlay) + (preview ? "?preview=1&own=1" : "");
         root.appendChild(frame);
       }
-      frame.style.left = item.x + "px"; frame.style.top = item.y + "px"; frame.style.width = item.w + "px"; frame.style.height = item.h + "px";
+      // Stretched as a picture, it is laid out at one size and drawn at another. Neither loads it again.
+      frame.style.left = item.x + "px"; frame.style.top = item.y + "px"; frame.style.width = (item.sw || item.w) + "px"; frame.style.height = (item.sh || item.h) + "px";
+      frame.style.transform = item.sw ? "scale(" + item.w / item.sw + "," + item.h / item.sh + ")" : "none";
       frame.style.zIndex = String(depth + 1);
     });
     Object.keys(frames).forEach(function (k) { if (!wanted[k]) { frames[k].remove(); delete frames[k]; } });

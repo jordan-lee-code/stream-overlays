@@ -36,6 +36,14 @@ class Boards(AppCase):
         self.ask(f"/api/canvases/{ident}", method="DELETE")
         self.assertIn(twin, self.app.instances())
 
+    def test_a_stretched_picture_keeps_the_size_it_was_laid_out_at(self):
+        ident, one = self.board(), self.add("counter")
+        kept = self.ask(f"/api/canvases/{ident}", {"items": [self.item(one, w=800, sw=400, sh=200)]})[1]["canvas"]["items"][0]
+        self.assertEqual((kept["w"], kept["sw"], kept["sh"]), (800, 400, 200))
+        self.assertNotIn("sw", self.ask(f"/api/canvases/{ident}", {"items": [self.item(one)]})[1]["canvas"]["items"][0])
+        for bad in ({"sw": 400}, {"sw": 400, "sh": 1}, {"sw": "x", "sh": 200}):
+            self.assertEqual(self.ask(f"/api/canvases/{ident}", {"items": [self.item(one, **bad)]})[0], 400, bad)
+
     def test_an_open_source_is_sent_the_layout_and_again_when_it_changes(self):
         ident, one = self.board(), self.add("counter")
         socket = ws.connect(f"ws://127.0.0.1:{self.app.port}/ws?overlay={ident}")
