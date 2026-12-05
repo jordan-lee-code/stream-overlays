@@ -25,7 +25,8 @@
       tile("▶", "Control", "The big buttons, here and as an OBS dock", go("control")),
       tile("♪", "Sounds", "Play a sound, or make a command that does", go("sounds")),
       tile("✔", "Ready check", "Everything looked over before you go live", go("ready")),
-      tile("★", "Hype Train", "Whether one can start, and how far it gets", go("hypetrain"))]));
+      tile("★", "Hype Train", "Whether one can start, and how far it gets", go("hypetrain")),
+      tile("∑", "This stream", "Goals and counts for your live overlays", go("totals"))]));
     view.appendChild(el("h3", { text: "Setting things up" }));
     view.appendChild(el("div", { "class": "bigs" }, [
       tile("＋", "Add an overlay", "Goals, alerts, a unified bar and more", go("add")),

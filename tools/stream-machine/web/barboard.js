@@ -10,7 +10,7 @@
 
   function board(ui, draft, overlays, change) {
     var el = ui.el, node = el("div", { "class": "card", style: "margin-bottom:12px" }), dragged = null;
-    function others() { return overlays().filter(function (o) { return o.overlay !== "unified-bar"; }); }
+    function others() { return overlays().filter(function (o) { return o.overlay !== "unified-bar" && o.overlay !== "live-bar"; }); }
     function label(card) {
       var built = BUILT_IN.filter(function (b) { return b[0] === card; })[0];
       if (built) return built[1];

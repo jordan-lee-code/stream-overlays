@@ -29,6 +29,7 @@ import beat             # noqa: E402
 import backup           # noqa: E402
 import canvases         # noqa: E402
 import chatbot          # noqa: E402
+import dataset          # noqa: E402
 import dock             # noqa: E402
 import emotes           # noqa: E402
 import extensions       # noqa: E402
@@ -40,6 +41,7 @@ import hypetrain        # noqa: E402
 import moderation       # noqa: E402
 import soundboard       # noqa: E402
 import library          # noqa: E402
+import live             # noqa: E402
 import obs              # noqa: E402
 import points           # noqa: E402
 import selfupdate       # noqa: E402
@@ -68,7 +70,12 @@ QUEUE_FEED = "http://127.0.0.1:8784/queue.json"          # where the Song Queue 
 # An overlay offered a second time under another name, with some settings already chosen: its own name, whose it is,
 # what it is called and described as, those settings, and its picture among that overlay's docs.
 VARIANTS = {"unified-column": {"overlay": "unified-bar", "title": "Unified Column", "settings": {"direction": "down"}, "picture": "column.png",
-                               "description": "The Unified Bar stood on end: its parts stacked in a column for the side of the screen."}}
+                               "description": "The Unified Bar stood on end: its parts stacked in a column for the side of the screen."},
+            "live-column": {"overlay": "live-bar", "title": "Live Column", "settings": {"direction": "down"}, "picture": "column.png",
+                            "description": "The Live Bar stood on end, for the side of the screen."},
+            "live-goals": {"overlay": "live-bar", "title": "Live Goals", "picture": "goals.png",
+                           "settings": {"direction": "down", "slot1": "bitgoal", "slot2": "subgoal", "slot3": "", "slot4": ""},
+                           "description": "This stream's bits goal and sub goal, one above the other."}}
 FOLLOWS = {"stream-goals": "bits", "unified-bar": "bits"}     # the overlays that can count from a goal set on Twitch, and which of their goals it is
 
 
@@ -100,6 +107,11 @@ class App:
         self.sounds = soundboard.Soundboard(self.data.settings, self.hub, lambda: self.chatbot.config()["commands"])
         self.chatbot.sounds = self.sounds
         self.moderation = moderation.Moderation(self.account, self.data.settings, self.chatbot.say)
+        self.dataset = dataset.Dataset(self.data.dataset, self.history, self.goals.current)
+        self.live = live.Live(self)
+        self.dataset.tell = self.live.push
+        self.hub.watchers.append(self.dataset.event)
+        self.hub.watchers.append(self.live.event)
         self.hypetrain.tell = self.tell_trains
         self.speech = speech.Speech(self.data.settings)
         self.hub.dressers.append(self.speech.decorate)
@@ -122,7 +134,7 @@ class App:
         self.goals.tell()
         self.hypetrain.changed(again=True)
         self.songs = songs.Songs(data_folder, self.account)
-        self.feeds = feeds.Feeds(self.account, self.hub, self.instances, self.songs, self.data.widgets.get)
+        self.feeds = feeds.Feeds(self.account, self.hub, self.instances, self.songs, self.data.widgets.get, self.dataset, self.live.shows)
         self.hub.watchers.append(self.feeds.event)
         self.songs.spotify_changed = lambda: self.reload(lambda overlay: overlay == "now-playing")
         self.games = games.Games(data_folder, self.data.settings, self.data.logins, self.account,
@@ -245,12 +257,14 @@ class App:
     def heard(self, kind, event):
         if kind == "connected":
             self.history.check(self.account)
+            self.dataset.tick()
             self.hypetrain.check()
             self.feeds.soon()
         elif kind.startswith("channel.hype_train."):
             self.hypetrain.twitch(kind, event)
         elif kind.startswith("stream."):
             self.history.twitch(kind, event)
+            self.dataset.tick()
         elif kind == "channel.chat.message":
             if event.get("message_id") not in self.chatbot.sent and self.moderation.chat(event):
                 return                          # a message being removed sets nothing off
@@ -402,6 +416,12 @@ class App:
             raise ValueError("Type a command first.")
         who = self.channel()
         count = self.hub.open_counts().get(ident, 0)
+        if self.library.native(instance["overlay"]):             # a live one's commands are carried out by the app
+            if text.split()[0].lower() == dataset.COMMAND:
+                self.dataset.chat({"text": text, "badges": [{"type": "broadcaster"}]})
+            else:
+                self.live.run(ident, text)
+            return count
         self.hub.tell({"t": "event", "listener": "message", "event": {"data": {
             "text": text, "nick": who["username"] or "streamer", "displayName": who["displayName"] or "Streamer",
             "userId": who["providerId"], "msgId": "control-" + secrets.token_hex(4), "badges": [{"type": "broadcaster"}],
@@ -710,6 +730,7 @@ class App:
             self.chatbot.save(dict(config, commands=commands))
 
     def tell_trains(self, shown):
+        self.dataset.put("hype-train", shown)
         for ident, found in self.instances().items():
             if found.get("overlay") in ("hype-train", "unified-bar"):
                 self.hub.stand(ident, {"t": "event", "listener": "hype-train", "event": shown})
@@ -773,6 +794,7 @@ class App:
             self.hypetrain.changed(again=True)
             self.feeds.tell()
             self.feeds.soon()
+            self.live.push()
             return {"id": ident, "url": self.url(ident)}
 
     def change(self, ident, name=None, settings=None):
@@ -790,6 +812,32 @@ class App:
                 self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)   # open ones load again
             return {"id": ident, "name": every[ident]["name"], "settings": every[ident]["settings"]}
 
+    def make_live(self, ident):
+        """Turns a Unified Bar into a Live Bar. It keeps its name, its address, its cards and its look, so nothing in OBS
+        needs touching, and its goals are taken as the usual ones if none have been set for the dataset yet."""
+        with self.lock:
+            instance = self.instance(ident)
+            if instance["overlay"] != "unified-bar":
+                raise ValueError("Only a Unified Bar can be made live.")
+            if not self.dataset.configured():
+                values = self.field_data(instance)
+                self.dataset.configure({what: {"target": values.get(what + "Target"), "step": values.get(what + "Step")} for what in ("bits", "subs")})
+            every = self.instances()
+            fields = self.library.fields("live-bar")
+            every[ident].update(overlay="live-bar", settings=library.changed_only(fields, instance.get("settings") or {}), rev=secrets.token_hex(4), follow=False)
+            self._keep(every)
+            self.hub.forget(ident)
+            self.live.sent.pop(ident, None)
+            self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
+            self.hypetrain.changed(again=True)
+            self.feeds.soon()
+            self.live.push()
+            return {"id": ident}
+
+    def totals(self):
+        return {"data": self.dataset.snapshot(), "goals": self.dataset.config(), "twitchGoal": self.goals.current(),
+                "overlays": [{"id": i, "name": f["name"]} for i, f in self.live.instances().items()]}
+
     def remove(self, ident):
         with self.lock:
             every = self.instances()
@@ -797,6 +845,7 @@ class App:
                 raise KeyError(ident)
             self._keep(every)
             self.hub.forget(ident)
+            self.live.sent.pop(ident, None)
             self.canvases.drop(ident)
             self.games.retime()
 
@@ -828,8 +877,14 @@ class App:
         file = "card.png"
         if name in VARIANTS:
             name, file = VARIANTS[name]["overlay"], VARIANTS[name]["picture"]
-        picture = self.library.folder / name / "docs" / file if self.library.has(name) else None
-        return picture if picture and picture.is_file() else None
+        if not self.library.has(name):
+            return None
+        made = self.library.native(name)
+        folder = self.library.folder / (made["base"] if made else name) / "docs"
+        if made and (library.NATIVE / name / "docs" / file).is_file():
+            folder = library.NATIVE / name / "docs"
+        picture = folder / file
+        return picture if picture.is_file() else None
 
     def state(self):
         counts = self.hub.open_counts()
@@ -839,7 +894,9 @@ class App:
                 overlays.append({"id": ident, "name": found["name"], "overlay": found["overlay"],
                                  "url": self.url(ident), "open": counts.get(ident, 0),
                                  "followable": found["overlay"] in FOLLOWS, "follow": bool(found.get("follow")),
-                                 "down": (found.get("settings") or {}).get("direction") == "down"})
+                                 "down": (found.get("settings") or {}).get("direction") == "down",
+                                 "parts": sum(1 for cards in live.slot_lists(self.field_data(dict(found, id=ident))) if cards)
+                                 if found["overlay"] in ("unified-bar", "live-bar") else 0})
         kofi_port = self.public.server_address[1] if self.public else None
         fresh = not overlays and not self.account.saved() and not self.data.settings.get("setup_done", False)
         boards = [{"id": ident, "name": c["name"], "width": c["width"], "height": c["height"], "open": counts.get(ident, 0),
@@ -868,6 +925,7 @@ class App:
         self.points.start()
         self.tally.start()
         self.hypetrain.start()
+        self.dataset.tick()
         self.feeds.start()
         self.games.begin()
         self.beat.start()

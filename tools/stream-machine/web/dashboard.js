@@ -104,7 +104,7 @@
   }
 
   // ---- adding ---------------------------------------------------------------------------------------------------------
-  var CATEGORIES = [["goals", "Goals and counters"], ["chat", "Chat and viewers"], ["info", "On-screen info"], ["start-end", "Stream start and end"], ["hosted", "Needs your own service"]];
+  var CATEGORIES = [["live", "Live: drawn from Stream Machine's own numbers"], ["goals", "Goals and counters"], ["chat", "Chat and viewers"], ["info", "On-screen info"], ["start-end", "Stream start and end"], ["hosted", "Needs your own service"]];
   // Everything there is to add: each overlay, with its other forms straight after it.
   function offered(s) {
     return s.library.reduce(function (all, o) { return all.concat([o], (s.variants || []).filter(function (v) { return v.of === o.name; })); }, []);
@@ -397,10 +397,11 @@
   var NAMES = ["Alice", "Bea", "Cass", "Dev", "Eli", "Fern", "Gus", "Hana"], turn = 0;
   function who() { return NAMES[turn++ % NAMES.length]; }
   var SIZES = {};
-  var SHAPES = { "unified-bar": [1920, 120], "hype-train": [600, 200], "tier3-spotlight": [420, 200] };
-  var COLUMN = [480, 600];      // a Unified Bar set to run down
-  function shapeOf(overlay, down) { return overlay === "unified-bar" && down ? COLUMN.slice() : SHAPES[overlay] ? SHAPES[overlay].slice() : [640, 480]; }
-  function sizeOf(id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return SIZES[id] || (o ? shapeOf(o.overlay, o.down) : [640, 480]); }
+  var SHAPES = { "unified-bar": [1920, 120], "live-bar": [1920, 120], "hype-train": [600, 200], "tier3-spotlight": [420, 200] };
+  function isBar(overlay) { return overlay === "unified-bar" || overlay === "live-bar"; }
+  // A bar set to run down wants a tall box, as tall as its parts need.
+  function shapeOf(overlay, down, parts) { return isBar(overlay) && down ? [480, 150 * Math.max(2, Math.min(4, parts || 4))] : SHAPES[overlay] ? SHAPES[overlay].slice() : [640, 480]; }
+  function sizeOf(id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return SIZES[id] || (o ? shapeOf(o.overlay, o.down, o.parts) : [640, 480]); }
 
   function editorView(id) {
     api("overlays/" + encodeURIComponent(id)).then(function (d) { if (current.name === "overlay:" + id) editor(id, d); }).catch(failed);
@@ -592,6 +593,18 @@
         el("div", { "class": "row" }, [button("Open the Games page", function () { go("games"); })])]));
     }
 
+    // A live overlay counts nothing itself, so its goals and counts are on their own page.
+    if (d.instance.overlay === "live-bar") view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
+      el("p", { style: "margin:0", text: "This one is drawn from Stream Machine's own numbers. Its goals and counts are shared with your other live overlays." }),
+      el("div", { "class": "row" }, [button("Goals and counts", function () { go("totals"); })])]));
+    if (d.instance.overlay === "unified-bar") view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
+      el("p", { style: "margin:0", text: "There is a live version of this, drawn from Stream Machine's own numbers, so it agrees with your other live overlays and starts afresh each stream. It keeps this one's name, address, cards and look." }),
+      el("div", { "class": "row" }, [button("Make this one live", function () {
+        if (dirty()) return toast("Save or discard your changes first.", true);
+        if (!window.confirm("Make " + d.instance.name + " live? Its counts so far are left behind, and it cannot be turned back.")) return;
+        api("overlays/" + id + "/live", {}).then(function () { leaving = null; window.removeEventListener("message", onReady); return load().then(function () { go("overlay", id); }); }).catch(failed);
+      })])]));
+
     // Bits can be counted from a goal set on Twitch. It is the app's own choice, and takes effect at once.
     var listed = state.overlays.filter(function (o) { return o.id === id; })[0];
     if (listed && listed.followable) {
@@ -695,7 +708,7 @@
     }
 
     // A Unified Bar's cards are arranged on a board of their own.
-    var cards = d.instance.overlay === "unified-bar" ? window.StreamBar.board({ el: el }, function () { return draft; },
+    var cards = isBar(d.instance.overlay) ? window.StreamBar.board({ el: el }, function () { return draft; },
       function () { return state.overlays; }, function (k, v) { set(k, v, null); }) : null;
 
     var settings = el("section", { "aria-label": "Settings" }, [cards ? cards.node : null, search, importer, host,
@@ -718,7 +731,7 @@
     }
     var sides = [];
     // Turned on its side, a bar wants a box of another shape, and its board turns with it.
-    function reshape(down) { delete SIZES[id]; size = shapeOf(d.instance.overlay, down); sides.forEach(function (box, i) { box.value = size[i]; }); fit(); if (cards) cards.draw(); }
+    function reshape(down) { delete SIZES[id]; var at = state.overlays.filter(function (x) { return x.id === id; })[0]; size = shapeOf(d.instance.overlay, down, at && at.parts); sides.forEach(function (box, i) { box.value = size[i]; }); fit(); if (cards) cards.draw(); }
     function dimension(i, label) {
       return (sides[i] = el("input", { type: "number", min: "50", max: "3840", value: size[i], style: "width:90px", "aria-label": label, onchange: function (e) { var n = parseInt(e.target.value, 10); if (n >= 50 && n <= 3840) { size[i] = n; SIZES[id] = size; fit(); } } }));
     }

@@ -9,6 +9,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 FILES = {"widget.js": "text/javascript", "widget.css": "text/css"}
+# The app's own live overlays, which are drawn from its dataset and are not StreamElements widgets. Each borrows the page,
+# the stylesheet and the settings of the overlay it grew from, and brings its own script.
+NATIVE = HERE / "native"
 
 
 def find_folder(here=HERE):
@@ -44,11 +47,32 @@ class Library:
         end = code.index("\n  };", start)
         return "window.StreamPresets = " + code[start:end] + "\n};\n"
 
+    def natives(self):
+        if not self.folder:
+            return {}
+        found = {}
+        for path in sorted(NATIVE.glob("*/overlay.json")):
+            meta = json.loads(path.read_text(encoding="utf-8"))
+            if NAME.match(path.parent.name) and (self.folder / meta["base"] / "widget" / "fields.json").is_file():
+                found[path.parent.name] = meta
+        return found
+
+    def native(self, name):
+        """What a live overlay is made of, or None for one of the ordinary kind."""
+        return self.natives().get(name) if isinstance(name, str) else None
+
+    def look_code(self):
+        """The theme code every overlay carries, made into a script the live overlays can share."""
+        code = self.read("unified-bar", "widget.js")
+        shared = code[code.index("var PRESETS = {"):code.index("// ---- end of the decorations ----")]
+        return ('(function () {\n"use strict";\n' + shared + "window.StreamLook = { readCommon: readCommon, applyCommonTheme: applyCommonTheme, "
+                "fitLine: fitLine, str: str, txt: txt, num: num, bool: bool, clamp: clamp };\n}());\n")
+
     def names(self):
         if not self.folder:
             return []
-        return sorted(p.parent.parent.name for p in self.folder.glob("*/widget/fields.json")
-                      if NAME.match(p.parent.parent.name))
+        found = {p.parent.parent.name for p in self.folder.glob("*/widget/fields.json") if NAME.match(p.parent.parent.name)}
+        return sorted(found | set(self.natives()))
 
     def has(self, name):
         return isinstance(name, str) and name in self.names()
@@ -56,12 +80,23 @@ class Library:
     def read(self, name, file):
         if not self.has(name):
             raise KeyError(name)
+        made = self.native(name)
+        if made:
+            if file == "widget.js":
+                return (NATIVE / name / file).read_text(encoding="utf-8")
+            text = self.read(made["base"], file)
+            if file != "fields.json":
+                return text
+            return json.dumps({k: v for k, v in json.loads(text).items() if k not in made["without"]}, ensure_ascii=False)
         return (self.folder / name / "widget" / file).read_text(encoding="utf-8")
 
     def fields(self, name):
         return json.loads(self.read(name, "fields.json"))
 
     def describe(self, name):
+        made = self.native(name)
+        if made:
+            return {"name": name, "title": made["title"], "description": made["description"], "category": made["category"], "native": True}
         title, description, category = name.replace("-", " ").title(), "", ""
         try:                                             # a downloaded copy carries these already worked out
             made = json.loads((self.folder / name / "overlay.json").read_text(encoding="utf-8"))

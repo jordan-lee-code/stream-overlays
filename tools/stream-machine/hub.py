@@ -25,6 +25,7 @@ class Client:
         self.socket, self.instance = socket, instance
         self.catch_up = CATCH_UP_SECONDS if catch_up is None else catch_up
         self.ready = False
+        self.events = True                    # a live overlay is told how things stand, and is sent no events at all
         self.outbox = queue.Queue(maxsize=2000)
         self.thread = threading.Thread(target=self._drain, daemon=True)
         self.thread.start()
@@ -100,7 +101,7 @@ class Hub:
                 del self.log[:-KEEP]
                 self._save()
             for client in self.clients:
-                if client.ready:               # one still loading catches up when it says it is ready
+                if client.ready and client.events:   # one still loading catches up when it says it is ready
                     client.send(message)
         for watch in self.watchers:
             try:
@@ -136,7 +137,7 @@ class Hub:
                 return 0
             others = any(c.ready and c.instance == client.instance for c in self.clients)
             since = self.cursors.get(client.instance, self.seq)
-            missed = [] if others else [e for e in self.log
+            missed = [] if others or not client.events else [e for e in self.log
                                         if e["seq"] > since and self.clock() - e["at"] <= client.catch_up]
             for message in self.standing.get(client.instance, {}).values():   # first, since it can change what the missed events mean
                 client.send(message)

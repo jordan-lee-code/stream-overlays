@@ -218,9 +218,29 @@ Slow mode, followers only, subscribers only, emotes only, no repeats, Shield Mod
 
 Five tabs of large buttons: **Live**, **Sounds**, **Overlays**, **Stream** and **Feed**. A switched thing is green when on and red when held or stopped, and says what pressing it will do. **Settings** chooses what appears.
 
+## Live overlays and This stream
+
+Most overlays here are the same files you would paste into StreamElements, and each one counts for itself. **Live** overlays are the app's own kind: Stream Machine counts everything once, and they only draw it. Two of them can never disagree, one added halfway through a stream is right straight away, and there is nothing for them to replay or save.
+
+| Live overlay | What it is | Size in OBS |
+| --- | --- | --- |
+| **Live Bar** | The Unified Bar's cards across the screen | 1920 by 120 |
+| **Live Column** | The same, stacked for the side of the screen | 480 by 600 |
+| **Live Goals** | The bits goal and sub goal, one above the other | 480 by 300 |
+
+Find them at the top of **Add an overlay**. They have the same Cards board, themes and `!bar` commands as the Unified Bar, and a change made from chat shows on the board. A Unified Bar you already have can be turned into one with **Make this one live** on its page, which keeps its name, address, cards and look.
+
+The **This stream** page holds their numbers:
+
+- **Goals are per stream.** Bits and subs start from nothing with each new stream. They stay up for 15 minutes after a stream ends, and anything that arrives while you are getting ready is carried into the next one.
+- **Goals for every stream** sets the usual targets, how far each moves on when reached, and whether the bits goal is counted from your Twitch bits goal.
+- **Put a count right** fixes it everywhere at once. You and your moderators can do the same from chat with `!totals bits 2000`, `!totals subs 12`, `!totals bitsgoal 8000`, `!totals subsgoal 20` and `!totals reset`.
+
+The other overlays still count for themselves, so Stream Goals or a leaderboard may show a different figure from these.
+
 ## The Unified Bar and Tier 3 Spotlight
 
-Both are overlays on the **Overlays** page. The app reads your subscriber list every ten minutes, and soon after a new Tier 3 sub, so only people subscribed now are shown. Your own channel is left out. While a bar is open and Spotify is connected, it is also told what is playing.
+Both are ordinary overlays, which also work in StreamElements. The app reads your subscriber list every ten minutes, and soon after a new Tier 3 sub, so only people subscribed now are shown. Your own channel is left out. While a bar is open and Spotify is connected, it is also told what is playing.
 
 The [Unified Bar](../../overlays/unified-bar) has a **Cards** board above its settings for dropping cards and other overlays into its parts. To count bits from your Twitch bits goal, tick that on the bar's page, as for Stream Goals.
 

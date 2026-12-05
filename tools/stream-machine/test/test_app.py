@@ -152,7 +152,8 @@ class Overlays(AppCase):
             ident = self.add(name)
             status, page = self.ask(f"/o/{ident}")
             self.assertEqual(status, 200, name)
-            for part in (b"/web/shim.js", f"/overlay/{name}/widget.js".encode(), f"/overlay/{name}/widget.css".encode()):
+            feeding = b"/web/native.js" if self.app.library.native(name) else b"/web/shim.js"      # a live one is drawn from the app's numbers
+            for part in (feeding, f"/overlay/{name}/widget.js".encode(), f"/overlay/{name}/widget.css".encode()):
                 self.assertIn(part, page, name)
             self.assertEqual(self.ask(f"/overlay/{name}/widget.js")[0], 200)
             self.assertTrue(self.app.library.describe(name)["category"], name)

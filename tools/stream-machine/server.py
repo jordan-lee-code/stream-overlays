@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import backup
 import beat
+import dataset
 import speech
 import library
 import modaccess
@@ -55,6 +56,7 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
     config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
               "fieldData": app.pointed(instance, app.field_data(instance) if preview else app.live_field_data(instance)),
               "channel": app.channel()}
+    live = bool(app.library.native(name))
     music = name in beat.SUPPORTED
     if music:
         config["beat"] = instance.get("beat") or {}
@@ -73,8 +75,8 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
             f"<link rel=\"stylesheet\" href=\"/overlay/{name}/widget.css\">\n</head>\n<body>\n"
             f"{app.library.read(name, 'widget.html')}\n"
             f"<script nonce=\"{nonce}\">window.__streamMachine = {embed(config)};</script>\n"
-            + ("<script src=\"/web/pretend.js\"></script>\n" if preview else "") +
-            "<script src=\"/web/shim.js\"></script>\n"
+            + ("<script src=\"/web/pretend.js\"></script>\n" if preview and not live else "") +
+            ("<script src=\"/web/look.js\"></script>\n<script src=\"/web/native.js\"></script>\n" if live else "<script src=\"/web/shim.js\"></script>\n")
             + ("<script src=\"/web/beat.js\"></script>\n" if music else "")
             + ("<script src=\"/web/spotify.js\"></script>\n" if through else "") +
             f"<script src=\"/overlay/{name}/widget.js\"></script>\n</body>\n</html>\n")
@@ -190,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, code.encode(), "text/javascript; charset=utf-8")
         if head == "web" and rest == ["presets.js"]:
             return self.answer(200, app.library.presets_code().encode(), "text/javascript; charset=utf-8")
+        if head == "web" and rest == ["look.js"]:
+            return self.answer(200, app.library.look_code().encode(), "text/javascript; charset=utf-8")
         if head == "web" and len(rest) == 1:
             # Only a file found in that folder is ever opened; what was asked for just picks one of them.
             return self.file({p.name: p for p in WEB.iterdir() if p.suffix in (".js", ".css")}[rest[0]])
@@ -247,6 +251,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.state())
             if len(rest) == 2 and rest[0] == "fields":
                 return self.json({"fields": app.library.fields(rest[1])})
+            if rest == ["totals"]:
+                return self.json(app.totals())
             if rest == ["themes"]:
                 return self.json({"themes": app.themes.all(), "default": app.themes.default()})
             simple = {"control": app.control, "chatbot": app.chatbot.status, "history": app.history.summary,
@@ -329,6 +335,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.restore()
         sent = self.sent()
         sent = sent if isinstance(sent, dict) else {}
+        if rest == ["totals", "preview"]:
+            return self.json({"data": dataset.pretend(sent.get("events"), app.dataset.config())})
+        if rest == ["totals"]:
+            if sent.get("reset") is True:
+                app.dataset.reset()
+            if isinstance(sent.get("goals"), dict):
+                app.dataset.configure(sent["goals"])
+            if isinstance(sent.get("correct"), dict):
+                app.dataset.correct(sent["correct"])
+            return self.json(app.totals())
+        if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "live":
+            return self.json(app.make_live(rest[1]))
         if rest == ["canvases"]:
             return self.json({"id": app.canvases.add(sent.get("name", ""), sent.get("width", 1920), sent.get("height", 1080))})
         if len(rest) == 2 and rest[0] == "canvases":
@@ -685,6 +703,7 @@ class Handler(BaseHTTPRequestHandler):
         socket = ws.WebSocket(self.rfile, self.wfile, self.connection, masked=False)
         hub = self.app.hub
         client = hub.join(socket, ident, 0 if ident == "stage" or board else CATCH_UP.get(instance["overlay"]))
+        client.events = not self.app.library.native(instance["overlay"])
         client.send({"t": "layout", "canvas": board} if board else {"t": "hello", "rev": instance["rev"]})
         try:
             while True:

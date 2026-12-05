@@ -17,8 +17,9 @@ SIGN_IN_AGAIN = "Sign out of Twitch and sign in again, so the app may see who is
 
 
 class Feeds:
-    def __init__(self, account, hub, instances, songs, kept, clock=time.monotonic):
+    def __init__(self, account, hub, instances, songs, kept, dataset, shows, clock=time.monotonic):
         self.account, self.hub, self.instances, self.songs, self.kept, self.clock = account, hub, instances, songs, kept, clock
+        self.dataset, self.shows = dataset, shows             # what the live overlays are drawn from, and whether one has a card
         self.people, self.problem = None, ""
         self.due, self.heard = 0, -1e9
         self.stopped = threading.Event()
@@ -35,6 +36,7 @@ class Feeds:
             self.soon()
 
     def tell(self):
+        self.dataset.put("tier3-roster", {"people": self.people})
         for ident in self.of(*ROSTER):
             self.hub.stand(ident, {"t": "event", "listener": "tier3-roster", "event": {"people": self.people}})
 
@@ -66,7 +68,9 @@ class Feeds:
 
     def music(self):
         bars = [ident for ident in self.of("unified-bar") if self.hub.open_counts().get(ident)]
-        if not bars or not self.songs.signed_in_to_spotify():
+        open_now = self.hub.open_counts()
+        live = [ident for ident in self.of("live-bar") if open_now.get(ident) and self.shows(ident, "music")]
+        if not (bars or live) or not self.songs.signed_in_to_spotify():
             return
         try:
             found = self.songs.now_playing() or {}
@@ -77,6 +81,8 @@ class Feeds:
         said = {"playing": playing, "title": str(item.get("name") or "")[:200] if playing else "",
                 "artist": ", ".join(str(a.get("name", "")) for a in item.get("artists") or [])[:200] if playing else "",
                 "at": (found.get("progress_ms") or 0) / 1000, "length": (item.get("duration_ms") or 0) / 1000}
+        if live:
+            self.dataset.put("bar-music", said)
         for ident in bars:
             self.hub.stand(ident, {"t": "event", "listener": "bar-music", "event": said})
 
@@ -92,16 +98,21 @@ class Feeds:
 
     def queue(self):
         bars = [ident for ident in self.of("unified-bar") if self.hub.open_counts().get(ident) and self.wants_queue(ident)]
-        if not bars:
+        open_now = self.hub.open_counts()
+        live = [ident for ident in self.of("live-bar") if open_now.get(ident) and self.shows(ident, "queue")]
+        if not (bars or live):
             return
         found = self.songs.feed() or {}
         waiting = [{"title": str(s.get("title") or "")[:200], "artist": str(s.get("artist") or "")[:200], "by": str(s.get("requested_by") or "")[:40]}
                    for s in found.get("queue") or [] if isinstance(s, dict) and s.get("title")][:QUEUE_KEPT]
+        if live:
+            self.dataset.put("bar-queue", {"songs": waiting})
         for ident in bars:
             self.hub.stand(ident, {"t": "event", "listener": "bar-queue", "event": {"songs": waiting}})
 
     def tick(self):
-        if self.clock() >= self.due and self.of(*ROSTER):
+        self.dataset.tick()
+        if self.clock() >= self.due and self.of(*ROSTER, "live-bar"):
             self.roster()
         if self.clock() - self.heard >= MUSIC_EVERY:
             self.heard = self.clock()

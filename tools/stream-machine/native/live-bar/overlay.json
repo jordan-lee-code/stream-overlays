@@ -1,0 +1,7 @@
+{
+  "title": "Live Bar",
+  "description": "The Unified Bar drawn straight from the app's own numbers: this stream's goals and supporters, the Hype Train, Tier 3, music and the song queue.",
+  "category": "live",
+  "base": "unified-bar",
+  "without": ["bitsTarget", "bitsStep", "bitsStart", "subsTarget", "subsStep", "subsStart", "newStreamHours", "debug"]
+}

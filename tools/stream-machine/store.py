@@ -67,4 +67,5 @@ class Data:
         self.logins = Document(self.folder / "logins.json", private=True)        # Twitch and tip service sign-ins
         self.points = Document(self.folder / "points.json")                      # viewers' loyalty points
         self.hypetrain = Document(self.folder / "hypetrain.json")                # Hype Trains seen, and when the next may start
+        self.dataset = Document(self.folder / "dataset.json")                    # this stream's numbers, which live overlays draw
         self.tally = Document(self.folder / "tally.json")                        # who has given how many subs and bits
