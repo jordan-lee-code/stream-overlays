@@ -61,6 +61,16 @@ class KeepingTime(helpers.Case):
         self.assertEqual(play(tracker, [(134.0 + n * 0.05, 0.0) for n in range(60)]), [])
         self.assertEqual(tracker.bpm(), 0)
 
+    def test_a_passage_with_no_clear_beat_does_not_lose_it_at_once(self):
+        tracker, pick = beat.Tracker(), random.Random(3)
+        play(tracker, music(120, 16))
+        murk = [(116.0 + n * 0.05, 0.25 + pick.random() * 0.05) for n in range(400)]
+        during = play(tracker, murk[:100])
+        self.assertEqual(tracker.bpm(), 120)
+        self.assertGreaterEqual(len(during), 8, "it stopped keeping time")
+        play(tracker, murk[100:])
+        self.assertNotEqual(tracker.bpm(), 120, "it held on long after there was nothing to hold")
+
     def test_beats_can_be_brought_forward(self):
         plain, early = beat.Tracker(), beat.Tracker()
         a, b = off(play(plain, music(120, 20)), 120), off(play(early, music(120, 20), ahead=0.1), 120)

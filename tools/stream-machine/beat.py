@@ -16,6 +16,7 @@ USUAL = 120.0               # of two tempos that fit equally, the one nearer thi
 SILENT = 0.002
 SURE = 0.22                 # how alike the loudness has to be a beat apart before the tempo is trusted
 APART = 0.25                # seconds: no two beats closer than this
+HOLD = 10.0                 # seconds a tempo is kept through a passage where it can no longer be made out
 SUPPORTED = ("now-playing", "song-queue")
 # What can move, and whether it does until chosen otherwise
 EFFECTS = {"art": True, "glow": True, "card": False, "bars": True, "spin": False, "ripple": False, "title": False, "sway": False,
@@ -29,6 +30,7 @@ class Tracker:
         self.jumps = []                                  # (time, size) of each sudden rise, as it was heard
         self.previous, self.top = 0.0, 0.05
         self.period, self.next, self.sure = 0.0, 0.0, 0.0
+        self.sure_at = -1e9                              # when the tempo was last made out clearly
         self.last_hit, self.thought = -1e9, -1e9
         self.quiet_since = None
 
@@ -54,7 +56,7 @@ class Tracker:
             self.thought = now
             self.think()
         hit = False
-        if self.period and self.sure >= SURE:
+        if self.keeping(now):
             # A report is waited for, so a beat is given on whichever report falls nearest to it.
             while self.next <= now + ahead + GRID / 2:
                 if now + ahead - self.next < self.period / 2 and now - self.last_hit >= APART:
@@ -109,6 +111,11 @@ class Tracker:
                     best = (score, period, newest + cmath.phase(turn) / (2 * math.pi) * period - GRID / 2)
         return best
 
+    def keeping(self, now):
+        """Whether there is a tempo to keep time by: one made out clearly, now or a short while ago. Songs have quiet bars and
+        breaks, and giving up on the beat in each of them looks far worse than carrying on."""
+        return bool(self.period) and now - self.sure_at <= HOLD
+
     def keep(self, rise, now):
         """Put a rise on the grid, filling any gap with stillness."""
         if self.at is None or now - self.at > SPAN * GRID or now < self.at - 1:
@@ -151,7 +158,13 @@ class Tracker:
             self.sure = 0.0
             return
         _, period, beat = fitted
+        if found < SURE and self.keeping(self.at):
+            self.sure = found                            # too unclear to learn anything from: carry on as before
+            return
         following = beat + period * math.ceil((self.at - beat) / period + 1e-6)
+        if found < SURE:
+            self.sure = found
+            return
         if self.period and abs(period - self.period) / self.period < 0.06:
             # Much the same as before: move towards it, so the pulse does not stumble.
             self.period += (period - self.period) * 0.35
@@ -160,9 +173,11 @@ class Tracker:
         else:
             self.period, self.next = period, following
         self.sure = found
+        if found >= SURE:
+            self.sure_at = self.at
 
     def bpm(self):
-        return round(60.0 / self.period) if self.period and self.sure >= SURE else 0
+        return round(60.0 / self.period) if self.at is not None and self.keeping(self.at) else 0
 
 
 def tidy(sent, before):
