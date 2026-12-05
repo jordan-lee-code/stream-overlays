@@ -4,8 +4,12 @@ off, and say so in square brackets until you fill them in. None uses a word the 
 STREAM, FUN, TOGETHER, COUNTS, YOURS = "About the stream", "Fun", "Looking after each other", "Counters", "Your links and details"
 
 
-def row(group, name, reply, on=True, access="everyone", cooldown=10):
-    return {"name": name, "reply": reply, "access": access, "cooldown": cooldown, "on": on, "group": group}
+VARS = "Variables and counters"
+VERSION = 2                  # raised when commands are added, so that only the new ones reach an app already stocked
+
+
+def row(group, name, reply, on=True, access="everyone", cooldown=10, since=1):
+    return {"name": name, "reply": reply, "access": access, "cooldown": cooldown, "on": on, "group": group, "since": since}
 
 
 COMMANDS = (
@@ -51,6 +55,23 @@ COMMANDS = (
     row(COUNTS, "!wins", "That is win number {count}!", access="mod", cooldown=0),
     row(COUNTS, "!fails", "Fail number {count}. We believe in you.", access="mod", cooldown=0),
     row(COUNTS, "!oops", "That is {count} oopsies so far.", access="mod", cooldown=0),
+
+    # Samples of variables: several commands sharing one counter or one piece of text.
+    row(VARS, "!died", "Ouch. That is death number {add:deaths}.", access="mod", cooldown=0, since=2),
+    row(VARS, "!deathundo", "Taken back. Deaths: {sub:deaths}.", access="mod", cooldown=0, since=2),
+    row(VARS, "!deathcount", "{channel} has died {or:{var:deaths}|0} times.", since=2),
+    row(VARS, "!deathreset", "{reset:deaths}Deaths are back to nought.", access="mod", cooldown=0, since=2),
+    row(VARS, "!win", "A win! That makes {add:victories}.", access="mod", cooldown=0, since=2),
+    row(VARS, "!loss", "Next time. Losses: {add:losses}.", access="mod", cooldown=0, since=2),
+    row(VARS, "!score", "Wins {or:{var:victories}|0}, losses {or:{var:losses}|0}.", since=2),
+    row(VARS, "!scorereset", "{reset:victories}{reset:losses}A fresh scoreboard.", access="mod", cooldown=0, since=2),
+    row(VARS, "!settoday", "{if:{arg}|{set:today|{arg}}Today's plan is set.|Type the plan after !settoday.}", access="mod", cooldown=0, since=2),
+    row(VARS, "!today", "{if:{var:today}|Today: {var:today}|Nothing has been planned yet.}", since=2),
+    row(VARS, "!bonk", "{user} bonks {target}. That makes {add:bonks} bonks so far.", since=2),
+    row(VARS, "!jar", "{if:{arg}|{arg} coins|A coin} into the jar, which now holds {add:jar|{or:{arg}|1}}.", access="mod", cooldown=0, since=2),
+    row(VARS, "!jarcount", "The jar holds {or:{var:jar}|0}.", since=2),
+    row(VARS, "!quoteadd", "{if:{arg}|{set:quote|{arg}}Saved as quote number {add:quotes}.|Type the quote after !quoteadd.}", access="mod", cooldown=0, since=2),
+    row(VARS, "!lastquote", "{if:{var:quote}|\"{var:quote}\"|No quotes yet.}", since=2),
 
     row(YOURS, "!discord", "Come and chat with us on Discord: [your Discord link]", on=False),
     row(YOURS, "!socials", "Find {channel} here: [your links]", on=False),

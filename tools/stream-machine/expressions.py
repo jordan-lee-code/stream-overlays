@@ -15,11 +15,54 @@ BLANKS = (("user", "Who used the command"), ("target", "Who they named, or \"cha
           ("commands", "The commands anyone can use"))
 FUNCTIONS = (("random", "One of several, at random: {random:yes|no|maybe}"), ("number", "A number in a range: {number:1-20}"),
              ("if", "One thing if there is something, another if not: {if:{arg}|You said {arg}|Say something}"),
-             ("or", "The first that is not empty: {or:{arg}|nothing much}"), ("until", "Days until a date: {until:2026-12-25}"))
+             ("or", "The first that is not empty: {or:{arg}|nothing much}"), ("until", "Days until a date: {until:2026-12-25}"),
+             ("var", "What a variable holds, or nothing: {var:deaths}"), ("add", "Add to a counter and say the new total: {add:deaths} or {add:jar|5}"),
+             ("sub", "Take away from a counter and say the new total: {sub:deaths}"), ("set", "Keep words in a variable, saying nothing: {set:today|{arg}}"),
+             ("reset", "Empty a variable, saying nothing: {reset:deaths}"))
 NAMES = {name for name, _ in BLANKS} | {name for name, _ in FUNCTIONS}
 TOKEN = re.compile(r"\{([a-z0-9]+)([:}])|\||\}")
 DEEPEST = 6
 LONGEST = 450
+VARIABLE = re.compile(r"^[a-z0-9_]{1,30}$")
+MOST_VARIABLES = 200
+VALUE = 200                  # the longest thing a variable keeps
+
+
+def amount(text, usual=1):
+    found = re.match(r"^\s*([+-]?\d{1,9})\s*$", str(text))
+    return int(found.group(1)) if found else usual
+
+
+class Variables:
+    """Named things that commands keep and share: counters, and short pieces of text. Whatever is put in one stays plain
+    words, and is never read as part of a reply."""
+
+    def __init__(self, held=None, changed=lambda held: None):
+        self.held, self.changed = dict(held or {}), changed
+
+    @staticmethod
+    def name(text):
+        found = str(text).strip().lower()
+        return found if VARIABLE.match(found) else ""
+
+    def get(self, name):
+        return str(self.held.get(self.name(name), ""))
+
+    def set(self, name, value):
+        name, value = self.name(name), " ".join(str(value).split())[:VALUE]
+        if not name or (name not in self.held and len(self.held) >= MOST_VARIABLES):
+            return False
+        if value:
+            self.held[name] = value
+        else:
+            self.held.pop(name, None)
+        self.changed(self.held)
+        return True
+
+    def add(self, name, by):
+        """Count up or down. Something that is not a number counts from nought."""
+        total = max(-10 ** 12, min(10 ** 12, amount(self.get(name), 0) + by))
+        return str(total) if self.set(name, str(total)) else ""
 
 
 def parse(text):
@@ -86,7 +129,7 @@ def problem(template):
     return left(parse(str(template)))
 
 
-def run(parts, value, rand, today):
+def run(parts, value, rand, today, variables):
     out = []
     for part in parts:
         if isinstance(part, str):
@@ -95,7 +138,7 @@ def run(parts, value, rand, today):
         name, arguments = part
 
         def argument(index):
-            return run(arguments[index], value, rand, today) if index < len(arguments) else ""
+            return run(arguments[index], value, rand, today, variables) if index < len(arguments) else ""
         if name == "random":
             out.append(argument(rand.randrange(len(arguments))).strip() if arguments else "")
         elif name == "number":
@@ -106,6 +149,15 @@ def run(parts, value, rand, today):
             out.append(argument(1) if argument(0).strip() else argument(2))
         elif name == "or":
             out.append(next((said for said in (argument(i) for i in range(len(arguments))) if said.strip()), ""))
+        elif name == "var":
+            out.append(variables.get(argument(0)))
+        elif name in ("add", "sub"):
+            which, by = argument(0), amount(argument(1))
+            out.append(variables.add(which, by if name == "add" else -by) if which else "")
+        elif name == "set":
+            variables.set(argument(0), argument(1))
+        elif name == "reset":
+            variables.set(argument(0), "")
         elif name == "until":
             try:
                 days = (datetime.date.fromisoformat(argument(0).strip()) - today()).days
@@ -119,8 +171,8 @@ def run(parts, value, rand, today):
     return "".join(out)
 
 
-def evaluate(template, value, rand=random, today=datetime.date.today):
+def evaluate(template, value, rand=random, today=datetime.date.today, variables=None):
     """A reply as it will be said. `value` is asked for each blank only when the reply comes to it. The result never starts
     like a command."""
-    said = run(parse(str(template)), value, rand, today)
+    said = run(parse(str(template)), value, rand, today, variables if variables is not None else Variables())
     return " ".join(said.split()).lstrip("!/.\\ ")[:LONGEST]

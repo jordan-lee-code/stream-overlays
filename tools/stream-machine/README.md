@@ -69,7 +69,7 @@ Add **Alert Box** for follows, subs, resubs, gifts, bits, tips, raids and channe
 
 Under **Chat bot** it comes stocked with commands in groups: about the stream (`!uptime`, `!game`, `!followage`), fun (`!hug`, `!8ball`, `!dice`), looking after each other (`!lurk`, `!hydrate`, `!breathe`), counters for moderators (`!deaths`, `!wins`) and your own links (`!discord`, `!socials`, `!schedule`). **The ones that need nothing from you are on from the start**, so if another bot already answers the same words, switch one of the two off. The link commands stay off until you replace the part in square brackets.
 
-**Build** beside a reply opens the expression builder, which puts parts in for you and shows what would be said as you type:
+**Build a new command**, or **Build** beside one, opens the command builder. It goes through the word, who can use it and how often, offers whole replies to start from, and lets you click any part into the reply while showing what would be said:
 
 | Part | What it says |
 | --- | --- |
@@ -79,6 +79,18 @@ Under **Chat bot** it comes stocked with commands in groups: about the stream (`
 | `{random:a\|b\|c}`, `{number:1-20}` | One of several, or a number |
 | `{if:{arg}\|yes\|no}`, `{or:{arg}\|nothing}` | One thing or another |
 | `{until:2026-12-25}` | Days until a date |
+
+**Variables and counters** are shared by every command, and have their own list on the page where you can see, set or remove them:
+
+| Part | What it does |
+| --- | --- |
+| `{add:deaths}`, `{add:jar\|5}` | Adds to a counter and says the new total |
+| `{sub:deaths}` | Takes away and says the new total |
+| `{var:deaths}` | Says what it holds |
+| `{set:today\|{arg}}` | Keeps words in it, saying nothing |
+| `{reset:deaths}` | Empties it, saying nothing |
+
+The samples include a death counter (`!died`, `!deathcount`, `!deathundo`, `!deathreset`), a scoreboard (`!win`, `!loss`, `!score`), a plan for the day (`!settoday`, `!today`), a jar, bonks and a saved quote.
 
 Parts can sit inside one another. Only your reply is read for them: what a viewer types is put in as plain words, so nobody can make the bot work something out for them.
 

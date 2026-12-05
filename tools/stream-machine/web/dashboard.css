@@ -78,3 +78,5 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--
 .plot .mark { fill: #338ced; }
 .plot .line { fill: none; stroke: #338ced; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--field); border: 1px solid var(--rule); border-radius: 8px; padding: 3px 9px; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.tiles.parts { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin: 6px 0 12px; }
+.tiles.parts button.card { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 9px 11px; }

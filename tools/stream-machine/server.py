@@ -290,6 +290,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({})
         if rest == ["chatbot", "preview"]:
             return self.json(app.chatbot.preview(str(sent.get("reply", "")), sent.get("user", ""), sent.get("arg", "")))
+        if rest == ["chatbot", "variable"]:
+            app.chatbot.set_variable(sent.get("name", ""), sent.get("value", ""))
+            return self.json({})
         if rest == ["chatbot", "stock"]:
             return self.json({"added": app.chatbot.stock()})
         if rest == ["chatbot", "reset"]:

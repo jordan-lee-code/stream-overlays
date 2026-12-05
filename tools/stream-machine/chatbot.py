@@ -97,16 +97,19 @@ class ChatBot:
         self.timed = {}                # the text of a timer -> (when it last spoke, chat lines seen by then)
         self.problem = ""
         self.asked = {}                # what Twitch last said about the stream, and when
-        if self.settings.get("chatbot_stocked") is not True:
-            self.stock()
-            self.settings.set("chatbot_stocked", True)
+        had = int(self.settings.get("chatbot_stocked", 0))
+        if had < readymade.VERSION:
+            self.stock(newer_than=had)
+            self.settings.set("chatbot_stocked", readymade.VERSION)
 
-    def stock(self):
-        """Add the ready-made commands that are not there. One you already have by the same word is left as yours.
-        Returns how many were added."""
+    def stock(self, newer_than=0):
+        """Add the ready-made commands that are not there. One you already have by the same word is left as yours, and
+        when new ones arrive with an update only those are added, so that what you removed stays removed. Returns how
+        many were added."""
         config = dict(DEFAULTS, **self.settings.get("chatbot", {}))
         have = {row["name"] for row in config["commands"]}
-        added = [dict(row) for row in readymade.COMMANDS if row["name"] not in have]
+        added = [{k: v for k, v in row.items() if k != "since"} for row in readymade.COMMANDS
+                 if row["name"] not in have and row["since"] > newer_than]
         config["commands"] = (list(config["commands"]) + added)[:300]
         self.settings.set("chatbot", config)
         return len(added)
@@ -124,6 +127,17 @@ class ChatBot:
         self.settings.set("chatbot_on", bool(on))
         self.timed = {}                            # timers start their wait again, so nothing arrives the moment it is back
 
+    def variables(self):
+        return expressions.Variables(self.settings.get("chatbot_variables", {}),
+                                     lambda held: self.settings.set("chatbot_variables", held))
+
+    def set_variable(self, name, value):
+        """Change a variable by hand. An empty value removes it."""
+        if not expressions.Variables.name(name):
+            raise ValueError("A variable's name is letters, numbers and _, up to 30 of them.")
+        if not self.variables().set(name, value):
+            raise ValueError("That is as many variables as can be kept.")
+
     def counts(self):
         return self.settings.get("chatbot_counts", {})
 
@@ -133,7 +147,7 @@ class ChatBot:
         self.settings.set("chatbot_counts", counts)
 
     def status(self):
-        return {"on": self.on(), "settings": self.config(), "blanks": expressions.BLANKS, "functions": expressions.FUNCTIONS, "counts": self.counts(), "problem": self.problem, "access": list(ACCESS)}
+        return {"on": self.on(), "variables": self.settings.get("chatbot_variables", {}), "settings": self.config(), "blanks": expressions.BLANKS, "functions": expressions.FUNCTIONS, "counts": self.counts(), "problem": self.problem, "access": list(ACCESS)}
 
     # ---- saying things -------------------------------------------------------------------------------------------
 
@@ -221,7 +235,8 @@ class ChatBot:
                         counted.append(counts[word])
                     return counted[0]
                 self.say(expressions.evaluate(row["reply"], self.values(
-                    str(event.get("chatter_user_name", "")), str(event.get("chatter_user_id", "")), rest[:100], count)))
+                    str(event.get("chatter_user_name", "")), str(event.get("chatter_user_id", "")), rest[:100], count),
+                    variables=self.variables()))
                 return
 
     # ---- what fills the blanks -----------------------------------------------------------------------------------
@@ -283,7 +298,8 @@ class ChatBot:
         if trouble:
             return {"said": "", "problem": trouble}
         user = str(user)[:40] or "Alice"
-        said = expressions.evaluate(str(reply)[:LONGEST], self.values(user, "", str(arg)[:100], lambda: 7))
+        trial = expressions.Variables(self.settings.get("chatbot_variables", {}))          # a copy: nothing is changed
+        said = expressions.evaluate(str(reply)[:LONGEST], self.values(user, "", str(arg)[:100], lambda: 7), variables=trial)
         return {"said": said, "problem": ""}
 
     @staticmethod

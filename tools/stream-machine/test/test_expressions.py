@@ -64,6 +64,68 @@ class Expressions(helpers.Case):
         chatbot.tidy({"commands": [dict(row) for row in readymade.COMMANDS]})
 
 
+class Variables(helpers.Case):
+    def say(self, template, kept, **values):
+        return expressions.evaluate(template, lambda name: values.get(name, ""), variables=kept)
+
+    def test_counters_go_up_and_down_and_words_are_kept_and_emptied(self):
+        kept = expressions.Variables()
+        self.assertEqual(self.say("{add:deaths} {add:deaths} {add:deaths|5} {sub:deaths|2}", kept), "1 2 7 5")
+        self.assertEqual(self.say("{set:today|{arg}}now: {var:today}", kept, arg="cosy  games"), "now: cosy games")
+        self.assertEqual(self.say("{reset:deaths}{or:{var:deaths}|0}", kept), "0")
+        self.assertEqual(self.say("{add:jar|{or:{arg}|1}}", kept, arg="lots"), "1")
+
+    def test_only_the_branch_that_is_taken_changes_anything(self):
+        kept = expressions.Variables()
+        self.say("{if:{arg}|{add:yes}|{add:no}}", kept)
+        self.say("{or:something|{add:never}}", kept)
+        self.assertEqual(kept.held, {"no": "1"})
+
+    def test_what_is_kept_is_never_read_as_part_of_a_reply_and_names_are_plain(self):
+        kept = expressions.Variables()
+        self.say("{set:note|{arg}}", kept, arg="{add:sneaky} {reset:note}")
+        self.assertEqual(self.say("{var:note}", kept), "{add:sneaky} {reset:note}")
+        self.assertEqual(list(kept.held), ["note"])
+        self.say("{add:{arg}}", kept, arg="Not A Name!")
+        self.assertEqual(list(kept.held), ["note"])
+        for number in range(400):
+            kept.set(f"v{number}", "1")
+        self.assertEqual(len(kept.held), expressions.MOST_VARIABLES)
+
+    def test_the_sample_commands_share_their_counters_and_trying_one_changes_nothing(self):
+        bot = chatbot.ChatBot(Account(), self.data().settings, lambda: True)
+        bot.stopped.wait = lambda *_: False
+
+        def use(text, badges=("moderator",)):
+            bot.chat(message(text, badges=list(badges)))
+            bot.send_waiting()
+        for text in ("!died", "!died", "!deathundo", "!deathcount", "!settoday pottery", "!today", "!jar 5", "!jarcount", "!quoteadd hello there", "!lastquote"):
+            use(text)
+        said = bot.account.said()
+        self.assertEqual((said[1], said[2]), ("Ouch. That is death number 2.", "Taken back. Deaths: 1."))
+        self.assertIn("has died 1 times", said[3])
+        self.assertEqual(said[5], "Today: pottery")
+        self.assertEqual((said[6], said[7]), ("5 coins into the jar, which now holds 5.", "The jar holds 5."))
+        self.assertEqual(said[9], '"hello there"')
+        before = dict(bot.status()["variables"])
+        self.assertEqual(bot.preview("{add:deaths}{reset:today}")["said"], "2")
+        self.assertEqual(bot.status()["variables"], before)
+        bot.set_variable("deaths", "40")
+        bot.set_variable("today", "")
+        self.assertEqual(bot.status()["variables"].get("deaths"), "40")
+        self.assertNotIn("today", bot.status()["variables"])
+        with self.assertRaises(ValueError):
+            bot.set_variable("no good", "1")
+
+    def test_an_app_already_stocked_is_given_only_what_is_new(self):
+        kept = self.data()
+        kept.settings.set("chatbot", {"commands": [{"name": "!mine", "reply": "x", "on": True, "access": "everyone", "cooldown": 1}]})
+        kept.settings.set("chatbot_stocked", True)              # as the first version of this recorded it
+        names = [row["name"] for row in chatbot.ChatBot(Account(), kept.settings, lambda: True).config()["commands"]]
+        self.assertIn("!died", names)
+        self.assertNotIn("!hug", names, "something removed came back")
+
+
 class Stocked(helpers.Case):
     def make(self, kept=None):
         self.kept = kept or self.data()
@@ -81,6 +143,7 @@ class Stocked(helpers.Case):
         bot.save({"commands": [], "timers": []})
         self.assertEqual(self.make(kept).config()["commands"], [], "what was removed came back by itself")
         self.assertEqual(self.make(kept).stock(), len(readymade.COMMANDS))
+        self.assertNotIn("since", self.make(kept).config()["commands"][0])
 
     def test_a_link_command_cannot_be_switched_on_unfilled(self):
         bot = self.make()

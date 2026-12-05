@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The chat bot's page: commands in their groups, a builder for putting a reply together with blanks that fill themselves in,
- * showing what would be said as you go, timed messages and shoutouts. */
+/* The chat bot's page: commands in their groups, a builder that goes through every choice a command has, with parts clicked
+ * into the reply and what would be said shown as you go, the counters and variables commands share, timed messages and
+ * shoutouts. */
 (function () {
   "use strict";
 
@@ -19,11 +20,38 @@
     api("chatbot").then(function (answer) {
       var d = answer.found, s = d.settings, commands = [], timers = [];
 
-      // ---- the expression builder ------------------------------------------------------------------------------------
-      function builder(target) {
-        var box = el("textarea", { rows: "3", style: "width:100%", value: target.value, "aria-label": "The reply being built" });
+      // ---- the command builder -------------------------------------------------------------------------------------------
+      var variables = d.variables;
+      var WHO = [["everyone", "Everyone"], ["subscriber", "Subscribers and up"], ["vip", "VIPs and up"], ["mod", "Moderators and you"], ["broadcaster", "Only you"]];
+      var WAIT = [[0, "No wait"], [10, "10 seconds"], [30, "30 seconds"], [60, "1 minute"], [300, "5 minutes"]];
+      // Whole commands to start from, each showing one thing the parts can do.
+      var STARTS = [
+        ["A simple reply", "Hello {user}, lovely to see you!", "everyone"],
+        ["A random answer", "{random:Yes|No|Maybe}, {user}.", "everyone"],
+        ["Something about someone", "{user} sends {target} a cup of tea.", "everyone"],
+        ["A dice or number", "{user} rolls a {number:1-20}.", "everyone"],
+        ["Add to a counter", "That is number {add:NAME}.", "mod"],
+        ["Show a counter", "The count is {or:{var:NAME}|0}.", "everyone"],
+        ["Empty a counter", "{reset:NAME}Back to nought.", "mod"],
+        ["Set some words", "{if:{arg}|{set:NAME|{arg}}Saved.|Type something after the command.}", "mod"],
+        ["Show those words", "{if:{var:NAME}|{var:NAME}|Nothing saved yet.}", "everyone"],
+        ["Count down to a day", "{until:" + (new Date().getFullYear()) + "-12-25} days to go!", "everyone"]
+      ];
+      function choose(list, current, pick, label) {
+        var box = el("div", { "class": "row tests", role: "group", "aria-label": label });
+        list.forEach(function (o) {
+          box.appendChild(el("button", { type: "button", text: o[1], "aria-pressed": String(String(o[0]) === String(current)), onclick: function (e) {
+            pick(o[0]);
+            Array.prototype.forEach.call(box.children, function (b) { b.setAttribute("aria-pressed", String(b === e.target)); });
+          } }));
+        });
+        return box;
+      }
+      function options(list, tag) { return el("datalist", { id: tag }, list.map(function (n) { return el("option", { value: n }); })); }
+      function builder(one, done) {
+        var box = el("textarea", { rows: "3", style: "width:100%", value: one.reply.value, "aria-label": "What it says" });
         var who = text("Alice", "Who uses it", { style: "width:130px" }), typed = text("@Bea", "What they type after it", { "class": "grow" });
-        var said = el("p", { style: "font-weight:700" }), timer;
+        var said = el("p", { style: "font-weight:700" }), form = el("div"), timer;
         function preview() {
           clearTimeout(timer);
           timer = setTimeout(function () {
@@ -32,40 +60,72 @@
             }).catch(function (e) { said.textContent = e.message; });
           }, 200);
         }
-        function changed() { target.value = box.value; preview(); }
+        function changed() { one.reply.value = box.value; preview(); }
         // Puts a piece in where the cursor is, in place of whatever is selected.
         function insert(piece) {
           var a = box.selectionStart, b = box.selectionEnd;
+          if (a > 0 && !/[\s({|:"']/.test(box.value.charAt(a - 1))) piece = " " + piece;      // so that words do not run together
           box.value = box.value.slice(0, a) + piece + box.value.slice(b);
           box.focus(); box.selectionStart = box.selectionEnd = a + piece.length; changed();
         }
         function selected() { return box.value.slice(box.selectionStart, box.selectionEnd); }
         box.addEventListener("input", changed); who.addEventListener("input", preview); typed.addEventListener("input", preview);
-        var form = el("div");
-        function ask(title, inputs, make) {
+        function ask(title, inputs, make, label) {
           form.textContent = "";
           form.appendChild(el("div", { "class": "card", style: "margin-top:8px" }, [el("strong", { text: title })].concat(inputs.map(function (i) { return row([el("span", { text: i.label, style: "min-width:150px" }), i.input]); }), [
-            row([button("Put it in", function () { insert(make(inputs.map(function (i) { return i.input.value; }))); form.textContent = ""; }, "primary"), button("Cancel", function () { form.textContent = ""; })])])));
+            row([button(label || "Put it in", function () { var piece = make(inputs.map(function (i) { return i.input.value; })); if (piece === null) return; form.textContent = ""; if (label) { box.value = piece; changed(); } else insert(piece); }, "primary"), button("Cancel", function () { form.textContent = ""; })])])));
+          var first = form.querySelector("input, textarea, select"); if (first) first.focus();
         }
-        function field(label, value, more) { return { label: label, input: more && more.rows ? el("textarea", { rows: more.rows, "class": "grow", style: "flex:1", value: value, "aria-label": label }) : text(value, label, Object.assign({ "class": "grow" }, more || {})) }; }
-        // A bar or a closing brace typed into a box would end the part early, so they are left out of what goes in.
+        function field(label, value, more) { return { label: label, input: more && more.rows ? el("textarea", { rows: more.rows, style: "flex:1", value: value, "aria-label": label }) : text(value, label, Object.assign({ "class": "grow" }, more || {})) }; }
+        // A bar typed into a box would divide the part in two, so it goes in as a slash.
         function safe(v) { return String(v).replace(/\|/g, "/"); }
-        var tools = [
-          button("Pick at random", function () { ask("One of these, at random", [field("Choices, one a line", selected() || "yes\nno\nmaybe", { rows: "4" })], function (v) { return "{random:" + v[0].split("\n").map(function (x) { return safe(x.trim()); }).filter(Boolean).join("|") + "}"; }); }),
-          button("Random number", function () { ask("A number between", [field("Lowest", "1", { type: "number" }), field("Highest", "20", { type: "number" })], function (v) { return "{number:" + (parseInt(v[0], 10) || 0) + "-" + (parseInt(v[1], 10) || 0) + "}"; }); }),
-          button("If there is something", function () {
+        function named(v) { var n = String(v).trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30); if (!n) ui.toast("Give the variable a name.", true); return n; }
+        function variableField() { return field("Variable name", Object.keys(variables)[0] || "deaths", { list: "bot-variables" }); }
+        var parts = [
+          ["Pick at random", "One of several lines", function () { ask("One of these, at random", [field("Choices, one a line", selected() || "yes\nno\nmaybe", { rows: "4" })], function (v) { return "{random:" + v[0].split("\n").map(function (x) { return safe(x.trim()); }).filter(Boolean).join("|") + "}"; }); }],
+          ["Random number", "Between two numbers", function () { ask("A number between", [field("Lowest", "1", { type: "number" }), field("Highest", "20", { type: "number" })], function (v) { return "{number:" + (parseInt(v[0], 10) || 0) + "-" + (parseInt(v[1], 10) || 0) + "}"; }); }],
+          ["If there is something", "One thing or another", function () {
             var test = el("select", { "aria-label": "If there is" }, [["arg", "they typed something"], ["uptime", "you are live"], ["followage", "they follow you"], ["game", "you have a category"]].map(function (o) { return el("option", { value: o[0], text: o[1] }); }));
             ask("Say one thing or another", [{ label: "If", input: test }, field("Then say", selected() || "You said {arg}"), field("Otherwise say", "Type something after the command")], function (v) { return "{if:{" + v[0] + "}|" + safe(v[1]) + "|" + safe(v[2]) + "}"; });
-          }),
-          button("Fall back", function () { ask("The first that is not empty", [field("Try", "{arg}"), field("Otherwise", "nothing much")], function (v) { return "{or:" + safe(v[0]) + "|" + safe(v[1]) + "}"; }); }),
-          button("Days until", function () { ask("Count down to a day", [field("Date", new Date().getFullYear() + "-12-25", { type: "date" })], function (v) { return "{until:" + v[0] + "}"; }); })
+          }],
+          ["Fall back", "When something is empty", function () { ask("The first that is not empty", [field("Try", "{arg}"), field("Otherwise", "nothing much")], function (v) { return "{or:" + safe(v[0]) + "|" + safe(v[1]) + "}"; }); }],
+          ["Days until", "Count down to a date", function () { ask("Count down to a day", [field("Date", new Date().getFullYear() + "-12-25", { type: "date" })], function (v) { return "{until:" + v[0] + "}"; }); }]
         ];
+        var kept = [
+          ["Add to a counter", "Says the new total", function () { ask("Add to a counter", [variableField(), field("How much", "1")], function (v) { var n = named(v[0]); return n ? "{add:" + n + (v[1].trim() === "1" ? "" : "|" + safe(v[1].trim())) + "}" : null; }); }],
+          ["Take from a counter", "Says the new total", function () { ask("Take away from a counter", [variableField(), field("How much", "1")], function (v) { var n = named(v[0]); return n ? "{sub:" + n + (v[1].trim() === "1" ? "" : "|" + safe(v[1].trim())) + "}" : null; }); }],
+          ["Show a variable", "A counter or saved words", function () { ask("Show a variable", [variableField(), field("If it is empty, say", "0")], function (v) { var n = named(v[0]); return n ? (v[1] ? "{or:{var:" + n + "}|" + safe(v[1]) + "}" : "{var:" + n + "}") : null; }); }],
+          ["Save into a variable", "Keeps words, says nothing", function () { ask("Save into a variable", [variableField(), field("What to keep", "{arg}")], function (v) { var n = named(v[0]); return n ? "{set:" + n + "|" + safe(v[1]) + "}" : null; }); }],
+          ["Empty a variable", "Back to nothing", function () { ask("Empty a variable", [variableField()], function (v) { var n = named(v[0]); return n ? "{reset:" + n + "}" : null; }); }]
+        ];
+        function tiles(list) { return el("div", { "class": "tiles parts" }, list.map(function (p) { return el("button", { type: "button", "class": "card", onclick: p[2] }, [el("strong", { text: p[0] }), el("span", { "class": "soft", text: p[1] })]); })); }
+        var starts = el("div", { "class": "row tests" }, STARTS.map(function (s) {
+          return button(s[0], function () {
+            function use(reply) { box.value = reply; one.access.value = s[2]; whoRow.textContent = ""; whoRow.appendChild(choose(WHO, s[2], function (v) { one.access.value = v; }, "Who can use it")); changed(); }
+            if (s[1].indexOf("NAME") === -1) return use(s[1]);
+            ask(s[0], [variableField()], function (v) { var n = named(v[0]); if (!n) return null; use(s[1].split("NAME").join(n)); return s[1].split("NAME").join(n); }, "Use it");
+          });
+        }));
+        var nameBox = text(one.name.value, "!command", { style: "width:180px", oninput: function () { one.name.value = nameBox.value; } });
+        var whoRow = el("div", {}, [choose(WHO, one.access.value, function (v) { one.access.value = v; }, "Who can use it")]);
+        var onTick = tick("Switched on", one.on.box.checked);
+        onTick.box.addEventListener("change", function () { one.on.box.checked = onTick.box.checked; one.on.box.dispatchEvent(new Event("change")); });
         preview();
-        return el("div", { "class": "card", style: "margin:6px 0 12px" }, [box,
-          el("h3", { text: "Put in" }), el("div", { "class": "row tests" }, d.blanks.map(function (b) { return el("button", { type: "button", title: b[1], text: "{" + b[0] + "}", onclick: function () { insert("{" + b[0] + "}"); } }); })),
-          el("h3", { text: "Make a part" }), el("div", { "class": "row tests" }, tools), form,
-          el("h3", { text: "What would be said" }), row([el("span", { text: "If" }), who, el("span", { text: "typed" }), typed]), said,
-          el("details", {}, [el("summary", { text: "What each part does" }), el("table", {}, d.blanks.concat(d.functions).map(function (b) { return el("tr", {}, [el("td", {}, [el("code", { text: "{" + b[0] + "}" })]), el("td", { "class": "soft", text: b[1] })]); }))])]);
+        return el("div", { "class": "card builder", style: "margin:6px 0 12px" }, [
+          el("h3", { text: "1. The word people type" }), nameBox,
+          el("h3", { text: "2. Who can use it" }), whoRow,
+          el("h3", { text: "3. Wait between uses (moderators never wait)" }), choose(WAIT, one.cooldown.value, function (v) { one.cooldown.value = v; }, "Wait between uses"),
+          el("h3", { text: "4. Start from an idea (replaces the reply)" }), starts,
+          el("h3", { text: "5. What it says" }), box,
+          el("p", { "class": "soft", style: "margin:6px 0", text: "Click anything below to put it in where your cursor is." }),
+          el("strong", { text: "Details that fill themselves in" }), el("div", { "class": "tiles parts" }, d.blanks.map(function (b) { return el("button", { type: "button", "class": "card", onclick: function () { insert("{" + b[0] + "}"); } }, [el("strong", { text: "{" + b[0] + "}" }), el("span", { "class": "soft", text: b[1] })]); })),
+          el("strong", { text: "Chance and choices" }), tiles(parts),
+          el("strong", { text: "Counters and variables" }), tiles(kept), options(Object.keys(variables), "bot-variables"), form,
+          el("h3", { text: "6. What would be said" }), row([el("span", { text: "If" }), who, el("span", { text: "typed" }), typed]), said,
+          el("p", { "class": "soft", text: "Trying it here changes no counter or variable." }),
+          el("details", {}, [el("summary", { text: "Every part, and how it is written" }), el("table", {}, d.blanks.concat(d.functions).map(function (b) { return el("tr", {}, [el("td", {}, [el("code", { text: "{" + b[0] + "}" })]), el("td", { "class": "soft", text: b[1] })]); }))]),
+          row([onTick.node, el("span", { "class": "grow" }), button("Save this command", function () { done(true); }, "primary"), button("Close", function () { done(false); })])
+        ]);
       }
 
       // ---- commands, in their groups -----------------------------------------------------------------------------------
@@ -83,7 +143,11 @@
           access: el("select", { "aria-label": "Who may use it" }, d.access.map(function (a) { return el("option", { value: a, text: a, selected: a === c.access }); })),
           cooldown: number(c.cooldown === undefined ? 10 : c.cooldown, 0, 3600, "Seconds between uses"), on: tick("On", c.on !== false) };
         var building = el("div"), used = d.counts[c.name];
-        var line = row([one.on.node, one.name, one.reply, button("Build", function () { if (building.firstChild) building.textContent = ""; else building.appendChild(builder(one.reply)); }), one.access, one.cooldown,
+        function openBuilder() {
+          building.textContent = "";
+          building.appendChild(builder(one, function (keep) { if (!keep) { building.textContent = ""; return; } save().then(function () { building.textContent = ""; return refreshVariables(); }).catch(ui.failed); }));
+        }
+        var line = row([one.on.node, one.name, one.reply, button("Build", function () { if (building.firstChild) building.textContent = ""; else openBuilder(); }), one.access, one.cooldown,
           used ? button("Count " + used + ", start again", function (e) { api("chatbot/reset", { name: c.name }).then(function () { e.target.remove(); }).catch(ui.failed); }) : null,
           button("Remove", function () { commands.splice(commands.indexOf(one), 1); one.node.remove(); groupBox(one.group).label(); }, "danger")]);
         one.node = el("div", {}, [line, building]);
@@ -92,7 +156,7 @@
         g.inside.appendChild(one.node);
         one.on.box.addEventListener("change", g.label);
         g.label();
-        if (opened) { g.box.open = true; building.appendChild(builder(one.reply)); one.name.focus(); }
+        if (opened) { g.box.open = true; openBuilder(); building.scrollIntoView({ block: "start" }); }
       }
       search.addEventListener("input", function () {
         var term = search.value.trim().toLowerCase();
@@ -103,6 +167,23 @@
           if (term) groups[n].box.open = any;
         });
       });
+
+      // ---- variables and counters ----------------------------------------------------------------------------------------
+      var variableHost = el("div");
+      function drawVariables() {
+        variableHost.textContent = "";
+        var names = Object.keys(variables).sort();
+        if (!names.length) variableHost.appendChild(soft("None yet. One appears the first time a command adds to it or saves into it."));
+        names.forEach(function (n) {
+          var value = text(variables[n], "Value of " + n, { "class": "grow", maxlength: "200" });
+          variableHost.appendChild(row([el("code", { text: n, style: "min-width:140px" }), value, button("Set", function () { change(n, value.value); }),
+            button("Remove", function () { if (window.confirm("Remove " + n + "?")) change(n, ""); }, "danger")]));
+        });
+        var newName = text("", "New variable's name"), newValue = text("0", "Starting value", { style: "width:140px" });
+        variableHost.appendChild(row([newName, newValue, button("Create", function () { change(newName.value.trim().toLowerCase(), newValue.value); })]));
+      }
+      function refreshVariables() { return api("chatbot").then(function (a) { variables = a.found.variables; drawVariables(); }); }
+      function change(name, value) { api("chatbot/variable", { name: name, value: value }).then(refreshVariables).catch(ui.failed); }
 
       // ---- timed messages and shoutouts --------------------------------------------------------------------------------
       var timerHost = el("div");
@@ -130,10 +211,12 @@
       if (d.problem) view.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
       view.appendChild(running.node);
       view.appendChild(row([button("Save the chat bot", function () { save().catch(ui.failed); }, "primary")]));
-      view.appendChild(card("Commands", [search, host, row([button("New command", function () { addCommand({ name: "!", reply: "", group: "Your own" }, true); }, "primary"),
+      view.appendChild(card("Commands", [search, host, row([button("Build a new command", function () { addCommand({ name: "!", reply: "", group: "Your own" }, true); }, "primary"),
         button("Bring back ready-made ones", function () {
           save().then(function () { return api("chatbot/stock", {}); }).then(function (r) { ui.toast(r.added ? "Added " + r.added + "." : "They are all there already."); if (r.added) ui.go("chatbot"); }).catch(ui.failed);
         })])]));
+      view.appendChild(card("Variables and counters", [soft("Shared by every command: {add:deaths} in one and {var:deaths} in another speak of the same number."), variableHost]));
+      drawVariables();
       view.appendChild(card("Timed messages", [live.node, timerHost, row([button("Add a timed message", function () { addTimer({}); })])]));
       view.appendChild(card("Shoutouts", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), row([words]), soft("A shoutout posts your message as an announcement and gives Twitch's own /shoutout as well. When Twitch will not give that one, such as while you are offline or too soon after another, the announcement is made on its own."), so.node]));
       view.appendChild(row([button("Save the chat bot", function () { save().catch(ui.failed); }, "primary")]));
