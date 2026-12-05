@@ -33,6 +33,7 @@ import dock             # noqa: E402
 import emotes           # noqa: E402
 import extensions       # noqa: E402
 import goals            # noqa: E402
+import feeds            # noqa: E402
 import games            # noqa: E402
 import history          # noqa: E402
 import hypetrain        # noqa: E402
@@ -62,7 +63,7 @@ MOD_BUTTONS = {"alert-box": ("btnSkip", "btnReplay", "btnPause", "btnResume", "b
 RESTART = 75            # how the app tells its launcher to open it again
 NAME = "Stream Machine"
 QUEUE_FEED = "http://127.0.0.1:8784/queue.json"          # where the Song Queue overlay looks unless told otherwise
-FOLLOWS = {"stream-goals": "bits"}     # the overlays that can count from a goal set on Twitch, and which of their goals it is
+FOLLOWS = {"stream-goals": "bits", "unified-bar": "bits"}     # the overlays that can count from a goal set on Twitch, and which of their goals it is
 
 
 class App:
@@ -112,6 +113,8 @@ class App:
         self.goals.tell()
         self.hypetrain.changed(again=True)
         self.songs = songs.Songs(data_folder, self.account)
+        self.feeds = feeds.Feeds(self.account, self.hub, self.instances, self.songs)
+        self.hub.watchers.append(self.feeds.event)
         self.songs.spotify_changed = lambda: self.reload(lambda overlay: overlay == "now-playing")
         self.games = games.Games(data_folder, self.data.settings, self.data.logins, self.account,
                                  lambda: self.eventsub.state == "connected", self.chatbot.say,
@@ -234,6 +237,7 @@ class App:
         if kind == "connected":
             self.history.check(self.account)
             self.hypetrain.check()
+            self.feeds.soon()
         elif kind.startswith("channel.hype_train."):
             self.hypetrain.twitch(kind, event)
         elif kind.startswith("stream."):
@@ -653,7 +657,7 @@ class App:
 
     def tell_trains(self, shown):
         for ident, found in self.instances().items():
-            if found.get("overlay") == "hype-train":
+            if found.get("overlay") in ("hype-train", "unified-bar"):
                 self.hub.stand(ident, {"t": "event", "listener": "hype-train", "event": shown})
 
     # ---- counting from a goal set on Twitch ------------------------------------------------------------------------------
@@ -710,6 +714,8 @@ class App:
                 self.goals.tell()
             self.games.retime()
             self.hypetrain.changed(again=True)
+            self.feeds.tell()
+            self.feeds.soon()
             return {"id": ident, "url": self.url(ident)}
 
     def change(self, ident, name=None, settings=None):
@@ -791,6 +797,7 @@ class App:
         self.points.start()
         self.tally.start()
         self.hypetrain.start()
+        self.feeds.start()
         self.games.begin()
         self.beat.start()
         self.watch_viewers()
@@ -822,6 +829,7 @@ class App:
         self.points.stopped.set()
         self.tally.stopped.set()
         self.hypetrain.stopped.set()
+        self.feeds.stopped.set()
         self.games.close()
         self.beat.stopped.set()
         self.points.save()

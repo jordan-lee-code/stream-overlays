@@ -115,3 +115,10 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--
 .tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--field); border: 1px solid var(--rule); border-radius: 8px; padding: 3px 9px; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .tiles.parts { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin: 6px 0 12px; }
 .tiles.parts button.card { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 9px 11px; }
+/* The Cards board of a Unified Bar. */
+.bar-parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.bar-part { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px dashed var(--rule); border-radius: 10px; min-width: 0; }
+.bar-chip { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--field); cursor: grab; }
+.bar-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.bar-chip .grow { flex: 1; }
+.bar-chip button { padding: 2px 5px; }

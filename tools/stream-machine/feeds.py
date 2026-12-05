@@ -1,0 +1,96 @@
+"""What some overlays show that no event brings them: everyone subscribed at Tier 3 right now, and what Spotify is playing.
+
+Both are things that are true for a while rather than things that happen, so they are told to the overlays that want them as
+standing messages, which a browser source loading later is given too."""
+import threading
+import time
+
+from twitch import TwitchError
+
+ROSTER = ("tier3-spotlight", "unified-bar")
+ROSTER_EVERY, ROSTER_RETRY, SOON = 600, 300, 15
+MUSIC_EVERY = 5
+PAGES = 100                          # a hundred to a page, so ten thousand subscribers
+SIGN_IN_AGAIN = "Sign out of Twitch and sign in again, so the app may see who is subscribed."
+
+
+class Feeds:
+    def __init__(self, account, hub, instances, songs, clock=time.monotonic):
+        self.account, self.hub, self.instances, self.songs, self.clock = account, hub, instances, songs, clock
+        self.people, self.problem = None, ""
+        self.due, self.heard = 0, -1e9
+        self.stopped = threading.Event()
+
+    def of(self, *kinds):
+        return [ident for ident, found in list(self.instances().items()) if found.get("overlay") in kinds]
+
+    def soon(self):
+        """Someone has just subscribed at Tier 3, or the connection has just been made."""
+        self.due = min(self.due, self.clock() + SOON)
+
+    def event(self, listener, event):
+        if listener == "subscriber-latest" and str(event.get("tier")) == "3000":
+            self.soon()
+
+    def tell(self):
+        for ident in self.of(*ROSTER):
+            self.hub.stand(ident, {"t": "event", "listener": "tier3-roster", "event": {"people": self.people}})
+
+    def tier3(self):
+        """Everyone subscribed at Tier 3, asking Twitch for the list. Someone whose sub has lapsed is not on it."""
+        me = self.account.saved().get("user_id", "")
+        found, after = [], ""
+        for _ in range(PAGES):
+            page = self.account.helix(f"subscriptions?broadcaster_id={me}&first=100" + (f"&after={after}" if after else ""))
+            found += [{"name": str(s.get("user_name") or s.get("user_login") or "")[:40], "gift": s.get("is_gift") is True}
+                      for s in page.get("data") or [] if s.get("tier") == "3000" and s.get("user_id") != me]
+            after = str((page.get("pagination") or {}).get("cursor") or "")
+            if not after or not page.get("data"):
+                break
+        return sorted(found, key=lambda person: person["name"].lower())
+
+    def roster(self):
+        if not self.account.saved():
+            self.people, self.problem = None, ""
+            self.due = self.clock() + SOON
+        else:
+            try:
+                self.people, self.problem, self.due = self.tier3(), "", self.clock() + ROSTER_EVERY
+            except (TwitchError, ValueError, AttributeError, TypeError) as error:
+                detail = str(getattr(error, "detail", "") or error)
+                self.problem = SIGN_IN_AGAIN if "scope" in detail.lower() else f"The subscriber list could not be read. {error}"[:300]
+                self.due = self.clock() + ROSTER_RETRY             # the last list known is kept meanwhile
+        self.tell()
+
+    def music(self):
+        bars = [ident for ident in self.of("unified-bar") if self.hub.open_counts().get(ident)]
+        if not bars or not self.songs.signed_in_to_spotify():
+            return
+        try:
+            found = self.songs.now_playing() or {}
+        except ValueError:
+            return
+        item = found.get("item") or {}
+        playing = bool(found.get("is_playing") and item.get("name"))
+        said = {"playing": playing, "title": str(item.get("name") or "")[:200] if playing else "",
+                "artist": ", ".join(str(a.get("name", "")) for a in item.get("artists") or [])[:200] if playing else "",
+                "at": (found.get("progress_ms") or 0) / 1000, "length": (item.get("duration_ms") or 0) / 1000}
+        for ident in bars:
+            self.hub.stand(ident, {"t": "event", "listener": "bar-music", "event": said})
+
+    def tick(self):
+        if self.clock() >= self.due and self.of(*ROSTER):
+            self.roster()
+        if self.clock() - self.heard >= MUSIC_EVERY:
+            self.heard = self.clock()
+            self.music()
+
+    def start(self):
+        def run():
+            while not self.stopped.wait(1):
+                try:
+                    self.tick()
+                except Exception as error:                    # one bad answer must not end the telling for good
+                    self.problem = f"Telling the overlays went wrong: {error}"[:300]
+                    self.due = self.clock() + ROSTER_RETRY
+        threading.Thread(target=run, daemon=True).start()

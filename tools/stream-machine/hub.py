@@ -59,7 +59,7 @@ class Hub:
         self.clients = []
         self.watchers = []              # other parts of the app that want to hear of what happens
         self.dressers = []              # those that add to an event before anybody is told of it
-        self.standing = {}               # what an overlay is told whenever it is ready, as it stands now
+        self.standing = {}               # what an overlay is told whenever it is ready, as it stands now, by listener
         saved = data.events
         self.log = saved.get("log", [])
         self.seq = saved.get("seq", 0)
@@ -138,8 +138,8 @@ class Hub:
             since = self.cursors.get(client.instance, self.seq)
             missed = [] if others else [e for e in self.log
                                         if e["seq"] > since and self.clock() - e["at"] <= client.catch_up]
-            if client.instance in self.standing:          # first, since it can change what the missed events mean
-                client.send(self.standing[client.instance])
+            for message in self.standing.get(client.instance, {}).values():   # first, since it can change what the missed events mean
+                client.send(message)
             for entry in missed:
                 client.send({"t": "event", "listener": entry["listener"], "event": entry["event"], "seq": entry["seq"],
                              "missed": True})
@@ -162,10 +162,13 @@ class Hub:
         """Something that is true now, and not something that happened: told to the overlay's open sources, and again to any
         that load later, so it is never written down or caught up on."""
         with self.lock:
+            kept = self.standing.setdefault(instance, {})
             if keep:
-                self.standing[instance] = message
+                kept[message.get("listener")] = message
             else:
-                self.standing.pop(instance, None)
+                kept.pop(message.get("listener"), None)
+            if not kept:
+                del self.standing[instance]
             for client in self.clients:
                 if client.ready and client.instance == instance:
                     client.send(message)

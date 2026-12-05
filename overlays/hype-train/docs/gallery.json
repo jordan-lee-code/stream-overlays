@@ -13,14 +13,13 @@
       "base": "scene",
       "fields": {
         "animate": false
-      },
-      "script": "var n=Date.now()/1000;se('hype-train',{phase:'running',train:{id:'a',level:3,progress:1380,goal:2300,expires:n+196,type:'golden_kappa',top:[{name:'Mossy'}]},best:{level:7},kickoff:{},settings:{cooldown:90}});"
+      }
     },
     {
       "file": "building.png",
       "width": 420,
       "height": 170,
-      "base": "scene",
+      "base": "fields",
       "fields": {
         "animate": false
       },
@@ -30,7 +29,7 @@
       "file": "cooldown.png",
       "width": 420,
       "height": 170,
-      "base": "scene",
+      "base": "fields",
       "fields": {
         "animate": false,
         "themePreset": "midnight"

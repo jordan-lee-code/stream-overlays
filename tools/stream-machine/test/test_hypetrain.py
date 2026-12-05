@@ -118,8 +118,8 @@ class Trains(AppCase):
 
     def test_the_overlay_is_told_how_things_stand_and_again_as_they_change(self):
         ident = self.ask("/api/overlays", {"overlay": "hype-train"})[1]["id"]
-        stood = lambda: self.app.hub.standing[ident]["event"]
-        self.assertEqual((self.app.hub.standing[ident]["listener"], stood()["phase"]), ("hype-train", "ready"))
+        stood = lambda: self.app.hub.standing[ident]["hype-train"]["event"]
+        self.assertEqual((list(self.app.hub.standing[ident]), stood()["phase"]), (["hype-train"], "ready"))
         self.give("Ann")
         self.assertEqual((stood()["phase"], stood()["kickoff"]["count"]), ("building", 1))
         self.now[0] += 301

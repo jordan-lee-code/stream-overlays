@@ -27,7 +27,7 @@ const ALLOWED = {
 const ANCHORS = {
   "alert-box": [], "be-right-back": ["br-title", "br-clock"], camera: ["cam-name", "cam-icon", "cam-text"], "chat-feed": ["cf-title"],
   "chat-poll": ["vote-title", "vote-timer", "vote-total"], counter: ["ct-title", "ct-value"], "end-credits": [],
-  "giveaway-wheel": ["mode-badge", "entry-count", "open-badge"], "hype-meter": ["hy-title", "hy-name", "hy-num"], "hype-train": ["ht-title"], leaderboard: ["lb-heading"],
+  "giveaway-wheel": ["mode-badge", "entry-count", "open-badge"], "hype-meter": ["hy-title", "hy-name", "hy-num"], "hype-train": ["ht-title"], "tier3-spotlight": ["ts-title"], "unified-bar": [], leaderboard: ["lb-heading"],
   "local-time": ["lt-label", "lt-time", "lt-date"], "now-playing": ["np-title", "np-artist"], "rage-bar": ["rage-title"],
   "recent-activity": ["ac-title", "ac-totals"], "song-queue": ["sq-title"], reminder: ["rm-title"], "rotating-panel": ["rp-title"], "socials-bar": [],
   "spin-wheel": ["mode-badge", "entry-count", "open-badge"], "spot-the-lie": ["vote-title", "vote-timer", "vote-total"],

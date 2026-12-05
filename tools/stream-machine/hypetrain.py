@@ -78,7 +78,7 @@ class HypeTrain:
 
     def shown(self):
         found = self.status()
-        return {key: found[key] for key in ("phase", "train", "until", "estimated", "kickoff", "best", "past", "settings")}
+        return {key: found[key] for key in ("phase", "train", "until", "estimated", "kickoff", "best", "stream", "past", "settings")}
 
     def changed(self, again=False):
         with self.lock:

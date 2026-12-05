@@ -85,7 +85,12 @@
   function running(level, progress, secs, kind) { return train("running", function (n) { return { train: { id: "preview", level: level, progress: progress, goal: 2300, expires: n + secs, type: kind || "regular", top: [{ name: "Mossy" }] } }; }); }
   var ready = train("ready");
 
+  function roster() { return event("tier3-roster", function () { return { people: [{ name: "Mossy_Fern" }, { name: "PipTheBrave", gift: true }, { name: "Juniper" }] }; }); }
+  function song(playing) { return event("bar-music", function () { return { playing: playing, title: playing ? "A song for the evening" : "", artist: playing ? "The Hearth" : "", at: 40, length: 210 }; }); }
+
   var OVERLAYS = {
+    "tier3-spotlight": { start: roster(), sections: [happens([["A new Tier 3 sub", sub({ tier: "3000" })], ["A gifted Tier 3 sub", event("subscriber-latest", function () { var g = who(); return { type: "subscriber", name: who() + (said++), sender: g, amount: 1, tier: "3000", gifted: true }; })], ["Twitch's list", roster()]]), types(cmd("!tier3", ["next", "add Rowan", "remove Rowan", "clear"]))] },
+    "unified-bar": { start: all([ready, roster(), song(false), bits(500), bomb(3)]), sections: [happens([["Hype Train building", building(["Pip", "Mossy"])], ["Hype Train running", running(3, 900, 250)], ["Hype Train ready", ready], COMMON.bits100, COMMON.bits1000, SUBS[0], COMMON.tier3, SUBS[2], COMMON.follow, ["A song", song(true)], ["Music stops", song(false)]]), types(cmd("!bar", ["next", "add 4 clock", "remove clock", "show topbits", "reset", "hide", "on"]))] },
     "hype-train": { start: ready, sections: [["A moment in a train", [["Ready", ready], ["1 person in", building(["Pip"])], ["2 people in", building(["Pip", "Mossy"])], ["Train level 1", running(1, 400, 290)], ["Level 2", running(2, 900, 250)],
       ["Golden Kappa, nearly out of time", running(5, 2000, 45, "golden_kappa")], ["Train over", train("cooldown", function (n) { return { until: n + 3600, past: [{ id: "preview", level: 5 }] }; })]]]] },
     "alert-box": { sections: [happens([COMMON.follow, SUBS[0], COMMON.resub, SUBS[1], SUBS[2], ["500 bits", bits(500, "lovely stream")], COMMON.tip5, COMMON.raid, ["Redemption", press("testRedemption")], ["5,000 bits", bits(5000, "huge!")], ["Raid of 200", raid(200)]]), types(cmd("!alert", ["skip", "replay", "pause", "resume", "clear"]))] },

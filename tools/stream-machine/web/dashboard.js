@@ -669,9 +669,14 @@
         host.appendChild(box);
       });
       if (!order.length) host.appendChild(el("p", { "class": "soft", text: "No setting matches that." }));
+      if (cards) cards.draw();
     }
 
-    var settings = el("section", { "aria-label": "Settings" }, [search, importer, host,
+    // A Unified Bar's cards are arranged on a board of their own.
+    var cards = d.instance.overlay === "unified-bar" ? window.StreamBar.board({ el: el }, function () { return draft; },
+      function () { return state.overlays; }, function (k, v) { set(k, v, null); }) : null;
+
+    var settings = el("section", { "aria-label": "Settings" }, [cards ? cards.node : null, search, importer, host,
       el("p", { style: "margin-top:12px" }, [button("Reset every setting", function () {
         if (!window.confirm("Put every setting back to how the overlay comes? Nothing changes on stream until you save.")) return;
         Object.keys(fields).forEach(function (k) { if (fields[k].type !== "button") draft[k] = fields[k].value; });

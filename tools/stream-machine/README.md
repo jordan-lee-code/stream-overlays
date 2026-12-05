@@ -196,6 +196,12 @@ The **Hype Train** page, the OBS dock, `!hypetrain` in chat and the [Hype Train 
 
 Twitch does not tell apps how a channel has set its kickoff, so enter the number of people (3 to begin with) and the window (5 minutes) as they are in your Creator Dashboard. The people count is therefore the app's reckoning, and a train has only started when Twitch says so. Tips taken outside Twitch do not move a Twitch Hype Train, and are only counted if you ask. It needs signing in to Twitch again once.
 
+## The Unified Bar and Tier 3 Spotlight
+
+Both are overlays on the **Overlays** page. The app reads your subscriber list every ten minutes, and soon after a new Tier 3 sub, so only people subscribed now are shown. Your own channel is left out. While a bar is open and Spotify is connected, it is also told what is playing.
+
+The [Unified Bar](../../overlays/unified-bar) has a **Cards** board above its settings for dropping cards and other overlays into its parts. To count bits from your Twitch bits goal, tick that on the bar's page, as for Stream Goals.
+
 ## Walk-ons
 
 On the **Walk-ons** page, a **Tier 2** or **Tier 3** subscriber can make an entrance with their first message of a stream. Switch on either tier or both. Each has a walk-on of its own and a list of people with personal ones, so somebody can arrive one way on Tier 2 and another on Tier 3 (**Copy to Tier 3** saves starting again).
