@@ -19,7 +19,11 @@ nav button[aria-current="page"] { border-color: var(--accent); background: var(-
 nav li.canvas { display: grid; grid-template-columns: auto 1fr; align-items: center; }
 nav li.canvas > ul { grid-column: 1 / -1; margin: 0 0 4px 18px; border-left: 1px solid var(--rule); padding-left: 4px; }
 nav li button.fold { width: 30px; padding: 6px 0; justify-content: center; }
-.board { position: relative; transform-origin: 0 0; background: rgba(0, 0, 0, 0.25); overflow: hidden; }
+.stage.board-stage { overflow: auto; margin-top: 8px; cursor: grab; overscroll-behavior: contain; }
+.guide { position: absolute; z-index: 1000; pointer-events: none; background: var(--warn); }
+.guide.down { top: 0; bottom: 0; width: calc(1px * var(--k)); }
+.guide.across { left: 0; right: 0; height: calc(1px * var(--k)); }
+.board { cursor: grab; position: relative; transform-origin: 0 0; background: rgba(0, 0, 0, 0.25); overflow: hidden; }
 .placed { position: absolute; outline: calc(1px * var(--k)) dashed var(--soft); touch-action: none; cursor: move; }
 .placed.chosen { outline: calc(2px * var(--k)) solid var(--accent); }
 .stage .placed iframe { width: 100%; height: 100%; pointer-events: none; transform: none; }
