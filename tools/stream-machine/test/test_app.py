@@ -100,6 +100,36 @@ class Themes(AppCase):
         self.assertIn(b"function partsFor", code)
 
 
+class AlertBox(AppCase):
+    def test_pictures_can_be_added_but_nothing_that_can_carry_a_script(self):
+        send = {"Content-Type": "application/octet-stream"}
+        status, said = self.ask("/api/media?name=party.gif", b"GIF89a", headers=send)
+        self.assertEqual(status, 200)
+        self.assertEqual(self.ask(said["url"])[0], 200)
+        self.assertEqual(self.ask("/api/media?name=x.svg", b"<svg/>", headers=send)[0], 415)
+
+    def test_old_alerts_are_not_all_played_when_the_source_opens(self):
+        now = [1000.0]
+        self.app.hub.clock = lambda: now[0]
+
+        class Socket:
+            def send(self, _):
+                pass
+
+            def close(self):
+                pass
+        counts = {}
+        for window, ident in ((120, "alerts"), (None, "goals")):
+            self.app.hub.cursors[ident] = self.app.hub.seq
+        self.app.hub.publish("follower-latest", {"name": "a"})
+        now[0] += 600
+        for window, ident in ((120, "alerts"), (None, "goals")):
+            client = self.app.hub.join(Socket(), ident, window)
+            counts[ident] = self.app.hub.ready(client)
+            self.app.hub.leave(client)
+        self.assertEqual(counts, {"alerts": 0, "goals": 1})
+
+
 class Overlays(AppCase):
     def test_every_overlay_gets_a_page_with_its_own_files(self):
         names = self.app.library.names()

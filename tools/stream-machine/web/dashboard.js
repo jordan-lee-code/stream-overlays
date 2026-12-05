@@ -332,6 +332,11 @@
     api("overlays/" + encodeURIComponent(id)).then(function (d) { if (current.name === "overlay:" + id) editor(id, d); }).catch(failed);
   }
 
+  function upload(chosen, input, change) {
+    fetch("/api/media?name=" + encodeURIComponent(chosen.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: chosen })
+      .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error); input.value = x.url; change(x.url); }); }).catch(failed);
+  }
+
   // The input for one setting, as its kind asks for. `change` is told each new value.
   function control(k, f, v, change) {
     var label = f.label || k, input;
@@ -351,13 +356,17 @@
       input = el("input", { type: "text", value: v, onchange: function () { if (/^#[0-9a-f]{6}$/i.test(input.value)) swatch.value = input.value; change(input.value); } });
       input.setAttribute("aria-label", label);
       return [swatch, input];
+    } else if (f.type === "image-input") {
+      input = el("input", { type: "text", value: v || "", placeholder: "No picture", onchange: function () { change(input.value); } });
+      var picture = el("input", { type: "file", accept: ".png,.jpg,.jpeg,.gif,.webp", style: "display:none", onchange: function () {
+        if (picture.files[0]) upload(picture.files[0], input, change);
+      } });
+      input.setAttribute("aria-label", label);
+      return [input, button("Choose a picture", function () { picture.click(); }), picture];
     } else if (f.type === "sound-input") {
       input = el("input", { type: "text", value: v || "", placeholder: "No sound", onchange: function () { change(input.value); } });
       var file = el("input", { type: "file", accept: ".mp3,.wav,.ogg,.m4a,.webm", style: "display:none", onchange: function () {
-        var chosen = file.files[0];
-        if (!chosen) return;
-        fetch("/api/media?name=" + encodeURIComponent(chosen.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: chosen })
-          .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error); input.value = x.url; change(x.url); }); }).catch(failed);
+        if (file.files[0]) upload(file.files[0], input, change);
       } });
       input.setAttribute("aria-label", label);
       return [input, button("Choose a file", function () { file.click(); }), button("Play", function () { if (input.value) new Audio(input.value).play().catch(function () { toast("That sound could not be played.", true); }); }), file];

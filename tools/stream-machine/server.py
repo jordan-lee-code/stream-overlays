@@ -20,6 +20,11 @@ from twitch import TwitchError
 
 WEB = Path(__file__).resolve().parent / "web"
 SOUNDS = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".webm": "audio/webm"}
+PICTURES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+MEDIA = dict(SOUNDS, **PICTURES)       # no SVG, which can carry a script
+# How far back an overlay is given what it missed, where the usual twelve hours would be wrong: nobody wants every alert
+# from the last stream to play one after another when OBS opens.
+CATCH_UP = {"alert-box": 120}
 BODY = 2 * 1024 * 1024
 UPLOAD = 15 * 1024 * 1024
 
@@ -166,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
         if head == "overlay" and len(rest) == 2 and rest[1] in library.FILES:
             return self.answer(200, app.library.read(rest[0], rest[1]).encode(), library.FILES[rest[1]] + "; charset=utf-8")
         if head == "media" and len(rest) == 1 and re.match(r"^[A-Za-z0-9_-]+\.[a-z0-9]+$", rest[0]):
-            kind = SOUNDS.get(Path(rest[0]).suffix)
+            kind = MEDIA.get(Path(rest[0]).suffix)
             if kind and (app.data.media / rest[0]).is_file():
                 return self.answer(200, (app.data.media / rest[0]).read_bytes(), kind)
             raise KeyError(rest[0])
@@ -304,10 +309,10 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem(415, "A file is expected.")
         given = Path(query.get("name", [""])[0])
         suffix = given.suffix.lower()
-        if suffix not in SOUNDS:
-            raise Problem(415, "Sounds can be mp3, wav, ogg, m4a or webm files.")
+        if suffix not in MEDIA:
+            raise Problem(415, "Sounds can be mp3, wav, ogg, m4a or webm files, and pictures png, jpg, gif or webp.")
         data = self.body(UPLOAD)
-        stem = re.sub(r"[^A-Za-z0-9_-]+", "-", given.stem).strip("-")[:40] or "sound"
+        stem = re.sub(r"[^A-Za-z0-9_-]+", "-", given.stem).strip("-")[:40] or "file"
         name = f"{stem}-{secrets.token_hex(3)}{suffix}"
         self.app.data.media.mkdir(parents=True, exist_ok=True)
         (self.app.data.media / name).write_bytes(data)
@@ -327,7 +332,7 @@ class Handler(BaseHTTPRequestHandler):
         self.connection.settimeout(None)
         socket = ws.WebSocket(self.rfile, self.wfile, self.connection, masked=False)
         hub = self.app.hub
-        client = hub.join(socket, ident)
+        client = hub.join(socket, ident, CATCH_UP.get(instance["overlay"]))
         client.send({"t": "hello", "rev": instance["rev"]})
         try:
             while True:

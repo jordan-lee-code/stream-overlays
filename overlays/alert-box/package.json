@@ -1,0 +1,34 @@
+{
+  "name": "alert-box-overlay",
+  "version": "1.0.0",
+  "description": "A StreamElements custom widget that shows alerts for follows, subs, resubs, gifts, bits, tips, raids and channel point redemptions, one at a time, with your own words, pictures and sounds.",
+  "category": "info",
+  "private": true,
+  "license": "MIT",
+  "author": "Jordan Lee",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jordan-lee-code/stream-overlays.git",
+    "directory": "overlays/alert-box"
+  },
+  "bugs": {
+    "url": "https://github.com/jordan-lee-code/stream-overlays/issues"
+  },
+  "homepage": "https://github.com/jordan-lee-code/stream-overlays/tree/main/overlays/alert-box",
+  "keywords": [
+    "streamelements",
+    "twitch",
+    "overlay",
+    "widget",
+    "alerts",
+    "alert box"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "funding": "https://ko-fi.com/journeyingjordan",
+  "scripts": {
+    "test": "node test/test-widget.js",
+    "dev": "python3 -m http.server 8000"
+  }
+}

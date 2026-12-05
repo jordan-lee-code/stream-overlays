@@ -21,8 +21,9 @@ SEEN = 2000
 class Client:
     """One open browser source. It has its own queue and thread, so a slow one never holds the others up."""
 
-    def __init__(self, socket, instance):
+    def __init__(self, socket, instance, catch_up=None):
         self.socket, self.instance = socket, instance
+        self.catch_up = CATCH_UP_SECONDS if catch_up is None else catch_up
         self.ready = False
         self.outbox = queue.Queue(maxsize=2000)
         self.thread = threading.Thread(target=self._drain, daemon=True)
@@ -107,9 +108,9 @@ class Hub:
         with self.lock:
             return [dict(entry) for entry in self.log[-count:]][::-1]
 
-    def join(self, socket, instance):
+    def join(self, socket, instance, catch_up=None):
         with self.lock:
-            client = Client(socket, instance)
+            client = Client(socket, instance, catch_up)
             if instance not in self.cursors:
                 self.cursors[instance] = self.seq          # a new overlay starts from now, not from history
                 self._save()
@@ -124,7 +125,7 @@ class Hub:
             others = any(c.ready and c.instance == client.instance for c in self.clients)
             since = self.cursors.get(client.instance, self.seq)
             missed = [] if others else [e for e in self.log
-                                        if e["seq"] > since and self.clock() - e["at"] <= CATCH_UP_SECONDS]
+                                        if e["seq"] > since and self.clock() - e["at"] <= client.catch_up]
             if client.instance in self.standing:          # first, since it can change what the missed events mean
                 client.send(self.standing[client.instance])
             for entry in missed:

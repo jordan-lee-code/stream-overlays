@@ -28,6 +28,7 @@ A set of overlays for Twitch streams, for StreamElements and Mix It Up. Each is 
 
 | Overlay | What it does |
 | --- | --- |
+| [Alert Box](overlays/alert-box) | Follows, subs, gifts, bits, tips, raids and redemptions, one at a time, with your words, pictures and sounds. |
 | [Reminder](overlays/reminder) | Reminders you set from chat, which stay on screen until cleared. |
 | [Camera](overlays/camera) | A framed window for your camera with a nameplate, and a cover that you and your moderators control from chat: off, brb, away, or a message of your own. |
 | [Now Playing](overlays/now-playing) | What you are playing, from Last.fm, Tuna, Spotify or Pear Desktop, with album art and a progress bar. |
