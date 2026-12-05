@@ -845,9 +845,11 @@ class App:
             made = self.live_form(instance["overlay"])
             if not made:
                 raise ValueError("There is no live version of that overlay.")
-            if instance["overlay"] == "unified-bar" and not self.dataset.configured():
+            carried = {"unified-bar": ("{}Target", "{}Step", str.lower), "stream-goals": ("target{}", "raise{}", str.title)}.get(instance["overlay"])
+            if carried and not self.dataset.configured():
+                target, step, spelt = carried
                 values = self.field_data(instance)
-                self.dataset.configure({what: {"target": values.get(what + "Target"), "step": values.get(what + "Step")} for what in ("bits", "subs")})
+                self.dataset.configure({what: {"target": values.get(target.format(spelt(what))), "step": values.get(step.format(spelt(what)))} for what in ("bits", "subs")})
             every = self.instances()
             every[ident].update(overlay=made, settings=library.changed_only(self.library.fields(made), instance.get("settings") or {}),
                                 rev=secrets.token_hex(4), since=self.dataset.stream["since"],

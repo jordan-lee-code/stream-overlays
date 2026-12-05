@@ -113,6 +113,7 @@ class LiveVersions(AppCase):
         made = self.app.instance(ident)
         self.assertEqual((made["overlay"], made["settings"]), ("live-stream-goals", {"themePreset": "midnight"}))
         self.assertEqual(self.app.live_field_data(made)["resetMode"], "manual")
+        self.assertEqual(self.app.live_field_data(made)["targetSubs"], 9, "its goals became the shared ones, none having been set")
         page = self.ask(f"/o/{ident}")[1]
         self.assertIn(b"/web/replay.js", page)
         self.assertNotIn(b"/web/shim.js", page)

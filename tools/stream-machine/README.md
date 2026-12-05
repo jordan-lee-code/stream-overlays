@@ -239,7 +239,7 @@ The **This stream** page holds their numbers:
 - **Goals for every stream** sets the usual targets, how far each moves on when reached, and whether the bits goal is counted from your Twitch bits goal.
 - **Put a count right** fixes it everywhere at once. You and your moderators can do the same from chat with `!totals bits 2000`, `!totals subs 12`, `!totals bitsgoal 8000`, `!totals subsgoal 20` and `!totals reset`.
 
-The stream reports and `!subs` and `!bits` count the same things, including what arrived while you were getting ready. Live Stream Goals also takes its sub and bit goals, and whether to follow your Twitch bits goal, from **This stream**; its tips and follows goals stay its own. A count put right there is passed to the bars and Live Stream Goals; the others are corrected with their own commands. Overlays that are not live versions still count for themselves, as they do in StreamElements.
+The stream reports and `!subs` and `!bits` count the same things, including what arrived while you were getting ready. Live Stream Goals also takes its sub and bit goals, and whether to follow your Twitch bits goal, from **This stream**; its tips and follows goals stay its own. Turning a Stream Goals or a Unified Bar live carries its sub and bit goals there, if you have not set any yet. A count put right there is passed to the bars and Live Stream Goals; the others are corrected with their own commands. Overlays that are not live versions still count for themselves, as they do in StreamElements.
 
 ## The Unified Bar and Tier 3 Spotlight
 
