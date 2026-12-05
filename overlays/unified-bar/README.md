@@ -15,6 +15,7 @@ One bar in place of a screen full of cards. It is split into up to six parts, an
 | `latest` | The latest follow, sub, gift, cheer, tip or raid | No |
 | `tier3` | Tier 3 subscribers, one each turn | Only for the full list |
 | `music` | What Spotify is playing | Yes |
+| `queue` | The next songs in the queue, one each turn, with who asked | Yes |
 | `clock`, `message` | The time, or two lines of your own | No |
 | `overlay:its-address-ending` | Any other overlay you have set up, such as `overlay:counter` | Yes |
 
@@ -43,6 +44,10 @@ While live, you and your moderators can change it from chat:
 | `!bar hide`, `!bar on` | Hides the bar, and brings it back |
 | `!bar reset` | Goes back to the cards in the settings |
 | `!bar set bits 2000`, `!bar set bitsgoal 8000` | Corrects a count or a goal. `subs` and `subsgoal` work the same way |
+
+## Music and the queue together
+
+Put `music` in one part and `queue` in the next, and in a column they sit one above the other. The queue comes from Stream Machine's song requests, so it fills once you are signed in to Twitch and the song bot is running.
 
 ## Another overlay inside the bar
 

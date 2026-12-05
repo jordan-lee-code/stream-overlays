@@ -900,7 +900,7 @@ asection("Mix It Up");
   atest("no overlay uses anything from StreamElements that the adapter does not provide", () => {
     // Neither StreamElements nor Mix It Up knows of Hype Trains, who is subscribed or what is playing. These are what Stream
     // Machine tells the overlays that show them, and their READMEs say what needs it.
-    const fromStreamMachine = { "hype-train": ["hype-train"], "tier3-spotlight": ["tier3-roster"], "unified-bar": ["hype-train", "tier3-roster", "bar-music", "goal-feed", "goal-bits"] };
+    const fromStreamMachine = { "hype-train": ["hype-train"], "tier3-spotlight": ["tier3-roster"], "unified-bar": ["hype-train", "tier3-roster", "bar-music", "bar-queue", "goal-feed", "goal-bits"] };
     const provided = ["message", "subscriber-latest", "cheer-latest", "tip-latest", "follower-latest", "raid-latest", "widget-button", "redemption-latest"];
     names.forEach(n => {
       const src = fs.readFileSync(path.join(repoRoot, "overlays", n, "widget", "widget.js"), "utf8");

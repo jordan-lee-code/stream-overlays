@@ -90,6 +90,16 @@
             }
           },
           {
+            "label": "A song queue",
+            "listener": "bar-queue",
+            "event": {
+              "songs": [
+                { "title": "The next song along", "artist": "The Hearth", "by": "{who}" },
+                { "title": "Another after that", "artist": "Lamplight" }
+              ]
+            }
+          },
+          {
             "label": "Music stops",
             "listener": "bar-music",
             "event": {

@@ -67,6 +67,20 @@ class Fed(AppCase):
         copy = self.ask("/api/overlays", {"copy": column})[1]["id"]
         self.assertEqual(self.app.instance(copy)["settings"], {"direction": "down"})
 
+    def test_an_open_bar_with_a_queue_card_is_told_what_is_waiting(self):
+        bar = self.ask("/api/overlays", {"overlay": "unified-bar"})[1]["id"]
+        asked = []
+        self.app.songs.feed = lambda: asked.append(1) or {"queue": [{"title": "One", "artist": "A", "requested_by": "Pip"}, {"artist": "no title"}]}
+        self.app.hub.open_counts = lambda: {bar: 1}
+        self.feeds.queue()
+        self.assertEqual(asked, [], "a bar with no queue card costs Spotify nothing")
+        self.ask(f"/api/overlays/{bar}", {"settings": {"slot4": "music", "slot5": "Song Queue"}})
+        self.feeds.queue()
+        self.assertEqual(self.stood(bar, "bar-queue"), {"songs": [{"title": "One", "artist": "A", "by": "Pip"}]})
+        self.ask(f"/api/overlays/{bar}", {"settings": {}})
+        self.app.remember("unifiedbar_v1", {"slots": [["clock", "queue"]]})
+        self.assertTrue(self.feeds.wants_queue(bar), "one added from chat counts too")
+
     def test_the_bar_can_count_from_the_twitch_goal(self):
         bar = self.ask("/api/overlays", {"overlay": "unified-bar"})[1]["id"]
         self.assertEqual(self.ask(f"/api/overlays/{bar}/follow", {"on": True})[0], 200)

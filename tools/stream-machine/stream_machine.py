@@ -122,7 +122,7 @@ class App:
         self.goals.tell()
         self.hypetrain.changed(again=True)
         self.songs = songs.Songs(data_folder, self.account)
-        self.feeds = feeds.Feeds(self.account, self.hub, self.instances, self.songs)
+        self.feeds = feeds.Feeds(self.account, self.hub, self.instances, self.songs, self.data.widgets.get)
         self.hub.watchers.append(self.feeds.event)
         self.songs.spotify_changed = lambda: self.reload(lambda overlay: overlay == "now-playing")
         self.games = games.Games(data_folder, self.data.settings, self.data.logins, self.account,

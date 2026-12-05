@@ -424,7 +424,12 @@
   }
   // ---- end of the decorations ----
 
-  var TICK_MS = 250, KEY = "unifiedbar_v1", SLOTS = 6;
+  var TICK_MS = 250, SLOTS = 6;
+  // In Stream Machine each bar and column keeps its own counts and cards. The first one keeps the plain name.
+  function keyName() {
+    var app = window.__streamMachine;
+    return "unifiedbar_v1" + (app && app.id && app.id !== "unified-bar" ? "_" + app.id : "");
+  }
   var el = {}, cfg = {};
   var state = null, loaded = false, waiting = [];
   var feeds = { hype: null, roster: null, music: null, goalFed: false };
@@ -432,8 +437,8 @@
   var urgent = {};                 // card -> until when it goes to the front
   var hidden = false;
 
-  var NAMES = { hype: 1, goal: 1, bitgoal: 1, subgoal: 1, topbits: 1, topgifter: 1, latest: 1, tier3: 1, music: 1, clock: 1, message: 1 };
-  var ALIASES = { hypetrain: "hype", goals: "goal", bits: "bitgoal", subs: "subgoal", top: "topbits", gifter: "topgifter", last: "latest", spotify: "music", nowplaying: "music", time: "clock" };
+  var NAMES = { hype: 1, goal: 1, bitgoal: 1, subgoal: 1, topbits: 1, topgifter: 1, latest: 1, tier3: 1, music: 1, queue: 1, clock: 1, message: 1 };
+  var ALIASES = { hypetrain: "hype", goals: "goal", bits: "bitgoal", subs: "subgoal", top: "topbits", gifter: "topgifter", last: "latest", spotify: "music", nowplaying: "music", songqueue: "queue", songs: "queue", nextsong: "queue", time: "clock" };
   var KINDS = { golden_kappa: "Golden Kappa ", treasure: "Treasure ", mythic: "Mythic " };
 
   function now() { return Date.now(); }
@@ -461,6 +466,9 @@
     c.gapMs = clamp(num(f.newStreamHours, 6), 0.5, 72) * 3600000;
     c.tier3Names = txt(f.tier3Names, "");
     c.musicEmpty = txt(f.musicEmpty, "No music playing");
+    c.queueShow = clamp(Math.floor(num(f.queueShow, 3)), 1, 10);
+    c.queueRequestsOnly = bool(f.queueRequestsOnly, false);
+    c.queueEmpty = txt(f.queueEmpty, "No songs queued");
     c.messageTitle = txt(f.messageTitle, "Welcome in");
     c.messageLine = txt(f.messageLine, "Grab a drink and get comfy");
     c.hour24 = bool(f.hour24, true);
@@ -508,7 +516,7 @@
     if (cfg.bitsStep > 0) while (state.bits >= state.bitsTarget) state.bitsTarget += cfg.bitsStep;
     if (cfg.subsStep > 0) while (state.subs >= state.subsTarget) state.subsTarget += cfg.subsStep;
   }
-  function save() { if (loaded) { state.lastSeen = now(); storeSave(KEY, state); } }
+  function save() { if (loaded) { state.lastSeen = now(); storeSave(keyName(), state); } }
   function wanted() { return state && state.slots ? state.slots : cfg.slots; }
 
   // ---------------------------------------------------------------------------
@@ -568,13 +576,22 @@
     if (name === "tier3") {
       var people = tier3People();
       if (!people.length) return null;
-      return { icon: "crown", head: people[slot.turn % people.length], sub: "Tier 3 supporter" };
+      return { icon: "crown", head: people[(slot.turns.tier3 || 0) % people.length], sub: "Tier 3 supporter" };
     }
     if (name === "music") {
       var m = feeds.music;
       if (!m) return null;
       return m.playing && m.title ? { icon: "note", head: String(m.title), sub: String(m.artist || ""), fill: num(m.length, 0) > 0 ? clamp((num(m.at, 0) + (now() - m.heard) / 1000) / m.length, 0, 1) : undefined }
         : cfg.musicEmpty ? { icon: "note", head: cfg.musicEmpty, sub: "" } : null;
+    }
+    if (name === "queue") {
+      var q = feeds.queue;
+      if (!q) return null;
+      var songs = q.songs.filter(function (one) { return !cfg.queueRequestsOnly || one.by; });
+      if (!songs.length) return cfg.queueEmpty ? { icon: "list", head: cfg.queueEmpty, sub: "", idle: true } : null;
+      var at = (slot.turns.queue || 0) % Math.min(songs.length, cfg.queueShow), song = songs[at];
+      var place = at ? "#" + (at + 1) + " in the queue" : "Up next";
+      return { icon: "list", head: song.title, sub: place + (song.by ? " \u00b7 for " + song.by : song.artist ? " \u00b7 " + song.artist : "") };
     }
     if (name === "clock") { var d = new Date(now()), hr = d.getHours(); return { icon: "clock", head: (cfg.hour24 ? two(hr) : String(hr % 12 || 12)) + ":" + two(d.getMinutes()) + (cfg.hour24 ? "" : hr < 12 ? " AM" : " PM"), sub: "Local time" }; }
     if (name === "message") return cfg.messageTitle || cfg.messageLine ? { icon: "megaphone", head: cfg.messageTitle, sub: cfg.messageLine } : null;
@@ -608,8 +625,8 @@
     slots = [];
     lists.forEach(function (list, i) {
       if (!list.length) return;
-      var node = made("div", "ub-slot", el.app), face = made("div", "ub-card", node);
-      var slot = { number: i + 1, cards: list.slice(), node: node, face: face, current: "", since: now(), turn: 0, frames: {}, key: "" };
+      var node = made("div", "ub-slot" + (list.some(function (n) { return n.indexOf("overlay:") === 0; }) && canFrame() ? " framed" : ""), el.app), face = made("div", "ub-card", node);
+      var slot = { number: i + 1, cards: list.slice(), node: node, face: face, current: "", since: now(), turns: {}, frames: {}, key: "" };
       slot.icon = made("div", "ub-icon", face);
       slot.badge = made("span", "ub-badge", slot.icon);
       var body = made("div", "ub-body", face);
@@ -634,6 +651,8 @@
   // one with nothing to say is passed over.
   function choose(slot) {
     var open = slot.cards.filter(function (n) { return available(n, slot); });
+    // An empty queue only says so where its part would otherwise have nothing, so that it does not take turns with real news.
+    if (open.length > 1 && open.indexOf("queue") !== -1 && card("queue", slot).idle) open.splice(open.indexOf("queue"), 1);
     if (!open.length) return "";
     // A train is the one thing that will not wait, so it comes before any other news.
     var first = open.indexOf("hype") !== -1 && pressing("hype") ? "hype" : open.filter(pressing)[0];
@@ -642,7 +661,7 @@
     if (i === -1) { slot.since = now(); return open[0]; }
     if (now() - slot.since < cfg.rotateSeconds * 1000) return slot.current;
     slot.since = now();
-    if (slot.current === "tier3") slot.turn += 1;
+    if (slot.current === "tier3" || slot.current === "queue") slot.turns[slot.current] = (slot.turns[slot.current] || 0) + 1;
     return open[(i + 1) % open.length];
   }
 
@@ -776,6 +795,12 @@
       if (was && feeds.music.playing && was.title !== feeds.music.title) push("music");
       render(); return;
     }
+    else if (listener === "bar-queue") {
+      feeds.queue = { songs: (listOf(e.songs) || []).filter(function (one) { return one && one.title; }).map(function (one) {
+        return { title: String(one.title), artist: String(one.artist || ""), by: String(one.by || "") };
+      }) };
+      render(); return;
+    }
     else if (listener === "goal-feed") { if (e.kind === "bits") feeds.goalFed = e.on === true; return; }
     else if (listener === "goal-bits") { if (feeds.goalFed && num(e.amount, 0) > 0) addBits(Math.floor(e.amount)); }
     else return;
@@ -809,7 +834,7 @@
     if (!el.app) return;
     applyLook();
     if (loaded) { settled(); el.shape = ""; render(); return; }
-    storeLoad(KEY, function (kept) {
+    storeLoad(keyName(), function (kept) {
       state = kept && kept.session ? kept : freshState();
       settled();
       loaded = true;

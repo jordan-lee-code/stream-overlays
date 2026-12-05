@@ -72,6 +72,26 @@ const only = (list, more) => Object.assign({ slot1: list, slot2: "", slot3: "", 
   for (let k = 0; k < 6; k++) { await w.advance(5100); seen.push(texts()[0]); }
   ok(seen.indexOf("Ann") !== -1 && seen.indexOf("Bo") !== -1 && seen.indexOf("Welcome in") !== -1, "Tier 3 supporters take a name each turn, between the other cards (" + seen + ")");
 
+  section("the song queue");
+  await fresh(only("queue")); ok(!shown(), "no queue card until the app speaks");
+  se("bar-queue", { songs: [] }); ok(texts()[0] === "No songs queued", "an empty queue says so (" + texts() + ")");
+  await fresh(only("Song Queue", { rotateSeconds: 5, urgentSeconds: 0, queueShow: 2 }));
+  se("bar-queue", { songs: [{ title: "One", artist: "A", by: "Pip" }, { title: "Two", artist: "B" }, { title: "Three", artist: "C" }] });
+  ok(texts()[0] === "One" && subOf(0) === "Up next \u00b7 for Pip", "what is next, and who asked (" + subOf(0) + ")");
+  await w.advance(5200); ok(texts()[0] === "Two" && subOf(0) === "#2 in the queue \u00b7 B", "then the one after (" + subOf(0) + ")");
+  await w.advance(5000); ok(texts()[0] === "One", "as many as asked for, and round again (" + texts() + ")");
+  await fresh(only("queue", { queueRequestsOnly: true })); se("bar-queue", { songs: [{ title: "Auto" }, { title: "Asked", by: "Bo" }] });
+  ok(texts()[0] === "Asked", "or only the requests");
+  await fresh(only("message, queue", { rotateSeconds: 5, urgentSeconds: 0 })); se("bar-queue", { songs: [] });
+  await w.advance(5200); ok(texts()[0] === "Welcome in", "an empty queue takes no turn from another card");
+
+  section("what is kept");
+  await fresh(only("message"), true); chat("!bar add 2 clock");
+  ok(Object.keys(w.storeData).join() === "unifiedbar_v1", "the first bar keeps the plain name (" + Object.keys(w.storeData) + ")");
+  w = make(); w.fake = T0; w.window.__streamMachine = { preview: false, id: "unified-bar-4669" };
+  await w.load(only("message"), true); chat("!bar add 2 clock");
+  ok(Object.keys(w.storeData).join() === "unifiedbar_v1_unified-bar-4669", "and each other one its own (" + Object.keys(w.storeData) + ")");
+
   section("dropping cards in and out");
   await fresh(only("message"));
   chat("!bar add 3 clock", "viewer"); ok(texts().length === 1, "a viewer cannot");

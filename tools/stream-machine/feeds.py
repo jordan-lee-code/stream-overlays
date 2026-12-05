@@ -1,4 +1,4 @@
-"""What some overlays show that no event brings them: everyone subscribed at Tier 3 right now, and what Spotify is playing.
+"""What some overlays show that no event brings them: everyone subscribed at Tier 3 right now, what Spotify is playing, and which songs are waiting.
 
 Both are things that are true for a while rather than things that happen, so they are told to the overlays that want them as
 standing messages, which a browser source loading later is given too."""
@@ -10,13 +10,15 @@ from twitch import TwitchError
 ROSTER = ("tier3-spotlight", "unified-bar")
 ROSTER_EVERY, ROSTER_RETRY, SOON = 600, 300, 15
 MUSIC_EVERY = 5
+QUEUE_NAMES = {"queue", "songqueue", "songs", "nextsong"}    # what the bar answers to for its queue card
+QUEUE_KEPT = 10
 PAGES = 100                          # a hundred to a page, so ten thousand subscribers
 SIGN_IN_AGAIN = "Sign out of Twitch and sign in again, so the app may see who is subscribed."
 
 
 class Feeds:
-    def __init__(self, account, hub, instances, songs, clock=time.monotonic):
-        self.account, self.hub, self.instances, self.songs, self.clock = account, hub, instances, songs, clock
+    def __init__(self, account, hub, instances, songs, kept, clock=time.monotonic):
+        self.account, self.hub, self.instances, self.songs, self.kept, self.clock = account, hub, instances, songs, kept, clock
         self.people, self.problem = None, ""
         self.due, self.heard = 0, -1e9
         self.stopped = threading.Event()
@@ -78,12 +80,33 @@ class Feeds:
         for ident in bars:
             self.hub.stand(ident, {"t": "event", "listener": "bar-music", "event": said})
 
+    def wants_queue(self, ident):
+        """Whether this bar has a queue card, in its settings or added from chat. Spotify is only asked about the queue
+        for a bar that shows it."""
+        settings = (self.instances().get(ident) or {}).get("settings") or {}
+        lists = [str(settings.get(f"slot{n}") or "").split(",") for n in range(1, 7)]
+        saved = self.kept("unifiedbar_v1" + ("" if ident == "unified-bar" else "_" + ident))
+        if isinstance(saved, dict) and isinstance(saved.get("slots"), list):
+            lists += [part for part in saved["slots"] if isinstance(part, list)]
+        return any("".join(str(word).lower().replace("_", " ").replace("-", " ").split()) in QUEUE_NAMES for part in lists for word in part)
+
+    def queue(self):
+        bars = [ident for ident in self.of("unified-bar") if self.hub.open_counts().get(ident) and self.wants_queue(ident)]
+        if not bars:
+            return
+        found = self.songs.feed() or {}
+        waiting = [{"title": str(s.get("title") or "")[:200], "artist": str(s.get("artist") or "")[:200], "by": str(s.get("requested_by") or "")[:40]}
+                   for s in found.get("queue") or [] if isinstance(s, dict) and s.get("title")][:QUEUE_KEPT]
+        for ident in bars:
+            self.hub.stand(ident, {"t": "event", "listener": "bar-queue", "event": {"songs": waiting}})
+
     def tick(self):
         if self.clock() >= self.due and self.of(*ROSTER):
             self.roster()
         if self.clock() - self.heard >= MUSIC_EVERY:
             self.heard = self.clock()
             self.music()
+            self.queue()
 
     def start(self):
         def run():

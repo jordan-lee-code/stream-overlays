@@ -68,8 +68,11 @@
 #ub-root.fill .ub-app.column .ub-slot { flex: 1 0 auto; }
 .ub-app.column.lines .ub-slot + .ub-slot::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 1px; }
 .ub-app.column .ub-body { text-align: left; }
-.ub-app.column .ub-frame { height: 8em; }
-#ub-root.fill .ub-app.column .ub-frame { height: 100%; }
+/* Every card in a column is as tall as the next, with or without a bar or a second line, and a part holding an overlay keeps
+   the same room whichever of its cards is up, so that taking turns moves nothing. */
+.ub-app.column .ub-card { height: 3.7em; }
+.ub-app.column .ub-slot.framed { min-height: 9.1em; }
+#ub-root.fill .ub-app.column .ub-slot.framed { flex: 1 0 9.1em; }
 .ub-card { display: flex; align-items: center; gap: 0.7em; min-width: 0; }
 .ub-slot.in .ub-card, .ub-slot.in .ub-frame { animation: ub-in 0.5s ease both; }
 @keyframes ub-in { from { opacity: 0; transform: translateY(0.4em); } }
@@ -83,6 +86,7 @@
 .ub-icon.star::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5L14.9 8.6L22.5 9.2L16.7 14.2L18.5 21.6L12 17.6L5.5 21.6L7.3 14.2L1.5 9.2L9.1 8.6Z'/%3E%3C/svg%3E"); }
 .ub-icon.crown::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 7l5 5 5-9 5 9 5-5-2 13H4z'/%3E%3C/svg%3E"); }
 .ub-icon.note::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 4l12-2v13.5a3 3 0 1 1-2-2.8V6.4l-8 1.4v10.7a3 3 0 1 1-2-2.8z'/%3E%3C/svg%3E"); }
+.ub-icon.list::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 4h13v2.6H2zM2 10.7h13v2.6H2zM2 17.4h8v2.6H2zM17 9l6-1.5v2.8l-3.8 1V18a3 3 0 1 1-2.2-2.9z'/%3E%3C/svg%3E"); }
 .ub-icon.clock::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm1 5v6l4 3-1.2 1.6L11 13V6z'/%3E%3C/svg%3E"); }
 .ub-icon.megaphone::before { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h4l11-6v18l-11-6H3zM7 16h3l1 6H8zM20 9h3v6h-3z'/%3E%3C/svg%3E"); }
 .ub-badge { position: absolute; top: -0.3em; right: -0.3em; min-width: 1.5em; padding: 0 0.3em; border-radius: 99px; background: var(--w-alarm); color: #fff; font-size: 0.75em; font-weight: 800; line-height: 1.5em; text-align: center; text-shadow: none; }
@@ -108,7 +112,8 @@
 #ub-root #ub-app.ub-app.slim { border-width: max(2px, 0.14cqw); }
 #ub-root #ub-app.ub-app.slim::after { inset: calc(max(2px, 0.14cqw) * -1); padding: max(2px, 0.14cqw); }
 /* Another overlay shown in a part of the bar. It keeps its own settings and look. */
-.ub-frame { width: 100%; height: 100%; border: 0; background: transparent; }
+.ub-frame { position: absolute; left: 0.7em; right: 0.7em; top: 0; bottom: 0; width: calc(100% - 1.4em); height: 100%; border: 0; background: transparent; }
+.ub-app.column .ub-frame { top: 0.55em; bottom: 0.55em; height: calc(100% - 1.1em); }
 
 #ub-app { position: relative; }
 

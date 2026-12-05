@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var BUILT_IN = [["hype", "Hype Train"], ["goal", "Bits and sub goals"], ["bitgoal", "Bits goal"], ["subgoal", "Sub goal"], ["topbits", "Top bits supporter"],
-    ["topgifter", "Top gifter"], ["latest", "Latest event"], ["tier3", "Tier 3 supporters"], ["music", "Music"], ["clock", "Clock"], ["message", "Your message"]];
+    ["topgifter", "Top gifter"], ["latest", "Latest event"], ["tier3", "Tier 3 supporters"], ["music", "Music"], ["queue", "Song queue"], ["clock", "Clock"], ["message", "Your message"]];
   var PARTS = 6;
 
   function board(ui, draft, overlays, change) {

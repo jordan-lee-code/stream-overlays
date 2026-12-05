@@ -27,7 +27,7 @@
   },
   "slot1": {
     "type": "text",
-    "label": "Cards in part 1 of the bar, separated by commas: hype, goal, bitgoal, subgoal, topbits, topgifter, latest, tier3, music, clock, message, or overlay:its-address-ending",
+    "label": "Cards in part 1 of the bar, separated by commas: hype, goal, bitgoal, subgoal, topbits, topgifter, latest, tier3, music, queue, clock, message, or overlay:its-address-ending",
     "value": "hype",
     "group": "Cards"
   },
@@ -140,6 +140,26 @@
     "type": "text",
     "label": "The music card with nothing playing (empty to leave it out)",
     "value": "No music playing",
+    "group": "Words"
+  },
+  "queueShow": {
+    "type": "number",
+    "label": "The queue card: how many of the next songs take turns on it (Stream Machine only)",
+    "value": 3,
+    "group": "Words",
+    "min": 1,
+    "max": 10
+  },
+  "queueRequestsOnly": {
+    "type": "checkbox",
+    "label": "The queue card: only songs somebody asked for",
+    "value": false,
+    "group": "Words"
+  },
+  "queueEmpty": {
+    "type": "text",
+    "label": "The queue card with nothing waiting (empty to leave it out)",
+    "value": "No songs queued",
     "group": "Words"
   },
   "messageTitle": {
