@@ -69,9 +69,16 @@ Under **Chat bot**: your own commands with `{user}`, `{arg}` and a `{count}`, wh
 
 Under **Rewards**, a channel point reward can play a sound, show a picture and words, change OBS scene (and change back), and say something in chat. Sounds and pictures play on the **stage**, one more browser source: make it the size of your canvas and put it above the rest.
 
-## Streams
+## Streams and reports
 
-**Streams** adds up each stream's subs, gifts, bits, tips, follows, raids and redemptions with the top supporters, and downloads it as a spreadsheet. It covers the time the app was running.
+**Streams** keeps each stream that happened while the app was running. When one ends, the dashboard opens its report, and the dock shows the short version.
+
+- **Figures** for viewers, chat, subs, bits, follows and raids, each beside your recent average once there are two earlier streams to average.
+- **What stands out**, in a few sentences: the busiest stretch of chat, what did better or worse than usual, what a raid did to your viewers, and how many people chatted who had not lately.
+- **Charts** over the length of the stream, which you can point at for figures or read as a table.
+- **Busiest moments**, as places to look for clips, and your top supporters and chatters.
+
+Viewers are counted once a minute. For chat, only who spoke and when is kept, never what they said, and all of it stays on this computer. Anything that happened while the app was closed is not in the report. Each stream also downloads as a spreadsheet.
 
 ## Moderators
 

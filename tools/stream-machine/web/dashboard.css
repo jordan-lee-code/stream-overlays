@@ -65,3 +65,15 @@ code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--
 #toast:empty { display: none; }
 #toast.bad { background: #8d2f39; }
 @media (max-width: 1100px) { .editor { grid-template-columns: 1fr; } .preview { position: static; order: -1; } }
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.tile { display: flex; flex-direction: column; gap: 2px; min-height: 92px; }
+.tile strong { font-size: 28px; line-height: 1.2; }
+.chart .frame { position: relative; }
+.plot { width: 100%; height: auto; display: block; }
+.plot text { fill: var(--soft); font-size: 11px; }
+.plot .grid { stroke: var(--rule); stroke-width: 1; }
+.plot .hair { stroke: var(--soft); stroke-width: 1; pointer-events: none; }
+.plot .mark { fill: #338ced; }
+.plot .line { fill: none; stroke: #338ced; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--field); border: 1px solid var(--rule); border-radius: 8px; padding: 3px 9px; font-size: 12px; white-space: nowrap; pointer-events: none; }

@@ -301,6 +301,14 @@ class Running(AppCase):
         self.assertEqual(self.ask("/api/state")[1]["port"], self.app.port)
         self.assertEqual(self.ask("/api/backup", {}, headers={"Origin": "https://elsewhere.example"})[0], 403)
 
+    def test_a_finished_stream_is_offered_until_its_report_is_opened(self):
+        self.app.history.began()
+        self.app.history.finished()
+        ident = self.ask("/api/state")[1]["report"]
+        self.assertEqual(self.ask("/api/control")[1]["found"]["report"]["id"], ident)
+        self.assertEqual(self.ask("/api/history/report", {"id": ident})[1]["found"]["id"], ident)
+        self.assertIsNone(self.ask("/api/state")[1]["report"])
+
     def test_ready_says_what_is_not_open(self):
         ident = self.add("alert-box")
         found = {x["name"]: x["state"] for x in self.ask("/api/ready")[1]["found"]}

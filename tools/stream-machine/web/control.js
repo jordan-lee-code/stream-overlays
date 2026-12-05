@@ -45,6 +45,15 @@
     return b;
   }
   function part(id, wanted) { document.getElementById(id).hidden = mod || !wanted; return !mod && wanted; }
+  function after(r, show) {
+    if (!part("after", show.after && r)) return;
+    draw("after", [r.id, r.notes], function (host) {
+      var figures = r.measures.map(function (m) { return m.label + " " + m.value.toLocaleString(); });
+      host.appendChild(el("div", { "class": "one" }, [el("strong", { text: r.length + " live" }), el("div", { text: figures.join(" · ") })]
+        .concat(r.notes.slice(0, 3).map(function (n) { return el("p", { "class": "soft", text: n }); }))
+        .concat([el("p", { "class": "soft", text: "The full report, with charts, is on the dashboard under Streams." })])));
+    });
+  }
   function bots(b, show) {
     if (!part("bots", show.bots)) return;
     draw("bots", b, function (host) {
@@ -197,8 +206,8 @@
       s.sections.forEach(function (x) { show[x.key] = x.show; });
       document.getElementById("main").hidden = choosing;
       document.getElementById("settings").hidden = !choosing;
-      if (!mod) { bots(s.bots, show); quick(s.alerts, show); rewards(s.rewards, show); moderators(s.mod, show); }
-      else ["bots", "quick", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
+      if (!mod) { after(s.report, show); bots(s.bots, show); quick(s.alerts, show); rewards(s.rewards, show); moderators(s.mod, show); }
+      else ["after", "bots", "quick", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
       numbers(s.numbers, show);
       songs(s.songs, show); overlays(s.overlays, show); chat(s.chatbot.problem, show); recent(s.activity, show);
       if (choosing) settings(s);

@@ -40,6 +40,7 @@
   // ---- the frame around every view -----------------------------------------------------------------------------------
   function overall() {
     var found = state.update, newer = found.state === "ready" || found.state === "available", note = document.getElementById("update");
+    document.getElementById("report").hidden = !state.report;
     note.hidden = !newer; note.textContent = newer ? "Version " + found.latest + " is ready" : "";
     var s = document.getElementById("status"), t = state.twitch, ev = state.events;
     var some = (ev.events || []).some(function (e) { return !e.ok; });
@@ -690,6 +691,11 @@
   }
   var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, addToObs: addToObs,
     state: function () { return state; }, onRefresh: function (fn) { refresh = fn; } };
+  var wantedReport = null;
+  ui.go = go;
+  ui.wanted = function () { return wantedReport; };
+  ui.openReport = function (id) { wantedReport = id; go("report"); };
+  document.getElementById("report").addEventListener("click", function () { ui.openReport(state.report); });
   var updateButton = document.getElementById("update");
   updateButton.addEventListener("click", function () { go("app"); });
 
@@ -700,6 +706,6 @@
   });
   window.addEventListener("beforeunload", function (e) { if (view.querySelector(".top button.primary:not(:disabled)")) { e.preventDefault(); e.returnValue = ""; } });
   var poll;
-  load().then(function () { go(state.overlays.length ? "overlay" : state.twitch.signedIn ? "add" : "connections", state.overlays.length ? state.overlays[0].id : undefined); }).catch(failed);
+  load().then(function () { if (state.report) return ui.openReport(state.report); go(state.overlays.length ? "overlay" : state.twitch.signedIn ? "add" : "connections", state.overlays.length ? state.overlays[0].id : undefined); }).catch(failed);
   poll = setInterval(function () { if (state) load().catch(function () { document.getElementById("status").textContent = "The app is not running"; document.getElementById("status").className = "pill bad"; }); }, 2000);
 }());

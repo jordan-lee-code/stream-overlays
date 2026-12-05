@@ -5,11 +5,15 @@ import io
 import threading
 import time
 
+import analytics
 from twitch import TwitchError
 
 KEEP = 100                  # streams
 ROWS = 5000                 # things remembered about any one of them
 SAME_STREAM = 15 * 60       # a stream that drops and comes back within this is carried on, not counted as two
+CHATTERS = 5000             # people whose messages are counted in one stream
+SAMPLES = 2000              # looks at the number watching: over a day of them, one a minute
+HEAVY = ("rows", "samples", "chat", "chatters")
 
 
 def blank(started):
@@ -67,6 +71,66 @@ class History:
         else:
             self.finished()
 
+    def chat(self, event):
+        """A chat message, as Twitch sends it. Only who spoke and when is counted, never what was said."""
+        source = event.get("source_broadcaster_user_id")
+        if source and source != event.get("broadcaster_user_id"):
+            return
+        with self.lock:
+            if not self.live():
+                return
+            stream = self.streams[-1]
+            minute = str(int((self.clock() - stream["started"]) // 60))
+            chat, people = stream.setdefault("chat", {}), stream.setdefault("chatters", {})
+            chat[minute] = chat.get(minute, 0) + 1
+            name = str(event.get("chatter_user_name", ""))[:50]
+            if name and (name in people or len(people) < CHATTERS):
+                people[name] = people.get(name, 0) + 1
+            # Written down with the next look at the viewers, not once a message.
+
+    def sample(self, account):
+        """Once a minute while live: how many are watching, and what the stream is called."""
+        user = account.saved().get("user_id")
+        if not user or not self.live():
+            return
+        try:
+            found = account.helix("streams?user_id=" + user).get("data") or []
+        except TwitchError:
+            found = []
+        with self.lock:
+            if not self.live():
+                return
+            stream = self.streams[-1]
+            if found:
+                samples = stream.setdefault("samples", [])
+                if len(samples) < SAMPLES:
+                    samples.append([round(self.clock()), int(found[0].get("viewer_count", 0))])
+                stream["title"] = str(found[0].get("title", ""))[:200]
+                stream["category"] = str(found[0].get("game_name", ""))[:100]
+            self.save()
+
+    def find(self, ident):
+        for index, stream in enumerate(self.streams):
+            if stream["started"] == ident:
+                return index
+        raise KeyError(ident)
+
+    def report(self, ident=None):
+        """The report on one stream, or on the latest."""
+        with self.lock:
+            if not self.streams:
+                raise ValueError("There is no stream to report on yet.")
+            index = len(self.streams) - 1 if ident is None else self.find(ident)
+            return analytics.report(self.streams, index, self.clock())
+
+    def news(self):
+        """The report on a stream that has just ended, for as long as it is still news."""
+        with self.lock:
+            last = self.streams[-1] if self.streams else None
+            if not last or last["ended"] is None or self.clock() - last["ended"] > analytics.FRESH:
+                return None
+            return analytics.report(self.streams, len(self.streams) - 1, self.clock())
+
     def event(self, listener, event):
         """Something the overlays were told of."""
         with self.lock:
@@ -118,7 +182,7 @@ class History:
                         totals.setdefault(kind, {})
                         totals[kind][name] = round(totals[kind].get(name, 0) + amount, 2)
                 top = {kind: sorted(found.items(), key=lambda p: -p[1])[:5] for kind, found in totals.items()}
-                out.append(dict({k: v for k, v in stream.items() if k != "rows"}, index=index, top=top))
+                out.append(dict({k: v for k, v in stream.items() if k not in HEAVY}, index=index, top=top, id=stream["started"]))
             return out[::-1]
 
     def sheet(self, index):

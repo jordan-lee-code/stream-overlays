@@ -106,6 +106,7 @@
         [["gift", "Top gifters"], ["bits", "Top cheerers"], ["tip", "Top tippers"]].forEach(function (k) {
           if (s.top[k[0]]) kids.push(p.soft(k[1] + ": " + s.top[k[0]].map(function (x) { return x[0] + " " + x[1]; }).join(", ")));
         });
+        kids.push(button("See the report", function () { ui.openReport(s.id); }, "primary"));
         kids.push(button("Download as a spreadsheet", function () {
           ui.api("history/sheet", { index: s.index }).then(function (d) { ui.save("stream-" + new Date(s.started * 1000).toISOString().slice(0, 10) + ".csv", new Blob([d.csv], { type: "text/csv" })); }).catch(ui.failed);
         }));

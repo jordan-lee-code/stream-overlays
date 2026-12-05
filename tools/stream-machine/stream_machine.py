@@ -146,11 +146,42 @@ class App:
         elif kind.startswith("stream."):
             self.history.twitch(kind, event)
         elif kind == "channel.chat.message":
+            if event.get("message_id") not in self.chatbot.sent:
+                self.history.chat(event)
             self.chatbot.chat(event)
         elif kind == "channel.raid":
             self.chatbot.raid(event)
         elif kind == "channel.channel_points_custom_reward_redemption.add":
             self.actions.redeemed(event)
+
+    # ---- after a stream ----------------------------------------------------------------------------------------------
+
+    def news(self):
+        """What the dock and the dashboard say about a stream that has just ended, until its report has been opened."""
+        found = self.history.news()
+        if not found:
+            return None
+        found["seen"] = self.data.settings.get("report_seen") == found["id"]
+        return found
+
+    def unseen_report(self):
+        found = self.news()
+        return found["id"] if found and not found["seen"] else None
+
+    def report(self, ident=None):
+        found = self.history.report(ident)
+        if found["ended"]:
+            self.data.settings.set("report_seen", found["id"])
+        return found
+
+    def watch_viewers(self):
+        def look():
+            while not self.eventsub.stopped.wait(60):
+                try:
+                    self.history.sample(self.account)
+                except (ValueError, OSError, KeyError):
+                    pass                       # a minute without a number is a gap in a chart, nothing worse
+        threading.Thread(target=look, daemon=True).start()
 
     # ---- running the stream from the control page and the OBS dock ---------------------------------------------------
 
@@ -169,7 +200,7 @@ class App:
                          "chat": {"on": self.chatbot.on(), "problem": self.chatbot.problem}},
                 "alerts": {"boxes": len(boxes), "held": held},
                 "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
-                "numbers": self.numbers(), "mod": self.remote_settings(),
+                "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
                 "overlays": found, "sections": self.dock.sections(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),
                                                  taking=bool(bot and bot.state.get("enabled"))),
                 "activity": self.hub.recent(25), "live": self.history.live(),
@@ -301,7 +332,7 @@ class App:
 
     def remote_view(self):
         seen = self.control()
-        seen.update(bots=None, alerts=None, rewards=[], numbers=None, mod=True)
+        seen.update(bots=None, alerts=None, rewards=[], numbers=None, mod=True, report=None)
         # Moderators see what they may use, whatever the streamer has chosen to keep in their own dock.
         seen["overlays"] = [dict(o, command="", showCommand=False,
                                  buttons=[dict(b, show=True) for b in o["buttons"] if b["field"] in MOD_BUTTONS[o["overlay"]]])
@@ -503,7 +534,7 @@ class App:
         return {"overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
-                "port": self.port, "mod": self.remote_status(), "emotes": self.emotes.status(), "restored": self.restored,
+                "report": self.unseen_report(), "port": self.port, "mod": self.remote_status(), "emotes": self.emotes.status(), "restored": self.restored,
                 "stage": {"url": self.stage_url(), "open": counts.get("stage", 0)},
                 "menu": self.songs.sr.where_names() if self.songs.sr else "applications menu",
                 "tips": {name: tip.status() for name, tip in self.tips.items()},
@@ -516,6 +547,7 @@ class App:
         self.songs.start()
         self.updates.start()
         self.chatbot.start()
+        self.watch_viewers()
         self.emotes.start()
         self.remote_open()
         self.eventsub.start()

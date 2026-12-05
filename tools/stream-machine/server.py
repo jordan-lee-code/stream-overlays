@@ -279,6 +279,8 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["chatbot", "reset"]:
             app.chatbot.reset_count(str(sent.get("name", "")))
             return self.json({})
+        if rest == ["history", "report"]:
+            return self.json({"found": app.report(sent.get("id"))})
         if rest == ["history", "sheet"]:
             index = sent.get("index")
             if not isinstance(index, int):
