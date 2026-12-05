@@ -43,7 +43,11 @@
       }, 400);
     }
     function finish() { at = -1; bar.textContent = ""; ui.api("setup", { done: true }).catch(ui.failed); }
-    return { start: function () { var s = ui.state(), first = 0; while (first < STEPS.length - 1 && STEPS[first].done && STEPS[first].done(s)) first++; show(first); }, draw: draw };
+    // Opened again later, it starts at the first thing still to do, or at the beginning when everything has been done.
+    return { start: function () {
+      var s = ui.state(), waiting = STEPS.map(function (one, i) { return one.done && !one.done(s) ? i : -1; }).filter(function (i) { return i >= 0; });
+      show(waiting.length ? waiting[0] : 0);
+    }, draw: draw };
   }
 
   window.StreamWizard = wizard;

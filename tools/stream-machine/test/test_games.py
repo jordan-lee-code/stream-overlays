@@ -1,15 +1,8 @@
-"""The two games inside the app. Where Node is installed, random evenings are also played to the standalone services the
-overlays have always had, and the app has to say and show exactly what they do."""
+"""The two games inside the app."""
 import datetime
+import gzip
 import json
 import random
-import shutil
-import socket
-import subprocess
-import time
-import unittest
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
 import games
@@ -21,7 +14,6 @@ import wheel
 from test_app import AppCase
 
 HERE = Path(__file__).resolve().parent
-OVERLAYS = HERE.parents[2] / "overlays"
 START = int(datetime.datetime(2026, 12, 10, 12).timestamp() * 1000)
 
 
@@ -133,58 +125,28 @@ def evening(seed, length=90):
     return steps
 
 
-@unittest.skipUnless(shutil.which("node") and (OVERLAYS / "giveaway-wheel" / "server" / "wheel-server.js").is_file(), "needs Node and the whole project")
-class SameAsTheStandaloneServices(helpers.Case):
-    def replay(self, env, rules, scenarios):
-        job = {"env": env, "start": START, "followers": FOLLOWERS, "chance": CHANCE, "scenarios": scenarios}
-        done = subprocess.run(["node", str(HERE / "wheel_replay.js")], input=json.dumps(job), capture_output=True, text=True, timeout=100)
-        self.assertEqual(done.returncode, 0, done.stderr[-2000:])
-        for number, (theirs, steps) in enumerate(zip(json.loads(done.stdout), scenarios)):
-            ours = World(self.folder(), rules).play(steps)
-            for at, (mine, other) in enumerate(zip(ours, theirs)):
-                self.assertEqual(json.loads(json.dumps(mine)), other, f"evening {number}, step {at}: {steps[at]}")
+class AsExpected(helpers.Case):
+    """Long evenings with everything that can be done to a giveaway, and a long round of Two Truths, each with what should be
+    said and shown at every step. If a rule is changed on purpose, these are what to record again."""
 
-    def test_the_wheel_says_and_shows_what_the_service_does(self):
-        self.replay({"WHEEL_CHANNEL": "streamer", "WHEEL_TWITCH_CLIENT_ID": "c", "WHEEL_SE_TOKEN": "t"}, {}, [evening(n) for n in range(40)])
+    @classmethod
+    def setUpClass(cls):
+        cls.expected = json.loads(gzip.decompress((HERE / "games-expected.json.gz").read_bytes()))
 
-    def test_and_under_other_rules(self):
-        env = {"WHEEL_CHANNEL": "streamer", "WHEEL_TWITCH_CLIENT_ID": "c", "WHEEL_SE_TOKEN": "t", "WHEEL_WHO": "anyone", "WHEEL_START_OPEN": "1",
-               "WHEEL_CONFIRM": "0", "WHEEL_REMOVE_WINNER": "0", "WHEEL_SUB_WEIGHT": "3", "WHEEL_VIP_WEIGHT": "2", "WHEEL_MAX_ENTRIES": "6",
-               "WHEEL_WHO_CAN_SPIN": "broadcaster", "WHEEL_SPIN_SECONDS": "2", "WHEEL_CARD_SECONDS": "1"}
-        rules = {"who": "anyone", "startOpen": True, "confirm": False, "removeWinner": False, "subWeight": 3, "vipWeight": 2, "maxEntries": 6,
-                 "whoCanSpin": "broadcaster", "spinSeconds": 2, "cardSeconds": 1}
-        self.replay(env, rules, [evening(1000 + n) for n in range(25)])
-        self.replay(dict(env, WHEEL_CONFIRM="1"), dict(rules, confirm=True), [evening(2000 + n) for n in range(15)])
+    def test_every_evening_goes_as_recorded(self):
+        for number, evening_ in enumerate(self.expected["evenings"]):
+            shown = {}
+            for at, (mine, (said, changed)) in enumerate(zip(World(self.folder(), evening_["rules"]).play(evening_["steps"]), evening_["seen"])):
+                shown.update(changed)
+                self.assertEqual((mine["said"], json.loads(json.dumps(mine["state"]))), (said, shown),
+                                 f"evening {number}, step {at}: {evening_['steps'][at]}")
 
-    def test_two_truths_walks_a_round_as_the_server_does(self):
-        rows = [{"number": n, "username": f"v{n}", "letter": "ABC"[n % 3], "a": "one", "b": "two", "c": "three"} for n in (1, 2, 4)]
-        rows.append({"number": 5, "username": "short", "letter": "B", "lie": "only this"})
-        with socket.socket() as spare:
-            spare.bind(("127.0.0.1", 0))
-            port = spare.getsockname()[1]
-        theirs, ours = self.folder(), self.folder()
-        for folder in (theirs, ours):
-            (folder / "running-order.json").write_text(json.dumps(rows))
-        process = subprocess.Popen([shutil.which("node"), str(OVERLAYS / "spot-the-lie" / "server" / "lie-server.js")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                   env={"PATH": "/usr/bin:/bin", "LIE_SECRET": "a-long-enough-key", "LIE_PORT": str(port), "LIE_DATA": str(theirs)})
-        self.addCleanup(process.wait)
-        self.addCleanup(process.terminate)
-
-        def get(path):
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as answer:
-                return answer.read().decode()
-        for _ in range(100):
-            try:
-                get("/health")
-                break
-            except OSError:
-                time.sleep(0.05)
-        mine, pick = lie.Lie(ours), random.Random(7)
-        for turn in range(250):
-            what = pick.choice(["step", "step", "step", "prev", "next", "reset", "refresh", "who 2", "lie 4", "2", "9", "", "answer", "name 5"])
-            said = get("/?" + urllib.parse.urlencode({"q": what, "key": "a-long-enough-key", "id": f"i{turn // 2 * 2 if turn % 9 == 1 else turn}"}))
-            self.assertEqual(mine.command(what, f"i{turn // 2 * 2 if turn % 9 == 1 else turn}"), said, f"{turn}: {what}")
-            self.assertEqual(mine.public(), json.loads(get("/state")), f"{turn}: {what}")
+    def test_two_truths_goes_as_recorded(self):
+        folder = self.folder()
+        (folder / "running-order.json").write_text(json.dumps(self.expected["lie"]["rows"]))
+        game = lie.Lie(folder)
+        for turn, (what, ident, said, shown) in enumerate(self.expected["lie"]["turns"]):
+            self.assertEqual((game.command(what, ident), game.public()), (said, shown), f"{turn}: {what}")
 
 
 class TheWheel(helpers.Case):

@@ -154,7 +154,7 @@ Also under **Chat bot**, the messages sent with cheers, tips, resubs and rewards
 
 ## Setting up
 
-The first time it opens, a guide along the top walks through signing in to Twitch, adding an overlay, putting it in OBS, song requests and tips, ticking each off as it is done. It can be opened again under **Settings**, **General**.
+The first time it opens, a guide along the top walks through signing in to Twitch, adding an overlay, putting it in OBS, song requests and tips, ticking each off as it is done. **Setup guide** at the top of the window opens it again at any time, starting at the first thing still to do, and any step can be picked from its row.
 
 ## Search
 
@@ -173,7 +173,7 @@ The **Giveaway Wheel** and **Two Truths and a Lie** run inside Stream Machine, w
 - The wheel reads chat and replies as the channel you signed in with. Its commands are the ones described with the overlay, such as `!spin open`, `!spin`, `!spin ban @name` and `!enter`.
 - Two Truths can **import a CSV file** whose first row names the columns `Twitch Username`, `Truth 1`, `Truth 2` and `Lie`. People keep their order, and where each lie sits among A, B and C is shuffled so that the letters come up evenly, never the same one three times running, and never A, B, C straight through. Importing replaces the running order and starts from the top, without showing you the answers.
 - Two Truths takes its running order from the page, which keeps the answers hidden until you ask for them. Moderators with full access never see it.
-- If you still run either game's own server somewhere else, stop it, or both will answer chat.
+- Stream Machine's games are its own, separate from the wheel and answer servers that can be hosted for the overlays elsewhere, and neither touches the other. Only have one of them answering in any one channel's chat.
 
 ## Themes
 

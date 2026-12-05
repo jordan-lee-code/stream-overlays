@@ -15,7 +15,7 @@
     function labelled(label, node) { return row([el("span", { style: "min-width:240px", text: label }), node]); }
 
     view.appendChild(el("h2", { text: "Games" }));
-    view.appendChild(soft("The Giveaway Wheel and Two Truths and a Lie run inside Stream Machine. Add the overlay, switch the game on here, and that is all of it. If you still run either one somewhere else, stop that one, or both will answer chat."));
+    view.appendChild(soft("The Giveaway Wheel and Two Truths and a Lie run inside Stream Machine. Add the overlay, switch the game on here, and that is all of it. They are separate from any wheel or answer server hosted elsewhere; only have one answering in your chat."));
     var host = el("div");
     view.appendChild(host);
 

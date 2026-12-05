@@ -1,9 +1,8 @@
 """The Giveaway Wheel's giveaway, run by the app itself: who has asked to join, whether Twitch says they may, the one list
 the overlay draws from, and what is said in chat about it.
 
-It behaves as the service in overlays/giveaway-wheel/server does for people who host it themselves, and keeps its list in
-the same form, and a test plays the same evening to both and expects the same answers. A change of rules in one belongs in
-the other.
+It is the app's own, and shares nothing with the wheel service that can be hosted separately: neither one has to change
+when the other does.
 
 Nothing here waits or talks to the network on its own. Time, Twitch, chat and chance are all handed in."""
 import copy

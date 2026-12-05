@@ -20,7 +20,7 @@
     { view: "activity", title: "Activity", words: "recent events log alerts", parts: [] }
   ];
   var SETTINGS = [
-    { tab: "General", parts: [["Shortcuts", "desktop start menu"], ["The app's window", "close minimise taskbar quit"], ["Setting up", "wizard guide first time"], ["Starting by itself", "startup login boot obs script"], ["Addresses", "port url"]] },
+    { tab: "General", parts: [["Shortcuts", "desktop start menu"], ["The app's window", "close minimise taskbar quit"], ["Setting up", "run again"], ["Starting by itself", "startup login boot obs script"], ["Addresses", "port url"]] },
     { tab: "Updates", parts: [["Updates", "version new release go back"]] },
     { tab: "Emotes", parts: [["Extra emotes in chat", "7tv bttv betterttv frankerfacez ffz"]] },
     { tab: "Moderators", parts: [["Control page", "mod link remote tunnel cloudflared"], ["Full access", "mod link support"]] },
@@ -91,6 +91,7 @@
         out.push(entry(p.title, "Page", p.words, to(p.view)));
         p.parts.forEach(function (part) { out.push(entry(part[0], p.title, part[1], to(p.view, null, byText(part[0])))); });
       });
+      if (!s.remote) out.push(entry("Setup guide", "Walk through setting up", "wizard first time start again help", ui.setUp));
       if (!s.remote) SETTINGS.forEach(function (t) {
         out.push(entry(t.tab + " settings", "Settings", "settings options", function () { ui.openSettings(t.tab); }));
         t.parts.forEach(function (part) {

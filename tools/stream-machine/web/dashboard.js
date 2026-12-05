@@ -50,7 +50,7 @@
     // A moderator with full access has the streamer's dashboard, without the parts that are the streamer's alone.
     if (state.remote) {
       ["connections", "obs", "games"].forEach(function (v) { var b = document.querySelector('nav [data-view="' + v + '"]'); if (b) b.hidden = true; });
-      document.getElementById("settings").hidden = true; document.getElementById("quit").hidden = true;
+      document.getElementById("settings").hidden = true; document.getElementById("quit").hidden = true; document.getElementById("guide").hidden = true;
       s.textContent = "Moderating for " + t.name; s.className = "pill " + (ev.state === "connected" ? "good" : "warn");
     }
   }
@@ -808,6 +808,7 @@
   window.StreamSearch(ui);
   var guide = window.StreamWizard(ui);
   ui.setUp = function () { guide.start(); };
+  document.getElementById("guide").addEventListener("click", ui.setUp);
   var poll;
   load().then(function () { if (state.setup.offer) return guide.start(); if (state.report) return ui.openReport(state.report); go(state.overlays.length ? "overlay" : state.twitch.signedIn || state.remote ? "add" : "connections", state.overlays.length ? state.overlays[0].id : undefined); }).catch(failed);
   poll = setInterval(function () { if (state) load().then(guide.draw).catch(function () { document.getElementById("status").textContent = "The app is not running"; document.getElementById("status").className = "pill bad"; }); }, 2000);

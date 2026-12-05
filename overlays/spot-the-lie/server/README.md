@@ -10,8 +10,6 @@ You will need:
 
 The server has automated tests. The hosting steps below have not been run from start to finish on a fresh machine, so if one does not match what you see, trust the tool's own documentation.
 
-If you use [Stream Machine](../../../tools/stream-machine/README.md), the game is built into it, and none of this service or its hosting is needed.
-
 ## 1. Copy the files across
 
 On your computer, open a terminal in the folder with these files: `lie-server` if you unzipped the download, or `server` if you have the whole repository. Then run these, replacing `YOURNAME@raspberrypi.local` with your own login:

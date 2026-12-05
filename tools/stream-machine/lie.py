@@ -1,8 +1,7 @@
 """Two Truths and a Lie, run by the app itself. It keeps the answers in a file on this computer and walks through them one
 step at a time. What it tells the overlay is only ever what has already been revealed.
 
-It behaves as the server in overlays/spot-the-lie/server does for people who host it themselves, and keeps the same files,
-and a test plays the same round to both. A change to the game in one belongs in the other."""
+It is the app's own, and shares nothing with the answer server that can be hosted separately."""
 import json
 import re
 import threading
