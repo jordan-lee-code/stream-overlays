@@ -212,6 +212,8 @@ class Handler(BaseHTTPRequestHandler):
                       "ready": app.ready}
             if len(rest) == 1 and rest[0] in simple:
                 return self.json({"found": simple[rest[0]]()})
+            if rest == ["stream"]:
+                return self.json({"found": app.stream.look()})
             if rest == ["backups"]:
                 return self.json(app.autobackup.status())
             if rest == ["songs"]:
@@ -346,6 +348,8 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["mod", "newkey"]:
             app.new_links()
             return self.json(app.remote_status())
+        if rest[:1] == ["stream"] and len(rest) >= 2:
+            return self.json(self.stream_does(rest[1:], sent))
         if rest[:1] == ["backups"] and len(rest) == 2:
             if rest[1] == "now":
                 app.autobackup.make()
@@ -416,6 +420,24 @@ class Handler(BaseHTTPRequestHandler):
             self.json({})
             return app.quit()
         raise KeyError(self.path)
+
+    def stream_does(self, what, sent):
+        tools = self.app.stream
+        if what == ["categories"]:
+            return {"found": tools.categories(sent.get("query", ""))}
+        if what == ["info"]:
+            return tools.change(sent.get("title"), sent.get("gameId"))
+        if what == ["poll"]:
+            return tools.poll(sent.get("title"), sent.get("choices"), sent.get("seconds"))
+        if what == ["poll", "end"]:
+            return tools.end_poll()
+        if what == ["prediction"]:
+            return tools.prediction(sent.get("title"), sent.get("choices"), sent.get("seconds"))
+        if what[:1] == ["prediction"] and len(what) == 2:
+            return tools.settle(what[1], str(sent.get("outcome", "")))
+        if what == ["ad"]:
+            return tools.ad(sent.get("length"))
+        raise KeyError("/".join(what))
 
     def song_request(self, what, sent):
         app = self.app

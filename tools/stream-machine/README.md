@@ -22,7 +22,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application without its secret signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to manage channel point rewards, and to make clips and stream markers.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to make announcements and give shoutouts, to change your title and category, to run polls, predictions and ads, to manage channel point rewards, and to make clips and stream markers.
 
 With a **Public** application there is no client secret to keep. If you already have a **Confidential** one, such as the Song Request Bot's, you can use it instead: choose the bot's `config.json` under **Connections**, or paste the Client ID and client secret. The secret is then kept in `logins.json` with the sign-in. Either way you approve a new code, since Stream Machine asks for more permissions than the bot did. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -61,7 +61,9 @@ Add **Alert Box** for follows, subs, resubs, gifts, bits, tips, raids and channe
 
   It starts with only what is likely to be wanted mid-stream. From the start it can **start and stop** the song bot and the chat bot, close song requests, pause the music, hold every alert, mark a moment in the stream and make a clip.
 
-  **Settings** at the top of the dock switches on more: reward sounds, viewers and time live, the moderators' page, chat and shoutouts, any other button of any overlay, and a box for typing an overlay's commands. Test and demo buttons are never in it.
+  **Title and category** can be changed from the dock without opening Twitch.
+
+  **Settings** at the top of the dock switches on more: polls and predictions (which Twitch allows affiliates and partners), ad breaks, reward sounds, viewers and time live, the moderators' page, chat and shoutouts, any other button of any overlay, and a box for typing an overlay's commands. Test and demo buttons are never in it.
 - **Adding sources.** In OBS, enable **Tools**, **WebSocket Server Settings**, and give the app the password under **OBS**. **Add** then makes the browser source in the scene you choose, at the size you give.
 - **Ready check** shows what is connected and which overlays are open, and can send a test alert.
 

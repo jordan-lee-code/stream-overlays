@@ -20,7 +20,8 @@ EVENTSUB = "wss://eventsub.wss.twitch.tv/ws"
 # The chat and redemption permissions are for song requests: the bot answers in chat, and can pause its own reward.
 SCOPES = ["user:read:chat", "bits:read", "moderator:read:followers", "channel:manage:redemptions", "channel:read:goals",
           "chat:read", "chat:edit",
-          "user:write:chat", "moderator:manage:shoutouts", "moderator:manage:announcements", "clips:edit", "channel:manage:broadcast"]
+          "user:write:chat", "moderator:manage:shoutouts", "moderator:manage:announcements",
+          "channel:manage:polls", "channel:manage:predictions", "channel:edit:commercial", "clips:edit", "channel:manage:broadcast"]
 GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 NOT_PUBLIC = ("This Twitch application's client type is not Public, so without its client secret the sign-in cannot be "
               "renewed and ends after about four hours. Sign in again with the client secret filled in, or use an application "

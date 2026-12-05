@@ -109,6 +109,68 @@
     var minutes = Math.max(0, Math.floor((Date.now() - Date.parse(n.since)) / 60000));
     box.textContent = n.viewers + " watching · " + Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
   }
+  // ---- title, category, polls, predictions and ads -------------------------------------------------------------------
+  var streamAt = 0, stream = null, streamTrouble = "";
+  function twitch(path, body, words) {
+    return ask("/api/stream/" + path, body || {}).then(function (r) { say(r.said || words || "Done."); streamAt = 0; refresh(); return r; }).catch(function (e) { say(e.message, true); });
+  }
+  // A part being typed in is not redrawn under the person typing.
+  function busy(id) { var a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && document.getElementById(id).contains(a); }
+  function titles() {
+    if (busy("stream")) return;
+    draw("stream", [stream && stream.title, stream && stream.game, streamTrouble], function (host) {
+      if (!stream) { host.appendChild(el("p", { "class": "soft", text: streamTrouble || "Asking Twitch." })); return; }
+      var title = el("input", { type: "text", value: stream.title, maxlength: "140", "aria-label": "Stream title" });
+      host.appendChild(el("form", { "class": "row", onsubmit: function (e) { e.preventDefault(); title.blur(); twitch("info", { title: title.value }, "Title changed."); } }, [title, el("button", { type: "submit", text: "Set title" })]));
+      var game = el("input", { type: "text", placeholder: stream.game || "Category", "aria-label": "Find a category" }), found = el("div", { "class": "row" });
+      host.appendChild(el("p", { "class": "soft", text: "Category: " + (stream.game || "none") }));
+      host.appendChild(el("form", { "class": "row", onsubmit: function (e) {
+        e.preventDefault();
+        ask("/api/stream/categories", { query: game.value }).then(function (r) {
+          found.textContent = "";
+          if (!r.found.length) say("No category by that name.", true);
+          r.found.forEach(function (c) { found.appendChild(button(c.name, function () { document.activeElement.blur(); twitch("info", { gameId: c.id }, "Category changed to " + c.name + "."); })); });
+        }).catch(function (er) { say(er.message, true); });
+      } }, [game, el("button", { type: "submit", text: "Find" })]));
+      host.appendChild(found);
+    });
+  }
+  function asking(host, label, path, usual, least) {
+    var title = el("input", { type: "text", placeholder: label, "aria-label": label }), options = el("textarea", { rows: "3", placeholder: "One choice a line", "aria-label": label + " choices" });
+    var length = el("input", { type: "number", value: usual, min: least, max: "1800", "aria-label": "Seconds", style: "max-width:90px" });
+    host.appendChild(el("div", { "class": "one" }, [el("strong", { text: label }), el("div", { "class": "row" }, [title]), el("div", { "class": "row" }, [options]),
+      el("div", { "class": "row" }, [length, el("span", { "class": "soft", text: "seconds" }), button("Start", function () { twitch(path, { title: title.value, choices: options.value.split("\n"), seconds: parseInt(length.value, 10) }); })])]));
+  }
+  function polls() {
+    if (busy("polls")) return;
+    draw("polls", [stream && stream.poll, stream && stream.prediction, stream && stream.trouble, streamTrouble], function (host) {
+      if (!stream) { host.appendChild(el("p", { "class": "soft", text: streamTrouble || "Asking Twitch." })); return; }
+      if (stream.trouble) host.appendChild(el("p", { "class": "soft", text: stream.trouble }));
+      var p = stream.poll, g = stream.prediction;
+      if (p) host.appendChild(el("div", { "class": "one" }, [el("strong", { text: "Poll: " + p.title })].concat(p.choices.map(function (c) { return el("div", { text: c.title + ": " + c.votes }); }), [el("div", { "class": "row" }, [button("End the poll", function () { twitch("poll/end"); })])])));
+      else asking(host, "New poll", "poll", "60", "15");
+      if (g) host.appendChild(el("div", { "class": "one" }, [el("strong", { text: "Prediction: " + g.title + (g.status === "LOCKED" ? " (locked)" : "") })].concat(g.choices.map(function (c) {
+        return el("div", { "class": "row" }, [el("span", { "class": "grow", text: c.title }), button("This happened", function () { if (window.confirm("Pay out for " + c.title + "?")) twitch("prediction/resolve", { outcome: c.id }); })]);
+      }), [el("div", { "class": "row" }, [g.status === "ACTIVE" ? button("Lock guesses", function () { twitch("prediction/lock"); }) : null, button("Call it off", function () { if (window.confirm("Call off the prediction and return the points?")) twitch("prediction/cancel"); })])])));
+      else asking(host, "New prediction", "prediction", "120", "30");
+    });
+  }
+  function ads() {
+    draw("ads", 1, function (host) {
+      host.appendChild(el("div", { "class": "row" }, [30, 60, 90, 180].map(function (n) { return button(n + " seconds", function () { if (window.confirm("Run a " + n + " second ad now?")) twitch("ad", { length: n }); }); })));
+    });
+  }
+  function twitchParts(show, signedIn) {
+    var wanted = part("stream", show.stream && signedIn), polling = part("polls", show.polls && signedIn);
+    if (part("ads", show.ads && signedIn)) ads();
+    if (!wanted && !polling) return;
+    if (Date.now() - streamAt > 15000) {
+      streamAt = Date.now();
+      ask("/api/stream").then(function (r) { stream = r.found; streamTrouble = ""; if (wanted) titles(); if (polling) polls(); })
+        .catch(function (e) { stream = null; streamTrouble = e.message; if (wanted) titles(); if (polling) polls(); });
+    } else { if (wanted) titles(); if (polling) polls(); }
+  }
+
   function songs(s, show) {
     document.getElementById("songs").hidden = !s.on || !show.songs;
     var q = s.queue || {};
@@ -211,6 +273,7 @@
       if (!mod) { after(s.report, show); bots(s.bots, show); quick(s.alerts, show); rewards(s.rewards, show); moderators(s.mod, show); }
       else ["after", "bots", "quick", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
       numbers(s.numbers, show);
+      if (!mod) twitchParts(show, s.twitch.signedIn); else ["stream", "polls", "ads"].forEach(function (id) { document.getElementById(id).hidden = true; });
       songs(s.songs, show); overlays(s.overlays, show); chat(s.chatbot.problem, show); recent(s.activity, show);
       if (choosing) settings(s);
     }).catch(function (e) {

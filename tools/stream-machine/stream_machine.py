@@ -39,6 +39,7 @@ import songs            # noqa: E402
 import server           # noqa: E402
 import themes           # noqa: E402
 import tips             # noqa: E402
+import twitchtools      # noqa: E402
 import window           # noqa: E402
 from hub import Hub     # noqa: E402
 from store import Data, load_json  # noqa: E402
@@ -66,6 +67,7 @@ class App:
         self.goals = goals.Goals(self.account, self.hub, self.data.settings, self.followers)
         self.dock = dock.Dock(self.data.settings)
         self.autobackup = autobackup.AutoBackup(self.data.folder, self.data.settings)
+        self.stream = twitchtools.StreamTools(self.account)
         self.history = history.History(self.data.history)
         self.hub.watchers.append(self.history.event)
         self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)
