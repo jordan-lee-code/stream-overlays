@@ -7,6 +7,7 @@ from twitch import TwitchError
 
 KEPT = 12                       # seconds an answer about the stream is reused
 AD_LENGTHS = (30, 60, 90, 120, 150, 180)
+REMEMBERED = 25                 # categories kept for the drop down
 
 
 def words(value, longest):
@@ -27,8 +28,9 @@ def seconds(value, low, high):
 
 
 class StreamTools:
-    def __init__(self, account, clock=time.time):
-        self.account, self.clock = account, clock
+    def __init__(self, account, settings, clock=time.time):
+        self.account, self.settings, self.clock = account, settings, clock
+        self.names = {}                           # id -> name, for categories that have been searched for
         self.kept, self.at = None, 0
 
     def me(self):
@@ -48,10 +50,40 @@ class StreamTools:
     def one(self, path):
         return (self.ask(path).get("data") or [{}])[0]
 
+    def used(self):
+        return self.settings.get("categories", {})
+
+    def remember(self, ident, name, chosen):
+        """Keep a category for the drop down. Only choosing it here counts as a use; one the channel is merely on is kept
+        so that it can be gone back to. When there are too many, the one untouched for longest goes."""
+        kept = self.used()
+        if not ident or not name or (not chosen and ident in kept):
+            return
+        row = kept.get(ident, {"uses": 0})
+        kept[ident] = {"name": name, "uses": row["uses"] + (1 if chosen else 0), "at": self.clock()}
+        for old in sorted(kept, key=lambda i: kept[i]["at"])[:max(0, len(kept) - REMEMBERED)]:
+            del kept[old]
+        self.settings.set("categories", kept)
+
+    def recent(self):
+        """The categories used here, the most used first, and among equals the latest."""
+        kept = self.used()
+        order = sorted(kept, key=lambda i: (-kept[i]["uses"], -kept[i]["at"]))
+        return [{"id": i, "name": kept[i]["name"]} for i in order]
+
+    def name_of(self, ident):
+        found = self.names.get(ident) or self.used().get(ident, {}).get("name")
+        if found:
+            return found
+        try:
+            return str(self.one("games?id=" + ident).get("name", ""))
+        except ValueError:
+            return ""
+
     def look(self, fresh=False):
         """The title and category, and the newest poll and prediction. A part Twitch will not answer is left empty."""
         if not fresh and self.kept and self.clock() - self.at < KEPT:
-            return self.kept
+            return dict(self.kept, recent=self.recent())
         me = self.me()
         channel = self.one("channels?broadcaster_id=" + me)
         found = {"title": channel.get("title", ""), "game": channel.get("game_name", ""), "gameId": channel.get("game_id", ""),
@@ -68,7 +100,8 @@ class StreamTools:
                               "choices": [{"id": p.get("id", ""), "title": p.get("title", ""),
                                            "votes": p.get("votes", p.get("users", 0))} for p in parts]}
         self.kept, self.at = found, self.clock()
-        return found
+        self.remember(found["gameId"], found["game"], False)
+        return dict(found, recent=self.recent())
 
     def done(self, said):
         self.kept = None
@@ -79,7 +112,11 @@ class StreamTools:
         if not query:
             return []
         found = self.ask("search/categories?" + urllib.parse.urlencode({"query": query, "first": 8})).get("data") or []
-        return [{"id": str(c.get("id", "")), "name": str(c.get("name", ""))} for c in found]
+        rows = [{"id": str(c.get("id", "")), "name": str(c.get("name", ""))} for c in found]
+        if len(self.names) > 500:
+            self.names.clear()
+        self.names.update((r["id"], r["name"]) for r in rows)
+        return rows
 
     def change(self, title=None, game=None):
         body = {}
@@ -94,6 +131,8 @@ class StreamTools:
         if not body:
             raise ValueError("There is nothing to change.")
         self.ask("channels?broadcaster_id=" + self.me(), "PATCH", body)
+        if game is not None:
+            self.remember(str(game), self.name_of(str(game)), True)
         return self.done("Changed.")
 
     def poll(self, title, options, length):

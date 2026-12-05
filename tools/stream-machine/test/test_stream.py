@@ -30,7 +30,7 @@ class Account:
 class Tools(helpers.Case):
     def setUp(self):
         self.account, self.now = Account(), [100.0]
-        self.tools = twitchtools.StreamTools(self.account, clock=lambda: self.now[0])
+        self.tools = twitchtools.StreamTools(self.account, self.data().settings, clock=lambda: self.now[0])
 
     def last(self):
         return self.account.calls[-1]
@@ -45,11 +45,30 @@ class Tools(helpers.Case):
         self.tools.change(title="  New   one ")
         self.assertEqual(self.last(), ("PATCH", "channels?broadcaster_id=42", {"title": "New one"}))
         self.tools.change(game="9")
-        self.assertEqual(self.last()[2], {"game_id": "9"})
+        self.assertEqual([c[2] for c in self.account.calls if c[0] == "PATCH"][-1], {"game_id": "9"})
         self.assertEqual(self.tools.categories("ar"), [{"id": "9", "name": "Art"}])
         for bad in ({"title": " "}, {"game": "x"}, {}):
             with self.assertRaises(ValueError):
                 self.tools.change(**bad)
+
+    def test_categories_are_kept_most_used_first(self):
+        self.tools.categories("ar")
+        self.assertEqual(self.tools.look()["recent"], [{"id": "7", "name": "Chess"}])
+        for ident in ("9", "9", "7", "9"):
+            self.now[0] += 1
+            self.tools.change(game=ident)
+        self.assertEqual([c["name"] for c in self.tools.look()["recent"]], ["Art", "Chess"])
+        self.account.error = twitch.TwitchError("no", 500, "")
+        with self.assertRaises(ValueError):
+            self.tools.change(game="5")
+        self.assertEqual(len(self.tools.recent()), 2, "one Twitch refused was kept")
+
+    def test_equals_go_latest_first_and_only_so_many_are_kept(self):
+        for n in range(1, 31):
+            self.now[0] += 1
+            self.tools.remember(str(n), f"Game {n}", True)
+        found = self.tools.recent()
+        self.assertEqual((len(found), found[0]["name"], found[-1]["name"]), (25, "Game 30", "Game 6"))
 
     def test_a_poll_is_started_seen_and_ended(self):
         self.tools.poll("Cats or dogs?", ["Cats", "", "Dogs"], 60)

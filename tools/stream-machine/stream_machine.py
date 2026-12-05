@@ -72,7 +72,7 @@ class App:
         self.goals = goals.Goals(self.account, self.hub, self.data.settings, self.followers)
         self.dock = dock.Dock(self.data.settings)
         self.autobackup = autobackup.AutoBackup(self.data.folder, self.data.settings)
-        self.stream = twitchtools.StreamTools(self.account)
+        self.stream = twitchtools.StreamTools(self.account, self.data.settings)
         self.history = history.History(self.data.history)
         self.hub.watchers.append(self.history.event)
         self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)

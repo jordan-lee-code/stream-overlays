@@ -118,12 +118,24 @@
   function busy(id) { var a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && document.getElementById(id).contains(a); }
   function titles() {
     if (busy("stream")) return;
-    draw("stream", [stream && stream.title, stream && stream.game, streamTrouble], function (host) {
+    draw("stream", [stream && stream.title, stream && stream.game, stream && stream.recent, streamTrouble], function (host) {
       if (!stream) { host.appendChild(el("p", { "class": "soft", text: streamTrouble || "Asking Twitch." })); return; }
       var title = el("input", { type: "text", value: stream.title, maxlength: "140", "aria-label": "Stream title" });
       host.appendChild(el("form", { "class": "row", onsubmit: function (e) { e.preventDefault(); title.blur(); twitch("info", { title: title.value }, "Title changed."); } }, [title, el("button", { type: "submit", text: "Set title" })]));
       var game = el("input", { type: "text", placeholder: stream.game || "Category", "aria-label": "Find a category" }), found = el("div", { "class": "row" });
       host.appendChild(el("p", { "class": "soft", text: "Category: " + (stream.game || "none") }));
+      if (stream.recent.length) {
+        var used = el("select", { "aria-label": "Categories you have used, most used first" }, [el("option", { value: "", text: "Your categories, most used first" })].concat(stream.recent.map(function (c) {
+          return el("option", { value: c.id, text: c.name + (c.id === stream.gameId ? " (now)" : "") });
+        })));
+        used.addEventListener("change", function () {
+          var chosen = stream.recent.filter(function (c) { return c.id === used.value; })[0];
+          used.blur();
+          if (chosen && chosen.id !== stream.gameId) twitch("info", { gameId: chosen.id }, "Category changed to " + chosen.name + ".");
+          else used.value = "";
+        });
+        host.appendChild(el("div", { "class": "row" }, [used]));
+      }
       host.appendChild(el("form", { "class": "row", onsubmit: function (e) {
         e.preventDefault();
         ask("/api/stream/categories", { query: game.value }).then(function (r) {
