@@ -1,6 +1,8 @@
 name: CodeQL
 
 # GitHub's own analysis, which follows what a stranger types through the code to see where it ends up.
+#
+# It is free for public repositories and needs a paid licence for private ones, so it only runs while this one is public.
 on:
   push:
     branches: [main]
@@ -12,6 +14,7 @@ permissions: {}
 
 jobs:
   analyse:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

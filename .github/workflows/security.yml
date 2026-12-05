@@ -3,6 +3,9 @@ name: Security
 # Looks for the mistakes that matter most here: a secret committed by accident, risky Python in apps that run on people's
 # computers, and workflows that could be talked into publishing something. Run on every pull request, on main, and weekly,
 # since the tools learn about new problems even when the code has not changed.
+#
+# Everything here costs nothing: gitleaks, Bandit and zizmor are open source programs run directly, with no account or
+# licence key (which is why this does not use the gitleaks action), and standard runners are free for public repositories.
 on:
   push:
     branches: [main]
