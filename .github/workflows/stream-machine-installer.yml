@@ -1,0 +1,67 @@
+name: Stream Machine Windows installer
+
+# Builds the installer that needs no Python, and tries it on Windows: on pull requests that touch the app, so a broken one is
+# noticed before merging, and from the release workflow, which attaches it to the release it has just made.
+on:
+  pull_request:
+    paths: ["tools/stream-machine/**", "tools/song-requests/*.py", "scripts/build-site.js", ".github/workflows/stream-machine-installer.yml"]
+  workflow_call:
+    inputs:
+      tag:
+        description: The release to attach the installer to
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    # This image has Inno Setup on it.
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || '' }}
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lay out the app with its own Python and Node.js
+        shell: pwsh
+        run: |
+          $python = python -c "import sys; print(sys.base_prefix)"
+          $node = (Get-Command node).Source
+          $version = node tools/stream-machine/release/stage-windows.js staged $python $node
+          if ($LASTEXITCODE -ne 0) { throw "Staging failed." }
+          "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Try the laid out copy
+        shell: pwsh
+        run: ./tools/stream-machine/release/windows/check.ps1 -App "$PWD/staged"
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$env:VERSION" "/DStaged=$PWD\staged" "/O$PWD\dist" tools\stream-machine\release\windows\stream-machine.iss
+          if ($LASTEXITCODE -ne 0) { throw "The installer did not build." }
+      - name: Install it, and try the installed copy
+        shell: pwsh
+        run: |
+          $setup = "dist\stream-machine-$env:VERSION-setup.exe"
+          $installed = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($installed.ExitCode -ne 0) { throw "The installer ended with $($installed.ExitCode)." }
+          ./tools/stream-machine/release/windows/check.ps1 -App "$env:LOCALAPPDATA\Programs\Stream Machine"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stream-machine-setup
+          path: dist/*.exe
+      - name: Attach it to the release
+        if: inputs.tag != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" "dist/stream-machine-$env:VERSION-setup.exe" --clobber

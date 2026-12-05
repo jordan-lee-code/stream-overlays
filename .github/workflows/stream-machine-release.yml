@@ -20,6 +20,8 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.made.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,9 +74,20 @@ jobs:
         run: |
           gh release create "$TAG" "dist/stream-machine-$VERSION.zip" "dist/stream-machine-$VERSION.zip.sha256" \
             --target "$GITHUB_SHA" --title "Stream Machine $VERSION" --generate-notes
+      - name: Say which release was made
+        id: made
+        if: env.RELEASE == 'yes'
+        run: echo "tag=$TAG" >> "$GITHUB_OUTPUT"
       - name: Update the website, so apps are told straight away
         if: env.RELEASE == 'yes'
         # A release made with this workflow's own token does not start other workflows, so ask for the site to be rebuilt.
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --ref main
+
+  installer:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    uses: ./.github/workflows/stream-machine-installer.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}

@@ -6,6 +6,8 @@ The overlays are the same ones you may already use in StreamElements, with the s
 
 ## Getting started
 
+**On Windows**, a release also has `stream-machine-<version>-setup.exe`. It needs nothing installed first, since it brings its own Python and Node.js, installs for you alone without asking for an administrator, and the app then updates itself as usual. It is not code signed, so Windows SmartScreen will ask you to confirm (**More info**, then **Run anyway**). Uninstalling leaves your `data` folder behind. The steps below are for the zip.
+
 1. Install Python 3.9 or newer, if you do not have it. On Windows, tick **Add python.exe to PATH** in the installer.
 2. Unzip the download and open `Open-Stream-Machine.cmd` on Windows, or run `./start.sh` on Linux or macOS.
 3. The dashboard opens in a window of its own, with no address bar or tabs. It uses Edge, Chrome, Chromium or Brave, whichever the computer has; with none of those it opens as a tab in your usual browser, as `--browser` also does.
