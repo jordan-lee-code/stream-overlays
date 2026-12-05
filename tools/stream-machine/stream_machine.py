@@ -8,6 +8,8 @@ Python 3.9 or newer, and nothing else to install."""
 import argparse
 import os
 import secrets
+import socket
+import time
 import sys
 import threading
 import urllib.request
@@ -17,19 +19,28 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import actions          # noqa: E402
+import backup           # noqa: E402
+import chatbot          # noqa: E402
+import emotes           # noqa: E402
 import extensions       # noqa: E402
 import goals            # noqa: E402
+import history          # noqa: E402
 import library          # noqa: E402
+import obs              # noqa: E402
 import selfupdate       # noqa: E402
 import songs            # noqa: E402
 import server           # noqa: E402
 import themes           # noqa: E402
 import tips             # noqa: E402
 from hub import Hub     # noqa: E402
-from store import Data  # noqa: E402
+from store import Data, load_json  # noqa: E402
 from twitch import Account, EventSub  # noqa: E402
 
-PORT, KOFI_PORT = 8920, 8921
+PORT, KOFI_PORT, MOD_PORT = 8920, 8921, 8922
+SPARE = range(8930, 8950)          # tried, the very first time only, when something else has the usual port
+# What a moderator with the remote link may press. Nothing that clears a count or changes a setting.
+MOD_BUTTONS = {"alert-box": ("btnSkip", "btnReplay", "btnPause", "btnResume", "btnClear")}
 RESTART = 75            # how the app tells its launcher to open it again
 NAME = "Stream Machine"
 QUEUE_FEED = "http://127.0.0.1:8784/queue.json"          # where the Song Queue overlay looks unless told otherwise
@@ -38,6 +49,7 @@ FOLLOWS = {"stream-goals": "bits"}     # the overlays that can count from a goal
 
 class App:
     def __init__(self, data_folder, overlays_folder, port=PORT, kofi_port=KOFI_PORT):
+        self.restored = backup.take_up(data_folder)           # before anything is read
         self.data = Data(data_folder)
         self.library = library.Library(overlays_folder)
         self.hub = Hub(self.data)
@@ -45,7 +57,16 @@ class App:
         self.account = Account(self.data.logins)
         self.extensions = extensions.Extensions(self.data.settings, self.data.logins, self.hub)
         self.goals = goals.Goals(self.account, self.hub, self.data.settings, self.followers)
-        self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals)
+        self.history = history.History(self.data.history)
+        self.hub.watchers.append(self.history.event)
+        self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)
+        self.obs = obs.Obs(self.data.settings, self.data.logins)
+        self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
+        self.emotes = emotes.Emotes(self.data.settings, self.account)
+        self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals, watch=self.heard,
+                                 decorate=self.emotes.add_to)
+        self.remote, self.remote_problem = None, ""
+        self.remote_port = self.data.settings.get("ports", {}).get("mod", MOD_PORT)
         self.tips = {"streamelements": tips.StreamElements(self.data.logins, self.hub),
                      "streamlabs": tips.Streamlabs(self.data.logins, self.hub),
                      "kofi": tips.Kofi(self.data.logins, self.hub)}
@@ -112,6 +133,188 @@ class App:
             self._keep(every)
             for ident in reload:
                 self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
+
+    # ---- what Twitch tells the rest of the app -----------------------------------------------------------------------
+
+    def heard(self, kind, event):
+        if kind == "connected":
+            self.history.check(self.account)
+        elif kind.startswith("stream."):
+            self.history.twitch(kind, event)
+        elif kind == "channel.chat.message":
+            self.chatbot.chat(event)
+        elif kind == "channel.raid":
+            self.chatbot.raid(event)
+        elif kind == "channel.channel_points_custom_reward_redemption.add":
+            self.actions.redeemed(event)
+
+    # ---- running the stream from the control page and the OBS dock ---------------------------------------------------
+
+    def buttons(self, overlay):
+        fields = self.library.fields(overlay)
+        return [{"field": k, "label": f.get("label", k)} for k, f in fields.items()
+                if f.get("type") == "button" and not k.startswith(("test_", "btnSound"))]
+
+    def control(self):
+        counts, found = self.hub.open_counts(), []
+        for ident, one in self.instances().items():
+            if self.library.has(one.get("overlay")):
+                found.append({"id": ident, "name": one["name"], "overlay": one["overlay"], "open": counts.get(ident, 0),
+                              "buttons": self.buttons(one["overlay"]),
+                              "command": self.field_data(self.instance(ident)).get("command", "")})
+        bot = self.songs.bot
+        return {"overlays": found, "songs": dict(self.songs.summary(), queue=self.songs.feed(),
+                                                 taking=bool(bot and bot.state.get("enabled"))),
+                "activity": self.hub.recent(25), "live": self.history.live(),
+                "twitch": {"signedIn": self.account.status()["signedIn"], "state": self.eventsub.state},
+                "chatbot": {"problem": self.chatbot.problem}}
+
+    def command(self, ident, text):
+        """A chat command given to one overlay only, as the broadcaster, without a word appearing in anybody's chat."""
+        instance = self.instance(ident)
+        text = " ".join(str(text).split())[:300]
+        if not text:
+            raise ValueError("Type a command first.")
+        who = self.channel()
+        count = self.hub.open_counts().get(ident, 0)
+        self.hub.tell({"t": "event", "listener": "message", "event": {"data": {
+            "text": text, "nick": who["username"] or "streamer", "displayName": who["displayName"] or "Streamer",
+            "userId": who["providerId"], "msgId": "control-" + secrets.token_hex(4), "badges": [{"type": "broadcaster"}],
+            "emotes": [], "tags": {"mod": "1"}}}}, instance=instance["id"])
+        return count
+
+    def replay(self, wanted):
+        """Show one past alert again, on the alert boxes only, so nothing is counted a second time."""
+        entry = next((e for e in self.hub.recent(600) if e["id"] == wanted), None)
+        if not entry:
+            raise ValueError("That is no longer kept.")
+        boxes = [i for i, f in self.instances().items() if f.get("overlay") == "alert-box" and self.hub.open_counts().get(i)]
+        if not boxes:
+            raise ValueError("No Alert Box is open to show it on.")
+        for ident in boxes:
+            self.hub.tell({"t": "event", "listener": entry["listener"], "event": dict(entry["event"], replayed=True)},
+                          instance=ident)
+
+    # ---- a moderator, from somewhere else ----------------------------------------------------------------------------
+
+    def remote_settings(self):
+        return self.data.settings.get("mod", {}).get("on") is True
+
+    def remote_key(self, new=False):
+        key = self.data.logins.get("mod", {}).get("key", "")
+        if new or not key:
+            key = secrets.token_urlsafe(24)
+            self.data.logins.set("mod", {"key": key})
+        return key
+
+    def remote_open(self):
+        if self.remote or not self.remote_settings():
+            return
+        try:
+            self.remote = server.Server(self, self.remote_port, server.ModHandler)
+            self.remote_problem = ""
+            threading.Thread(target=self.remote.serve_forever, daemon=True).start()
+        except OSError as error:
+            self.remote_problem = f"The moderators' page could not be opened: {error.strerror or error}"
+
+    def remote_close(self):
+        if self.remote:
+            found, self.remote = self.remote, None
+            found.shutdown()
+            found.server_close()
+
+    def set_remote(self, on):
+        self.data.settings.set("mod", {"on": bool(on)})
+        self.remote_open() if on else self.remote_close()
+
+    def remote_status(self):
+        port = self.remote.server_address[1] if self.remote else self.remote_port
+        return {"on": self.remote_settings(), "port": port, "problem": self.remote_problem,
+                "path": f"/#{self.remote_key()}" if self.remote_settings() else ""}
+
+    def remote_view(self):
+        seen = self.control()
+        seen["overlays"] = [dict(o, buttons=[b for b in o["buttons"] if b["field"] in MOD_BUTTONS[o["overlay"]]], command="")
+                            for o in seen["overlays"] if o["overlay"] in MOD_BUTTONS]
+        seen["chatbot"] = {"problem": ""}
+        return seen
+
+    def remote_do(self, sent):
+        action = sent.get("action")
+        if action == "press":
+            instance = self.instance(str(sent.get("id", "")))
+            if sent.get("field") not in MOD_BUTTONS.get(instance["overlay"], ()):
+                raise ValueError("That is not something a moderator can do from here.")
+            return {"sent": self.press(instance["id"], sent["field"])}
+        if action == "replay":
+            self.replay(sent.get("event"))
+        elif action == "song":
+            self.songs.queue_action(sent.get("what"), sent.get("uri", ""), sent.get("label", ""))
+        else:
+            raise ValueError("That is not something a moderator can do from here.")
+        return {}
+
+    # ---- OBS ---------------------------------------------------------------------------------------------------------
+
+    def stage_url(self):
+        return f"http://127.0.0.1:{self.port}/stage"
+
+    def add_to_obs(self, ident, scene, width, height):
+        if ident == "stage":
+            name, url = "Stream Machine stage", self.stage_url()
+        else:
+            name, url = f"SM {self.instance(ident)['name']}", self.url(ident)
+        return self.obs.add_source(str(scene), name, url, width, height)
+
+    # ---- is everything ready to go live ------------------------------------------------------------------------------
+
+    def ready(self, ask_obs=False):
+        found = []
+
+        def say(name, mood, detail=""):
+            found.append({"name": name, "state": mood, "detail": detail})
+        twitch = self.account.status()
+        if not twitch["signedIn"]:
+            say("Twitch", "bad", twitch["problem"] or "Not signed in. See Connections.")
+        elif self.eventsub.state != "connected":
+            say("Twitch", "warn", "Signed in, and still connecting. " + self.eventsub.detail)
+        else:
+            missing = [e["name"] for e in self.eventsub.status()["events"] if not e["ok"]]
+            say("Twitch", "warn" if missing or twitch["problem"] else "good",
+                twitch["problem"] or (f"Not coming through: {', '.join(missing)}." if missing else f"Connected as {twitch['name']}."))
+        songs_now = self.songs.summary()
+        if songs_now["on"]:
+            say("Song requests", "good" if songs_now["state"] == "connected" else "bad",
+                "Listening to chat." if songs_now["state"] == "connected" else songs_now["detail"] or songs_now["state"])
+        for key, label in (("streamelements", "StreamElements tips"), ("streamlabs", "Streamlabs tips")):
+            tip = self.tips[key].status()
+            if tip["set"]:
+                say(label, "good" if tip["state"] == "connected" else "bad", tip.get("detail") or tip["state"])
+        counts = self.hub.open_counts()
+        if not self.instances():
+            say("Overlays", "warn", "None added yet.")
+        for ident, one in self.instances().items():
+            say(one["name"], "good" if counts.get(ident) else "warn",
+                "Open." if counts.get(ident) else "Not open anywhere. Is its browser source in OBS, and showing?")
+        if self.actions.rules():
+            say("Reward stage", "good" if counts.get("stage") else "warn",
+                "Open." if counts.get("stage") else "The stage is not open, so reward sounds and pictures will not play.")
+        for name, problem in (("Chat bot", self.chatbot.problem), ("Reward actions", self.actions.problem),
+                              ("Emotes", self.emotes.note), ("Moderators' page", self.remote_problem)):
+            if problem:
+                say(name, "warn", problem)
+        if ask_obs:
+            try:
+                seen = self.obs.look()
+                wanted = [f["name"] for i, f in self.instances().items() if self.url(i) not in seen["addresses"]]
+                say("OBS", "warn" if wanted else "good", f"No browser source for: {', '.join(wanted)}." if wanted
+                    else f"Connected. Showing {seen['current']}.")
+            except ValueError as error:
+                say("OBS", "warn", str(error))
+        update = self.updates.status()
+        if update.get("state") in ("ready", "available"):
+            say("Updates", "warn", f"Version {update['latest']} is waiting. Better now than in the middle of a stream.")
+        return found
 
     # ---- shortcuts ---------------------------------------------------------------------------------------------------
 
@@ -228,7 +431,9 @@ class App:
         kofi_port = self.public.server_address[1] if self.public else None
         return {"overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
-                "songs": self.songs.summary(), "update": self.updates.status(),
+                "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
+                "port": self.port, "mod": self.remote_status(), "emotes": self.emotes.status(), "restored": self.restored,
+                "stage": {"url": self.stage_url(), "open": counts.get("stage", 0)},
                 "menu": self.songs.sr.where_names() if self.songs.sr else "applications menu",
                 "tips": {name: tip.status() for name, tip in self.tips.items()},
                 "kofi": {"port": kofi_port, "problem": self.public_problem},
@@ -239,6 +444,9 @@ class App:
     def start(self):
         self.songs.start()
         self.updates.start()
+        self.chatbot.start()
+        self.emotes.start()
+        self.remote_open()
         self.eventsub.start()
         self.tips["streamelements"].start()
         self.tips["streamlabs"].start()
@@ -259,6 +467,9 @@ class App:
         self.eventsub.stopped.set()
         self.updates.stopped.set()
         self.songs.close()
+        self.chatbot.stopped.set()
+        self.emotes.stopped.set()
+        self.remote_close()
         for name in ("streamelements", "streamlabs"):
             self.tips[name].stopped.set()
         self.web.shutdown()
@@ -274,28 +485,56 @@ def already_running(port):
         return False
 
 
+def free(port):
+    """Whether this computer's port can be taken."""
+    with socket.socket() as probe:
+        if os.name != "nt":
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)   # one just let go of still counts as free
+        try:
+            probe.bind(("127.0.0.1", port))
+            return True
+        except OSError:
+            return False
+
+
+def first_port(kept, asked, usual=PORT, spare=SPARE, is_free=free, is_ours=already_running):
+    """The port to use. OBS keeps the overlays' addresses, so once a port has been used it is used for good: only the
+    very first start may look for another, and after that only the person can change it."""
+    if asked or kept:
+        return asked or kept
+    return next((port for port in [usual, *spare] if is_free(port) or is_ours(port)), usual)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Stream overlays served from your own computer.")
     parser.add_argument("--no-browser", action="store_true", help="do not open the dashboard")
-    parser.add_argument("--port", type=int, default=int(os.environ.get("STREAM_MACHINE_PORT", PORT)))
-    parser.add_argument("--kofi-port", type=int, default=int(os.environ.get("STREAM_MACHINE_KOFI_PORT", KOFI_PORT)))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("STREAM_MACHINE_PORT", 0)),
+                        help="the port for the dashboard and overlays. It is remembered")
+    parser.add_argument("--kofi-port", type=int, default=int(os.environ.get("STREAM_MACHINE_KOFI_PORT", 0)))
     parser.add_argument("--data", default=os.environ.get("STREAM_MACHINE_DATA", str(HERE / "data")))
     args = parser.parse_args(argv)
     overlays = library.find_folder()
     if not overlays:
         print("The overlays folder is missing. Unzip the whole download, and keep its folders together.")
         return 1
-    address = f"http://127.0.0.1:{args.port}/"
-    if already_running(args.port):
+    kept = load_json(Path(args.data) / "settings.json", {}).get("ports", {})
+    port = first_port(kept.get("web"), args.port)
+    kofi = args.kofi_port or kept.get("kofi") or KOFI_PORT
+    address = f"http://127.0.0.1:{port}/"
+    if already_running(port):
         print(f"Stream Machine is already running at {address}")
         if not args.no_browser:
             webbrowser.open(address)
         return 0
     try:
-        app = App(args.data, overlays, args.port, args.kofi_port)
+        app = App(args.data, overlays, port, kofi)
     except OSError as error:
-        print(f"Stream Machine could not use port {args.port}: {error.strerror or error}")
+        print(f"Stream Machine could not use port {port}: {error.strerror or error}")
+        print("Your overlays' addresses in OBS use that port, so it has not moved to another. Close the program that is "
+              "using it and open Stream Machine again, or start with --port and a new number and update OBS to match.")
+        time.sleep(1)
         return 1
+    app.data.settings.set("ports", dict(app.data.settings.get("ports", {}), web=port, kofi=kofi, mod=app.remote_port))
     app.start()
     print(f"Stream Machine is running. The dashboard is at {address}")
     print("Leave this window open while you stream. Press Ctrl+C, or Quit on the dashboard, to stop.")

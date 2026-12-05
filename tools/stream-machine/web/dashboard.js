@@ -411,7 +411,8 @@
           if (!window.confirm("Remove " + name.value + "? Its settings are deleted, and its browser source will stop working.")) return;
           api("overlays/" + id, undefined, "DELETE").then(function () { leaving = null; window.removeEventListener("message", onReady); return load().then(function () { go("add"); }); }).catch(failed);
         }, "danger")]),
-      el("div", { "class": "row", style: "margin-top:8px" }, [el("span", { text: "Browser source:" }), url, button("Copy", function () { copyText(d.url); })])
+      el("div", { "class": "row", style: "margin-top:8px" }, [el("span", { text: "Browser source:" }), url, button("Copy", function () { copyText(d.url); }),
+        button("Add to OBS", function () { var s = SIZES[id] || [640, 480]; ui.addToObs(id, s[0], s[1]); })])
     ]));
 
     // Bits can be counted from a goal set on Twitch. It is the app's own choice, and takes effect at once.
@@ -677,7 +678,17 @@
   }
 
   // What the views kept in their own files are given to work with.
-  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText,
+  function saveFile(name, blob) {
+    var a = el("a", { href: URL.createObjectURL(blob), download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  // Adds one overlay to the scene OBS is showing, at the size given.
+  function addToObs(id, width, height) {
+    api("obs/look", {}).then(function (seen) {
+      return api("obs/add", { id: id, scene: seen.current, width: width || seen.width, height: height || seen.height });
+    }).then(function (r) { toast(r.said); }).catch(function (e) { toast(e.message + " See the OBS page.", true); });
+  }
+  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, addToObs: addToObs,
     state: function () { return state; }, onRefresh: function (fn) { refresh = fn; } };
   var updateButton = document.getElementById("update");
   updateButton.addEventListener("click", function () { go("app"); });

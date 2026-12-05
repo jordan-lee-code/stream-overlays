@@ -171,6 +171,7 @@
       now.hidden = !(u.state === "ready" || u.state === "available"); now.disabled = !u.canRestart;
       back.hidden = !u.canGoBack; back.disabled = !u.canRestart; auto.checked = u.auto;
     }
+    if (window.StreamExtras) window.StreamExtras(ui);
     ui.onRefresh(draw);
     draw();
   }

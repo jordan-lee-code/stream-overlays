@@ -57,6 +57,7 @@ class Hub:
         self.data, self.clock = data, clock
         self.lock = threading.RLock()
         self.clients = []
+        self.watchers = []              # other parts of the app that want to hear of what happens
         self.standing = {}               # what an overlay is told whenever it is ready, as it stands now
         saved = data.events
         self.log = saved.get("log", [])
@@ -95,6 +96,11 @@ class Hub:
             for client in self.clients:
                 if client.ready:               # one still loading catches up when it says it is ready
                     client.send(message)
+        for watch in self.watchers:
+            try:
+                watch(listener, event)
+            except Exception:                  # a sum gone wrong in one place must never stop an alert in another
+                pass
 
     def publish_all(self, pairs, ident=""):
         with self.lock:

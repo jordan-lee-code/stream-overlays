@@ -18,7 +18,8 @@ HELIX = "https://api.twitch.tv/helix"
 EVENTSUB = "wss://eventsub.wss.twitch.tv/ws"
 # The chat and redemption permissions are for song requests: the bot answers in chat, and can pause its own reward.
 SCOPES = ["user:read:chat", "bits:read", "moderator:read:followers", "channel:manage:redemptions", "channel:read:goals",
-          "chat:read", "chat:edit"]
+          "chat:read", "chat:edit",
+          "user:write:chat", "moderator:manage:shoutouts"]
 GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 NOT_PUBLIC = ("This Twitch application's client type is not Public, so the sign-in cannot be renewed and ends after about "
               "four hours. Register another application with the client type set to Public, and sign in with its Client ID.")
@@ -201,9 +202,11 @@ class Account:
 
 
 class EventSub:
-    def __init__(self, account, hub, connect=ws.connect, clock=time.time, extensions=None, goals=None):
+    def __init__(self, account, hub, connect=ws.connect, clock=time.time, extensions=None, goals=None,
+                 watch=None, decorate=None):
         self.account, self.hub, self.connect, self.clock = account, hub, connect, clock
         self.extensions, self.goals = extensions, goals
+        self.watch, self.decorate = watch, decorate
         self.state, self.detail = "off", ""
         self.kinds = {}                       # kind of event -> "" when Twitch is sending it, or why not
         self.badges = {}
@@ -241,7 +244,15 @@ class EventSub:
             except TwitchError as error:
                 self.kinds[kind] = str(error)
 
+    def tell(self, kind, event):
+        if self.watch:
+            try:
+                self.watch(kind, event)
+            except Exception:              # the chat bot or the like going wrong must not cost the overlays their events
+                pass
+
     def deliver(self, kind, event):
+        self.tell(kind, event)
         if kind == "channel.chat.clear":
             ids, self.chat_ids = self.chat_ids, []
             for ident in ids:
@@ -257,6 +268,8 @@ class EventSub:
         if kind == "channel.chat.message":
             self.chat_ids = (self.chat_ids + [str(event.get("message_id", ""))])[-150:]
             pairs = translate.chat(event, self.badges)
+            if self.decorate:
+                self.decorate(pairs[0][1]["data"])
             if self.extensions:
                 pairs += self.extensions.from_chat(event)
         else:
@@ -306,6 +319,7 @@ class EventSub:
             self.state, self.detail = "connected", ""
             if self.goals:
                 self.goals.refresh()
+            self.tell("connected", {})
             while not self.stopped.is_set() and not self.account.changed.is_set():
                 step = self.handle(json.loads(self.socket.recv()))
                 if step and step[0] == "reconnect":

@@ -142,6 +142,8 @@ TWITCH = [
     ("channel.follow", "2", ("broadcaster_user_id", "moderator_user_id"), follow, "Follows"),
     ("channel.raid", "1", ("to_broadcaster_user_id",), raid, "Raids"),
     ("channel.channel_points_custom_reward_redemption.add", "1", ("broadcaster_user_id",), redemption, "Channel points"),
+    ("stream.online", "1", ("broadcaster_user_id",), None, "Stream starting"),
+    ("stream.offline", "1", ("broadcaster_user_id",), None, "Stream ending"),
     ("channel.goal.begin", "1", ("broadcaster_user_id",), None, "Twitch goals starting"),
     ("channel.goal.progress", "1", ("broadcaster_user_id",), None, "Twitch goals moving"),
     ("channel.goal.end", "1", ("broadcaster_user_id",), None, "Twitch goals ending"),

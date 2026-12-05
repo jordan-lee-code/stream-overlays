@@ -193,7 +193,7 @@ The style presets, the contrast rules every preset has to meet, and the standard
 
 Apps that sit beside the overlays rather than inside StreamElements or Mix It Up. The website lists them below the overlays, each with a page and a zip to download.
 
-**Stream Machine.** [`tools/stream-machine`](tools/stream-machine) is a small Python app for your streaming computer that serves these overlays to OBS as browser sources, fed straight from Twitch and your StreamElements, Streamlabs or Ko-fi tips, with a dashboard that has every setting, a live preview and themes, and the song request bot built in. Your StreamElements settings can be pasted across, and it keeps itself up to date. It is a first version.
+**Stream Machine.** [`tools/stream-machine`](tools/stream-machine) is a small Python app for your streaming computer that serves these overlays to OBS as browser sources, fed straight from Twitch and your StreamElements, Streamlabs or Ko-fi tips, with a dashboard that has every setting, a live preview and themes, an OBS dock, a chat bot and the song request bot built in. Your StreamElements settings can be pasted across, and it keeps itself up to date. It is a first version.
 
 **Song request bot.** [`tools/song-requests`](tools/song-requests) is a small Python app that lets chat request songs for your Spotify queue. Viewers type `!sr` with a Spotify, YouTube, Apple Music, Deezer or SoundCloud link, or just a song name, and the bot replies in chat with roughly how long until it plays. It needs Python 3 and a Spotify Premium account, has a control panel for the limits, commands and a list of blocked songs, and installs nothing.
 

@@ -1,6 +1,6 @@
 # Stream Machine
 
-Stream Machine runs on your streaming computer and serves these overlays to OBS as browser sources. Subs, gifts, cheers, Power-ups, follows, raids, channel points and chat come straight from Twitch, and tips come from StreamElements, Streamlabs or Ko-fi, so there is no second service sitting between what your viewers did and what your overlays show. Song requests for Spotify are built in.
+Stream Machine runs on your streaming computer and serves these overlays to OBS as browser sources. Subs, gifts, cheers, Power-ups, follows, raids, channel points and chat come straight from Twitch, and tips come from StreamElements, Streamlabs or Ko-fi, so there is no second service sitting between what your viewers did and what your overlays show. Song requests for Spotify, alerts, a chat bot, an OBS dock and more are built in.
 
 The overlays are the same ones you may already use in StreamElements, with the same settings, and nothing about them is rewritten. This is the first version, so please compare it with what you use now for a stream or two before you rely on it.
 
@@ -18,7 +18,7 @@ Twitch asks each app to be registered, which takes a couple of minutes and only 
 2. Give it any name, put `http://localhost` as the redirect address, and set the client type to **Public**.
 3. The client type matters: a Confidential application signs in and then stops working after about four hours.
 4. Copy its Client ID into **Connections** on the dashboard and press **Sign in**.
-5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, and to manage channel point rewards, the last two for song requests.
+5. Approve the code on Twitch's page, signed in as the channel the stream is on. The app asks to read your chat, bits, followers and goals, to write in chat, to give shoutouts and to manage channel point rewards.
 
 There is no client secret to keep. If the app is not opened for 30 days, Twitch ends the sign-in and you approve a new code.
 
@@ -42,6 +42,44 @@ The [Song Request Bot](../song-requests/) is built in, running its own code, so 
 If you already use the separate bot, close it first or chat is answered twice. **Coming from the Song Request Bot** brings across your commands, limits, reward, Spotify sign-in and blocked songs. Once Stream Machine has used that Spotify sign-in, the old bot may need connecting again.
 
 A **Song Queue** overlay added here reads its queue from the app by itself while song requests are on. What each command does is listed in the [bot's README](../song-requests/).
+
+## Addresses that stay put
+
+Every overlay has an address of its own on one port, `http://127.0.0.1:8920/o/` followed by its name, and it keeps that address through renames, updates and restores. The port is remembered from the first start and the app never changes it by itself, so OBS does not need setting up again. If another program has `8920` the very first time, a spare one is chosen and then kept. If something takes your port later, the app says so and stops rather than moving.
+
+## Alerts
+
+Add **Alert Box** for follows, subs, resubs, gifts, bits, tips, raids and channel point redemptions, one at a time, with your own words, and pictures and sounds from your computer. A browser source that opens late is only given the last two minutes, so nobody sits through yesterday's.
+
+## OBS
+
+- **The dock.** In OBS, open **Docks**, **Custom Browser Docks**, and paste `http://127.0.0.1:8920/dock` (the **Control** page shows your exact address). From it you can skip and remove songs, press any overlay's buttons, send an overlay a command without writing in chat, say something in chat, shout somebody out, and replay an alert. A replay only goes to Alert Boxes, so nothing is counted twice.
+- **Adding sources.** In OBS, enable **Tools**, **WebSocket Server Settings**, and give the app the password under **OBS**. **Add** then makes the browser source in the scene you choose, at the size you give.
+- **Ready check** shows what is connected and which overlays are open, and can send a test alert.
+
+## Chat bot
+
+Under **Chat bot**: your own commands with `{user}`, `{arg}` and a `{count}`, who may use each and how often, timed messages that wait for chat to be talking and, unless you say otherwise, for you to be live, and shoutouts for raiders or by `!so @name`. It writes as your channel. Moderation is left to Twitch's AutoMod and your usual tools.
+
+## Rewards
+
+Under **Rewards**, a channel point reward can play a sound, show a picture and words, change OBS scene (and change back), and say something in chat. Sounds and pictures play on the **stage**, one more browser source: make it the size of your canvas and put it above the rest.
+
+## Streams
+
+**Streams** adds up each stream's subs, gifts, bits, tips, follows, raids and redemptions with the top supporters, and downloads it as a spreadsheet. It covers the time the app was running.
+
+## Moderators
+
+Off unless you turn it on under **App and updates**. It opens a second address, port `8922`, to point a tunnel at. Whoever has the link, which holds a secret, can see the song queue and what just happened, skip and remove songs, replay an alert, and skip, hold or clear alerts. They cannot change settings, send commands or reach the dashboard. Send the link privately, and make a new one if it gets out.
+
+## Extra emotes
+
+7TV, BetterTTV and FrankerFaceZ can each be switched on under **App and updates**. Asking them tells that service your channel's number.
+
+## Backup
+
+**Download a backup** puts your overlays, themes, counts, past streams, sounds, pictures and song settings in one file. Sign-ins are never in it. **Restore from a backup** replaces what is there and keeps the replaced files in `data/before-restore`.
 
 ## Themes
 
@@ -105,7 +143,7 @@ Twitch describes that goal as counting the bits used on your channel. Whether th
 
 - A resub is only announced when the viewer shares it in chat. A renewal they say nothing about is not sent to any app, this one included.
 - Bits spent in other extensions, such as Sound Alerts, are not counted yet.
-- 7TV, BetterTTV and FrankerFaceZ emotes are not drawn yet. Twitch's own emotes and badges are.
+- Extra emotes from 7TV, BetterTTV and FrankerFaceZ are named for overlays that draw emotes, such as Chat Feed, once switched on.
 
 ## Overlays that need something else too
 

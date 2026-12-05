@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stream Machine control</title>
+  <link rel="stylesheet" href="/web/control.css">
+</head>
+<body>
+  <header><span id="status" class="dot">Starting</span><span id="live" hidden>LIVE</span></header>
+  <p id="said" role="status" aria-live="polite"></p>
+  <details id="songs" open><summary>Song requests</summary><div></div></details>
+  <details id="alerts" open><summary>Alerts and overlays</summary><div></div></details>
+  <details id="chat"><summary>Chat</summary><div></div></details>
+  <details id="recent" open><summary>Just happened</summary><div></div></details>
+  <script src="/web/control.js"></script>
+</body>
+</html>

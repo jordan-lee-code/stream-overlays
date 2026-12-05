@@ -62,5 +62,6 @@ class Data:
         self.media = self.folder / "media"
         self.settings = Document(self.folder / "settings.json")                  # the overlays set up, and their settings
         self.widgets = Document(self.folder / "overlay-memory.json")             # what overlays keep: counts, goals, timers
+        self.history = Document(self.folder / "history.json")                    # past streams, added up
         self.events = Document(self.folder / "events.json")                      # recent subs, bits and so on, for catching up
         self.logins = Document(self.folder / "logins.json", private=True)        # Twitch and tip service sign-ins

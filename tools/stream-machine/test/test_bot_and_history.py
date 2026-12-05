@@ -1,0 +1,143 @@
+"""The chat bot, and the record of past streams."""
+import helpers
+import chatbot
+import history
+import twitch
+
+
+class Account:
+    def __init__(self):
+        self.calls, self.error = [], None
+
+    def saved(self):
+        return {"user_id": "42"}
+
+    def helix(self, path, method="GET", body=None):
+        self.calls.append((method, path, body))
+        if self.error:
+            raise self.error
+        if path.startswith("users"):
+            return {"data": [{"id": "9", "login": "friend", "display_name": "Friend"}]}
+        return {"data": [{"message_id": f"sent{len(self.calls)}", "is_sent": True}]}
+
+    def said(self):
+        return [body["message"] for _, path, body in self.calls if path == "chat/messages"]
+
+
+def message(text, who="7", name="Vee", badges=(), **more):
+    return dict({"chatter_user_id": who, "chatter_user_name": name, "broadcaster_user_id": "42",
+                 "badges": [{"set_id": b} for b in badges], "message": {"text": text}, "message_id": "m"}, **more)
+
+
+class Bot(helpers.Case):
+    def setUp(self):
+        self.now, self.account, self.on = [1000.0], Account(), [True]
+        self.bot = chatbot.ChatBot(self.account, self.data().settings, lambda: self.on[0], clock=lambda: self.now[0])
+        self.bot.stopped.wait = lambda *_: False
+
+    def set(self, **more):
+        self.bot.save(dict({"commands": [], "timers": []}, **more))
+
+    def hear(self, *args, **kwargs):
+        self.bot.chat(message(*args, **kwargs))
+        self.bot.send_waiting()
+
+    def test_a_command_answers_counts_and_cools_down(self):
+        self.set(commands=[{"name": "!hug", "reply": "{user} hugs {arg}, {count} so far", "cooldown": 30}])
+        self.hear("!hug Bea")
+        self.hear("!hug Bea")
+        self.now[0] += 31
+        self.hear("!HUG Cass")
+        self.assertEqual(self.account.said(), ["Vee hugs Bea, 1 so far", "Vee hugs Cass, 2 so far"])
+        self.hear("!hug x", badges=["moderator"])
+        self.assertEqual(len(self.account.said()), 3, "a moderator was made to wait")
+
+    def test_who_may_use_it(self):
+        self.set(commands=[{"name": "!secret", "reply": "yes", "access": "mod"}])
+        self.hear("!secret")
+        self.hear("!secret", badges=["vip"])
+        self.hear("!secret", who="42")
+        self.assertEqual(self.account.said(), ["yes"])
+
+    def test_nobody_can_make_the_bot_run_a_command(self):
+        self.set(commands=[{"name": "!echo", "reply": "{arg}"}])
+        self.hear("!echo /ban someone")
+        self.assertEqual(self.account.said(), ["ban someone"])
+
+    def test_its_own_messages_and_other_channels_are_left_alone(self):
+        self.set(commands=[{"name": "!a", "reply": "b"}])
+        self.hear("!a")
+        self.hear("!a", message_id=self.bot.sent[0], badges=["moderator"])
+        self.hear("!a", badges=["moderator"], source_broadcaster_user_id="999")
+        self.assertEqual(len(self.account.said()), 1)
+
+    def test_settings_that_make_no_sense_are_refused(self):
+        for bad in ({"commands": [{"name": "no", "reply": "x"}]}, {"commands": [{"name": "!a", "reply": ""}]},
+                    {"commands": [{"name": "!a", "reply": "x"}, {"name": "!a", "reply": "y"}]}, []):
+            with self.assertRaises(ValueError):
+                self.bot.save(bad)
+
+    def test_timed_messages_wait_for_time_chat_and_a_live_stream(self):
+        self.set(timers=[{"text": "drink", "minutes": 5, "lines": 2}])
+        self.bot.tick()
+        self.now[0] += 301
+        self.bot.tick()
+        self.bot.send_waiting()
+        self.assertEqual(self.account.said(), [], "it spoke to a quiet chat")
+        self.hear("one")
+        self.hear("two")
+        self.bot.tick()
+        self.bot.send_waiting()
+        self.assertEqual(self.account.said(), ["drink"])
+        self.on[0] = False
+        self.now[0] += 900
+        self.bot.tick()
+        self.assertFalse(self.bot.outbox)
+
+    def test_a_raid_is_shouted_out(self):
+        self.set(shoutout={"raid": True, "minViewers": 5, "message": "see {name} ({viewers})"})
+        self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 3})
+        self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 12})
+        self.bot.send_waiting()
+        self.assertEqual(self.account.said(), ["see Friend (12)"])
+        self.assertTrue(any("chat/shoutouts?" in path for _, path, _ in self.account.calls))
+
+    def test_a_missing_permission_is_explained(self):
+        self.account.error = twitch.TwitchError("no", 401, "Missing scope: user:write:chat")
+        self.bot.say("hi")
+        self.bot.send_waiting()
+        self.assertIn("sign in again", self.bot.problem)
+
+
+class Streams(helpers.Case):
+    def setUp(self):
+        self.now = [1000.0]
+        self.document = self.data().history
+        self.history = history.History(self.document, clock=lambda: self.now[0])
+
+    def test_only_what_happens_while_live_is_added_up_and_gifts_count_once(self):
+        self.history.event("cheer-latest", {"name": "early", "amount": 5})
+        self.history.twitch("stream.online", {})
+        for listener, event in (("subscriber-latest", {"name": "a", "amount": 14}),
+                                ("subscriber-latest", {"sender": "g", "name": "g", "amount": 5, "gifted": True, "bulkGifted": True}),
+                                ("subscriber-latest", {"sender": "g", "name": "r", "gifted": True, "isCommunityGift": True}),
+                                ("cheer-latest", {"name": "c", "amount": 100}), ("tip-latest", {"name": "=HYPERLINK(1)", "amount": 2.5, "currency": "GBP"}),
+                                ("follower-latest", {"name": "f"}), ("raid-latest", {"name": "r", "amount": 20}), ("goal-bits", {"amount": 100})):
+            self.history.event(listener, event)
+        found = self.history.summary()[0]
+        self.assertEqual((found["subs"], found["gifted"], found["bits"], found["tips"], found["follows"], found["raiders"]),
+                         (6, 5, 100, {"GBP": 2.5}, 1, 20))
+        self.assertEqual(found["top"]["gift"], [("g", 5)])
+        self.assertIn("'=HYPERLINK(1)", self.history.sheet(0))
+
+    def test_a_stream_that_drops_and_returns_is_one_stream(self):
+        self.history.twitch("stream.online", {})
+        self.history.twitch("stream.offline", {})
+        self.now[0] += 300
+        self.history.twitch("stream.online", {})
+        self.history.twitch("stream.offline", {})
+        self.now[0] += 3600
+        self.history.twitch("stream.online", {})
+        self.assertEqual(len(self.history.summary()), 2)
+        again = history.History(self.document)
+        self.assertTrue(again.live())
