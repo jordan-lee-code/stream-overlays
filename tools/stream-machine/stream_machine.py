@@ -6,10 +6,12 @@ song requests for Spotify built in.
 
 Python 3.9 or newer, and nothing else to install."""
 import argparse
+import importlib.util
 import json
 import os
 import secrets
 import socket
+import subprocess
 import time
 import sys
 import threading
@@ -80,7 +82,8 @@ class App:
         self.songs = songs.Songs(data_folder, self.account)
         self.exit_code = 0
         self.dashboard_seen = 0.0
-        self.window = window.Window(self.data.folder / "window", self.stays_open, self.quit, lambda: self.dashboard_seen)
+        self.window = window.Window(self.data.folder / "window", self.on_close, self.quit, self.to_taskbar,
+                                    lambda: self.dashboard_seen)
         self.updates = selfupdate.Updates(HERE, self.data.settings, self.restart)
         self.web = server.Server(self, port)
         self.port = self.web.server_address[1]
@@ -424,17 +427,42 @@ class App:
 
     # ---- the dashboard's own window ----------------------------------------------------------------------------------
 
-    def closing_stops(self):
-        return self.data.settings.get("window", {}).get("stops", True) is not False
+    def close_choice(self):
+        return "quit" if self.data.settings.get("window", {}).get("close") == "quit" else "taskbar"
 
-    def stays_open(self):
-        """Why closing the window must not stop the app: you asked for that, or you are live."""
-        return not self.closing_stops() or self.history.live()
+    def on_close(self):
+        """What closing the window does just now. While you are live it never quits."""
+        return "taskbar" if self.history.live() else self.close_choice()
+
+    @staticmethod
+    def has_taskbar():
+        """Whether this Python can make the little window that holds the app's place in the taskbar."""
+        return importlib.util.find_spec("_tkinter") is not None
+
+    def to_taskbar(self):
+        if not self.has_taskbar():
+            return None                       # it carries on all the same, and opening it again brings the window back
+        try:
+            return subprocess.Popen([sys.executable, str(HERE / "taskbar.py"), "--port", str(self.port)],
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return None
 
     def open_window(self):
         return self.window.open(f"http://127.0.0.1:{self.port}/")
 
     # ---- shortcuts ---------------------------------------------------------------------------------------------------
+
+    def shortcuts(self):
+        """Whether each shortcut is there."""
+        sr = self.songs.sr
+        if os.name == "nt":
+            return windows_shortcuts()
+        paths = sr.shortcut_paths(NAME) if sr else []
+        if len(paths) != 2:
+            return {"desktop": None, "menu": None}
+        menu, desktop = paths if sys.platform != "darwin" else paths[::-1]
+        return {"desktop": desktop.exists(), "menu": menu.exists()}
 
     def shortcut(self, action, kind=""):
         sr = self.songs.need()                 # the song bot already knows how to make these on each kind of computer
@@ -550,7 +578,8 @@ class App:
         return {"overlays": overlays, "library": self.library.all(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "update": self.updates.status(), "live": self.history.live(),
-                "report": self.unseen_report(), "window": {"stops": self.closing_stops(), "own": self.window.process is not None},
+                "report": self.unseen_report(), "shortcuts": self.shortcuts(),
+                "window": {"close": self.close_choice(), "own": self.window.process is not None, "taskbar": self.has_taskbar()},
                 "port": self.port, "mod": self.remote_status(), "emotes": self.emotes.status(), "restored": self.restored,
                 "stage": {"url": self.stage_url(), "open": counts.get("stage", 0)},
                 "menu": self.songs.sr.where_names() if self.songs.sr else "applications menu",
@@ -623,6 +652,14 @@ def already_running(port):
             return answer.headers.get("Server", "").startswith("StreamMachine")
     except (OSError, ValueError):
         return False
+
+
+def windows_shortcuts(env=None):
+    """Where Windows keeps them. The desktop is often moved into OneDrive, so both places are looked in."""
+    env = os.environ if env is None else env
+    desktops = [Path(env[key]) / "Desktop" for key in ("USERPROFILE", "OneDrive") if env.get(key)]
+    menu = Path(env.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / f"{NAME}.lnk"
+    return {"desktop": any((d / f"{NAME}.lnk").exists() for d in desktops), "menu": bool(env.get("APPDATA")) and menu.exists()}
 
 
 def free(port):

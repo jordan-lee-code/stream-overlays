@@ -8,11 +8,16 @@ if not exist "launcher.py" (
 )
 
 set "RUNNER="
-py -3 -c "import sys; sys.exit(sys.version_info < (3, 9))" >nul 2>&1
-if not errorlevel 1 set "RUNNER=py -3"
-if not defined RUNNER (
-    python -c "import sys; sys.exit(sys.version_info < (3, 9))" >nul 2>&1
-    if not errorlevel 1 set "RUNNER=python"
+rem A Python with Tkinter is preferred, since it gives the app its place in the taskbar, and any recent one will run it.
+for %%N in (tkinter sys) do (
+    if not defined RUNNER (
+        py -3 -c "import sys, %%N; sys.exit(sys.version_info < (3, 9))" >nul 2>&1
+        if not errorlevel 1 set "RUNNER=py -3"
+    )
+    if not defined RUNNER (
+        python -c "import sys, %%N; sys.exit(sys.version_info < (3, 9))" >nul 2>&1
+        if not errorlevel 1 set "RUNNER=python"
+    )
 )
 
 rem The windowless twin of that Python, so the app opens without a black console window behind it.

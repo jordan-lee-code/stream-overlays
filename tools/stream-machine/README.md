@@ -10,7 +10,9 @@ The overlays are the same ones you may already use in StreamElements, with the s
 2. Unzip the download and open `Open-Stream-Machine.cmd` on Windows, or run `./start.sh` on Linux or macOS.
 3. The dashboard opens in a window of its own, with no address bar or tabs. It uses Edge, Chrome, Chromium or Brave, whichever the computer has; with none of those it opens as a tab in your usual browser, as `--browser` also does.
 
-Closing the window stops Stream Machine, **except while you are live**, when it carries on so your overlays stay up, and opening it again brings the window back. You can have it carry on always, under **App and updates**. Sharing one game or window on a call or stream does not include the app's window, but sharing your whole screen does, so close or minimise it first.
+Closing the window **minimises Stream Machine to the taskbar** (the Dock on a Mac), where it carries on; click it to open the dashboard again or to quit. Under **Settings** you can have closing quit instead, though never while you are live. **Quit** at the top of the window always stops everything. The window's own minimise button works as usual. Sharing one game or window on a call or stream does not include the app, but sharing your whole screen does, so minimise it first.
+
+The taskbar entry needs Python's Tkinter: it comes with the Windows and python.org Mac installers, and on Linux is the `python3-tk` package. Without it the app still carries on after closing, and opening it again brings the window back.
 
 ## Signing in to Twitch
 
@@ -86,11 +88,11 @@ Viewers are counted once a minute. For chat, only who spoke and when is kept, ne
 
 ## Moderators
 
-Off unless you turn it on under **App and updates**. It opens a second address, port `8922`, to point a tunnel at. Whoever has the link, which holds a secret, can see the song queue and what just happened, skip and remove songs, replay an alert, and skip, hold or clear alerts. They cannot change settings, send commands or reach the dashboard. Send the link privately, and make a new one if it gets out.
+Off unless you turn it on under **Settings**. It opens a second address, port `8922`, to point a tunnel at. Whoever has the link, which holds a secret, can see the song queue and what just happened, skip and remove songs, replay an alert, and skip, hold or clear alerts. They cannot change settings, send commands or reach the dashboard. Send the link privately, and make a new one if it gets out.
 
 ## Extra emotes
 
-7TV, BetterTTV and FrankerFaceZ can each be switched on under **App and updates**. Asking them tells that service your channel's number.
+7TV, BetterTTV and FrankerFaceZ can each be switched on under **Settings**. Asking them tells that service your channel's number.
 
 ## Backup
 
@@ -168,14 +170,14 @@ Twitch describes that goal as counting the bits used on your channel. Whether th
 
 ## Updates
 
-The app looks for a new version when it opens and about every hour. When there is one, the dashboard says so at the top, and **App and updates** has **Update and restart**. With **Download new versions by itself** ticked, as it comes, a new version is also downloaded quietly and put in place the next time you open the app, so a stream is never interrupted.
+The app looks for a new version when it opens and about every hour. When there is one, the dashboard says so at the top, and **Settings** has **Update and restart**. With **Download new versions by itself** ticked, as it comes, a new version is also downloaded quietly and put in place the next time you open the app, so a stream is never interrupted.
 
 - An update is only taken from this project's own releases, over HTTPS, and only when it matches the SHA-256 published beside it. The releases are not separately signed, so this rests on trust in the project.
 - Your `data` folder is never written to by an update.
 - One earlier version is kept. **Go back a version** restores it, and a new version that cannot start is put back by itself.
 - Updating from the dashboard needs the app opened with `Open-Stream-Machine.cmd` or `./start.sh`. A copy of the project never updates itself.
 
-**App and updates** can also put a shortcut on your desktop and in your applications or Start menu.
+**Settings**, at the top of the window, has **Add a desktop shortcut** and **Add to the Start menu** (or applications menu, or Applications folder).
 
 ## Your files
 

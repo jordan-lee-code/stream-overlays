@@ -309,6 +309,31 @@ class Running(AppCase):
         self.assertEqual(self.ask("/api/history/report", {"id": ident})[1]["found"]["id"], ident)
         self.assertIsNone(self.ask("/api/state")[1]["report"])
 
+    def test_shortcuts_are_made_in_the_persons_own_folders_seen_and_removed(self):
+        import os
+        if os.name == "nt" or __import__("sys").platform == "darwin":
+            self.skipTest("this computer keeps shortcuts another way")
+        home = self.folder()
+        saved = {k: os.environ.get(k) for k in ("HOME", "XDG_DATA_HOME")}
+        os.environ["HOME"] = str(home)
+        os.environ.pop("XDG_DATA_HOME", None)
+
+        def back():
+            for key, value in saved.items():
+                os.environ.pop(key, None) if value is None else os.environ.__setitem__(key, value)
+        self.addCleanup(back)
+        self.app.songs.sr.run_quietly = lambda *a, **k: None
+        there = lambda: self.ask("/api/state")[1]["shortcuts"]
+        self.assertEqual(there(), {"desktop": False, "menu": False})
+        for kind in ("desktop", "menu"):
+            self.assertEqual(self.ask("/api/shortcut", {"action": "add", "kind": kind})[0], 200)
+        self.assertEqual(there(), {"desktop": True, "menu": True})
+        entry = (home / ".local/share/applications/stream-machine.desktop").read_text()
+        self.assertIn("launcher.py", entry)
+        self.assertIn("Name=Stream Machine", entry)
+        self.ask("/api/shortcut", {"action": "remove"})
+        self.assertEqual(there(), {"desktop": False, "menu": False})
+
     def test_ready_says_what_is_not_open(self):
         ident = self.add("alert-box")
         found = {x["name"]: x["state"] for x in self.ask("/api/ready")[1]["found"]}

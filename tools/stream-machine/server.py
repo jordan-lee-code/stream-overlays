@@ -11,6 +11,7 @@ import mimetypes
 import os
 import re
 import secrets
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -191,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
         if head == "ws" and not rest:
             return self.socket(query)
         if head == "api":
+            if rest == ["alive"]:
+                return self.json({})
             if rest == ["state"]:
                 if self.headers.get("Sec-Fetch-Site") == "same-origin":       # the dashboard itself, and not a probe
                     app.dashboard_seen = time.time()
@@ -339,8 +342,11 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["shortcut"]:
             return self.json({"said": app.shortcut(sent.get("action"), sent.get("kind"))})
         if rest == ["window"]:
-            if "stops" in sent:
-                app.data.settings.set("window", {"stops": sent.get("stops") is True})
+            if "close" in sent:
+                app.data.settings.set("window", {"close": "quit" if sent["close"] == "quit" else "taskbar"})
+                return self.json({})
+            if sent.get("gone") is True:                 # the window saying it is being closed
+                threading.Thread(target=app.window.closed, daemon=True).start()
                 return self.json({})
             return self.json({"opened": app.open_window()})
         if rest == ["open"]:

@@ -49,6 +49,7 @@
     else { s.textContent = t.name + ": connecting to Twitch"; s.className = "pill warn"; }
   }
   function sidebar() {
+    document.getElementById("settings").setAttribute("aria-pressed", String(current.name === "app"));
     var list = document.getElementById("mine"), focused = document.activeElement && document.activeElement.getAttribute("data-id");
     list.textContent = "";
     state.overlays.forEach(function (o) {
@@ -695,9 +696,11 @@
   }
   var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, addToObs: addToObs,
     state: function () { return state; }, onRefresh: function (fn) { refresh = fn; } };
-  var wantedReport = null;
+  var wantedReport = null, wantedTab = "";
   ui.go = go;
-  ui.wanted = function () { return wantedReport; };
+  // What a view was asked to open at: a report, or a tab of the settings, which is only asked for once.
+  ui.wanted = function (what) { if (what !== "settings") return wantedReport; var tab = wantedTab; wantedTab = ""; return tab; };
+  document.getElementById("settings").addEventListener("click", function () { go("app"); });
   ui.openReport = function (id) { wantedReport = id; go("report"); };
   document.getElementById("report").addEventListener("click", function () { ui.openReport(state.report); });
   // In the app's own window, Twitch's and Spotify's pages open in your usual browser, where you are signed in to them.
@@ -707,8 +710,12 @@
     e.preventDefault();
     api("open", { url: a.href }).catch(failed);
   });
+  // The app's own window says when it is closed, so the app can go to the taskbar or stop, as it is set to.
+  if (/[?&]window=1/.test(window.location.search)) window.addEventListener("pagehide", function () {
+    navigator.sendBeacon("/api/window", new Blob(['{"gone":true}'], { type: "application/json" }));
+  });
   var updateButton = document.getElementById("update");
-  updateButton.addEventListener("click", function () { go("app"); });
+  updateButton.addEventListener("click", function () { wantedTab = "Updates"; go("app"); });
 
   Array.prototype.forEach.call(document.querySelectorAll("nav > button"), function (b) { b.addEventListener("click", function () { go(b.getAttribute("data-view")); }); });
   document.getElementById("quit").addEventListener("click", function () {

@@ -1535,7 +1535,8 @@ def mac_plist(name):
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
             '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n'
             f"  <key>CFBundleName</key><string>{escape(name)}</string>\n  <key>CFBundleDisplayName</key><string>{escape(name)}</string>\n"
-            "  <key>CFBundleExecutable</key><string>run</string>\n  <key>CFBundleIdentifier</key><string>app.song-requests</string>\n"
+            "  <key>CFBundleExecutable</key><string>run</string>\n"
+            f"  <key>CFBundleIdentifier</key><string>app.{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'song-requests'}</string>\n"
             "  <key>CFBundlePackageType</key><string>APPL</string>\n  <key>CFBundleIconFile</key><string>icon</string>\n"
             f"  <key>{MARKER}</key><true/>\n</dict>\n</plist>\n")
 

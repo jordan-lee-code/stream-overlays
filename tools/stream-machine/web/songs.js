@@ -1,6 +1,5 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The dashboard's pages for song requests, and for the app itself: its updates and shortcuts. Names and song titles are only ever
- * put on the page as text. */
+/* The dashboard's pages for song requests. Names and song titles are only ever put on the page as text. */
 (function () {
   "use strict";
   var tab = "Setup";
@@ -140,41 +139,5 @@
     refresh();
   }
 
-  function app(ui) {
-    var el = ui.el, button = ui.button, api = ui.api, view = ui.view;
-    var line = el("p"), more = el("p", { "class": "soft" });
-    var auto = el("input", { type: "checkbox", id: "auto-update" });
-    function ask(what, sent) { return api("update/" + what, sent || {}).then(ui.load).catch(ui.failed); }
-    var now = button("Update and restart", function () {
-      if (!window.confirm("Update now? The overlays and song requests stop for a few seconds.")) return;
-      api("update/now", {}).then(function () { ui.toast("Restarting with the new version."); }).catch(ui.failed);
-    }, "primary");
-    var back = button("Go back a version", function () {
-      if (!window.confirm("Go back to the version before the last update? The app restarts.")) return;
-      api("update/back", {}).then(function () { ui.toast("Going back."); }).catch(ui.failed);
-    });
-    auto.addEventListener("change", function () { ask("auto", { on: auto.checked }); });
-    view.appendChild(el("h2", { text: "App and updates" }));
-    view.appendChild(el("div", { "class": "card" }, [el("h2", { text: "Updates" }), line, more,
-      el("div", { "class": "row" }, [button("Check now", function () { ask("check"); }), now, back]),
-      el("div", { "class": "row", style: "margin-top:8px" }, [auto, el("label", { "for": "auto-update", text: "Download new versions by itself. They go in the next time the app is opened, never in the middle of a stream." })])]));
-    var menu = ui.state().menu;
-    function shortcut(action, kind) { api("shortcut", { action: action, kind: kind }).then(function (r) { ui.toast(r.said); }).catch(ui.failed); }
-    view.appendChild(el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: "Shortcuts" }),
-      el("div", { "class": "row" }, [button("Add to desktop", function () { shortcut("add", "desktop"); }), button("Add to " + menu, function () { shortcut("add", "menu"); }),
-        button("Remove shortcuts", function () { shortcut("remove"); }, "danger")])]));
-    var WORDS = { unknown: "Not checked yet.", current: "This is the newest version.", available: "A newer version is out.", ready: "A newer version is downloaded.", checkout: "", error: "The check did not work." };
-    function draw() {
-      var u = ui.state().update;
-      line.textContent = "Version " + u.version + ". " + (WORDS[u.state] || "") + (u.latest ? " (" + u.latest + ")" : "");
-      more.textContent = u.message || (u.canRestart ? "" : "To update from here, open the app with Open-Stream-Machine or start.sh.");
-      now.hidden = !(u.state === "ready" || u.state === "available"); now.disabled = !u.canRestart;
-      back.hidden = !u.canGoBack; back.disabled = !u.canRestart; auto.checked = u.auto;
-    }
-    if (window.StreamExtras) window.StreamExtras(ui);
-    ui.onRefresh(draw);
-    draw();
-  }
-
-  window.StreamViews = { songs: songs, app: app };
+  window.StreamViews = { songs: songs };
 }());

@@ -10,7 +10,7 @@ header h1 { font-size: 18px; margin: 0; }
 .pill.good::before, .dot.good { background: var(--good); }
 .pill.warn::before, .dot.warn { background: var(--warn); }
 .pill.bad::before, .dot.bad { background: var(--bad); }
-header button { margin-left: auto; }
+header #settings { margin-left: auto; }
 #layout { flex: 1; display: flex; min-height: 0; }
 nav { width: 230px; flex: 0 0 230px; border-right: 1px solid var(--rule); padding: 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
 nav ul { list-style: none; margin: 4px 0; padding: 0; flex: 1 0 auto; }

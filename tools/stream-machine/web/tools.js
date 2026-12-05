@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The dashboard's pages for getting ready, running the stream, the chat bot, past streams, rewards and OBS, and the parts of
- * the app's own page that are about moderators, emotes and backups. Names from chat are only ever put on the page as text. */
+/* The dashboard's pages for getting ready, running the stream, the chat bot, past streams, rewards and OBS. Names from chat
+ * are only ever put on the page as text. */
 (function () {
   "use strict";
 
@@ -188,46 +188,5 @@
     }
   }
 
-  // The rest of "App and updates": addresses, moderators, emotes and backups.
-  function extras(ui) {
-    var el = ui.el, button = ui.button, view = ui.view, p = parts(ui), s = ui.state();
-    view.appendChild(p.card("Addresses", [p.soft("Your overlays are at http://127.0.0.1:" + s.port + "/o/ followed by their names. The port is remembered and never changes by itself, so OBS does not need setting up again, even after an update or a restore. If something else takes it, the app says so and does not move.")]));
-    var stops = p.tick("Closing the window stops Stream Machine (never while you are live)", s.window.stops);
-    stops.box.addEventListener("change", function () { ui.api("window", { stops: stops.box.checked }).then(function () { ui.toast("Saved."); return ui.load(); }).catch(ui.failed); });
-    view.appendChild(p.card("The app's window", [stops.node, p.soft("The dashboard opens in a window of its own, with no address bar. Sharing a single game or window does not include it, but sharing your whole screen does, so close or minimise it first. Opening Stream Machine again brings it back.")]));
-    var emotes = ["7tv", "bttv", "ffz"].map(function (k) { return { key: k, tick: p.tick({ "7tv": "7TV", bttv: "BetterTTV", ffz: "FrankerFaceZ" }[k], s.emotes[k]) }; });
-    var count = p.soft(s.emotes.count + " extra emotes loaded. " + s.emotes.note);
-    view.appendChild(p.card("Extra emotes in chat", [p.soft("Switching one on asks that service for its emotes and your channel's, which tells it your channel's number.")].concat(emotes.map(function (e) {
-      e.tick.box.addEventListener("change", function () { var sent = {}; emotes.forEach(function (x) { sent[x.key] = x.tick.box.checked; }); ui.api("emotes", sent).then(function () { ui.toast("Saved. They load in a moment."); }).catch(ui.failed); });
-      return e.tick.node;
-    }), [count])));
-    var mod = p.tick("Let moderators open a control page", s.mod.on), modHost = el("div");
-    function drawMod(m) {
-      modHost.textContent = "";
-      if (!m.on) return;
-      if (m.problem) modHost.appendChild(el("p", { style: "color:var(--bad)", text: m.problem }));
-      var link = p.text(m.path, "Moderator link ending", { type: "password", readonly: "readonly", "class": "url" });
-      modHost.appendChild(el("ol", { "class": "soft" }, [el("li", {}, [el("span", { text: "Point a tunnel, such as a Cloudflare Tunnel, at " }), el("code", { text: "http://127.0.0.1:" + m.port }), el("span", { text: " only." })]),
-        el("li", { text: "Send your moderator the tunnel's address with this ending on it, privately." })]));
-      modHost.appendChild(p.row([link, button("Copy the ending", function () { ui.copyText(m.path); }), button("Make a new link", function () {
-        if (window.confirm("Make a new link? The old one stops working.")) ui.api("mod/newkey", {}).then(drawMod).catch(ui.failed);
-      }, "danger")]));
-      modHost.appendChild(p.soft("With the link they can see the song queue and what just happened, skip and remove songs, replay an alert, and skip, hold or clear alerts. Nothing else."));
-    }
-    mod.box.addEventListener("change", function () { ui.api("mod", { on: mod.box.checked }).then(drawMod).catch(ui.failed); });
-    view.appendChild(p.card("Moderators", [mod.node, modHost]));
-    drawMod(s.mod);
-    var file = el("input", { type: "file", accept: ".zip", style: "display:none", onchange: function () {
-      if (!file.files[0] || !window.confirm("Replace what is set up here with what is in that backup? Stream Machine restarts.")) return;
-      fetch("/api/restore", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file.files[0] }).then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error); ui.toast(d.restarting ? "Restoring and restarting." : "Ready. Open Stream Machine again to finish."); }); }).catch(ui.failed);
-    } });
-    view.appendChild(p.card("Backup", [p.soft("Overlays, themes, counts, past streams, sounds, pictures and song settings in one file. Sign-ins are never in it, so you sign in again on a new computer."),
-      p.row([button("Download a backup", function () {
-        fetch("/api/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { if (!r.ok) throw new Error("The backup could not be made."); return r.blob(); })
-          .then(function (b) { ui.save("stream-machine-backup-" + new Date().toISOString().slice(0, 10) + ".zip", b); }).catch(ui.failed);
-      }, "primary"), button("Restore from a backup", function () { file.click(); }), file])]));
-  }
-
   Object.assign(window.StreamViews, { ready: ready, control: control, chatbot: chatbot, streams: streams, rewards: rewards, obs: obs });
-  window.StreamExtras = extras;
 }());
