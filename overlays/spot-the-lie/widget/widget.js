@@ -136,6 +136,13 @@
   }
   // ---- end of the shared primitives ----
 
+  // Corner roundness is in pixels. A saved setting from before that was in em, between 0 and 4, and a corner of a pixel or two is not
+  // one anybody picks, so a value under 5 is read as the old kind and made into the same curve.
+  function roundness(v) {
+    var n = num(v, 11);
+    return clamp(n > 0 && n < 5 ? Math.round(n * 13.3) : Math.round(n), 0, 100);
+  }
+
   var STORE_KEY = "spot_the_lie_v1";
 
   /* Style presets. The same twenty-two, with the same colours, in every overlay in this
@@ -403,7 +410,7 @@
       },
       look: {
         gap: clamp(num(f.cardGap, 0.45), 0, 3), padV: clamp(num(f.paddingV, 0.75), 0, 4), padH: clamp(num(f.paddingH, 0.9), 0, 4),
-        borderW: clamp(num(f.borderWidth, 0.22), 0, 1.5), frame: bool(f.outerFrame, true), radius: clamp(num(f.radius, 1.1), 0, 4),
+        borderW: clamp(num(f.borderWidth, 0.22), 0, 1.5), frame: bool(f.outerFrame, true), radius: roundness(f.radius),
         rowGap: clamp(num(f.rowGap, 0.28), 0, 2), shadow: bool(f.shadow, true), textShadow: bool(f.textShadow, false),
         tail: bool(f.showTail, true), pillTilt: clamp(num(f.timerTilt, -2), -20, 20), eyebrowTilt: clamp(num(f.eyebrowTilt, -1.5), -20, 20),
         pillRadius: clamp(num(f.timerRadius, 0.6), 0, 3), eyebrowUpper: bool(f.eyebrowUppercase, true),
@@ -530,7 +537,8 @@
     // The frame is an inset ring, which takes no room. Unticked, an outline is a border, as it always was.
     root.style.setProperty("--frame-w", String(L.frame ? (L.borderW > 0 ? L.borderW : 0.14) : 0));
     root.style.setProperty("--border-w", String(L.frame ? 0 : L.borderW));
-    root.style.setProperty("--radius", String(L.radius));
+    // In pixels for a box 420 wide, growing and shrinking with the box, as in the other overlays.
+    root.style.setProperty("--radius", "calc(" + L.radius + " * 100cqw / 420)");
     root.style.setProperty("--row-gap", String(L.rowGap));
     root.style.setProperty("--shadow", L.shadow ? "0 0.5em 1.4em rgba(0, 0, 0, 0.28)" : "none");
     root.style.setProperty("--text-shadow", L.textShadow ? "0 0.06em 0.18em rgba(0, 0, 0, 0.5)" : "none");
