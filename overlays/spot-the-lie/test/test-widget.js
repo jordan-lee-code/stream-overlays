@@ -523,9 +523,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   // ---- look settings
   console.log("\n[look settings]");
-  load({ radius: 2, paddingV: 1, paddingH: 1.5, cardGap: 1, rowGap: 0.5, borderWidth: 0.3, shadow: true, textShadow: true, showTail: true,
+  load({ radius: 20, paddingV: 1, paddingH: 1.5, cardGap: 1, rowGap: 0.5, borderWidth: 0.3, shadow: true, textShadow: true, showTail: true,
     timerRadius: 1, timerTilt: 5, eyebrowTilt: -4, barWidth: 6, barHeight: 0.8, eyebrowUppercase: false }); await wait(5);
-  ok(V["--radius"] === "2" && V["--pad-v"] === "1" && V["--pad-h"] === "1.5" && V["--gap"] === "1" && V["--row-gap"] === "0.5", "shape and spacing");
+  ok(V["--radius"] === "calc(20 * 100cqw / 420)" && V["--pad-v"] === "1" && V["--pad-h"] === "1.5" && V["--gap"] === "1" && V["--row-gap"] === "0.5", "shape and spacing");
   ok(V["--frame-w"] === "0.3" && V["--shadow"] !== "none" && V["--text-shadow"] !== "none" && V["--tail-display"] === "block", "frame thickness, shadows and tail");
   ok(V["--pill-radius"] === "1" && V["--pill-tilt"] === "5deg" && V["--eyebrow-tilt"] === "-4deg" && V["--eyebrow-case"] === "none", "timer and result label");
   ok(V["--bar-w"] === "6em" && V["--bar-h"] === "0.8em", "bar size");
@@ -558,8 +558,18 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(html().indexOf("--seg:#AA0000") > -1 && html().indexOf("--seg:#00AA00") > -1, "Custom option colours");
   load({ themePreset: "cosycabin", colorBorder: "#010101", colorKey: "#070707" }); await wait(5);
   ok(V["--c-border"] === "#7C6142" && V["--c-key"] !== "#070707", "a preset ignores the custom colours");
-  load({ radius: 99, titleScale: 99, scale: 5000, barHeight: 0, countOpacity: 9 }); await wait(5);
-  ok(V["--radius"] === "4" && V["--title-scale"] === "3" && V["--bar-h"] === "0.1em" && V["--count-opacity"] === "1" && V["--scale"] === "4", "silly values are held to sensible limits");
+  load({ radius: 999, titleScale: 99, scale: 5000, barHeight: 0, countOpacity: 9 }); await wait(5);
+  ok(V["--radius"] === "calc(100 * 100cqw / 420)" && V["--title-scale"] === "3" && V["--bar-h"] === "0.1em" && V["--count-opacity"] === "1" && V["--scale"] === "4", "silly values are held to sensible limits");
+
+  // Roundness was once in em, 0 to 4. Anyone's saved one keeps its curve, and a pixel setting is used as it is.
+  load({ radius: 0.8 }); await wait(5);
+  ok(V["--radius"] === "calc(11 * 100cqw / 420)", "the old default em setting is the same curve in pixels");
+  load({ radius: 4 }); await wait(5);
+  ok(V["--radius"] === "calc(53 * 100cqw / 420)", "the old largest em setting is the same curve in pixels");
+  load({ radius: 0 }); await wait(5);
+  ok(V["--radius"] === "calc(0 * 100cqw / 420)", "square stays square");
+  load({ radius: 30 }); await wait(5);
+  ok(V["--radius"] === "calc(30 * 100cqw / 420)", "a pixel setting is used as it is");
 
   // ---- the heading's own font
   console.log("\n[heading font]");
