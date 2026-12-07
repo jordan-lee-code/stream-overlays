@@ -316,6 +316,14 @@ The **Chat protection** page removes links (apart from sites you allow), message
 
 Slow mode, followers only, subscribers only, emotes only, no repeats, Shield Mode and clearing chat are one press each, there and in the dock. These need signing in to Twitch again once.
 
+## When things happen
+
+**When things happen** in the sidebar runs your own rules: when the stream starts or ends, on a follow, sub, gift, bits, tip, raid or Hype Train, when someone chats for the first time or first speaks in a stream, and when ads start or end. A rule can say something in chat, post to Discord through a webhook, play a sound, show a picture or words on stream, or switch an OBS scene for a while. A rush sets a rule off once, not over and over, and nobody is pinged on Discord unless the rule says it may ping everyone.
+
+## Ads
+
+**Ads** shows how long until the next scheduled break, lets you snooze it by five minutes (as often as Twitch allows), and can warn chat beforehand and say when it starts and ends. The dock shows the countdown with a snooze button. It needs two permissions the app did not ask for before, so sign out of Twitch and in again.
+
 ## Shortcuts
 
 **Shortcuts** in the sidebar gives Stop everything, skipping and holding alerts, clips, markers, the next player, skipping a song and each of your sounds a key and an address.

@@ -63,6 +63,19 @@
     });
   }
   // Play an amount's alert, or a recent cheer again.
+  // The next ad, counted down, with a button to put it off. Nothing shows while there is nothing to say.
+  function adBreak(a) {
+    var section = document.getElementById("adbreak");
+    if (!section) return;
+    section.hidden = !a || !a.live || (a.nextIn === null && !a.runningFor && !a.problem);
+    if (section.hidden) return;
+    var host = section.querySelector("div"), left = a.runningFor || a.nextIn || 0;
+    var clock = Math.floor(left / 60) + ":" + (left % 60 < 10 ? "0" : "") + (left % 60);
+    host.textContent = "";
+    host.appendChild(el("div", { "class": "row" }, [el("span", { "class": "grow", text: a.problem || (a.runningFor ? "Ads running, " + clock + " left" : "Next ad in " + clock) }),
+      a.nextIn !== null && !a.runningFor ? button("Snooze" + (a.snoozes ? " (" + a.snoozes + ")" : ""), function () { ask("/api/ads/snooze", {}).then(function () { say("Put off 5 minutes."); refresh(); }).catch(function (e) { say(e.message, true); }); }) : null]));
+  }
+
   function bitFire(b) {
     if (!part("bitfire", b && (b.amounts.length || b.recent.length))) return;
     draw("bitfire", b, function (host) {
@@ -356,6 +369,7 @@
       s.sections.forEach(function (x) { show[x.key] = x.show; });
       document.getElementById("main").hidden = choosing;
       document.getElementById("settings").hidden = !choosing;
+      adBreak(s.ads);
       if (!mod) { after(s.report, show); asked(s.requests || []); bitFire(s.bits); bots(s.bots, show); quick(s.alerts, show, s.walkons, s.sounds); board(s.sounds, show); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); modes(show, s.twitch.signedIn); }
       else ["after", "bots", "quick", "sounds", "modes", "hypetrain", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
       numbers(s.numbers, show);

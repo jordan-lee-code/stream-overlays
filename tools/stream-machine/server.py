@@ -304,6 +304,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"rows": app.games.order()})
             if rest == ["thanks"]:
                 return self.json({"kinds": app.thanks.config(), "botOn": app.chatbot.on()})
+            if rest == ["triggers"]:
+                return self.json(app.triggers.status())
+            if rest == ["ads"]:
+                return self.json({"now": app.ads.status(), "config": dict(app.ads.config(), botOn=app.chatbot.on())})
             if rest == ["shortcuts"]:
                 return self.json(app.shortcut_page())
             if rest == ["lobby"]:
@@ -510,6 +514,15 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["stop"]:
             app.stop_everything()
             return self.json({})
+        if rest == ["triggers"]:
+            app.triggers.save(sent)
+            return self.json(app.triggers.status())
+        if rest == ["ads"]:
+            app.ads.save(sent)
+            return self.json({"now": app.ads.status(), "config": dict(app.ads.config(), botOn=app.chatbot.on())})
+        if rest == ["ads", "snooze"]:
+            app.ads.snooze()
+            return self.json(app.ads.status())
         if rest == ["shortcuts"]:
             keys = sent.get("keys") if isinstance(sent.get("keys"), dict) else {}
             app.hotkeys.save({k: v for k, v in keys.items() if k in dict(app.shortcut_actions())})

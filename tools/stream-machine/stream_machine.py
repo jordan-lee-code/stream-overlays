@@ -67,6 +67,8 @@ import follows          # noqa: E402
 import thanks           # noqa: E402
 import viewerqueue      # noqa: E402
 import shortcuts        # noqa: E402
+import triggers         # noqa: E402
+import ads              # noqa: E402
 import turns            # noqa: E402
 import cutting          # noqa: E402
 import tips             # noqa: E402
@@ -75,7 +77,7 @@ import twitchtools      # noqa: E402
 import walkons          # noqa: E402
 import window           # noqa: E402
 from hub import Hub     # noqa: E402
-from store import Data, load_json  # noqa: E402
+from store import Data, Document, load_json  # noqa: E402
 from twitch import Account, EventSub, TwitchError  # noqa: E402
 
 PORT, KOFI_PORT, MOD_PORT = 8920, 8921, 8922
@@ -163,6 +165,12 @@ class App:
         self.lobby = viewerqueue.Lobby(self.data.settings, self.tell_lobby)
         self.chatbot.lobby = self.lobby
         self.hotkeys = shortcuts.Shortcuts(self.data.settings, self.data.logins, self.do_shortcut)
+        self.triggers = triggers.Triggers(self.data.settings, self.data.logins, Document(Path(self.data.folder) / "chatters.json"),
+                                          lambda rule, user: self.actions.do(rule, user), self.about_channel,
+                                          lambda: str(self.history.streams[-1]["started"]) if self.history.live() else "")
+        self.hub.watchers.append(self.triggers.event)
+        self.ads = ads.Ads(self.account, self.data.settings, lambda text: self.chatbot.say(text) if self.chatbot.on() else None,
+                           self.history.live, lambda when, amount=0: self.triggers.fire(when, amount=amount))
         self.hub.quiet = self.alert_box_is_quiet
         self.chatbot.bit_control = lambda verb: bool(self.bit_sources()) and self.bit_control(verb) is not None
         self.obs = obs.Obs(self.data.settings, self.data.logins)
@@ -350,10 +358,17 @@ class App:
             self.feeds.soon()
         elif kind.startswith("channel.hype_train."):
             self.hypetrain.twitch(kind, event)
+            if kind.endswith(".begin"):
+                self.triggers.fire("hype-train")
+        elif kind == "channel.ad_break.begin":
+            self.ads.began(event)
         elif kind.startswith("stream."):
             self.history.twitch(kind, event)
+            self.triggers.fire("stream-start" if kind == "stream.online" else "stream-end")
             self.dataset.tick()
         elif kind == "channel.chat.message":
+            if event.get("message_id") not in self.chatbot.sent:
+                self.triggers.chat(event)
             if event.get("message_id") not in self.chatbot.sent and self.moderation.chat(event):
                 return                          # a message being removed sets nothing off
             if event.get("message_id") not in self.chatbot.sent:
@@ -421,7 +436,7 @@ class App:
                            "open": counts.get("stage", 0)},
                 "walkons": {"on": self.walkons.config()["on"], "set": any(p["on"] for p in self.walkons.config()["people"])},
                 "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
-                "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
+                "ads": self.ads.status(), "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
                 "overlays": found, "sections": self.dock.sections(), "requests": self.redeems.requests()[:20], "bits": self.dock_bits(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),
                                                  taking=bool(bot and bot.state.get("enabled"))),
                 "activity": self.hub.recent(25), "live": self.history.live(),
@@ -813,11 +828,22 @@ class App:
         return {"primary": chosen.get("primary", primary), "accent": chosen.get("accent", accent),
                 "themes": [{"name": n, "primary": p, "accent": a} for n, p, a in appearance.THEMES]}
 
+    def about_channel(self):
+        """The channel's title, category and address, for a post saying you are live."""
+        saved = self.account.saved()
+        if not saved:
+            return {}
+        try:
+            found = (self.account.helix("channels?broadcaster_id=" + saved.get("user_id", "")).get("data") or [{}])[0]
+        except (ValueError, OSError, TwitchError):
+            return {}
+        return {"title": str(found.get("title", "")), "game": str(found.get("game_name", "")), "link": "https://twitch.tv/" + str(saved.get("login", ""))}
+
     def shortcut_actions(self):
         """What a key or a Stream Deck button can do."""
         actions = [("stop", "Stop everything"), ("skip-bits", "Skip the bit alert that is playing"), ("hold-bits", "Hold or release bit alerts"),
                    ("hold-alerts", "Hold or release the Alert Box"), ("clip", "Make a clip"), ("marker", "Mark this moment"),
-                   ("next-player", "Next player in the viewer queue"), ("skip-song", "Skip the song")]
+                   ("next-player", "Next player in the viewer queue"), ("skip-song", "Skip the song"), ("snooze-ad", "Snooze the next ad")]
         return actions + [("sound:" + s["name"], f"Play the sound {s['name']}") for s in self.sounds.board() if s["on"]]
 
     def do_shortcut(self, action):
@@ -837,6 +863,8 @@ class App:
             self.lobby_act("next")
         elif action == "skip-song":
             self.songs.queue_action("skip")
+        elif action == "snooze-ad":
+            self.ads.snooze()
         else:
             self.sounds.press(action.split(":", 1)[1])
 
@@ -1417,6 +1445,7 @@ class App:
 
     def start(self):
         self.hotkeys.begin()
+        self.ads.start()
         if self.speech.config()["on"] or (self.bit_sources() and self.bits.options()["aloud"]):
             threading.Thread(target=self.speech.warm, daemon=True).start()      # so the first message is not kept waiting
         self.songs.start()
@@ -1452,6 +1481,7 @@ class App:
     def close(self):
         self.window.close()
         self.hotkeys.close()
+        self.ads.stopped.set()
         self.ducking.close()
         if self.speech.natural:
             self.speech.natural.rest()
