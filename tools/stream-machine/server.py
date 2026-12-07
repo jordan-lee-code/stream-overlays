@@ -597,6 +597,9 @@ class Handler(BaseHTTPRequestHandler):
             app.moves.check(str(sent.get("move", "")))
             app.moves.start(str(sent.get("move", "")), 5)
             return self.json(app.moves.status())
+        if rest == ["moves", "swipe"]:
+            app.moves.swipe(str(sent.get("direction", "")))
+            return self.json(app.moves.status())
         if rest == ["moves", "back"]:
             app.moves.back()
             return self.json(app.moves.status())

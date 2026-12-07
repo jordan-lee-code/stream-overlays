@@ -24,6 +24,8 @@ class PretendObs:
         self.items = [item(1, "Media", 0, width=640.0, height=360.0), item(2, "Game", 1),
                       item(3, "Camera", 2, positionX=1800.0, positionY=900.0, width=400.0, height=225.0, scaleX=-0.5, alignment=0)]
         self.away, self.sent = False, []
+        self.scene, self.swiped = "Gaming", []
+        self.transitions, self.transition, self.duration, self.direction = [("Fade", "fade_transition"), ("Slide", "slide_transition")], "Fade", 300, ""
 
     def run(self, work):
         """Through the app's own handling of what goes wrong, so a message is tested as it will really arrive."""
@@ -47,15 +49,32 @@ class PretendObs:
         data = data or {}
         self.sent.append((kind, data))
         if kind == "GetSceneList":
-            return {"currentProgramSceneName": "Gaming", "scenes": [{"sceneName": "Chatting"}, {"sceneName": "Gaming"}]}
+            return {"currentProgramSceneName": self.scene, "scenes": [{"sceneName": "Break"}, {"sceneName": "Chatting"}, {"sceneName": "Gaming"}]}
         if kind == "GetCurrentProgramScene":
-            return {"currentProgramSceneName": "Gaming"}
+            return {"currentProgramSceneName": self.scene}
         if kind == "GetVideoSettings":
             return {"baseWidth": 1920, "baseHeight": 1080}
         if kind == "GetSceneItemList":
             return {"sceneItems": copy.deepcopy(sorted(self.items, key=lambda i: i["sceneItemIndex"]))}
         if kind == "GetSceneItemTransform":
             return {"sceneItemTransform": copy.deepcopy(self.find(data["sceneItemId"])["sceneItemTransform"])}
+        if kind == "GetSceneTransitionList":
+            return {"transitions": [{"transitionName": name, "transitionKind": kind_} for name, kind_ in self.transitions]}
+        if kind == "GetCurrentSceneTransition":
+            return {"transitionName": self.transition, "transitionDuration": self.duration}
+        if kind == "SetCurrentSceneTransition":
+            self.transition = data["transitionName"]
+            return {}
+        if kind == "SetCurrentSceneTransitionDuration":
+            self.duration = data["transitionDuration"]
+            return {}
+        if kind == "SetCurrentSceneTransitionSettings":
+            self.direction = data["transitionSettings"]["direction"]
+            return {}
+        if kind == "SetCurrentProgramScene":
+            self.swiped.append((self.scene, data["sceneName"], self.transition, self.direction, self.duration))
+            self.scene = data["sceneName"]
+            return {}
         one = self.find(data["sceneItemId"])
         if kind == "SetSceneItemTransform":
             for key in ("boundsWidth", "boundsHeight"):
@@ -210,6 +229,31 @@ class Held(helpers.Case):
         for bad in ([{"name": "back", "move": "split"}], [{"name": "x", "move": "split"}, {"name": "x", "move": "pip"}], [{"name": "y", "move": "sideways"}]):
             with self.assertRaises(ValueError):
                 self.made.save({"scene": "Gaming", "rows": bad})
+
+    def test_swiping_goes_through_the_feed_like_flicking_a_phone(self):
+        for way in ("up", "up", "up", "down"):
+            self.made.swipe(way)
+        self.assertEqual([(a, b, d) for a, b, _, d, _ in self.obs.swiped],
+                         [("Gaming", "Chatting", "up"), ("Chatting", "Break", "up"), ("Break", "Gaming", "up"), ("Gaming", "Break", "down")])
+        self.assertEqual({(t, ms) for _, _, t, _, ms in self.obs.swiped}, {("Slide", 500)})
+        self.assertEqual((self.obs.transition, self.obs.duration), ("Fade", 300), "and your own transition is back afterwards")
+
+    def test_swiping_keeps_to_the_scenes_ticked_or_goes_where_named(self):
+        self.made.save({"feed": ["Gaming", "Break"], "swipeMs": 400, "on": True})
+        self.made.swipe("left")
+        self.assertEqual(self.obs.scene, "Break")
+        self.assertEqual(self.made.chat("!move", "swipe right chatting", {"moderator"}), "")
+        self.assertEqual(self.obs.scene, "Chatting")
+        self.made.start("swipe-up")
+        self.assertEqual(self.obs.scene, "Gaming", "from outside the feed it starts at the top")
+        self.assertIn("swipe up, down", self.made.chat("!move", "swipe sideways", {"moderator"}))
+
+    def test_without_a_slide_transition_it_says_how_to_add_one(self):
+        self.obs.transitions = [("Fade", "fade_transition")]
+        self.made.swipe("up")
+        self.assertIn("choose Slide", self.made.problem)
+        self.assertEqual((self.obs.scene, self.obs.swiped), ("Gaming", []))
+        self.assertFalse(self.made.sources()["slide"])
 
     def test_if_obs_goes_away_the_note_is_kept_and_used_later(self):
         before = self.obs.places()

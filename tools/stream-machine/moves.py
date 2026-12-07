@@ -25,6 +25,9 @@ MOVES = {
 CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")
 NAME = re.compile(r"[a-z0-9_-]{1,30}")
 MOST_ROWS = 40
+# Going through a feed: up or left is on to the next scene, down or right back to the one before.
+SWIPES = {"up": 1, "left": 1, "down": -1, "right": -1}
+NO_SLIDE = "OBS has no Slide transition yet. In OBS, under Scene Transitions, press + and choose Slide, once."
 # What OBS lets us set on a source's place, and so what is needed to put it back.
 KEPT = ("positionX", "positionY", "rotation", "scaleX", "scaleY", "alignment", "boundsType", "boundsAlignment", "boundsWidth",
         "boundsHeight", "cropLeft", "cropRight", "cropTop", "cropBottom", "cropToBounds")
@@ -135,8 +138,8 @@ def row(sent):
     if not isinstance(sent, dict) or sent.get("move") not in MOVES:
         raise ValueError("Choose what kind of move each one is.")
     name = str(sent.get("name") or sent["move"]).strip().lower().replace(" ", "-")
-    if not NAME.fullmatch(name) or name == "back":
-        raise ValueError(f"{name} cannot be a name. Use letters, numbers and hyphens, and not the word back.")
+    if not NAME.fullmatch(name) or name == "back" or name.startswith("swipe"):
+        raise ValueError(f"{name} cannot be a name. Use letters, numbers and hyphens, and not the words back or swipe.")
     seconds = sent.get("seconds") or 0
     if not isinstance(seconds, int) or seconds and not 3 <= seconds <= LONGEST:
         raise ValueError(f"{name}: a move lasts from 3 to {LONGEST} seconds, or leave it empty for the usual.")
@@ -159,7 +162,7 @@ class Moves:
     # ---- settings ----------------------------------------------------------------------------------------------------
 
     def config(self):
-        usual = {"on": False, "word": "!move", "seconds": 20, "fill": True, "bits": "", "clips": "", "scenes": {}}
+        usual = {"on": False, "word": "!move", "seconds": 20, "fill": True, "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500}
         return dict(usual, **self.settings.get("moves", {}))
 
     def names(self, config=None):
@@ -190,10 +193,18 @@ class Moves:
             if not isinstance(seconds, int) or not 3 <= seconds <= LONGEST:
                 raise ValueError(f"A move lasts from 3 to {LONGEST} seconds.")
             kept["seconds"] = seconds
+        if "feed" in sent:
+            if not isinstance(sent["feed"], list) or len(sent["feed"]) > 100:
+                raise ValueError("That is not a list of scenes.")
+            kept["feed"] = [str(name)[:200] for name in sent["feed"]]
+        if "swipeMs" in sent:
+            if not isinstance(sent["swipeMs"], int) or not 150 <= sent["swipeMs"] <= 3000:
+                raise ValueError("A swipe takes from 150 to 3000 milliseconds.")
+            kept["swipeMs"] = sent["swipeMs"]
         for key in ("bits", "clips"):
             if key in sent:
                 name = str(sent[key]).strip().lower()
-                if name and name not in self.names(kept):
+                if name and name not in self.names(kept) and name[6:] not in SWIPES:
                     raise ValueError(f"There is no move called {name}.")
                 kept[key] = name
         self.settings.set("moves", kept)
@@ -212,7 +223,8 @@ class Moves:
             scenes = [s["sceneName"] for s in found.get("scenes", [])][::-1]
             wanted = scene if scene in scenes else current
             items = obs.ask("GetSceneItemList", {"sceneName": wanted}).get("sceneItems") or []
-            return {"scenes": scenes, "current": current, "scene": wanted, "sources": [str(item.get("sourceName", "")) for item in items][::-1]}
+            slide = any(t.get("transitionKind") == "slide_transition" for t in obs.ask("GetSceneTransitionList").get("transitions") or [])
+            return {"scenes": scenes, "current": current, "scene": wanted, "slide": slide, "sources": [str(item.get("sourceName", "")) for item in items][::-1]}
         return self.obs.run(work)
 
     # ---- moving ------------------------------------------------------------------------------------------------------
@@ -222,6 +234,8 @@ class Moves:
         when `back` is called."""
         name = str(name).lower()
         config = self.config()
+        if name.startswith("swipe-") and name[6:] in SWIPES:
+            return self.swipe(name[6:])
         if name not in self.names(config) and name not in MOVES:
             raise ValueError(f"No move is called {name}. Add one on the Scene moves page.")
         ended = until or threading.Event()
@@ -438,6 +452,59 @@ class Moves:
             else:
                 self.put_back()
 
+    # ---- swiping between scenes --------------------------------------------------------------------------------------
+
+    def swipe(self, direction, scene=""):
+        """Slides to another scene, as through a feed: the next or the one before, or the one named."""
+        if direction not in SWIPES:
+            raise ValueError("Swipe up, down, left or right.")
+        self.back()                                  # a move in progress is undone before leaving its scene
+        config = self.config()
+        if self.background:
+            threading.Thread(target=self.swiping, args=(direction, scene, config), daemon=True).start()
+        else:
+            self.swiping(direction, scene, config)
+
+    def swiping(self, direction, scene, config):
+        with self.one:
+            try:
+                self.obs.run(lambda obs: self.slide_to(obs, direction, scene, config))
+                self.problem = ""
+            except ValueError as error:
+                self.problem = str(error)
+
+    def slide_to(self, obs, direction, scene, config):
+        listed = obs.ask("GetSceneList")
+        current = listed.get("currentProgramSceneName", "")
+        scenes = [s["sceneName"] for s in listed.get("scenes", [])][::-1]
+        feed = [name for name in scenes if not config["feed"] or name in config["feed"]]
+        if scene:
+            wanted = next((name for name in scenes if name.lower() == scene.lower()), None)
+            if not wanted:
+                raise ObsError(f"There is no scene called {scene}.")
+        else:
+            if not feed:
+                raise ObsError("None of the scenes ticked for swiping are in OBS.")
+            wanted = feed[(feed.index(current) + SWIPES[direction]) % len(feed)] if current in feed else feed[0]
+        if wanted == current:
+            return
+        transitions = obs.ask("GetSceneTransitionList").get("transitions") or []
+        slide = next((t["transitionName"] for t in transitions if t.get("transitionKind") == "slide_transition"), None)
+        if not slide:
+            raise ObsError(NO_SLIDE)
+        before = obs.ask("GetCurrentSceneTransition")
+        obs.ask("SetCurrentSceneTransition", {"transitionName": slide})
+        try:
+            obs.ask("SetCurrentSceneTransitionDuration", {"transitionDuration": config["swipeMs"]})
+            obs.ask("SetCurrentSceneTransitionSettings", {"transitionSettings": {"direction": direction}, "overlay": True})
+            obs.ask("SetCurrentProgramScene", {"sceneName": wanted})
+            self.sleep(config["swipeMs"] / 1000 + 0.25)        # changing transition part way would cut this one short
+        finally:
+            if before.get("transitionName") and before["transitionName"] != slide:
+                obs.ask("SetCurrentSceneTransition", {"transitionName": before["transitionName"]})
+            if before.get("transitionDuration"):
+                obs.ask("SetCurrentSceneTransitionDuration", {"transitionDuration": before["transitionDuration"]})
+
     # ---- what sets one off -------------------------------------------------------------------------------------------
 
     def turn(self, key, on):
@@ -468,6 +535,11 @@ class Moves:
             return ""
         if parts[0] == "back":
             self.back()
+            return ""
+        if parts[0] == "swipe":
+            if len(parts) < 2 or parts[1] not in SWIPES:
+                return f"{word} swipe up, down, left or right, and a scene's name if you want a particular one."
+            self.swipe(parts[1], " ".join(rest.split()[2:]))
             return ""
         names = self.names(config)
         if parts[0] not in names and parts[0] not in MOVES:

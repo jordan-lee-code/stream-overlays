@@ -959,6 +959,8 @@ class App:
                    ("next-player", "Next player in the viewer queue"), ("skip-song", "Skip the song"), ("snooze-ad", "Snooze the next ad")]
         if self.moves.names():
             actions += [("move-back", "Put the scene back")] + [("move:" + name, "Scene move: " + name) for name in self.moves.names()]
+        if self.moves.config()["feed"]:
+            actions += [("move:swipe-" + way, "Swipe to the " + ("next" if step > 0 else "previous") + " scene, " + way) for way, step in moves.SWIPES.items()]
         return actions + [("sound:" + s["name"], f"Play the sound {s['name']}") for s in self.sounds.board() if s["on"]]
 
     def do_shortcut(self, action):

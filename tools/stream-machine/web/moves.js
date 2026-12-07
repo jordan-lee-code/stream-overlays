@@ -15,11 +15,12 @@
       list.textContent = "";
       list.appendChild(el("option", { value: "", text: none || "No scene move" }));
       names.forEach(function (name) { list.appendChild(el("option", { value: name, text: name })); });
+      ["up", "down", "left", "right"].forEach(function (way) { list.appendChild(el("option", { value: "swipe-" + way, text: "Swipe scene " + way })); });
       list.value = value;
     }
     list.offer = fill;
     fill(chosen ? [chosen] : []);
-    ui.api("moves").then(function (d) { fill(chosen && d.names.indexOf(chosen) === -1 ? d.names.concat(chosen) : d.names); }).catch(function () {});
+    ui.api("moves").then(function (d) { fill(chosen && chosen.indexOf("swipe-") !== 0 && d.names.indexOf(chosen) === -1 ? d.names.concat(chosen) : d.names); }).catch(function () {});
     return list;
   }
 
@@ -32,12 +33,13 @@
     function select(values, chosen, label) {
       return el("select", { "aria-label": label }, values.map(function (v) { return el("option", { value: v[0], text: v[1], selected: v[0] === chosen }); }));
     }
-    var state = el("div"), listing = el("div"), setup = el("div");
+    var state = el("div"), listing = el("div"), setup = el("div"), feed = el("div");
     var data = null, found = null, asked = "", seen = "", choosers = [];
     view.appendChild(el("h2", { text: "Scene moves" }));
     view.appendChild(soft("OBS slides one source aside to bring in another, then puts everything back where it was. Each scene has its own list of moves, made from the sources in it. It needs OBS connected, on the OBS page."));
     view.appendChild(state);
     view.appendChild(card("The moves in each scene", [listing]));
+    view.appendChild(card("Swiping between scenes", [feed]));
     view.appendChild(card("Everywhere", [setup]));
 
     function showState(d) {
@@ -51,8 +53,8 @@
       asked = scene || "";
       return api("moves/sources" + (asked ? "?scene=" + encodeURIComponent(asked) : "")).then(function (d) {
         found = d; seen = JSON.stringify(d);
-        showList(); showSetup();
-      }).catch(function (e) { found = null; seen = ""; showList(e.message); });
+        showList(); showSetup(); showFeed();
+      }).catch(function (e) { found = null; seen = ""; showList(e.message); showFeed(); });
     }
 
     function showList(trouble) {
@@ -125,6 +127,34 @@
         "Changes are kept as you make them. To try these, switch OBS to " + scene + " and press Look again."));
     }
 
+    function showFeed() {
+      var config = data.config;
+      feed.textContent = "";
+      feed.appendChild(soft("Slides the whole screen from one scene to the next, like flicking through a video feed. Up and left go on to the next scene, down and right go back."));
+      if (!found) return;
+      if (!found.slide) feed.appendChild(el("p", { style: "color:var(--warn)", text: "One step first: in OBS, under Scene Transitions, press + and choose Slide. Then press Look again above." }));
+      var boxes = found.scenes.map(function (name) {
+        var box = el("input", { type: "checkbox", checked: !config.feed.length || config.feed.indexOf(name) !== -1 });
+        return { name: name, box: box, node: el("label", { "class": "row", style: "gap:6px;margin-right:14px" }, [box, el("span", { text: name })]) };
+      });
+      var ms = el("input", { type: "number", min: 150, max: 3000, step: 50, value: config.swipeMs, "aria-label": "Swipe milliseconds", style: "width:90px" });
+      function keep() {
+        var ticked = boxes.filter(function (b) { return b.box.checked; }).map(function (b) { return b.name; });
+        return api("moves", { feed: ticked, swipeMs: parseInt(ms.value, 10) }).then(function (d) { data = d; return d; });
+      }
+      boxes.forEach(function (b) { b.box.addEventListener("change", function () { keep().catch(ui.failed); }); });
+      ms.addEventListener("change", function () { keep().catch(ui.failed); });
+      feed.appendChild(el("p", { "class": "soft", text: "Scenes in the feed, in the order OBS lists them:" }));
+      feed.appendChild(row(boxes.map(function (b) { return b.node; })));
+      feed.appendChild(row([el("span", { text: "Each swipe takes" }), ms, el("span", { text: "milliseconds" })]));
+      feed.appendChild(row([["up", "\u2191 Up"], ["down", "\u2193 Down"], ["left", "\u2190 Left"], ["right", "\u2192 Right"]].map(function (way) {
+        var b = button(way[1], function () { keep().then(function () { return api("moves/swipe", { direction: way[0] }); }).then(function () { window.setTimeout(function () { look(""); api("moves").then(showState); }, parseInt(ms.value, 10) + 600); }).catch(ui.failed); });
+        b.disabled = !found.slide;
+        return b;
+      })));
+      feed.appendChild(soft("These really change scene, so use them before you are live. In chat, " + config.word + " swipe up, or add a scene's name to go straight there. Shortcuts, rewards and When things happen can swipe too."));
+    }
+
     function showSetup() {
       var config = data.config;
       setup.textContent = "";
@@ -155,7 +185,7 @@
 
     api("moves").then(function (d) {
       data = d;
-      showState(d); showList(); showSetup(); look("");
+      showState(d); showList(); showSetup(); showFeed(); look("");
     }).catch(ui.failed);
     // Follows OBS: a source added or the scene changed shows up by itself, but never while a box is being filled in.
     ui.onRefresh(function () {
