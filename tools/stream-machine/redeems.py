@@ -10,7 +10,6 @@ import uuid
 
 from actions import MEDIA
 from chatbot import fill
-from speech import readable
 from walkons import EFFECTS
 
 WORD = re.compile(r"^![a-z0-9_]{1,30}$")
@@ -164,7 +163,7 @@ class Redeems:
         if shows(row):
             sound = row["sound"]
             if row["aloud"] and said:
-                words = readable(f"{user} says: {said}", self.speech.config()["blocked"])
+                words = self.speech.line(user, said)
                 sound = self.speech.offer(words, speaker=user) if words else sound
             self.hub.tell({"t": "play", "sound": sound, "volume": row["volume"], "picture": row["picture"], "effect": row["effect"],
                            "words": fill(row["words"], **values), "seconds": row["seconds"]}, instance="stage")

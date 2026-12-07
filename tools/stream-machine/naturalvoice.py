@@ -20,17 +20,20 @@ import wave
 from pathlib import Path
 
 RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+# Held at the last 1.x on purpose. From 2.0 a word that is not in the dictionary is silently left out, and viewers' names
+# almost never are. Before that it is sounded out by espeak-ng.
+ENGINE = "1.13.8"
 ENGINES = {
-    ("linux", "x64"): ("v2.0.3/sherpa-onnx-v2.0.3-linux-x64-shared.tar.bz2", 29936514,
-        "615b1bf0140bf09051c15fde6579e48543696352ebd477217d2e69b49d9aec13"),
-    ("linux", "arm64"): ("v2.0.3/sherpa-onnx-v2.0.3-linux-aarch64-shared-cpu.tar.bz2", 29516176,
-        "c42748225180235bdd4ba10f8c4575b54beb8d5b26a5303bb3051026a0fe4e53"),
-    ("mac", "arm64"): ("v2.0.3/sherpa-onnx-v2.0.3-osx-arm64-shared.tar.bz2", 21914267,
-        "14afb4ed15dc4f376c69be5a795039824e47f5ffcfc2488556f796ecaf420d07"),
-    ("mac", "x64"): ("v2.0.3/sherpa-onnx-v2.0.3-osx-x64-shared.tar.bz2", 24628586,
-        "8fdd4f2c4dcda061437f68b292ebee9f3be1f3ab0f533cbbd20be9730dae68f0"),
-    ("windows", "x64"): ("v2.0.3/sherpa-onnx-v2.0.3-win-x64-shared-MD-Release.tar.bz2", 27162680,
-        "dd1eea0b1f88733aefebd8397412b7f17d00fa1d44140f4c69d11f060c0156d5"),
+    ("linux", "x64"): ("v1.13.8/sherpa-onnx-v1.13.8-linux-x64-shared.tar.bz2", 28156791,
+        "c0bdb7907d3a74bba1d55d22bf4d9fa75586cf1530614ebe88a27b9118e015c4"),
+    ("linux", "arm64"): ("v1.13.8/sherpa-onnx-v1.13.8-linux-aarch64-shared-cpu.tar.bz2", 28091778,
+        "4e3734f82bc1379fd91f219f5869c7e9d03b7a4f7561907d8abca4849c51a789"),
+    ("mac", "arm64"): ("v1.13.8/sherpa-onnx-v1.13.8-osx-arm64-shared.tar.bz2", 20314448,
+        "b10e5c7e2c30ea03de9c442655d14860d9edc475c6251d58a8f5f06e913a1d56"),
+    ("mac", "x64"): ("v1.13.8/sherpa-onnx-v1.13.8-osx-x64-shared.tar.bz2", 22846038,
+        "54aad64acee9d2d596535a6080d6f22602a720af5460e1d50461b1e1b06bee40"),
+    ("windows", "x64"): ("v1.13.8/sherpa-onnx-v1.13.8-win-x64-shared-MD-Release.tar.bz2", 20494724,
+        "3e971a04b2e0ba4dfa53d381a006367ce8c9f5f09b4ae00043e9845c2baded22"),
 }
 MODELS = {
     "small": ("tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2", 132353410,
@@ -108,8 +111,8 @@ class Natural:
         self.lock = threading.Lock()
         self.doing = {"state": "", "done": 0, "total": 0, "problem": ""}
 
-    def installed(self):
-        """What is downloaded and complete: {"size": "small" or "full", "program": path}, or None."""
+    def held(self):
+        """What is on disk and complete, whichever engine it came with, or None."""
         try:
             found = json.loads((self.folder / "ready.json").read_text(encoding="utf-8"))
             program, model = self.folder / found["program"], self.folder / found["model"]
@@ -117,11 +120,18 @@ class Natural:
             return None
         return dict(found, program=program, model=model) if program.is_file() and model.is_file() else None
 
+    def installed(self):
+        """The same, but only with the engine this version of the app uses."""
+        found = self.held()
+        return found if found and found.get("engine") == ENGINE else None
+
     def status(self):
         found = self.installed()
         engine = ENGINES.get(self.which())
         sizes = {key: round((model[1] + engine[1]) / 1e6) for key, model in MODELS.items()} if engine else {}
-        return dict(self.doing, installed=found["size"] if found else "", offered=sizes)
+        old = None if found else self.held()
+        return dict(self.doing, installed=found["size"] if found else "", offered=sizes,
+                    outdated=old["size"] if old else "", update=round(engine[1] / 1e6) if engine else 0)
 
     def install(self, size, background=True):
         engine = ENGINES.get(self.which())
@@ -133,13 +143,15 @@ class Natural:
             if self.doing["state"]:
                 raise ValueError("A download is already under way.")
             model = MODELS[size]
-            self.doing = {"state": "downloading", "done": 0, "total": engine[1] + model[1], "problem": ""}
+            old = self.held()
+            kept = old["model"].parent if old and old["size"] == size else None       # voices already here are not fetched again
+            self.doing = {"state": "downloading", "done": 0, "total": engine[1] + (0 if kept else model[1]), "problem": ""}
         if background:
-            threading.Thread(target=self.work, args=(size, engine, model), daemon=True).start()
+            threading.Thread(target=self.work, args=(size, engine, model, kept), daemon=True).start()
         else:
-            self.work(size, engine, model)
+            self.work(size, engine, model, kept)
 
-    def work(self, size, engine, model):
+    def work(self, size, engine, model, kept=None):
         new = self.folder.with_name(self.folder.name + ".new")
 
         def progress(more):
@@ -147,7 +159,9 @@ class Natural:
         try:
             shutil.rmtree(new, ignore_errors=True)
             new.mkdir(parents=True)
-            for path, length, digest in (engine[:3], model[:3]):
+            if kept:
+                shutil.copytree(kept, new / kept.name)
+            for path, length, digest in (engine[:3],) if kept else (engine[:3], model[:3]):
                 archive = new / path.rsplit("/", 1)[1]
                 self.doing["state"] = "downloading"
                 self.fetch(RELEASES + path, archive, length, digest, progress)
@@ -161,7 +175,7 @@ class Natural:
                 raise ValueError("The download did not hold what was expected.")
             if os.name != "nt":
                 program.chmod(0o755)
-            (new / "ready.json").write_text(json.dumps({"size": size, "program": program.relative_to(new).as_posix(),
+            (new / "ready.json").write_text(json.dumps({"size": size, "engine": ENGINE, "program": program.relative_to(new).as_posix(),
                                                         "model": found.relative_to(new).as_posix()}), encoding="utf-8")
             shutil.rmtree(self.folder, ignore_errors=True)
             new.rename(self.folder)

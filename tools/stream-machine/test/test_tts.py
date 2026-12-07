@@ -63,7 +63,7 @@ class Voices(unittest.TestCase):
 
     def test_they_are_downloaded_only_when_asked_and_can_be_removed(self):
         self.assertFalse(self.speech.can())
-        self.assertEqual(self.speech.status()["natural"]["offered"], {"small": 162, "full": 380})
+        self.assertEqual(self.speech.status()["natural"]["offered"], {"small": 161, "full": 378})
         self.natural.install("small", background=False)
         self.assertEqual((self.natural.status()["installed"], self.natural.status()["problem"], self.speech.can()), ("small", "", True))
         self.natural.remove()
@@ -112,6 +112,25 @@ class Voices(unittest.TestCase):
             self.assertEqual(speech.readable(fine, blocked), fine)
         self.speech.save({"blocked": "pineapple"})
         self.assertEqual([speech.readable(t, self.speech.config()["blocked"]) for t in ("p1neapple", "pineapples", "an apple")], ["", "", "an apple"])
+
+    def test_who_it_is_from_is_said_first_only_if_wanted_and_names_are_never_lost(self):
+        for name, said in (("journeyingjordan", "journeyingjordan"), ("Alex123", "Alex 123"), ("mossy_Frog", "mossy Frog"), ("CoolGuy99", "Cool Guy 99"), ("a.tv", "a.tv")):
+            self.assertEqual(self.speech.line(name, "hi there"), said + " says: hi there")
+        self.speech.save({"blocked": "rude"})
+        self.assertEqual(self.speech.line("rude_one", "hi"), "Someone says: hi")
+        self.speech.save({"says": False})
+        self.assertEqual((self.speech.line("Alex123", "hi there"), self.speech.line("Alex123", "so rude")), ("hi there", ""))
+
+    def test_voices_with_the_old_engine_ask_for_an_update_without_fetching_the_voices_again(self):
+        self.natural.install("small", background=False)
+        ready = self.folder / "voices" / "ready.json"
+        ready.write_text(ready.read_text().replace(naturalvoice.ENGINE, "2.0.3"))
+        found = self.natural.status()
+        self.assertEqual((found["installed"], found["outdated"], self.speech.neural()), ("", "small", False))
+        asked, fetch = [], self.natural.fetch
+        self.natural.fetch = lambda url, *rest: asked.append(url) or fetch(url, *rest)
+        self.natural.install("small", background=False)
+        self.assertEqual((len(asked), "tts-models" in asked[0], self.natural.status()["installed"], self.natural.status()["outdated"]), (1, False, "small", ""))
 
     def test_pronouns_choose_the_voice_unless_the_viewer_has(self):
         for held, kind in ((("sheher", None), "femme"), (("sheher", "theythem"), "femme"), (("theythem", "sheher"), "femme"), (("hehim", None), "masc"),

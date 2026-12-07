@@ -32,7 +32,7 @@ CHEERMOTE = re.compile(r"\b[A-Za-z]{2,25}\d{1,7}\b")
 LINK = re.compile(r"\b(?:https?://|www\.)\S+|\b\S+\.(?:com|net|org|tv|gg|io|co\.uk)\b\S*", re.I)
 KINDS_OF_VOICE = ("femme", "masc", "neutral")
 DEFAULTS = {"on": False, "bits": 100, "tips": 1, "subs": True, "points": False, "blocked": blocklist.WORDS,
-            "voice": "neutral", "choose": True, "pronouns": True, "femme": "af_heart", "masc": "am_michael", "blend": 50, "speed": 100, "threads": 2}
+            "voice": "neutral", "choose": True, "pronouns": True, "says": True, "femme": "af_heart", "masc": "am_michael", "blend": 50, "speed": 100, "threads": 2}
 RANGES = {"blend": (0, 100), "speed": (50, 200), "threads": (1, 8)}
 MOST_CHOICES = 20000
 WINDOWS = ("Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
@@ -93,6 +93,17 @@ def stopped(text, blocked):
     return any(finder(word).search(version) for word in words if word for version in versions)
 
 
+def said_name(name, blocked=""):
+    """A name as it should be read. It is not a message, so nothing in it is taken for a cheer emote or a link: plenty of
+    names end in numbers. Underscores and capitals are where its words divide."""
+    text = "".join(c for c in str(name) if c.isprintable())
+    if stopped(text, blocked):
+        return "Someone"
+    text = re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Za-z])(?=\d)", " ", text.replace("_", " "))
+    text = " ".join(text.split())[:50]
+    return "Someone" if not text or stopped(text, blocked) else text
+
+
 def readable(message, blocked=""):
     """A viewer's message as it should be read, or nothing when it should not be."""
     text = "".join(c for c in str(message) if c.isprintable())
@@ -126,7 +137,7 @@ class Speech:
                 kept[key] = sent[key]
         if "blocked" in sent:
             kept["blocked"] = str(sent["blocked"])[:5000]
-        for key in ("choose", "pronouns"):
+        for key in ("choose", "pronouns", "says"):
             if key in sent:
                 kept[key] = sent[key] is True
         for key, offered in (("voice", KINDS_OF_VOICE), ("femme", naturalvoice.FEMME), ("masc", naturalvoice.MASC)):
@@ -205,6 +216,14 @@ class Speech:
         now = usual if wanted == "default" else f"the {wanted} voice"
         return f"@{name} your messages will now be read in {now}.{later}"
 
+    def line(self, name, message):
+        """A viewer's message as it is to be read, with who it is from first if wanted, or nothing if it should not be."""
+        config = self.config()
+        message = readable(message, config["blocked"])
+        if not message or not config["says"]:
+            return message
+        return f"{said_name(name, config['blocked'])} says: {message}"[:LONGEST]
+
     def words(self, listener, event):
         """What would be read for something that happened, or nothing."""
         config = self.config()
@@ -216,11 +235,7 @@ class Speech:
             return ""
         if kind in ("subs", "points") and not config[kind]:
             return ""
-        message = readable(event.get("message", ""), config["blocked"])
-        if not message:
-            return ""
-        name = readable(event.get("name", ""), config["blocked"]) or "Someone"
-        return f"{name} says: {message}"[:LONGEST]
+        return self.line(event.get("name", ""), event.get("message", ""))
 
     def offer(self, words, speaker="", kind=""):
         """The address `words` can be heard at, in `speaker`'s voice. Which voice that is gets worked out when the sound

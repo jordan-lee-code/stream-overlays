@@ -30,6 +30,12 @@
         return;
       }
       if (n.problem) voicesHost.appendChild(bad(n.problem));
+      if (n.outdated) {
+        voicesHost.appendChild(bad("The voices need a small update (" + n.update + " MB). The engine they came with leaves out any word it does not know, such as most names. Your computer's own voice is used until then."));
+        if (ui.state().remote) voicesHost.appendChild(soft("It is updated from the streamer's own computer."));
+        else voicesHost.appendChild(row([button("Update the voices", function () { api("speech/voices", { size: n.outdated }).then(drawVoices).catch(ui.failed); }, "primary")]));
+        return;
+      }
       if (n.installed) {
         voicesHost.appendChild(soft("The natural voices are here (" + n.installed + "). They run on your processor, never your graphics card."));
         if (!ui.state().remote) voicesHost.appendChild(row([button("Remove them", function () { api("speech/voices", { remove: true }).then(draw).catch(ui.failed); })]));
@@ -56,6 +62,8 @@
       soundHost.appendChild(pronouns.node);
       soundHost.appendChild(soft("Pronouns are the ones viewers set at pr.alejo.io. Looking one up sends their Twitch name there."));
       soundHost.appendChild(row([el("span", { text: "When there are no pronouns to go by, use the" }), voice, el("span", { text: "voice" })]));
+      var says = tick("Say who it is from first, as in \u201cAlex says\u201d, before reading a message", v.says);
+      soundHost.appendChild(says.node);
       soundHost.appendChild(choose.node);
       soundHost.appendChild(row([el("span", { text: "Femme is" }), femme, el("span", { text: "Masc is" }), masc]));
       soundHost.appendChild(row([el("span", { text: "Neutral is a mix of those two: more masc" }), blend, el("span", { text: "more femme" })]));
@@ -63,7 +71,7 @@
       soundHost.appendChild(row([el("span", { text: "Use at most" }), threads, el("span", { text: "processor cores. Fewer leaves more for your game, and takes a little longer to speak." })]));
       if (v.choices) soundHost.appendChild(soft(v.choices + (v.choices === 1 ? " viewer has" : " viewers have") + " chosen a voice."));
       soundHost.appendChild(row([button("Save the voices", function () {
-        api("speech", { voice: voice.value, choose: choose.box.checked, pronouns: pronouns.box.checked, femme: femme.value, masc: masc.value, blend: whole(blend), speed: whole(speed), threads: whole(threads) })
+        api("speech", { voice: voice.value, choose: choose.box.checked, pronouns: pronouns.box.checked, says: says.box.checked, femme: femme.value, masc: masc.value, blend: whole(blend), speed: whole(speed), threads: whole(threads) })
           .then(function (r) { ui.toast("Saved."); drawRest(r); }).catch(ui.failed);
       }, "primary")]));
     }

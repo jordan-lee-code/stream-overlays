@@ -201,6 +201,8 @@ A command word belongs to one thing. Saving a chat bot command, a redeem, an ove
 
 **Text to speech** in the sidebar is one place for everything that speaks: alerts, bit alerts and point redeems that read a message out. Voices are made on this computer, so nothing a viewer typed is sent anywhere, and they play through your browser sources, which is how OBS hears them.
 
+**Names and unusual words.** Words that are not in the voices' dictionary, which includes most usernames, are sounded out. Whether a message starts with "Alex says" is a tick box.
+
 **Natural voices.** Until you download them, your computer's own voice is used. The natural ones ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), run by sherpa-onnx) are the same on Windows, Linux and macOS. The small set is about 160 MB and the full set about 380 MB, from those projects' own releases, and each file is checked against a known fingerprint before it is used.
 
 **Staying out of your game's way.** They run on the processor and never the graphics card, at low priority, one message at a time, on two cores unless you say otherwise. **Try it** says how long a message took to make, so you can judge for yourself.
