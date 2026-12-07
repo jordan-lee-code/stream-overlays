@@ -22,16 +22,48 @@
     "step": 1,
     "group": "Look"
   },
-  "cAccent": {
-    "type": "colorpicker",
-    "label": "Colour",
-    "value": "#BF94FF",
+  "themePreset": {
+    "type": "dropdown",
+    "label": "Style preset (the same twenty-two are in every overlay in this set)",
+    "value": "glass",
+    "options": {
+      "glass": "Soft black (default)",
+      "textonly": "Text only (no box)",
+      "frost": "Soft white",
+      "midnight": "Midnight blue",
+      "sunset": "Sunset",
+      "forest": "Forest",
+      "ocean": "Ocean",
+      "rose": "Rose",
+      "neon": "Neon",
+      "cosycabin": "Cosy cabin",
+      "pastel": "Cosy summer pastel",
+      "celestial": "Celestial",
+      "pastelgoth": "Pastel goth",
+      "pastelpink": "Pastel pink",
+      "pastelsage": "Pastel sage",
+      "faegreen": "Fae green",
+      "pride": "Rainbow pride",
+      "trans": "Trans pride",
+      "bi": "Bi pride",
+      "pan": "Pan pride",
+      "enby": "Non-binary pride",
+      "lesbian": "Lesbian pride",
+      "ace": "Ace pride",
+      "custom": "Custom (use the colours below)"
+    },
     "group": "Look"
   },
-  "cText": {
+  "colorPanel": {
     "type": "colorpicker",
-    "label": "Second colour",
+    "label": "Marks on the edge (Custom style)",
+    "value": "#000000",
+    "group": "Custom colours"
+  },
+  "cAccent": {
+    "type": "colorpicker",
+    "label": "The edge (Custom style)",
     "value": "#FFFFFF",
-    "group": "Look"
+    "group": "Custom colours"
   }
 }

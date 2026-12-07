@@ -128,7 +128,7 @@
       sourceHost.textContent = "";
       if (!d.overlays.length) {
         sourceHost.appendChild(bad("You have not added the Bit Alerts overlay yet, so nothing can show."));
-        sourceHost.appendChild(row([button("Add the overlay", function () { api("overlays", { overlay: "bit-alerts" }).then(function () { return ui.load(); }).then(load).catch(ui.failed); }, "primary")]));
+        sourceHost.appendChild(row([button("Add the overlay", function () { api("overlays", { overlay: "bit-alerts" }).then(function (r) { return ui.dressNew(r.id); }).then(function () { return ui.load(); }).then(load).catch(ui.failed); }, "primary")]));
       }
       d.overlays.forEach(function (o) {
         var url = text(o.url, "Browser source address", { "class": "grow", readonly: "readonly" });

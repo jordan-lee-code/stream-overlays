@@ -22,7 +22,7 @@
           ui.state().remote ? null : button("Add to OBS", function () { ui.addToObs(o.id, 600, 200); })]));
       });
       if (!mine.length) stream.appendChild(row([button("Make the overlay", function () {
-        api("overlays", { overlay: "hype-train" }).then(function () { ui.toast("Made. It is on the Overlays page too."); return ui.load(); }).catch(ui.failed);
+        api("overlays", { overlay: "hype-train" }).then(function (r) { return ui.dressNew(r.id); }).then(function () { ui.toast("Made. It is on the Overlays page too."); return ui.load(); }).catch(ui.failed);
       }, "primary")]));
     }
     overlays();

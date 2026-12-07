@@ -42,7 +42,7 @@
       setup.appendChild(row([button("Save", function () {
         api("lobby", { on: on.box.checked, word: word.value, title: title.value, take: parseInt(take.value, 10), subsFirst: subs.box.checked }).then(function (r) { ui.toast("Saved."); draw(r); drawSetup(r); }).catch(ui.failed);
       }, "primary"), ui.state().overlays.some(function (o) { return o.overlay === "viewer-queue"; }) ? null : button("Add the overlay", function () {
-        api("overlays", { overlay: "viewer-queue" }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put its address in OBS."); ui.go("lobby"); }).catch(ui.failed);
+        api("overlays", { overlay: "viewer-queue" }).then(function (r) { return ui.dressNew(r.id); }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put its address in OBS."); ui.go("lobby"); }).catch(ui.failed);
       })]));
     }
     function look() { return api("lobby").then(function (d) { if (JSON.stringify(d) !== drawn) draw(d); return d; }); }

@@ -152,7 +152,7 @@
         button("Put the edge in these scenes", function () {
           var scenes = boxes.filter(function (b) { return b.box.checked; }).map(function (b) { return b.name; });
           if (!window.confirm("Add the Move Edge source, on top, to these OBS scenes: " + scenes.join(", ") + "?")) return;
-          var made = edge ? Promise.resolve(edge.id) : api("overlays", { overlay: "move-edge" }).then(function (r) { return ui.load().then(function () { return r.id; }); });
+          var made = edge ? Promise.resolve(edge.id) : api("overlays", { overlay: "move-edge" }).then(function (r) { return ui.dressNew(r.id).then(function () { return ui.load(); }).then(function () { return r.id; }); });
           made.then(function (id) {
             return scenes.reduce(function (done, scene) { return done.then(function () { return api("obs/add", { id: id, scene: scene, width: found.width, height: found.height }); }); }, Promise.resolve());
           }).then(function () { ui.toast("The edge is in " + scenes.length + " scenes."); look(""); }).catch(ui.failed);
@@ -185,7 +185,7 @@
       var edged = ui.state().overlays.some(function (o) { return o.overlay === "move-edge"; });
       setup.appendChild(row([el("span", { "class": "soft", text: edged ? "The Move Edge overlay draws along the seam. Keep its source over the whole canvas, above both pictures." :
         "For an edge that looks to pull the new picture across, add the Move Edge overlay over your whole canvas, above both pictures." }),
-        edged ? null : button("Add the edge", function () { api("overlays", { overlay: "move-edge" }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put it in OBS from its page, as large as the canvas."); ui.go("moves"); }).catch(ui.failed); })]));
+        edged ? null : button("Add the edge", function () { api("overlays", { overlay: "move-edge" }).then(function (r) { return ui.dressNew(r.id); }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put it in OBS from its page, as large as the canvas."); ui.go("moves"); }).catch(ui.failed); })]));
       setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
       setup.appendChild(row([button("Save", function () {
         api("moves", { fill: fill.box.checked, seconds: parseInt(seconds.value, 10), bits: bits.value, clips: clips.value, on: on.box.checked, word: word.value })

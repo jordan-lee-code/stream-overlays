@@ -12,6 +12,12 @@ def read(*parts):
 
 
 class SharedViews(unittest.TestCase):
+    def test_the_move_edge_has_the_same_theme_colours_as_the_other_overlays(self):
+        kit = read("overlays", "transitions", "widget", "widget.js")
+        start = kit.index("  var PRESETS = {")
+        table = kit[start:kit.index("\n  };", start) + len("\n  };\n")]
+        self.assertIn(table, read("tools", "stream-machine", "native", "move-edge", "widget.js"))
+
     def test_the_viewer_queue_has_the_same_pictures_as_the_kit(self):
         self.assertIn(read("kit", "shared", "views.js"), read("tools", "stream-machine", "native", "viewer-queue", "widget.js"))
 
