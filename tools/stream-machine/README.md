@@ -167,7 +167,7 @@ Counting starts when the app does. **Fill in past bits from Twitch** brings in T
 
 ## Loyalty points
 
-Switched on under **Loyalty points**, viewers gather points while you are live, a little more for chatting, and some for subbing. In chat they use `!points`, `!top` and `!givepoints name 50`, and moderators `!addpoints name 50` or `!addpoints everyone 50`. Points stay on your computer.
+Switched on at the top of **Loyalty points**, viewers gather points while you are live, a little more for chatting, and some for subbing. In chat they use `!points`, `!top` and `!givepoints name 50`, and moderators `!addpoints name 50` or `!addpoints everyone 50`. Points stay on your computer.
 
 **Redeems** are what points are spent on, each with a command of its own such as `!airhorn`, a price, a wait between uses, a limit each stream and who can use it. One can play a sound, show a picture and words, set off a screen effect, switch an OBS scene for a while, say something in chat, read the viewer's message aloud, change a counter, skip the song, or ask you to do something. A few are there to start from, switched off.
 

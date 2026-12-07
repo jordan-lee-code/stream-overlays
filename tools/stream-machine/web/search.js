@@ -17,7 +17,7 @@
     { view: "commands", title: "Your commands", words: "chat command list what can i type", parts: [] },
     { view: "quotebook", title: "Quote book", words: "quote quotes addquote said by", parts: [] },
     { view: "supporters", title: "Supporters", words: "subs and bits topsubs topbits watchtime watch time leaderboard gifted cheers who has given", parts: [] },
-    { view: "loyalty", title: "Loyalty points", words: "currency points viewers reward balance give", parts: [["Redeems", "spend airhorn command price"], ["Balances", "gift give everyone set remove"], ["Waiting for you", "requests refund done"], ["How points are gathered", "earn minutes sub"]] },
+    { view: "loyalty", title: "Loyalty points", words: "currency points viewers reward balance give", parts: [["Redeems", "spend airhorn command price"], ["Balances", "gift give everyone set remove"], ["Waiting for you", "requests refund done"], ["How points are gathered", "earn minutes sub on off switch"]] },
     { view: "shoutouts", title: "Shoutouts", words: "raid raiders so announcement shout out team teammates", parts: [["Who gets one", "raid first message arrive arrival auto stream team"], ["What it says", "message category game wording"], ["Try it", "preview test"]] },
     { view: "games", title: "Games", words: "wheel truths", streamer: true, parts: [["Giveaway Wheel", "spin raffle enter"], ["Two Truths and a Lie", "lie running order"], ["Import from a CSV file", "csv spreadsheet truths"], ["Running order", "answers"]] },
     { view: "walkons", title: "Walk-ons", words: "entrance intro tier subscriber theme song personal", parts: [["Who gets walk-ons", "tier 2 tier 3 subscriber"], ["Where they show", "stage"], ["People", "person personal custom"]] },

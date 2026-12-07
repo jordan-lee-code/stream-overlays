@@ -52,24 +52,28 @@
 
     view.appendChild(el("h2", { text: "Loyalty points" }));
     view.appendChild(soft("Kept on this computer. In chat: !points, !top, !givepoints name 50, and for moderators !addpoints name 50 or !addpoints everyone 50."));
+    var running = tick("Loyalty points are on: viewers gather them while you are live, and can spend them", false);
+    running.box.addEventListener("change", function () {
+      api("points", { on: running.box.checked }).then(function () { ui.toast(running.box.checked ? "Points are on." : "Points are off."); return load(); }).catch(ui.failed);
+    });
+    view.appendChild(running.node);
     view.appendChild(warnings);
+    view.appendChild(card("How points are gathered", [pointsHost]));
     view.appendChild(card("Waiting for you", [askedHost]));
     view.appendChild(card("Redeems", [soft("What viewers can spend points on, each with a command of its own. {user} is whoever redeemed it and {input} what they typed after the command. Points are only kept when it can happen."), redeemHost]));
     view.appendChild(card("Balances", [soft("Gift points to one person or to everybody in chat, and put anybody's balance right."), peopleHost]));
-    view.appendChild(card("How points are gathered", [pointsHost]));
 
       function drawPoints(p) {
         var c = p.settings;
         pointsHost.textContent = "";
-        var on = tick("Viewers gather points while you are live", c.on), name = text(c.name, "What they are called", { style: "width:160px" });
+        var name = text(c.name, "What they are called", { style: "width:160px" });
         var every = number(c.every, 1, 120, "Minutes between payments"), amount = number(c.amount, 0, 100000, "Paid each time"), chat = number(c.chat, 0, 100000, "Extra for chatting"), sub = number(c.sub, 0, 1000000, "For a sub or gift");
         var ignore = text(c.ignore, "Names that gather nothing", { "class": "grow" });
-        pointsHost.appendChild(on.node);
         pointsHost.appendChild(row([el("span", { text: "Called" }), name, el("span", { text: "every" }), every, el("span", { text: "minutes pay" }), amount]));
         pointsHost.appendChild(row([el("span", { text: "Extra for having chatted" }), chat, el("span", { text: "for a sub or each gift" }), sub]));
         pointsHost.appendChild(row([el("span", { text: "Never pay" }), ignore]));
         pointsHost.appendChild(row([button("Save points", function () {
-          api("points", { on: on.box.checked, name: name.value, every: whole(every), amount: whole(amount), chat: whole(chat), sub: whole(sub), ignore: ignore.value }).then(function () { ui.toast("Saved."); return load(); }).catch(ui.failed);
+          api("points", { name: name.value, every: whole(every), amount: whole(amount), chat: whole(chat), sub: whole(sub), ignore: ignore.value }).then(function () { ui.toast("Saved."); return load(); }).catch(ui.failed);
         })]));
       }
 
@@ -152,10 +156,11 @@
           data = answer.found || answer;
           if (peopleOnly === true) return drawPeople();
           warnings.textContent = "";
-          if (!data.points.settings.on) warnings.appendChild(bad("Points are switched off, so nothing is gathered or redeemed. See How points are gathered, at the bottom."));
+          if (!data.points.settings.on) warnings.appendChild(bad("Points are off, so nothing is gathered or redeemed."));
           if (!data.botOn) warnings.appendChild(bad("The chat bot is not running, so redeems are not heard."));
           if (data.points.problem) warnings.appendChild(bad(data.points.problem));
           if (data.problem) warnings.appendChild(bad(data.problem));
+          running.box.checked = !!data.points.settings.on;
           drawPoints(data.points); drawRedeems(); drawAsked(); drawPeople();
         });
       }
