@@ -26,6 +26,7 @@ import redeems
 import beat
 import dataset
 import speech
+import custom
 import appearance
 import library
 import modaccess
@@ -130,7 +131,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         if not self.path.startswith("/tangia/"):           # Tangia's own alert page may need to frame that one
             self.send_header("X-Frame-Options", "SAMEORIGIN")
-        if kind.startswith("text/html") and b"http-equiv=\"Content-Security-Policy\"" not in body and not self.path.startswith("/tangia/"):
+        if kind.startswith("text/html") and b"http-equiv=\"Content-Security-Policy\"" not in body and not self.path.startswith("/tangia/") and "Content-Security-Policy" not in (extra or {}):
             self.send_header("Content-Security-Policy", "script-src 'self'; object-src 'none'; base-uri 'none'")
         self.end_headers()
         if self.command != "HEAD":
@@ -185,7 +186,45 @@ class Handler(BaseHTTPRequestHandler):
             self.json({"error": f"The computer would not allow that: {error.strerror or error}"}, 500)
 
     def do_GET(self):
+        url = urlsplit(self.path)
+        parts = url.path.split("/")
+        if len(parts) == 4 and parts[1] == "custom" and parts[3] == "ws":
+            return self.custom_socket(parts[2], parse_qs(url.query).get("t", [""])[0])
         self.handle_one(self.get)
+
+    def custom_socket(self, ident, token):
+        """The one connection a custom code overlay has. Its page is sandboxed, so it has no origin to check: the secret
+        made for it is what lets it in, and all it can do is hear what happens and keep things of its own."""
+        port = self.server.server_address[1]
+        key = self.headers.get("Sec-WebSocket-Key")
+        app = self.app
+        if (self.headers.get("Host", "") not in {f"127.0.0.1:{port}", f"localhost:{port}"} or self.headers.get("Origin") not in (None, "null")
+                or not app.custom.right(ident, token) or self.headers.get("Upgrade", "").lower() != "websocket" or not key):
+            return self.json({"error": "This address is for your own overlay."}, 403)
+        self.wfile.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                          f"Sec-WebSocket-Accept: {ws.accept_key(key)}\r\n\r\n").encode())
+        self.close_connection = True
+        self.connection.settimeout(None)
+        socket = ws.WebSocket(self.rfile, self.wfile, self.connection, masked=False)
+        client = app.hub.join(socket, ident, 0)
+        client.send({"t": "hello", "rev": app.custom.get(ident)["rev"]})
+        try:
+            while True:
+                try:
+                    said = json.loads(socket.recv())
+                    if said.get("t") == "ready":
+                        app.hub.ready(client)
+                    elif said.get("t") == "get":
+                        client.send({"t": "got", "n": said.get("n"), "value": app.custom.kept(ident, said.get("key"))})
+                    elif said.get("t") == "set":
+                        app.custom.keep(ident, said.get("key"), said.get("value"))
+                except (ValueError, AttributeError, KeyError):
+                    continue
+        except ws.Closed:
+            pass
+        finally:
+            app.hub.leave(client)
+            socket.close()
 
     def do_HEAD(self):
         self.handle_one(self.get)
@@ -215,6 +254,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise KeyError(self.path)
             app.do_shortcut(rest[1])
             return self.json({"done": True})
+        if head == "custom" and len(rest) == 1:
+            page = app.custom_page(rest[0], query.get("preview") == ["1"]).encode()
+            return self.answer(200, page, "text/html; charset=utf-8", extra={"Content-Security-Policy": custom.SANDBOX, "Referrer-Policy": "no-referrer"})
         if head == "trims.json" and not rest:
             return self.json(app.imports.trims())
         if head == "web" and rest == ["appearance.css"]:
@@ -304,6 +346,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"rows": app.games.order()})
             if rest == ["thanks"]:
                 return self.json({"kinds": app.thanks.config(), "botOn": app.chatbot.on()})
+            if rest == ["code"]:
+                return self.json({"overlays": [{"id": i, "name": o["name"]} for i, o in app.custom.all().items()]})
+            if len(rest) == 2 and rest[0] == "code":
+                return self.json(app.code_overlay(rest[1]))
             if rest == ["values"]:
                 return self.json(dict(app.values.snapshot(), goals=app.values.goals()))
             if rest == ["triggers"]:
@@ -516,6 +562,12 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["stop"]:
             app.stop_everything()
             return self.json({})
+        if rest == ["code"]:
+            return self.json({"id": app.custom.add(sent.get("name") or "My overlay")})
+        if len(rest) == 2 and rest[0] == "code":
+            rev = app.custom.change(rest[1], sent)
+            app.hub.tell({"t": "hello", "rev": rev}, instance=rest[1])           # open sources load the new code
+            return self.json(app.code_overlay(rest[1]))
         if rest == ["clip"]:
             app.clip_shout(str(sent.get("login", "")), asked=True)
             return self.json({})
@@ -846,6 +898,9 @@ class Handler(BaseHTTPRequestHandler):
         return {}
 
     def delete(self, parts, query):
+        if len(parts) == 3 and parts[:2] == ["api", "code"]:
+            self.app.custom.remove(parts[2])
+            return self.json({})
         if len(parts) == 3 and parts[:2] == ["api", "themes"]:
             self.app.themes.remove(parts[2])
             return self.json({})

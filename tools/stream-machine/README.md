@@ -282,6 +282,12 @@ It works the same on Windows, macOS and Linux, because OBS does the listening: i
 
 The box along the top finds anything in the dashboard: pages and the parts on them, your overlays and every one of their settings, canvases, overlays you could add, chat commands, variables, quotes, themes and rewards. Press **Ctrl+K** (or `/`), type, and choose a result to be taken there with it pointed out.
 
+## Your own code
+
+**Your own code**, under the overlays in the sidebar, runs an overlay you write in HTML, CSS and JavaScript, or a **StreamElements custom widget** pasted into its four boxes (HTML, CSS, JS and Fields). It gets `onWidgetLoad`, `onEventReceived` and `SE_API.store`, with `{{field}}` filled in as StreamElements does, and a sandboxed preview with pretend events.
+
+It is sealed off from the app by the browser's sandbox: it cannot read or change your settings, files or sign-ins, and the app refuses anything it sends. It can see what happens on stream, chat included, and reach the internet, so only paste code from someone you trust. Not everything StreamElements offers exists here, so try a widget before relying on it.
+
 ## Clip shoutouts and the emote wall
 
 **Clip Shoutout** plays one of their clips when you shout somebody out, for a raid or `!so`, picked from their most watched of the last few months and in its turn with everything else. The **Shoutouts** page can play any channel's, to try it. It uses Twitch's own player.

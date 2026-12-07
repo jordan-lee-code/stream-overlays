@@ -72,6 +72,7 @@ import ads              # noqa: E402
 import designs          # noqa: E402
 import livevalues       # noqa: E402
 import clips            # noqa: E402
+import custom           # noqa: E402
 import turns            # noqa: E402
 import cutting          # noqa: E402
 import tips             # noqa: E402
@@ -178,6 +179,7 @@ class App:
                                         lambda: str(self.history.streams[-1]["started"]) if self.history.live() else "")
         self.hub.watchers.append(self.values.event)
         self.values_told, self.values_stop = {}, threading.Event()
+        self.custom = custom.Custom(Document(Path(self.data.folder) / "custom.json"))
         self.ads = ads.Ads(self.account, self.data.settings, lambda text: self.chatbot.say(text) if self.chatbot.on() else None,
                            self.history.live, lambda when, amount=0: self.triggers.fire(when, amount=amount))
         self.hub.quiet = self.alert_box_is_quiet
@@ -881,6 +883,15 @@ class App:
         for ident, _ in found:
             self.hub.tell({"t": "event", "listener": "clip", "event": dict(clip, arriving=arriving)}, instance=ident)
 
+    def custom_page(self, ident, preview):
+        shim = (Path(__file__).resolve().parent / "web" / "sandbox-shim.js").read_text(encoding="utf-8")
+        return self.custom.page(ident, preview, shim, custom.session_data(self.values.snapshot()), self.channel())
+
+    def code_overlay(self, ident):
+        one = self.custom.get(ident)
+        return dict({k: one[k] for k in ("name", "html", "css", "js", "fields", "settings", "rev", "width", "height")},
+                    id=ident, url=f"http://127.0.0.1:{self.port}/custom/{ident}")
+
     def about_channel(self):
         """The channel's title, category and address, for a post saying you are live."""
         saved = self.account.saved()
@@ -958,7 +969,7 @@ class App:
         """Stops whatever is playing on stream and throws away what is waiting behind it."""
         self.turns.clear()
         self.sounds.stop()
-        for ident in self.instances():
+        for ident in list(self.instances()) + list(self.custom.all()):
             self.hub.tell({"t": "event", "listener": "stream-stop", "event": {}}, instance=ident)
 
     def clean(self, text, instead=""):

@@ -15,7 +15,7 @@ import modaccess
 
 MARK = "stream-machine-backup.json"
 FILES = ("settings.json", "overlay-memory.json", "events.json", "history.json", "points.json", "tally.json", "hypetrain.json", "dataset.json", "ledger.jsonl", "songs/config.json",
-         "songs/blacklist.json", "songs/request-state.json",
+         "songs/blacklist.json", "songs/request-state.json", "custom.json",
          "services/lie/running-order.json", "services/lie/state.json", "services/wheel/wheel-state.json")
 LARGEST = 400 * 1024 * 1024       # unpacked, as much as a restore will take
 ASSETS = 300 * 1024 * 1024        # of that, how much the history and then your files may fill
