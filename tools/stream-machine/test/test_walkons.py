@@ -17,9 +17,9 @@ class Walking(AppCase):
     def setUp(self):
         super().setUp()
         self.walk = self.app.walkons
-        self.told, self.said, self.shouted = [], [], []
+        self.told, self.said = [], []
         self.app.hub.tell = lambda message, instance=None, but=None: self.told.append((instance, message))
-        self.walk.say, self.walk.shout = self.said.append, self.shouted.append
+        self.walk.announce = self.said.append
         self.app.history.began()
         # What Twitch says each person is subscribed at, which is what decides.
         self.subs, self.asked, self.refusal = {"7": "2000", "20": "2000", "21": "2000", "50": "2000", "30": "2000"}, [], None
@@ -38,7 +38,7 @@ class Walking(AppCase):
     def save(self, **more):
         sent = {"on": True, "tier2": True, "people": [
             {"login": "@Ann", "on": True, "words": "Tier {tier}: {user}!", "message": "Welcome {user}"},
-            {"login": "bea", "on": True, "sound": "/media/bea-1.mp3", "start": 12.5, "seconds": 6, "shoutout": True},
+            {"login": "bea", "on": True, "sound": "/media/bea-1.mp3", "start": 12.5, "seconds": 6, "message": "{user} is here, Tier {tier}"},
             {"login": "cal", "on": False, "words": "never"}]}
         sent.update(more)
         status, found = self.ask("/api/walkons", sent)
@@ -57,6 +57,29 @@ class Walking(AppCase):
         self.assertEqual(len(self.told), 1)
         self.assertEqual(sum("user_id=" in path for path in self.asked), 1, "nobody else is asked about")
 
+    def test_a_teammate_gets_their_team_shoutout_and_their_walk_on_and_only_one_twitch_shoutout(self):
+        self.save()
+        self.walk.announce = self.app.chatbot.announce
+        asked = self.helix
+
+        def helix(path, method="GET", body=None):
+            if path.startswith("teams/channel"):
+                return {"data": [{"id": "5", "team_name": "manhands", "team_display_name": "MANHANDS"}]}
+            if path.startswith("teams"):
+                return {"data": [{"users": [{"user_login": "ann"}]}]}
+            if path.startswith("users"):
+                return {"data": [{"id": "7", "login": "ann", "display_name": "Ann"}]}
+            return asked(path)
+        self.app.account.helix = helix
+        bot = self.app.chatbot
+        bot.save_shoutouts({"team": True, "teamMessages": {"manhands": "{name} of {team}"}})
+        bot.turn(True)
+        bot.outbox.clear()
+        bot.arrived(chat(), background=False)
+        self.walk.chat(chat())
+        self.assertEqual([i for i, _ in self.told], ["stage"], "the walk-on still plays")
+        self.assertEqual(list(bot.outbox), [("announce", "Ann of MANHANDS"), ("shoutout", "7"), ("announce", "Welcome Ann")])
+
     def test_it_goes_with_them_up_and_down_the_tiers(self):
         self.save(tier2=False)
         self.walk.chat(chat("20", "bea"))
@@ -65,11 +88,7 @@ class Walking(AppCase):
         self.walk.found.clear()
         self.walk.chat(chat("20", "bea", badges=()))                       # upgraded, whatever the badge says
         self.assertEqual([m["sound"] for _, m in self.told], ["/media/bea-1.mp3"])
-        for _ in range(100):
-            if self.shouted:
-                break
-            __import__("time").sleep(0.01)
-        self.assertEqual(self.shouted, ["bea"])
+        self.assertEqual(self.said, ["Bea is here, Tier 3"])
         self.ask("/api/walkons/again", {})
         self.save()
         self.subs["20"] = "2000"
@@ -83,7 +102,7 @@ class Walking(AppCase):
         self.walk.chat(chat())
         self.ask("/api/control/walkons", {"on": True})
         self.walk.chat(chat())
-        again = walkons.WalkOns(self.app.data.settings, self.app.hub, self.app.account, self.app.history, self.said.append, self.shouted.append, lambda i: True)
+        again = walkons.WalkOns(self.app.data.settings, self.app.hub, self.app.account, self.app.history, self.said.append, lambda i: True)
         again.chat(chat(), background=False)
         self.assertEqual(len(self.told), 1)
         self.ask("/api/walkons/again", {})

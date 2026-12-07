@@ -131,7 +131,7 @@ class App:
         self.obs = obs.Obs(self.data.settings, self.data.logins)
         self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
         self.beat = beat.Beat(self.data.settings, self.obs, self.hub, self.instances)
-        self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.say, self.chatbot.welcome,
+        self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.announce,
                                        lambda ident: self.canvases.has(ident) or ident in self.instances())
         self.emotes = emotes.Emotes(self.data.settings, self.account)
         self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals, watch=self.heard,

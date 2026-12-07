@@ -77,7 +77,7 @@
       view.appendChild(card("Who gets one", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), so.node,
         first.node, arrivals, team.node].concat(mine.length ? [soft("Each team has words of its own, for when one of its members arrives by chatting. A teammate who raids in gets the raid shoutout instead. Write {team} for the team's name, besides {name}, {login}, {game}, {title} and {viewers}.")] : [],
         mine.reduce(function (all, t) { return all.concat([t.node, t.line, t.said]); }, []), teamNote ? [teamNote] : [], [
-        soft("Arrivals get the same shoutout raiders do, once a stream each, while you are live. Somebody who has already had one, by raiding in, !so or a walk-on, is not given it again. A walk-on's own shoutout is set on the Walk-ons page.")])));
+        soft("Arrivals get the same shoutout raiders do, once a stream each, while you are live. Somebody who has already had one, by raiding in or !so, is not given it again. A walk-on is separate: it plays as well, and has an announcement of its own on the Walk-ons page.")])));
       view.appendChild(card("What it says", [soft("It depends on what they were last doing. Write {name}, {login}, {game}, {title} or {viewers}, and any part from the command builder, such as {random:a|b}."),
         el("h3", { text: "When they were playing a game" }), row([gameWords, button("Try", function () { tryIt("Stardew Valley"); })]),
         el("h3", { text: "Categories that are not games" }), soft("Matched on the category's name. Put several for one message with semicolons between."), categoryHost,

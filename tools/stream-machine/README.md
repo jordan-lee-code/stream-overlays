@@ -105,7 +105,7 @@ All of it is on the **Shoutouts** page. Besides raiders, it can shout people out
 - **People you name.**
 - **Anyone in your stream team.** The app asks Twitch which teams your channel is in and who is in them, and you can untick a team. A new teammate is picked up within ten minutes. Each team has a message of its own, with `{team}` for its name, used when one of its members arrives by chatting. A teammate who raids in first gets the raid shoutout instead, and is not shouted out again when they chat; `!so` also uses the usual words.
 
-Arrivals are shouted out once a stream each, while you are live and the chat bot is running, and somebody who has already had one by raiding in, by `!so` or through a walk-on is not given it twice. A big team arriving at once means several announcements, and Twitch limits how often its own `/shoutout` can be given.
+Arrivals are shouted out once a stream each, while you are live and the chat bot is running, and somebody who has already had one by raiding in or by `!so` is not given it twice. A walk-on is separate from all this: a teammate with one gets both their shoutout and their entrance. A big team arriving at once means several announcements, and Twitch limits how often its own `/shoutout` can be given.
 
 What it says depends on what the other streamer was last doing. A game is named ("They were last playing Stardew Valley!"). Categories that are not games, such as Just Chatting, Pools, Hot Tubs, and Beaches, ASMR, Music, Art or Food & Drink, each have their own words, which you can change, remove or add to, and a channel with no category gets a message that needs none. Messages can use `{name}`, `{login}`, `{game}`, `{title}`, `{viewers}` and any part from the builder, and you can try one against a real channel or a pretend category without sending anything. It writes as your channel. Moderation is left to Twitch's AutoMod and your usual tools.
 
@@ -282,7 +282,7 @@ Each one can have:
 
 - **A track** from your computer, played from any point for as long as you say, with a gentle fade.
 - **A video or picture**, filling the screen or placed and sized, **an effect** (confetti, sparkles, rising hearts or a spotlight), **a layer** (one of your canvases or overlays, shown as it is set up) and **words** on stream.
-- Optionally **a line in chat** and **a shoutout**, which says what they were last streaming and gives Twitch's own `/shoutout` when it can.
+- Optionally **an announcement** in chat in words of their own, with `{user}` and `{tier}`. A walk-on never gives Twitch's `/shoutout`; that is for the **Shoutouts** page.
 
 They play on the **stage** browser source, one at a time. Nobody walks on twice in a stream, even if the app is restarted, and **Hold walk-ons** in the OBS dock stops them. Before anything plays, the app asks Twitch what that person is subscribed at right then, so a walk-on stops when a subscription ends or drops below the tier you chose, and starts again when it comes back. This needs you to sign in to Twitch again once, and until the app can check, no walk-on plays.
 

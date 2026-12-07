@@ -1,5 +1,6 @@
 """Walk-ons: when a subscriber who has been given one says their first thing in a stream, they get an entrance: a snippet of a
-track, a video or picture, an effect or a layer of their own on stream, and if wanted a line in chat and a shoutout.
+track, a video or picture, an effect or a layer of their own on stream, and if wanted an announcement in chat in words of their own.
+A walk-on never gives Twitch's /shoutout: shoutouts are the Shoutouts page's to give.
 
 Every walk-on belongs to a person. One setting says who may use theirs: Tier 3 subscribers only, or Tier 2 as well. It goes
 with them as their subscription goes up or down, so there is nothing to copy or move. Nobody walks on twice in a stream,
@@ -20,7 +21,7 @@ EFFECTS = ("none", "confetti", "sparkles", "hearts", "spotlight")
 LOGIN = re.compile(r"^[a-z0-9_]{1,25}$")
 MOST_PEOPLE = 300
 USUAL = {"sound": "", "start": 0, "seconds": 8, "volume": 70, "fade": True, "picture": "", "place": "centre", "size": 60,
-         "effect": "none", "layer": "", "words": "", "message": "", "shoutout": False}
+         "effect": "none", "layer": "", "words": "", "message": ""}
 ALLOW = "Sign out of Twitch and sign in again, so the app can check subscriptions. No walk-on plays until it can."
 FRESH = 300                     # seconds an answer about somebody's subscription is used for
 
@@ -53,7 +54,7 @@ def entrance(row, layer_exists, who):
     if layer and not layer_exists(layer):
         raise ValueError(f"{who}: that layer is not there any more.")
     kept.update(layer=layer, words=str(row.get("words", "")).strip()[:200], message=str(row.get("message", "")).strip()[:450],
-                fade=row.get("fade") is not False, shoutout=row.get("shoutout") is True, on=row.get("on") is True)
+                fade=row.get("fade") is not False, on=row.get("on") is True)
     return kept
 
 
@@ -74,9 +75,9 @@ def carried(found):
 
 
 class WalkOns:
-    def __init__(self, settings, hub, account, history, say, shout, layer_exists, clock=time.time):
+    def __init__(self, settings, hub, account, history, announce, layer_exists, clock=time.time):
         self.settings, self.hub, self.account, self.history = settings, hub, account, history
-        self.say, self.shout, self.layer_exists, self.clock = say, shout, layer_exists, clock
+        self.announce, self.layer_exists, self.clock = announce, layer_exists, clock
         self.lock = threading.RLock()
         self.found = {}                          # user id -> (when asked, their tier or "" for none)
         self.asking = set()
@@ -234,25 +235,21 @@ class WalkOns:
         own = self.own(config, login)
         if tier not in self.allowed(config) or not own or not own["on"]:
             return None
-        return own if shows(own) or own["message"] or own["shoutout"] else None
+        return own if shows(own) or own["message"] else None
 
     def enter(self, stream, ident, login, name, tier):
         walk = self.pick(login, tier)
         if walk and self.mark(stream, ident):
-            self.play(walk, login, name or login, tier)
+            self.play(walk, name or login, tier)
 
-    def play(self, walk, login, name, tier, chat=True):
+    def play(self, walk, name, tier, chat=True):
         values = {"user": name, "tier": tier}
         if shows(walk):
             self.hub.tell({"t": "play", "walk": True, "words": fill(walk["words"], **values),
                            **{k: walk[k] for k in ("sound", "start", "seconds", "volume", "fade", "picture", "place", "size", "effect", "layer")}},
                           instance="stage")
-        if not chat:
-            return
-        if walk["message"]:
-            self.say(fill(walk["message"], **values))
-        if walk["shoutout"] and LOGIN.match(login):
-            threading.Thread(target=self.shout, args=(login,), daemon=True).start()
+        if chat and walk["message"]:
+            self.announce(fill(walk["message"], **values))
 
     def test(self, login):
         """Show somebody's walk-on, saying nothing in chat and counting nobody as walked on."""
@@ -261,7 +258,7 @@ class WalkOns:
             raise ValueError("Save it first.")
         if not shows(walk):
             raise ValueError("There is nothing to see or hear in it yet.")
-        self.play(walk, walk["login"], walk["login"], "3", chat=False)
+        self.play(walk, walk["login"], "3", chat=False)
 
     def status(self):
         self.can_check()

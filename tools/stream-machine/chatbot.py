@@ -250,6 +250,12 @@ class ChatBot:
             self.outbox.append(("say", text))
             self.waiting.set()
 
+    def announce(self, text):
+        """Put something in chat as an announcement, or as an ordinary message if Twitch will not announce it."""
+        if text:
+            self.outbox.append(("announce", text))
+            self.waiting.set()
+
     def answer(self, how, text, event):
         """An answer to somebody's message, sent the way asked."""
         if not text:
@@ -510,7 +516,7 @@ class ChatBot:
                 self.settings.set("shouted", dict(kept, logins=[one for one in kept["logins"] if one != login]))
 
     def welcome(self, login):
-        """A shoutout the app gives by itself: once a stream, however many reasons there are for it."""
+        """A shoutout for somebody arriving: once a stream."""
         login = str(login).lower()
         if self.claim(login) and not self.shout(login, arriving=True):
             self.unclaim(login)                  # Twitch could not be asked, so their next message tries again

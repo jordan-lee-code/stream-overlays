@@ -35,8 +35,7 @@
       ui.state().overlays.forEach(function (o) { layers[o.id] = "Overlay: " + o.name; });
       var layer = pick(walk.layer, layers, "A layer of their own");
       var words = text(walk.words, "Words on stream, such as: Here comes {user}!", { "class": "grow", maxlength: "200" });
-      var message = text(walk.message, "Say in chat (optional): Welcome in, {user}!", { "class": "grow", maxlength: "450" });
-      var shout = tick("Give them a shoutout too", walk.shoutout);
+      var message = text(walk.message, "Announce in chat (optional): Welcome in, {user}!", { "class": "grow", maxlength: "450" });
       var heard = null;
       var nodes = [
         row([sound].concat(chooser(sound, ".mp3,.wav,.ogg,.m4a,.webm", "Add a track", "sound", whose), [button("Hear it", function () {
@@ -51,10 +50,10 @@
         row([el("span", { text: "Play from" }), start, el("span", { text: "seconds in, for" }), seconds, el("span", { text: "seconds, volume" }), volume, fade.node]),
         row([picture].concat(chooser(picture, ".mp4,.webm,.png,.jpg,.jpeg,.gif,.webp", "Add a video or picture", "picture", whose))),
         row([place, el("span", { text: "size %" }), size, effect, layer]),
-        row([words]), row([message]), row([shout.node])];
+        row([words]), row([message])];
       return { nodes: nodes, read: function () {
         return { sound: sound.value, start: parseFloat(start.value) || 0, seconds: parseInt(seconds.value, 10), volume: parseInt(volume.value, 10), fade: fade.box.checked,
-          picture: picture.value, place: place.value, size: parseInt(size.value, 10), effect: effect.value, layer: layer.value, words: words.value, message: message.value, shoutout: shout.box.checked };
+          picture: picture.value, place: place.value, size: parseInt(size.value, 10), effect: effect.value, layer: layer.value, words: words.value, message: message.value };
       } };
     }
 
@@ -88,7 +87,7 @@
       }
 
       host.appendChild(card("People", [soft("Write {user} or {tier} in the words."), none, list,
-        row([button("Add a person", function () { add({ login: "", on: true, sound: "", start: 0, seconds: 8, volume: 70, fade: true, picture: "", place: "centre", size: 60, effect: "none", layer: "", words: "", message: "", shoutout: false }, true); })])]));
+        row([button("Add a person", function () { add({ login: "", on: true, sound: "", start: 0, seconds: 8, volume: 70, fade: true, picture: "", place: "centre", size: 60, effect: "none", layer: "", words: "", message: "" }, true); })])]));
       d.people.forEach(function (p) { add(p, false); });
       host.appendChild(row([button("Save walk-ons", function () { save().then(draw).catch(ui.failed); }, "primary")]));
     }
