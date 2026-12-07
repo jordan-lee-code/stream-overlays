@@ -1173,8 +1173,8 @@
     ".wl-board .wl-cell.on{opacity:1;transform:scale(1.08);box-shadow:0 0 0 .16em #fff,0 0 1em var(--wl-edge)}" +
     ".wl-plinko{height:96%}.wl-peg{position:absolute;width:.5em;height:.5em;margin:-.25em;border-radius:50%;background:#fff;opacity:.55}" +
     ".wl-ball{position:absolute;width:1.5em;height:1.5em;margin:-.2em 0 0 -.75em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--wl-edge) 70%);box-shadow:0 .1em .4em rgba(0,0,0,.6);z-index:2}" +
-    ".wl-cell.wl-slot{position:absolute;bottom:0;height:24%;padding:.2em 0;border-left:.1em solid rgba(0,0,0,.35);writing-mode:vertical-rl;opacity:.7}.wl-cell.wl-slot span{max-height:100%;text-overflow:ellipsis}" +
-    ".wl-cell.wl-slot.on{opacity:1;box-shadow:inset 0 0 0 .2em #fff}" +
+    ".wl-cell.wl-slot{position:absolute;bottom:0;height:24%;padding:.2em 0;border-left:.1em solid rgba(0,0,0,.35);writing-mode:vertical-rl;opacity:.55}.wl-cell.wl-slot span{max-height:100%;text-overflow:ellipsis}" +
+    ".wl-cell.wl-slot.on{opacity:1;height:30%;z-index:1;box-shadow:inset 0 0 0 .28em var(--wl-edge),0 0 1.2em #fff}" +
     ".wl-race{padding:.3em 0}.wl-lane{position:relative;height:2.2em;border-bottom:.08em dashed rgba(255,255,255,.3)}.wl-name{position:absolute;left:.5em;right:2em;top:0;line-height:2.2em;font-size:.8em;color:#fff;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 0 .3em #000}" +
     ".wl-marble{position:absolute;left:0;top:.3em;width:1.6em;height:1.6em;border-radius:50%;box-shadow:inset -.25em -.25em .4em rgba(0,0,0,.45),inset .2em .2em .3em rgba(255,255,255,.6)}.wl-marble.on{box-shadow:0 0 0 .18em #fff,0 0 1em var(--wl-edge)}" +
     ".wl-finish{position:absolute;top:0;bottom:0;right:5%;width:.5em;background:repeating-linear-gradient(#fff 0 .5em,#111 .5em 1em);opacity:.8}" +
@@ -1463,7 +1463,13 @@
       spin: function (segments, winner, ms, onTick, done) {
         stop();
         spinning = true;
-        ({ board: spinBoard, cards: spinCards, plinko: spinPlinko, marbles: spinMarbles }[kind] || spinReels)(segments.slice(), winner, ms, onTick, done);
+        // The winner card covers the middle of the picture, so the landing is left to be seen for a moment first. It still counts
+        // as spinning while it waits, so nothing redraws over the result.
+        var mine = serial, landed = function () {
+          spinning = true;
+          setTimeout(function () { if (mine === serial) { spinning = false; done(); } }, Math.min(1400, ms * 0.3));
+        };
+        ({ board: spinBoard, cards: spinCards, plinko: spinPlinko, marbles: spinMarbles }[kind] || spinReels)(segments.slice(), winner, ms, onTick, landed);
       },
       stop: stop
     };
