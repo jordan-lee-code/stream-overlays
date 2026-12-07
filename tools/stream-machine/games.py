@@ -220,6 +220,7 @@ class Games:
             self.lost_at = None
         self.chat_up, self.noted = False, 0
         self.timings = timings
+        self.clash = lambda words: None          # refuses a word something else already answers to
         self.retime()
 
     # ---- what is set -------------------------------------------------------------------------------------------------
@@ -260,7 +261,10 @@ class Games:
 
     def save_rules(self, sent):
         config = self.config("wheel")
+        had = self.rules()
         config["rules"] = tidy_wheel(sent, config.get("rules", {}))
+        words = lambda rules: set(str(rules["command"]).lower().split()) | set(str(rules["joinWords"]).lower().replace(",", " ").split())
+        self.clash(words(config["rules"]) - words(had))
         self.keep("wheel", config)
         self.wheel.configure(config["rules"])
         self.retime()

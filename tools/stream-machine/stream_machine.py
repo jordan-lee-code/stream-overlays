@@ -28,6 +28,8 @@ import assets           # noqa: E402
 import autobackup       # noqa: E402
 import beat             # noqa: E402
 import backup
+import commandwords  # noqa: E402
+import redeems       # noqa: E402
 import ballot           # noqa: E402
 import canvases         # noqa: E402
 import chatbot          # noqa: E402
@@ -137,6 +139,10 @@ class App:
         self.hub.dressers.append(self.speech.decorate)
         self.obs = obs.Obs(self.data.settings, self.data.logins)
         self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
+        self.redeems = redeems.Redeems(self.data.settings, self.points, self.hub, self.chatbot.say, self.speech, lambda: self.songs, self.obs,
+                                       self.chatbot.variables, lambda: self.chatbot.stream())
+        self.chatbot.redeems = self.redeems
+        self.chatbot.clash = lambda words: commandwords.check(self, words, "chatbot")
         self.beat = beat.Beat(self.data.settings, self.obs, self.hub, self.instances)
         self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.announce,
                                        lambda ident: self.canvases.has(ident) or ident in self.instances())
@@ -161,6 +167,7 @@ class App:
                                  lambda: self.eventsub.state == "connected", self.chatbot.say,
                                  lambda wanted: self.reload(lambda overlay: overlay == wanted), self.wheel_timings)
         self.games.lie.moved = lambda state: self.hub.note("lie-state", state)
+        self.games.clash = lambda words: commandwords.check(self, words, "wheel")
         self.exit_code = 0
         self.dashboard_seen = 0.0
         self.window = window.Window(self.data.folder / "window", self.on_close, self.quit, self.to_taskbar,
@@ -267,6 +274,12 @@ class App:
         self.reload(lambda overlay: "blerpBits" in self.library.fields(overlay))
 
     def set_songs(self, sent):
+        if isinstance(sent.get("commands"), dict) and self.songs.sr:
+            try:
+                wanted = self.songs.sr.command_settings(dict(self.songs.config(), commands=sent["commands"]))
+            except ValueError:
+                wanted = {}                                      # saving says what is wrong with them
+            commandwords.check(self, {row["name"] for row in wanted.values()} - {row["type"] for row in self.songs.words()}, "songs")
         before = self.songs.used()
         self.songs.save(sent)
         if self.songs.used() != before:
@@ -365,7 +378,7 @@ class App:
                 "walkons": {"on": self.walkons.config()["on"], "set": any(p["on"] for p in self.walkons.config()["people"])},
                 "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
                 "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
-                "overlays": found, "sections": self.dock.sections(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),
+                "overlays": found, "sections": self.dock.sections(), "requests": self.redeems.requests()[:20], "songs": dict(self.songs.summary(), queue=self.songs.feed(),
                                                  taking=bool(bot and bot.state.get("enabled"))),
                 "activity": self.hub.recent(25), "live": self.history.live(),
                 "twitch": {"signedIn": self.account.status()["signedIn"], "state": self.eventsub.state},
@@ -739,6 +752,35 @@ class App:
         return {"settings": self.sounds.config(), "sounds": self.sounds.board(), "url": self.stage_url(),
                 "open": self.hub.open_counts().get("stage", 0), "access": list(chatbot.ACCESS)}
 
+    def loyalty(self, search=""):
+        """Everything the Loyalty points page shows."""
+        return {"points": self.points.status(), "people": self.points.balances(search), "redeems": self.redeems.rows(),
+                "requests": self.redeems.requests(), "effects": list(walkons.EFFECTS), "problem": self.redeems.problem,
+                "stage": self.hub.open_counts().get("stage", 0), "botOn": self.chatbot.on()}
+
+    def gift(self, who, amount):
+        """Points from you: to one person by name, or to everybody in chat just now."""
+        if not isinstance(amount, int) or isinstance(amount, bool) or not 0 < amount <= 1000000000:
+            raise ValueError("Give a whole number of points, more than nothing.")
+        who = str(who).strip().lstrip("@").lower()
+        if who in ("", "everyone", "*"):
+            if not self.account.saved():
+                raise ValueError("Sign in to Twitch first, so the app can see who is in chat.")
+            try:
+                return {"given": self.points.gift_everyone(amount)}
+            except TwitchError as error:
+                raise ValueError(f"Twitch would not say who is in chat. {error}") from None
+        ident = self.points.find(who)
+        name = who
+        if not ident:
+            found = self.chatbot.twitch_user(who) if re.fullmatch(r"[a-z0-9_]{1,25}", who) else {}
+            if not found:
+                raise ValueError(f"There is nobody on Twitch called {who[:25]}." if found == {} else "Twitch could not be asked who that is.")
+            ident, name = found["id"], found["name"]
+        self.points.give(ident, "" if self.points.find(who) else name, amount)
+        self.points.save()
+        return {"given": 1}
+
     def add_sound(self, sent):
         """A new command that plays a sound, made in one step from the Sounds page, or one taken away."""
         with self.lock:
@@ -821,6 +863,15 @@ class App:
                 name = name or f"{original['name']} copy"
             if not self.library.has(overlay):
                 raise ValueError("There is no overlay by that name.")
+            # A second of the same overlay would answer the same command, so it is given a word of its own.
+            taken = {}
+            for key, field in self.library.fields(overlay).items():
+                if key in commandwords.FIELDS:
+                    words = commandwords.of_value(settings.get(key, field.get("value")))
+                    for word in words:
+                        taken.setdefault(word, commandwords.free(self, word))
+                    if any(taken[word] != word for word in words):
+                        settings = dict(settings, **{key: ", ".join(taken[word] for word in words)})
             every = self.instances()
             ident = overlay
             while ident in every:
@@ -846,6 +897,9 @@ class App:
             if name is not None and str(name).strip():
                 every[ident]["name"] = str(name).strip()[:60]
             if isinstance(settings, dict):
+                before = commandwords.of_overlay(self, ident, instance)
+                after = commandwords.of_overlay(self, ident, dict(instance, settings=settings))
+                commandwords.check(self, after - before, "overlay:" + ident)
                 every[ident]["settings"] = library.changed_only(self.library.fields(instance["overlay"]), settings)
                 every[ident]["rev"] = secrets.token_hex(4)
             self._keep(every)

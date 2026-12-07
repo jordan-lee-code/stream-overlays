@@ -20,6 +20,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import assets
 import backup
 import commands
+import commandwords
+import redeems
 import beat
 import dataset
 import speech
@@ -287,6 +289,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.games.status())
             if rest == ["games", "order"]:
                 return self.json({"rows": app.games.order()})
+            if rest == ["loyalty"]:
+                return self.json(app.loyalty(query.get("search", [""])[0]))
             if rest == ["speech"]:
                 return self.json(app.speech.status())
             if rest == ["beat"]:
@@ -453,6 +457,25 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"said": app.stream.chat_mode(str(sent.get("mode", "")), sent.get("on") is True)["said"], "modes": app.stream.chat_modes()})
         if rest == ["stream", "clear"]:
             return self.json(app.stream.clear_chat())
+        if rest == ["loyalty", "redeems"]:
+            rows = redeems.tidy(sent.get("redeems"))
+            commandwords.check(app, {r["command"] for r in rows if r["on"]} - {r["command"] for r in app.redeems.rows() if r["on"]}, "redeems")
+            app.redeems.save(rows)
+            return self.json(app.loyalty())
+        if rest == ["loyalty", "test"]:
+            app.redeems.test(str(sent.get("command", "")))
+            return self.json({})
+        if rest == ["loyalty", "request"]:
+            app.redeems.settle(str(sent.get("id", "")), sent.get("refund") is True)
+            return self.json(app.loyalty())
+        if rest == ["loyalty", "give"]:
+            return self.json(app.gift(sent.get("who", ""), sent.get("amount")))
+        if rest == ["loyalty", "set"]:
+            app.points.put(str(sent.get("id", "")), sent.get("amount"))
+            return self.json({})
+        if rest == ["loyalty", "forget"]:
+            app.points.forget(str(sent.get("id", "")))
+            return self.json({})
         if rest == ["shoutouts"]:
             app.chatbot.save_shoutouts(sent.get("shoutout"))
             return self.json(app.chatbot.shoutout_status())

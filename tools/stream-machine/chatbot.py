@@ -165,6 +165,8 @@ class ChatBot:
         self.stream = lambda: "live" if self.live() else ""       # something that names this stream, or nothing while off air
         self.shouting = threading.RLock()
         self.teams = teams.Teams(account, clock)
+        self.redeems = None            # what viewers spend points on, likewise
+        self.clash = lambda words: None    # refuses a word something else already answers to
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
         if had and not self.settings.get("chatbot_styled"):
@@ -206,6 +208,9 @@ class ChatBot:
         return found
 
     def save(self, sent):
+        if isinstance(sent, dict) and isinstance(sent.get("commands"), list):
+            had = {row["name"] for row in self.config()["commands"]}
+            self.clash({str(row.get("name", "")).strip().lower() for row in sent["commands"] if isinstance(row, dict)} - had)
         if isinstance(sent, dict) and "shoutout" not in sent:          # they have a page of their own, and stay as they are
             sent = dict(sent, shoutout=self.config()["shoutout"])
         self.settings.set("chatbot", tidy(sent))
@@ -401,6 +406,10 @@ class ChatBot:
             said = self.tally.command(word, rest, str(event.get("chatter_user_name", "")), badges)
             if said is not None:
                 return self.answer(config["builtinHow"], fill(said), event) if said else None
+        if self.redeems and not mine:
+            said = self.redeems.chat(word, rest, str(event.get("chatter_user_id", "")), str(event.get("chatter_user_name", "")), badges)
+            if said is not None:
+                return self.answer(config["builtinHow"], said, event) if said else None
         if self.points and not mine:               # a command of your own by the same word comes first
             said = self.points.command(word, rest, str(event.get("chatter_user_id", "")), str(event.get("chatter_user_name", "")), badges)
             if said is not None:

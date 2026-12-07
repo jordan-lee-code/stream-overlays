@@ -109,6 +109,12 @@ class Points:
             return f"{args[0].lstrip('@')} has {self.of(found) if found else 0} {name}."
         if word == "!addpoints" and not badges & {"broadcaster", "moderator"}:
             return ""
+        if word == "!addpoints" and len(args) == 2 and args[0].lower() == "everyone" and args[1].isdigit() and 0 < len(args[1]) <= 9 and int(args[1]):
+            try:
+                count = self.gift_everyone(int(args[1]))
+            except TwitchError:
+                return "Twitch would not say who is in chat, so nothing was given."
+            return f"{count} people in chat have been given {int(args[1])} {name}."
         found = self.find(args[0]) if len(args) == 2 else None
         signed = args[1][1:] if len(args) == 2 and args[1].startswith("-") and word == "!addpoints" else (args[1] if len(args) == 2 else "")
         if len(args) != 2 or not signed.isdigit() or len(signed) > 9:
@@ -125,6 +131,38 @@ class Points:
                 self.give(found, "", amount)
             return f"{user} gave {args[0].lstrip('@')} {amount} {name}."
         return f"{args[0].lstrip('@')} now has {self.give(found, '', amount)} {name}."
+
+    def gift_everyone(self, amount):
+        """Points for everybody in chat just now, leaving out you and those who gather nothing. Returns how many."""
+        me = self.account.saved().get("user_id", "")
+        present = [(ident, name) for ident, name, login in self.watching() if ident != me and not self.ignored(login) and not self.ignored(name)]
+        for ident, name in present:
+            self.give(ident, name, amount)
+        self.save()
+        return len(present)
+
+    def balances(self, search="", count=100):
+        """What people have, the most first, narrowed to names holding `search`."""
+        search = str(search).strip().lstrip("@").lower()
+        with self.lock:
+            rows = [(ident, name, points) for ident, (name, points) in self.people.items() if search in name.lower()]
+        return [{"id": ident, "name": name, "points": points} for ident, name, points in sorted(rows, key=lambda r: (-r[2], r[1].lower()))[:count]]
+
+    def put(self, ident, amount):
+        """Set what one person has."""
+        whole(amount, 0, MOST, "Their balance")
+        with self.lock:
+            if str(ident) not in self.people:
+                raise ValueError("They are not in the list any more.")
+            self.people[str(ident)][1] = amount
+            self.changed = True
+        self.save()
+
+    def forget(self, ident):
+        with self.lock:
+            if self.people.pop(str(ident), None) is not None:
+                self.changed = True
+        self.save()
 
     def top(self, count=10):
         with self.lock:

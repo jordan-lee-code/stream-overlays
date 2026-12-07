@@ -374,6 +374,10 @@ class Songs:
         bot.feed_asked = time.monotonic()            # Spotify is only asked about the queue while somebody is reading it
         return bot.feed
 
+    def ready(self):
+        """Whether a song can be skipped right now."""
+        return bool(self.bot) and self.state == "connected"
+
     def queue_action(self, action, uri="", label=""):
         bot = self.bot
         if not bot or self.state != "connected":

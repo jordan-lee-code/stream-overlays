@@ -49,6 +49,19 @@
     b.className = on ? "stop" : "go";
     return b;
   }
+  // Redeems that ask you to do something wait here until you say they are done, or give the points back.
+  function asked(list) {
+    if (!part("asked", list.length)) return;
+    draw("asked", list.map(function (r) { return r.id; }), function (host) {
+      list.forEach(function (r) {
+        function settle(refund) {
+          return function () { ask("/api/loyalty/request", { id: r.id, refund: refund }).then(function () { say(refund ? "Points given back." : "Done."); refresh(); }).catch(function (e) { say(e.message, true); }); };
+        }
+        host.appendChild(el("div", { "class": "one" }, [el("strong", { text: r.user + ": " + r.command }), r.said ? el("div", { text: r.said }) : null,
+          el("div", { "class": "row" }, [button("Done", settle(false)), button("Refund " + r.cost, settle(true))])]));
+      });
+    });
+  }
   function part(id, wanted) { document.getElementById(id).hidden = mod || !wanted; return !mod && wanted; }
   function after(r, show) {
     if (!part("after", show.after && r)) return;
@@ -327,7 +340,7 @@
       s.sections.forEach(function (x) { show[x.key] = x.show; });
       document.getElementById("main").hidden = choosing;
       document.getElementById("settings").hidden = !choosing;
-      if (!mod) { after(s.report, show); bots(s.bots, show); quick(s.alerts, show, s.walkons, s.sounds); board(s.sounds, show); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); modes(show, s.twitch.signedIn); }
+      if (!mod) { after(s.report, show); asked(s.requests || []); bots(s.bots, show); quick(s.alerts, show, s.walkons, s.sounds); board(s.sounds, show); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); modes(show, s.twitch.signedIn); }
       else ["after", "bots", "quick", "sounds", "modes", "hypetrain", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
       numbers(s.numbers, show);
       if (!mod) twitchParts(show, s.twitch.signedIn); else ["stream", "polls", "ads"].forEach(function (id) { document.getElementById(id).hidden = true; });

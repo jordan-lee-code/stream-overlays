@@ -178,7 +178,7 @@ class Overlays(AppCase):
         self.ask(f"/api/overlays/{first}", {"settings": {"themePreset": "midnight"}})
         second = self.ask("/api/overlays", {"copy": first})[1]["id"]
         self.assertNotEqual(first, second)
-        self.assertEqual(self.app.instance(second)["settings"], {"themePreset": "midnight"})
+        self.assertEqual(self.app.instance(second)["settings"], {"themePreset": "midnight", "command": "!subgoals2"})   # two never share a word
         self.assertEqual(self.ask(f"/api/overlays/{first}", method="DELETE")[0], 200)
         self.assertEqual(self.ask(f"/o/{first}")[0], 404)
         self.assertEqual(self.ask(f"/o/{second}")[0], 200)

@@ -20,13 +20,16 @@
     function chip(c) {
       var about = [c.does, c["for"] && "For: " + c["for"], c.anyone && "Viewers can use this"].filter(Boolean).join("\n");
       return el("button", { type: "button", title: about || "Press to copy", style: "font-family:monospace", onclick: function () { copy(c.type); } },
-        [el("span", { text: (c.anyone ? "• " : "") + c.type })]);
+        [el("span", { text: (c.anyone ? "• " : "") + c.type + (c.price !== undefined ? "  (" + c.price + ")" : "") })]);
     }
     function draw() {
       if (!found) return;
       var term = find.value.trim().toLowerCase();
       host.textContent = "";
       if (!found.connected) host.appendChild(el("p", { style: "color:var(--bad)", text: "Stream Machine is not connected to Twitch chat, so none of these are being heard at the moment. See Connections." }));
+      Object.keys(found.shared || {}).forEach(function (word) {
+        host.appendChild(el("p", { style: "color:var(--bad)", text: word + " is answered by more than one thing: " + found.shared[word].join(" and ") + ". Change one of them." }));
+      });
       var shown = 0;
       found.groups.forEach(function (g) {
         var whole = !term || g.title.toLowerCase().indexOf(term) !== -1;

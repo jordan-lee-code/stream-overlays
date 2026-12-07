@@ -167,7 +167,17 @@ Counting starts when the app does. **Fill in past bits from Twitch** brings in T
 
 ## Loyalty points
 
-Switched on under **Loyalty points**, viewers gather points while you are live, a little more for chatting, and some for subbing. In chat they use `!points`, `!top` and `!givepoints name 50`, and moderators `!addpoints name 50`. Give any command a cost and using it spends them. Points stay on your computer.
+Switched on under **Loyalty points**, viewers gather points while you are live, a little more for chatting, and some for subbing. In chat they use `!points`, `!top` and `!givepoints name 50`, and moderators `!addpoints name 50` or `!addpoints everyone 50`. Points stay on your computer.
+
+**Redeems** are what points are spent on, each with a command of its own such as `!airhorn`, a price, a wait between uses, a limit each stream and who can use it. One can play a sound, show a picture and words, set off a screen effect, switch an OBS scene for a while, say something in chat, read the viewer's message aloud, change a counter, skip the song, or ask you to do something. A few are there to start from, switched off.
+
+Points are only kept when the thing can happen: with the stage closed, song requests stopped or OBS not answering, the viewer keeps them. What asks you to do something waits on the page and in the OBS dock, where you press **Done** or **Refund**.
+
+**Balances** lists who has what. Search for somebody, set their balance, remove them, or gift points to one person or to everybody in chat. You can still give any chat bot command a cost.
+
+## One word, one thing
+
+A command word belongs to one thing. Saving a chat bot command, a redeem, an overlay's command word, the wheel's words or a song command that something else already answers to is refused, saying what has it. Adding a second copy of an overlay gives it a word of its own, such as `!count2`. Words that already clashed before this keep working and are pointed out under **Your commands**.
 
 ## Reading messages aloud
 

@@ -67,7 +67,7 @@ class Fed(AppCase):
         self.assertEqual((found["overlay"], found["name"], found["settings"]), ("unified-bar", "Unified Column", {"direction": "down"}))
         self.assertTrue(next(o for o in self.ask("/api/state")[1]["overlays"] if o["id"] == column)["down"])
         copy = self.ask("/api/overlays", {"copy": column})[1]["id"]
-        self.assertEqual(self.app.instance(copy)["settings"], {"direction": "down"})
+        self.assertEqual(self.app.instance(copy)["settings"], {"direction": "down", "command": "!bar2"})
 
     def test_an_open_bar_with_a_queue_card_is_told_what_is_waiting(self):
         bar = self.ask("/api/overlays", {"overlay": "unified-bar"})[1]["id"]

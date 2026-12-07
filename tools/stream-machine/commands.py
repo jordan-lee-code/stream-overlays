@@ -2,6 +2,7 @@
 An overlay is listed from the moment it is made, with a note when something has to happen before it will hear.
 
 ACTIONS is what follows each overlay's command word, as COMMANDS.md lists it; a test keeps the two the same."""
+import commandwords
 import tally
 
 ACTIONS = {
@@ -123,4 +124,9 @@ def active(app):
         groups.append({"title": "Song requests", "who": "", "commands": songs})
     elif app.songs.used():
         idle.append({"title": "Song requests", "why": "The song bot is not switched on."})
-    return {"connected": app.eventsub.state == "connected", "groups": groups, "idle": idle}
+    offered = [r for r in app.redeems.rows() if r["on"]] if app.points.on() else []
+    if offered:
+        name = app.points.config()["name"]
+        groups.insert(0, {"title": "Redeems", "who": "", "note": "" if app.chatbot.on() else "The chat bot is not running, so these are not heard.",
+                          "commands": [{"type": r["command"], "anyone": r["who"] == "everyone", "does": f"{r['cost']} {name}", "for": r["who"], "price": r["cost"]} for r in offered]})
+    return {"connected": app.eventsub.state == "connected", "groups": groups, "idle": idle, "shared": commandwords.shared(app)}
