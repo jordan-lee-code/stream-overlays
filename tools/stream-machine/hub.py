@@ -91,7 +91,8 @@ class Hub:
     def publish(self, listener, event):
         for dress in self.dressers:
             try:
-                dress(listener, event)
+                if dress(listener, event) is False:
+                    return                      # not for showing at all
             except Exception:                  # what it would have added is not worth losing the event for
                 pass
         with self.lock:

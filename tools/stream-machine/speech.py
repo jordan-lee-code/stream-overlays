@@ -216,6 +216,10 @@ class Speech:
         now = usual if wanted == "default" else f"the {wanted} voice"
         return f"@{name} your messages will now be read in {now}.{later}"
 
+    def blocks(self, text):
+        """Whether something holds a blocked word."""
+        return stopped(text, self.config()["blocked"])
+
     def line(self, name, message):
         """A viewer's message as it is to be read, with who it is from first if wanted, or nothing if it should not be."""
         config = self.config()

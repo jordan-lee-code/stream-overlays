@@ -36,6 +36,7 @@ def tidy(sent):
 
 class Actions:
     def __init__(self, settings, hub, obs, say, later=None):
+        self.blocks = lambda text: False     # whether something holds a blocked word
         self.settings, self.hub, self.obs, self.say = settings, hub, obs, say
         self.later = later or self.timer
         self.problem = ""
@@ -59,6 +60,8 @@ class Actions:
                 self.do(rule, str(event.get("user_name", "")), str(event.get("user_input", "")), background)
 
     def do(self, rule, user, said="", background=True):
+        said = "" if said and self.blocks(said) else said                  # kept off the screen and out of chat
+        user = "Someone" if self.blocks(user) else user
         words = fill(rule["words"], user=user, input=said[:200], reward=rule["reward"])
         if rule["sound"] or rule["picture"] or words:
             self.hub.tell({"t": "play", "sound": rule["sound"], "volume": rule["volume"], "picture": rule["picture"],

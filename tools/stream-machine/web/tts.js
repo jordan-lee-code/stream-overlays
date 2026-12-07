@@ -103,8 +103,8 @@
       var count = v.blocked.split(/[,\n]/).filter(function (w) { return w.trim(); }).length;
       // Folded away, so these are only in front of you when you come looking for them.
       speechHost.appendChild(el("details", { style: "margin-top:8px" }, [
-        el("summary", { text: "Words that stop a message being read (" + count + "). Contains offensive language." }),
-        soft("It starts with common slurs and the worst language, so you do not have to think of them. Add or remove as you like, with commas between. Only whole words count, including stretched or spaced out spellings. This applies to everything read aloud."),
+        el("summary", { text: "Blocked words (" + count + "). Contains offensive language." }),
+        soft("It starts with common slurs and the worst language, so you do not have to think of them. Add or remove as you like, with commas between. Only whole words count, including stretched or spaced out spellings. A message with one is not read aloud or shown on stream: the alert still appears without it."),
         blocked,
         row([button("Add the starting list back", function () {
           var have = blocked.value.split(/[,\n]/).map(function (w) { return w.trim(); }).filter(Boolean);
@@ -125,7 +125,7 @@
     view.appendChild(card("Natural voices", [voicesHost]));
     view.appendChild(card("How they sound", [soundHost]));
     view.appendChild(card("Try it", [tryHost]));
-    view.appendChild(card("Reading alerts aloud", [soft("The Alert Box reads these. Bit alerts and point redeems have their own tick boxes on their pages. Skipping an alert stops the voice."), speechHost]));
+    view.appendChild(card("Reading alerts aloud", [soft("Read by the Alert Box, or by the stage source when no Alert Box is showing them. A cheer with its own bit alert video is left to Bit alerts, which has its own tick box, as do point redeems."), speechHost]));
     api("speech").then(draw).catch(ui.failed);
   }
 

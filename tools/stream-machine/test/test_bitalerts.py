@@ -120,6 +120,31 @@ class BitAlerts(AppCase):
         self.app.bit_control("hold")
         self.assertNotIn("speech", cheer(101), "held for a serious moment, so nothing speaks")
 
+    def test_blocked_words_never_reach_the_screen_and_other_cheers_are_still_read(self):
+        self.app.speech.find = lambda: ("espeak", "x")
+        self.app.speech.save({"on": True, "bits": 1, "blocked": "rude"})
+        told, seen = [], []
+        self.app.hub.tell = lambda m, instance=None, but=None: told.append((instance, m))
+        self.app.hub.watchers.append(lambda listener, event: seen.append((listener, event)))
+
+        def publish(listener, event):
+            del told[:], seen[:]
+            self.app.hub.publish(listener, event)
+            return event
+        said = publish("cheer-latest", {"type": "cheer", "name": "Ann", "amount": 102, "message": "so rude"})
+        self.assertEqual((said["message"], "speech" in said, told), ("", False, []))
+        self.assertEqual(publish("follower-latest", {"type": "follower", "name": "rude"})["name"], "Someone")
+        publish("message", {"data": {"text": "rude words", "displayName": "Ann"}})
+        self.assertEqual(seen, [], "a chat line with one is not shown at all")
+        publish("message", {"data": {"text": "hello", "displayName": "Ann"}})
+        self.assertEqual(len(seen), 1)
+        heard = publish("cheer-latest", {"type": "cheer", "name": "Ann", "amount": 102, "message": "lovely stream"})
+        self.assertEqual([(i, m["sound"]) for i, m in told], [("stage", heard["speech"])], "no Alert Box, so the stage reads it")
+        box = self.ask("/api/overlays", {"overlay": "alert-box"})[1]["id"]
+        self.app.hub.open_counts = lambda: {box: 1}
+        publish("cheer-latest", {"type": "cheer", "name": "Ann", "amount": 102, "message": "lovely stream"})
+        self.assertEqual(told, [], "the Alert Box has it")
+
     def test_a_cheer_is_given_one_at_random_never_the_same_twice_running(self):
         self.ask("/api/bitalerts", {"alerts": [{"amount": 101, "title": "Offer"}, {"amount": 7}, {"amount": 100, "more": True}]})
         for name in ("a.mp4", "b.mp4", "c.mp4"):

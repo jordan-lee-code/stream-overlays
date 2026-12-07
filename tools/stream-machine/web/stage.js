@@ -89,7 +89,7 @@
     function stopped() { if (hushed === before) return false; busy = false; showing = ""; next(); return true; }
     function turn() {
       var silent = !one.sound && !moving(one.picture);
-      var kind = silent ? "silent" : one.ping ? "commands" : one.walk ? "walkons" : "redeems";
+      var kind = silent ? "silent" : one.kind ? one.kind : one.ping ? "commands" : one.walk ? "walkons" : "redeems";
       if (!window.StreamTurn) return present(one, function () {});
       var release = window.StreamTurn(kind, [one.sound, one.picture, one.words].join("|"), function () {
         // The turn can come at once, before there is anything to release it with.

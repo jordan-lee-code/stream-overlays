@@ -159,7 +159,9 @@ class Redeems:
         self.used.pop(paid["command"], None)
 
     def do(self, row, user, said="", paid=None, background=True):
-        values = {"user": user, "input": said, "reward": row["command"]}
+        said = "" if said and self.speech.blocks(said) else said           # not shown, repeated in chat or read out
+        shown = "Someone" if self.speech.blocks(user) else user
+        values = {"user": shown, "input": said, "reward": row["command"]}
         if shows(row):
             sound = row["sound"]
             if row["aloud"] and said:

@@ -19,7 +19,7 @@ MOST = 200
 RECENT = 30
 HELD = 100
 # On until you say otherwise: a cheer that has its own video does not set off the Alert Box as well.
-OPTIONS = {"quiet": True, "aloud": False}
+OPTIONS = {"quiet": True, "aloud": True}
 PLAYS = assets.KINDS["picture"]
 
 

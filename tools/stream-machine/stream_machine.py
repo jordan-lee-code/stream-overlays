@@ -144,6 +144,7 @@ class App:
         self.hypetrain.tell = self.tell_trains
         self.speech = speech.Speech(self.data.settings, natural=naturalvoice.Natural(Path(self.data.folder) / "voices"),
                                     pronouns=pronouns.Pronouns())
+        self.hub.dressers.append(self.censor)            # before anything records, shows or reads what was typed
         self.hub.dressers.append(self.read_alert)
         self.bits = bitalerts.Alerts(self.data.settings, self.assets)
         self.hub.dressers.insert(self.hub.dressers.index(self.read_alert), self.bits.dress)     # it decides before anything is read
@@ -153,6 +154,7 @@ class App:
         self.chatbot.bit_control = lambda verb: bool(self.bit_sources()) and self.bit_control(verb) is not None
         self.obs = obs.Obs(self.data.settings, self.data.logins)
         self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
+        self.actions.blocks = self.speech.blocks
         self.redeems = redeems.Redeems(self.data.settings, self.points, self.hub, self.chatbot.say, self.speech, lambda: self.songs, self.obs,
                                        self.chatbot.variables, lambda: self.chatbot.stream())
         self.chatbot.redeems = self.redeems
@@ -805,6 +807,45 @@ class App:
         for ident in self.instances():
             self.hub.tell({"t": "event", "listener": "stream-stop", "event": {}}, instance=ident)
 
+    def clean(self, text, instead=""):
+        """What a viewer typed, as it may be shown: not at all if it holds a blocked word."""
+        return instead if text and self.speech.blocks(text) else text
+
+    def censor(self, listener, event):
+        """Keeps blocked words off the screen. A chat line holding one is not shown; an alert loses its message, and a name
+        that is one is called Someone."""
+        data = event.get("data") if listener == "message" else None
+        if isinstance(data, dict):
+            return not (self.speech.blocks(data.get("text", "")) or self.speech.blocks(data.get("displayName", "")))
+        for key in ("message", "text", "userInput"):
+            if event.get(key):
+                event[key] = self.clean(event[key])
+        for key in ("name", "sender"):
+            if event.get(key):
+                event[key] = self.clean(event[key], "Someone")
+        asked = (event.get("redemption") or (event.get("raw") or {}).get("redemption")) if listener == "redemption-latest" else None
+        if isinstance(asked, dict) and asked.get("user_input"):
+            asked["user_input"] = self.clean(asked["user_input"])
+        return True
+
+    def alert_box_reads(self, listener, event):
+        """Whether an Alert Box that is open will show this and read it out."""
+        kind, amount = speech.KINDS.get(listener), event.get("amount", 0)
+        counts = self.hub.open_counts()
+        for ident, found in self.instances().items():
+            if found.get("overlay") != "alert-box" or not counts.get(ident):
+                continue
+            f = self.field_data(dict(found, id=ident))
+            if f.get("mute") is True or f.get("readAloud") is False:
+                continue
+            shown = {"bits": f.get("showBits") is not False and amount >= (f.get("minBits") or 0),
+                     "tips": f.get("showTip") is not False and amount >= (f.get("minTip") or 0),
+                     "subs": f.get("showResub") is not False if (event.get("amount") or 1) > 1 else f.get("showSub") is not False,
+                     "points": f.get("showRedemption") is True}.get(kind)
+            if shown:
+                return True
+        return False
+
     def read_alert(self, listener, event):
         """Gives an alert its voice, unless a bit alert has it: one cheer is never read out twice, or read over its video."""
         if listener == "cheer-latest" and ("alert" in event or event.get("bitHeld")):
@@ -812,6 +853,10 @@ class App:
             if any(counts.get(ident) for ident in self.bit_sources()):
                 return
         self.speech.decorate(listener, event)
+        # What the text to speech page says to read is read even with no Alert Box to do it, on the stage, in its turn.
+        if event.get("speech") and not self.alert_box_reads(listener, event):
+            self.hub.tell({"t": "play", "kind": "alerts", "sound": event["speech"], "volume": 80, "picture": "", "effect": "", "words": "", "seconds": 1},
+                          instance="stage")
 
     def read_cheer(self, name, message):
         """Where a cheer's message can be heard, when messages are to be read aloud after the video."""
