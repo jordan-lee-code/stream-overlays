@@ -1,6 +1,7 @@
 """The dashboard in a window of its own, as an app has: no address bar and no tabs, so there is no address to read off a shared
-screen and it is never one tab among the ones being shown. It is drawn by a browser already on the computer that can do
-this (Edge, Chrome, Chromium or Brave), with a profile of its own so that it stays apart from the person's browsing.
+screen and it is never one tab among the ones being shown. The Windows installer's copy draws it itself, with Windows' own
+WebView2 (see native_window.py). Otherwise it is drawn by a browser already on the computer that can do this (Edge, Chrome,
+Chromium or Brave), with a profile of its own so that it stays apart from the person's browsing.
 
 Closing the window either minimises the app to the taskbar, where it carries on, or quits it, as you choose. While you
 are live it never quits that way, because the overlays on stream come from here. The window says for itself when it is
@@ -14,6 +15,8 @@ import time
 import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
+
+import native_window
 
 HANDED_OVER = 5          # a browser that returns this quickly passed the window to one already running, so it says nothing
 SETTLE = 5               # seconds after the window says it is going, for it to come back: a reload says the same
@@ -60,18 +63,22 @@ def outside(address, opener=webbrowser.open):
 
 class Window:
     def __init__(self, profile, closes, quit, park, seen, browser=find, run=subprocess.Popen, clock=time.time,
-                 wait=time.sleep):
+                 wait=time.sleep, native=native_window.available, front=native_window.front):
         self.profile = Path(profile)
         # What closing should do just now ("quit" or "taskbar"), how to do each, and when a dashboard last asked anything.
         self.closes, self.quit, self.park, self.seen = closes, quit, park, seen
         self.browser, self.run, self.clock, self.wait = browser, run, clock, wait
         self.process, self.parked = None, None
+        self.native, self.front = native, front
+        self.own = False                       # the window that is open is the app's own, not a browser's
         self.up, self.closing = False, False
         self.lock = threading.Lock()
 
     def open(self, address):
         """Open the dashboard. Returns True when it is in a window of its own, False when it had to be an ordinary tab."""
         self.unpark()
+        if self.native() and self.open_own(address):
+            return True
         found = self.browser()
         if not found:
             webbrowser.open(address)
@@ -88,6 +95,33 @@ class Window:
             self.process = process
             threading.Thread(target=self.watch, args=(process,), daemon=True).start()
         return True
+
+    def open_own(self, address):
+        running = self.process is not None and self.process.poll() is None
+        if running and self.own and self.front():
+            self.up = True
+            return True
+        self.profile.mkdir(parents=True, exist_ok=True)
+        try:
+            process = self.run(native_window.command(address + "?window=1", self.profile.resolve() / "own"),
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return False
+        self.up, self.own, self.process = True, True, process
+        threading.Thread(target=self.watch_own, args=(process, address), daemon=True).start()
+        return True
+
+    def watch_own(self, process, address):
+        """Its own window ending is it being closed, unless it never managed to open, when a browser is used instead."""
+        began = self.clock()
+        code = process.wait()
+        if self.process is not process:
+            return
+        if code and self.clock() - began < HANDED_OVER and not self.closing:
+            self.native, self.own, self.process = (lambda: False), False, None
+            self.open(address)
+        else:
+            self.closed()
 
     def watch(self, process):
         """A browser that ends has taken its window with it, even when the window had no time to say so."""

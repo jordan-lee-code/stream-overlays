@@ -4,6 +4,10 @@ Stream Machine runs on your streaming computer and serves these overlays to OBS 
 
 The overlays are the same ones you may already use in StreamElements, with the same settings, and nothing about them is rewritten. This is the first version, so please compare it with what you use now for a stream or two before you rely on it.
 
+## Its own window
+
+Installed with the Windows installer, the dashboard opens in a window of Stream Machine's own, with no browser involved. It is drawn by WebView2, which comes with Windows 11 and almost every Windows 10. Run from the zip, or on Linux and macOS, the window is drawn by Edge, Chrome, Chromium or Brave without tabs or an address bar, or in an ordinary tab if there is none.
+
 ## Getting started
 
 **On Windows**, a release also has `stream-machine-<version>-setup.exe`. It needs nothing installed first, since it brings its own Python, installs for you alone without asking for an administrator, and the app then updates itself as usual. It is not code signed, so Windows SmartScreen will ask you to confirm (**More info**, then **Run anyway**). Uninstalling leaves your `data` folder behind. The steps below are for the zip.

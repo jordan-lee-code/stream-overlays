@@ -40,6 +40,11 @@ jobs:
           $version = node tools/stream-machine/release/stage-windows.js staged $python
           if ($LASTEXITCODE -ne 0) { throw "Staging failed." }
           "VERSION=$version" >> $env:GITHUB_ENV
+      - name: Add what its own window needs
+        shell: pwsh
+        run: |
+          python -m pip install --require-hashes --no-deps --only-binary=:all: --no-binary=proxy_tools --target staged/python/Lib/site-packages -r tools/stream-machine/release/windows/window-requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw "The window's libraries did not install." }
       - name: Try the laid out copy
         shell: pwsh
         run: ./tools/stream-machine/release/windows/check.ps1 -App "$PWD/staged"

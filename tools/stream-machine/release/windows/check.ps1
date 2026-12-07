@@ -21,6 +21,14 @@ try {
     $lie = Invoke-RestMethod "http://127.0.0.1:18920/games/lie/state"
     $wheel = Invoke-RestMethod "http://127.0.0.1:18920/games/wheel/state"
     if ($null -eq $lie.rev -or $null -eq $wheel.entries) { throw "The games inside the app did not answer." }
+    # Its own window: opened for real on this Windows, left to draw the dashboard, and closed again.
+    & $python -c "import webview, clr"
+    if ($LASTEXITCODE -ne 0) { throw "The window's libraries are missing." }
+    $window = & $python -X utf8 (Join-Path $App "native_window.py") "http://127.0.0.1:18920/?window=1" (Join-Path $data "window") --check
+    Write-Host $window
+    if ($LASTEXITCODE -ne 0 -or -not ($window -match "window ok")) { throw "The app's own window did not work." }
+    $available = & $python -X utf8 -c "import sys; sys.path.insert(0, r'$App'); import native_window; print(native_window.available())"
+    if ($available -ne "True") { throw "The app would not use its own window here: $available" }
     Invoke-RestMethod "http://127.0.0.1:18920/api/quit" -Method Post -ContentType "application/json" -Body '{}' | Out-Null
     if (-not $running.WaitForExit(20000)) { throw "The app did not close." }
     Write-Host "Stream Machine in $App starts, answers for its games and closes."
