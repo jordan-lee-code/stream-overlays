@@ -128,7 +128,7 @@ def active(app):
     if app.moves.config()["on"]:
         word = app.moves.config()["word"]
         groups.insert(0, {"title": "Scene moves", "who": "You and moderators", "note": "" if app.chatbot.on() else "The chat bot is not running, so these are not heard.",
-                          "commands": [{"type": f"{word} <move> [seconds]", "anyone": False, "does": "Makes a move: split, stack, pip, squeeze, drop, tiny, upside or spin"},
+                          "commands": [{"type": f"{word} <name> [seconds]", "anyone": False, "does": "Makes the move of that name set up for the scene showing"},
                                        {"type": f"{word} back", "anyone": False, "does": "Puts the scene back"}]})
     if app.lobby.config()["on"]:
         word = app.lobby.config()["word"]

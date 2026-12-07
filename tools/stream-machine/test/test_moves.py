@@ -46,6 +46,8 @@ class PretendObs:
     def ask(self, kind, data=None):
         data = data or {}
         self.sent.append((kind, data))
+        if kind == "GetSceneList":
+            return {"currentProgramSceneName": "Gaming", "scenes": [{"sceneName": "Chatting"}, {"sceneName": "Gaming"}]}
         if kind == "GetCurrentProgramScene":
             return {"currentProgramSceneName": "Gaming"}
         if kind == "GetVideoSettings":
@@ -81,12 +83,17 @@ class Held(helpers.Case):
         self.where = self.folder()
         self.note = Document(self.where / "moves.json")
         self.made = moves.Moves(Document(self.where / "settings.json"), self.note, self.obs, sleep=lambda s: None, background=False)
-        self.made.save({"a": "Game", "b": "Media"})
+        self.lists()
 
-    def during(self, move, config=None):
+    def lists(self, scene="Gaming", **changed):
+        """One move of each kind for a scene, between the game and the video, with any of them altered."""
+        self.made.save({"scene": scene, "rows": [dict({"name": move, "move": move, "a": "Game", "b": "Media"}, **changed) for move in moves.MOVES]})
+
+    def during(self, move, fill=True, **changed):
         """Makes the move and stops short of undoing it."""
-        config = dict(self.made.config(), **(config or {}))
-        return self.obs.run(lambda obs: self.made.go(obs, move, config))
+        if changed:
+            self.lists(**changed)
+        return self.obs.run(lambda obs: self.made.go(obs, move, dict(self.made.config(), fill=fill)))
 
     def test_every_move_puts_the_scene_back_as_it_was(self):
         before = self.obs.places()
@@ -102,7 +109,7 @@ class Held(helpers.Case):
         game, media = self.obs.find(2)["sceneItemTransform"], self.obs.find(1)["sceneItemTransform"]
         self.assertEqual((game["positionX"], game["boundsWidth"], media["positionX"]), (480.0, 960.0, 1440.0))
         self.made.put_back()
-        self.during("split", {"side": "right"})
+        self.during("split", side="right")
         self.assertEqual((self.obs.find(2)["sceneItemTransform"]["positionX"], self.obs.find(2)["sceneItemTransform"]["cropToBounds"]), (1440.0, True))
 
     def test_pictures_are_trimmed_to_fill_unless_asked_not_to(self):
@@ -111,7 +118,7 @@ class Held(helpers.Case):
             found = self.obs.find(ident)["sceneItemTransform"]
             self.assertEqual((found["boundsType"], found["cropToBounds"]), ("OBS_BOUNDS_SCALE_OUTER", True))
         self.made.put_back()
-        self.during("split", {"fill": False})
+        self.during("split", fill=False)
         self.assertEqual(self.obs.find(1)["sceneItemTransform"]["boundsType"], "OBS_BOUNDS_SCALE_INNER")
 
     def test_the_new_picture_is_pulled_in_against_the_edge_of_the_old(self):
@@ -178,16 +185,31 @@ class Held(helpers.Case):
 
     def test_any_two_sources_can_be_a_and_b(self):
         before = self.obs.places()
-        self.made.save({"pairs": {"split": {"a": "Camera", "b": "Game"}}})
-        self.during("split", self.made.pair("split", self.made.config()))
+        self.during("split", a="Camera", b="Game")
         camera, game = self.obs.find(3)["sceneItemTransform"], self.obs.find(2)["sceneItemTransform"]
         self.assertEqual((camera["positionX"], game["positionX"], camera["scaleX"]), (480.0, 1440.0, -0.5), "and a flipped camera stays flipped")
         self.made.put_back(slide=True)
         self.assertEqual(self.obs.places(), before)
-        self.assertEqual((self.made.pair("pip", self.made.config())["a"], self.made.pair("pip", self.made.config(), "Camera")["b"]), ("Game", "Camera"))
-        self.made.save({"pairs": {"split": {"a": "Game", "b": "Game"}}})
+        self.lists(a="Game", b="Game")
         with self.assertRaisesRegex(ValueError, "same source"):
-            self.made.start("split")
+            self.made.check("split")
+
+    def test_each_scene_has_its_own_list(self):
+        self.made.save({"scene": "Chatting", "rows": [{"name": "React to this", "move": "pip", "a": "Camera", "b": "Media"}]})
+        self.assertIn("react-to-this", self.made.names())
+        with self.assertRaisesRegex(ValueError, "Gaming has no move called react-to-this"):
+            self.made.check("react-to-this")
+        self.made.save({"scene": "Gaming", "rows": [{"name": "react-to-this", "move": "split", "a": "Game", "b": "Media", "side": "right"}]})
+        found = self.obs.run(lambda obs: self.made.go(obs, "react-to-this", self.made.config()))
+        self.assertEqual((found["move"], self.obs.find(2)["sceneItemTransform"]["positionX"]), ("split", 1440.0), "this scene's own meaning of the name")
+        self.made.put_back()
+        self.assertEqual(self.made.sources("Chatting")["scene"], "Chatting")
+        self.assertEqual(self.made.sources("Gone")["scene"], "Gaming")
+        self.made.save({"scene": "Gaming", "rows": []})
+        self.assertNotIn("Gaming", self.made.config()["scenes"])
+        for bad in ([{"name": "back", "move": "split"}], [{"name": "x", "move": "split"}, {"name": "x", "move": "pip"}], [{"name": "y", "move": "sideways"}]):
+            with self.assertRaises(ValueError):
+                self.made.save({"scene": "Gaming", "rows": bad})
 
     def test_if_obs_goes_away_the_note_is_kept_and_used_later(self):
         before = self.obs.places()
@@ -205,11 +227,12 @@ class Held(helpers.Case):
         ended = threading.Event()
         ended.wait = lambda timeout=None: False            # the time passes at once
         self.made.play("split", self.made.config(), 5, ended, False)
+        self.assertEqual(self.made.problem, "")
         self.assertEqual(self.obs.places(), before)
         self.assertTrue(any(kind == "SetSceneItemTransform" for kind, _ in self.obs.sent))
 
     def test_nothing_moves_when_the_game_is_not_in_the_scene(self):
-        self.made.save({"a": "Elsewhere"})
+        self.lists(a="Elsewhere")
         before = self.obs.places()
         self.made.start("split", 3)
         self.assertEqual(self.obs.places(), before)

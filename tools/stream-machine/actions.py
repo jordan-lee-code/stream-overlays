@@ -29,9 +29,9 @@ def tidy(sent):
         for key, low, high, usual in (("volume", 0, 100, 70), ("seconds", 1, 120, 8)):
             value = row.get(key)
             rule[key] = value if isinstance(value, int) and low <= value <= high else usual
-        move = str(row.get("move", "")).strip()
-        if move and move not in moves.MOVES:
-            raise ValueError(f"{reward}: that is not a scene move.")
+        move = str(row.get("move", "")).strip().lower()
+        if move and not moves.NAME.fullmatch(move):
+            raise ValueError(f"{reward}: that is not the name of a scene move.")
         rule.update(move=move, words=str(row.get("words", "")).strip()[:200], message=str(row.get("message", "")).strip()[:450],
                     scene=str(row.get("scene", "")).strip()[:200], back=row.get("back") is True)
         rules.append(rule)

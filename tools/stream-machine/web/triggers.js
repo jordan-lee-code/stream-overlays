@@ -35,7 +35,7 @@
         var message = k.text(rule.message, "Say in chat"), discord = k.text(rule.discord, "Post to Discord"), everyone = k.tick("May ping @everyone", rule.everyone);
         var sound = k.text(rule.sound, "Sound"), picture = k.text(rule.picture, "Picture or video"), words = k.text(rule.words, "Words on stream");
         var scene = k.text(rule.scene, "OBS scene to switch to"), back = k.tick("Switch back after", rule.back), seconds = k.number(rule.seconds || 8, "Seconds");
-        var volume = k.number(rule.volume === undefined ? 70 : rule.volume, "Volume"), move = window.StreamMoveChooser(el, rule.move);
+        var volume = k.number(rule.volume === undefined ? 70 : rule.volume, "Volume"), move = window.StreamMoveChooser(ui, rule.move);
         function file(input, label, accept, kind) {
           var chosen = el("input", { type: "file", accept: accept, style: "display:none", onchange: function () { if (chosen.files[0]) ui.upload(chosen.files[0], input, function () {}, "rewards"); } });
           return [button(label, function () { chosen.click(); }), ui.mine(kind, input, function () {}, "rewards"), chosen];

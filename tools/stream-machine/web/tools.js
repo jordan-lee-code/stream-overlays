@@ -89,7 +89,7 @@
         message: p.text(r.message, "Say in chat: {user} {input} {reward}", { "class": "grow" }), sound: p.text(r.sound, "Sound", { "class": "grow" }), picture: p.text(r.picture, "Picture", { "class": "grow" }),
         scene: p.text(r.scene, "Change OBS to this scene", { list: "scenes", "class": "grow" }), volume: p.number(r.volume === undefined ? 70 : r.volume, 0, 100, "Volume"),
         seconds: p.number(r.seconds || 8, 1, 120, "Seconds"), back: p.tick("Change back afterwards", r.back), on: p.tick("On", r.on !== false),
-        move: window.StreamMoveChooser(el, r.move) };
+        move: window.StreamMoveChooser(ui, r.move) };
       function chooser(input, accept, label, kind) {
         var file = el("input", { type: "file", accept: accept, style: "display:none", onchange: function () { if (file.files[0]) ui.upload(file.files[0], input, function () {}, "rewards"); } });
         return [button(label, function () { file.click(); }), ui.mine(kind, input, function () {}, "rewards"), file];

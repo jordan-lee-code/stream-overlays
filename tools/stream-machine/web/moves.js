@@ -1,100 +1,170 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The Scene moves page: saying which OBS sources are which, trying each move, and choosing what sets one off. */
+/* The Scene moves page: a list of moves for each OBS scene, built from the sources that scene really has, and what sets
+ * one off. */
 (function () {
   "use strict";
-  var NAMES = { split: "Split screen", stack: "Stacked", pip: "Picture in picture", squeeze: "TV squeeze", drop: "Drop down",
+  var KINDS = { split: "Split screen", stack: "Stacked", pip: "Picture in picture", squeeze: "TV squeeze", drop: "Drop down",
     tiny: "Tiny", upside: "Upside down", spin: "Spin" };
-  // A drop down of the moves, for the other pages that can set one off.
-  function chooser(el, chosen, none) {
-    return el("select", { "aria-label": "Scene move" }, [el("option", { value: "", text: none || "No scene move" })].concat(Object.keys(NAMES).map(function (key) {
-      return el("option", { value: key, text: NAMES[key], selected: key === chosen });
-    })));
+  var ALONE = ["tiny", "upside", "spin"];          // the ones that only move A
+
+  // A drop down of the moves by name, for the other pages that can set one off.
+  function chooser(ui, chosen, none) {
+    var el = ui.el, list = el("select", { "aria-label": "Scene move" });
+    function fill(names) {
+      var value = list.value || chosen || "";
+      list.textContent = "";
+      list.appendChild(el("option", { value: "", text: none || "No scene move" }));
+      names.forEach(function (name) { list.appendChild(el("option", { value: name, text: name })); });
+      list.value = value;
+    }
+    list.offer = fill;
+    fill(chosen ? [chosen] : []);
+    ui.api("moves").then(function (d) { fill(chosen && d.names.indexOf(chosen) === -1 ? d.names.concat(chosen) : d.names); }).catch(function () {});
+    return list;
   }
+
   function movesView(ui) {
     var el = ui.el, button = ui.button, api = ui.api, view = ui.view;
     function soft(text) { return el("p", { "class": "soft", text: text }); }
     function row(kids) { return el("div", { "class": "row", style: "margin-top:6px;flex-wrap:wrap" }, kids); }
     function card(title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); }
-    var state = el("div"), tries = el("div"), setup = el("div");
+    function labelled(text, control) { return el("label", { "class": "row", style: "gap:4px" }, [el("span", { "class": "soft", text: text }), control]); }
+    function select(values, chosen, label) {
+      return el("select", { "aria-label": label }, values.map(function (v) { return el("option", { value: v[0], text: v[1], selected: v[0] === chosen }); }));
+    }
+    var state = el("div"), listing = el("div"), setup = el("div");
+    var data = null, found = null, asked = "", seen = "", choosers = [];
     view.appendChild(el("h2", { text: "Scene moves" }));
-    view.appendChild(soft("OBS slides one source aside to bring in another, then puts everything back where it was. A and B can be any two sources in your scene. It needs OBS connected, on the OBS page."));
-    view.appendChild(card("Try one", [state, tries]));
-    view.appendChild(card("Your sources and what sets a move off", [setup]));
+    view.appendChild(soft("OBS slides one source aside to bring in another, then puts everything back where it was. Each scene has its own list of moves, made from the sources in it. It needs OBS connected, on the OBS page."));
+    view.appendChild(state);
+    view.appendChild(card("The moves in each scene", [listing]));
+    view.appendChild(card("Everywhere", [setup]));
 
     function showState(d) {
       state.textContent = "";
-      var words = d.playing ? NAMES[d.playing] + " is on." : d.waiting ? "The scene still needs putting back." : "Everything is where you left it.";
+      var words = d.playing ? d.playing + " is on." : d.waiting ? "The scene still needs putting back." : "Everything is where you left it.";
       state.appendChild(row([button("Put the scene back", function () { api("moves/back", {}).then(showState).catch(ui.failed); }, d.playing || d.waiting ? "primary" : ""), el("span", { "class": "soft", text: words })]));
       if (d.problem) state.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
     }
-    // A list of the scene's sources, keeping one already chosen even if this scene does not have it.
-    function picker(names, chosen, none, label) {
-      var list = names.slice();
-      if (chosen && list.indexOf(chosen) === -1) list.push(chosen);
-      return el("select", { "aria-label": label }, [el("option", { value: "", text: none })].concat(list.map(function (name) { return el("option", { value: name, text: name, selected: name === chosen }); })));
+
+    function look(scene) {
+      asked = scene || "";
+      return api("moves/sources" + (asked ? "?scene=" + encodeURIComponent(asked) : "")).then(function (d) {
+        found = d; seen = JSON.stringify(d);
+        showList(); showSetup();
+      }).catch(function (e) { found = null; seen = ""; showList(e.message); });
     }
-    function showTries(d, found) {
-      var names = found ? found.sources : [], chosen = {};
-      tries.textContent = "";
-      tries.appendChild(soft("Each runs for five seconds on the scene OBS is showing now. Try them before you are live. A move can have its own A and B, or use the usual pair below."));
-      function keep() {
-        var pairs = {};
-        Object.keys(chosen).forEach(function (key) { pairs[key] = { a: chosen[key].a.value, b: chosen[key].b.value }; });
-        return api("moves", { pairs: pairs }).then(function (r) { d.config.pairs = r.config.pairs; return r; });
+
+    function showList(trouble) {
+      listing.textContent = "";
+      var made = data.config.scenes;
+      if (!found) {
+        listing.appendChild(soft(trouble || "Asking OBS what is in your scenes."));
+        Object.keys(made).forEach(function (scene) { listing.appendChild(soft(scene + ": " + made[scene].map(function (r) { return r.name; }).join(", "))); });
+        return;
       }
-      d.moves.forEach(function (m) {
-        var own = d.config.pairs[m.id] || {}, a = picker(names, own.a || "", "Usual A", m.id + " A"), b = picker(names, own.b || "", "Usual B", m.id + " B");
-        var alone = ["tiny", "upside", "spin"].indexOf(m.id) !== -1;
-        chosen[m.id] = { a: a, b: b };
-        a.addEventListener("change", function () { keep().catch(ui.failed); });
-        b.addEventListener("change", function () { keep().catch(ui.failed); });
-        tries.appendChild(row([button("Try", function () { keep().then(function () { return api("moves/try", { move: m.id }); }).then(showState).catch(ui.failed); }),
-          el("span", { style: "min-width:340px", text: m.label }), a, alone ? null : b]));
-      });
+      var scene = found.scene, here = scene === found.current, rows = [];
+      var picker = select(found.scenes.map(function (s) {
+        return [s, s + (s === found.current ? " (showing now)" : "") + (made[s] ? ", " + made[s].length + (made[s].length === 1 ? " move" : " moves") : "")];
+      }), scene, "Scene");
+      picker.addEventListener("change", function () { look(picker.value === found.current ? "" : picker.value); });
+      listing.appendChild(row([el("span", { text: "Scene" }), picker, button("Look again", function () { look(asked); })]));
+      listing.appendChild(soft("Sources in " + scene + ": " + (found.sources.join(", ") || "none") + "."));
+      var host = el("div");
+      listing.appendChild(host);
+
+      function save() {
+        return api("moves", { scene: scene, rows: rows.map(function (r) { return r.read(); }) }).then(function (d) {
+          data = d;
+          choosers.forEach(function (list) { list.offer(d.names); });
+          return d;
+        });
+      }
+      function sources(chosen, none, label) {
+        var values = [["", none]].concat(found.sources.map(function (s) { return [s, s]; }));
+        if (chosen && found.sources.indexOf(chosen) === -1) values.push([chosen, chosen + " (not in this scene)"]);
+        return select(values, chosen, label);
+      }
+      function add(one) {
+        var name = el("input", { type: "text", value: one.name, "aria-label": "Name", style: "width:120px", maxlength: 30 });
+        var move = select(Object.keys(KINDS).map(function (k) { return [k, KINDS[k]]; }), one.move, "Kind of move");
+        var a = sources(one.a, "Choose A", "Source A"), b = sources(one.b, "Nothing", "Source B");
+        var side = select([["left", "A on the left"], ["right", "A on the right"]], one.side, "Side");
+        var corner = select(data.corners.map(function (c) { return [c, "A " + c.replace("-", " ")]; }), one.corner, "Corner");
+        var seconds = el("input", { type: "number", min: 3, max: 600, value: one.seconds || "", placeholder: data.config.seconds, "aria-label": "Seconds", style: "width:70px" });
+        var bWrap = labelled("B", b), node;
+        function shape() {
+          bWrap.hidden = ALONE.indexOf(move.value) !== -1;
+          side.hidden = move.value !== "split";
+          corner.hidden = move.value !== "pip";
+        }
+        var held = { read: function () {
+          return { name: name.value, move: move.value, a: a.value, b: b.value, side: side.value, corner: corner.value, seconds: parseInt(seconds.value, 10) || 0 };
+        } };
+        var tryIt = button("Try", function () { save().then(function () { return api("moves/try", { move: held.read().name.trim().toLowerCase().replace(/ /g, "-") }); }).then(showState).catch(ui.failed); });
+        tryIt.disabled = !here;
+        node = el("div", { style: "padding:8px 0;border-bottom:1px solid var(--rule)" }, [
+          row([labelled("Name", name), move, labelled("A", a), bWrap, side, corner, labelled("Seconds", seconds), tryIt,
+            button("Remove", function () { rows.splice(rows.indexOf(held), 1); node.remove(); save().then(showList.bind(null, "")).catch(ui.failed); }, "danger")])]);
+        [name, move, a, b, side, corner, seconds].forEach(function (control) {
+          control.addEventListener("change", function () { shape(); save().then(showState).catch(ui.failed); });
+        });
+        shape();
+        rows.push(held);
+        host.appendChild(node);
+      }
+      (made[scene] || []).forEach(add);
+      if (!rows.length) host.appendChild(soft("No moves in this scene yet."));
+      listing.appendChild(row([button("Add a move", function () {
+        var names = rows.map(function (r) { return r.read().name; }), name = "split", n = 2;
+        while (names.indexOf(name) !== -1) name = "split" + n++;
+        add({ name: name, move: "split", a: "", b: "", side: "left", corner: data.corners[0], seconds: 0 });
+        save().then(function () { showList(); }).catch(ui.failed);
+      }, "primary")]));
+      listing.appendChild(soft(here ? "Changes are kept as you make them. Try runs a move for five seconds; use it before you are live." :
+        "Changes are kept as you make them. To try these, switch OBS to " + scene + " and press Look again."));
     }
-    function showSetup(d, found, trouble) {
-      var config = d.config, names = found ? found.sources : [];
+
+    function showSetup() {
+      var config = data.config;
       setup.textContent = "";
-      function source(key, none) { return picker(names, config[key], none, key); }
-      function line(label, control, more) { return row([el("span", { style: "min-width:210px", text: label }), control].concat(more || [])); }
-      function choose(label, values, chosen) {
-        return el("select", { "aria-label": label }, values.map(function (v) { return el("option", { value: v, text: v.charAt(0).toUpperCase() + v.slice(1).replace("-", " "), selected: v === chosen }); }));
-      }
       function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
-      setup.appendChild(soft(found ? "Connected. Sources listed are those in the scene " + found.scene + ". Switch scene in OBS and reopen this page to see another's." : trouble || "Asking OBS what is in your scene."));
-      var a = source("a", "Choose a source"), b = source("b", "Nothing");
-      setup.appendChild(line("Usual source A", a, [el("span", { "class": "soft", text: "The one that makes room" })]));
-      setup.appendChild(line("Usual source B", b, [el("span", { "class": "soft", text: "The one pulled in. Any source: a video, a camera, a chat window" })]));
-      var side = choose("Side for A", ["left", "right"], config.side), corner = choose("Corner", d.corners, config.corner), fill = tick("Trim each picture to fill its space, so there are no black bars", config.fill);
-      setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
-      var seconds = el("input", { type: "number", min: 3, max: 600, value: config.seconds, "aria-label": "Seconds", style: "width:80px" });
-      setup.appendChild(line("In split screen, A goes", side));
-      setup.appendChild(line("Small picture goes", corner));
+      var fill = tick("Trim each picture to fill its space, so there are no black bars", config.fill);
+      var seconds = el("input", { type: "number", min: 3, max: 600, value: config.seconds, "aria-label": "Usual seconds", style: "width:80px" });
+      var bits = chooser(ui, config.bits), clips = chooser(ui, config.clips);
+      choosers = [bits, clips];
+      var on = tick("You and moderators can type a command in chat", config.on);
+      var word = el("input", { type: "text", value: config.word, "aria-label": "Chat word", style: "width:120px" });
       setup.appendChild(fill.node);
+      setup.appendChild(row([el("span", { text: "A move usually lasts" }), seconds, el("span", { text: "seconds" })]));
+      setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a bit alert plays" }), bits]));
+      setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a clip shoutout plays" }), clips]));
+      setup.appendChild(soft("Those make the move of that name in whichever scene is showing. A scene without one stays as it is."));
+      setup.appendChild(row([on.node, word]));
+      setup.appendChild(soft("For example " + config.word + " split, " + config.word + " split 60 or " + config.word + " back. Channel point rewards, When things happen and Shortcuts can make a move too."));
       var edged = ui.state().overlays.some(function (o) { return o.overlay === "move-edge"; });
       setup.appendChild(row([el("span", { "class": "soft", text: edged ? "The Move Edge overlay draws along the seam. Keep its source over the whole canvas, above both pictures." :
         "For an edge that looks to pull the new picture across, add the Move Edge overlay over your whole canvas, above both pictures." }),
         edged ? null : button("Add the edge", function () { api("overlays", { overlay: "move-edge" }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put it in OBS from its page, as large as the canvas."); ui.go("moves"); }).catch(ui.failed); })]));
-      setup.appendChild(line("A move lasts", seconds, [el("span", { text: "seconds" })]));
-      var bits = chooser(el, config.bits), clips = chooser(el, config.clips);
-      var bitsB = source("bitsB", "The usual B"), clipsB = source("clipsB", "The usual B");
-      setup.appendChild(line("While a bit alert plays", bits, [el("span", { text: "bringing in" }), bitsB]));
-      setup.appendChild(line("While a clip shoutout plays", clips, [el("span", { text: "bringing in" }), clipsB]));
-      var on = tick("You and moderators can type a command in chat", config.on);
-      var word = el("input", { type: "text", value: config.word, "aria-label": "Chat word", style: "width:120px" });
-      setup.appendChild(row([on.node, word]));
-      setup.appendChild(soft("For example " + config.word + " split, " + config.word + " pip 60 or " + config.word + " back. Channel point rewards and When things happen can make a move too, and so can the Shortcuts page."));
+      setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
       setup.appendChild(row([button("Save", function () {
-        api("moves", { a: a.value, b: b.value, side: side.value, corner: corner.value, fill: fill.box.checked, seconds: parseInt(seconds.value, 10),
-          bits: bits.value, clips: clips.value, bitsB: bitsB.value, clipsB: clipsB.value, on: on.box.checked, word: word.value })
-          .then(function (r) { ui.toast("Saved."); showState(r); showSetup(r, found); }).catch(ui.failed);
+        api("moves", { fill: fill.box.checked, seconds: parseInt(seconds.value, 10), bits: bits.value, clips: clips.value, on: on.box.checked, word: word.value })
+          .then(function (r) { data = r; ui.toast("Saved."); showState(r); showSetup(); }).catch(ui.failed);
       }, "primary")]));
     }
+
     api("moves").then(function (d) {
-      showState(d); showTries(d, null); showSetup(d, null);
-      api("moves/sources").then(function (found) { showTries(d, found); showSetup(d, found); }).catch(function (e) { showSetup(d, null, e.message); });
+      data = d;
+      showState(d); showList(); showSetup(); look("");
     }).catch(ui.failed);
-    ui.onRefresh(function () { api("moves").then(showState).catch(function () {}); });
+    // Follows OBS: a source added or the scene changed shows up by itself, but never while a box is being filled in.
+    ui.onRefresh(function () {
+      api("moves").then(showState).catch(function () {});
+      if (!data || listing.contains(document.activeElement)) return;
+      api("moves/sources" + (asked ? "?scene=" + encodeURIComponent(asked) : "")).then(function (d) {
+        if (JSON.stringify(d) !== seen && !listing.contains(document.activeElement)) { found = d; seen = JSON.stringify(d); showList(); }
+      }).catch(function () {});
+    });
   }
   window.StreamViews = window.StreamViews || {};
   window.StreamViews.moves = movesView;

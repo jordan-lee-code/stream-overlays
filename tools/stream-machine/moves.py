@@ -1,8 +1,10 @@
 """Scene moves: OBS slides one source, A, aside to bring in another, B, and then puts them back exactly where they were.
-A and B can be any two sources in the scene: a game, a camera, a video, a chat window.
+A and B can be any two sources in the scene: a game, a camera, a video, a chat window. Each scene has its own list of
+moves, each with a name, so the same name can bring in something different from one scene to the next.
 
 Where everything was is written down before anything moves. If OBS closes, or the app does, part way through, the note is
 still there and the scene is put right the next time OBS answers."""
+import re
 import threading
 import time
 
@@ -21,7 +23,8 @@ MOVES = {
     "spin": "Chat's mischief: A spins",
 }
 CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")
-SOURCES = ("a", "b", "bitsB", "clipsB")
+NAME = re.compile(r"[a-z0-9_-]{1,30}")
+MOST_ROWS = 40
 # What OBS lets us set on a source's place, and so what is needed to put it back.
 KEPT = ("positionX", "positionY", "rotation", "scaleX", "scaleY", "alignment", "boundsType", "boundsAlignment", "boundsWidth",
         "boundsHeight", "cropLeft", "cropRight", "cropTop", "cropBottom", "cropToBounds")
@@ -123,6 +126,25 @@ def edges(move, config, places, width, height):
     return [dict(line, at=round(max(0.0, min(1.0, line["at"])), 4)) for line in lines]
 
 
+class NotHere(ObsError):
+    """The scene OBS is showing has no move by that name, which is only worth saying to somebody who asked for it."""
+
+
+def row(sent):
+    """One move in a scene's list, checked."""
+    if not isinstance(sent, dict) or sent.get("move") not in MOVES:
+        raise ValueError("Choose what kind of move each one is.")
+    name = str(sent.get("name") or sent["move"]).strip().lower().replace(" ", "-")
+    if not NAME.fullmatch(name) or name == "back":
+        raise ValueError(f"{name} cannot be a name. Use letters, numbers and hyphens, and not the word back.")
+    seconds = sent.get("seconds") or 0
+    if not isinstance(seconds, int) or seconds and not 3 <= seconds <= LONGEST:
+        raise ValueError(f"{name}: a move lasts from 3 to {LONGEST} seconds, or leave it empty for the usual.")
+    return {"name": name, "move": sent["move"], "a": str(sent.get("a", "")).strip()[:200], "b": str(sent.get("b", "")).strip()[:200],
+            "seconds": seconds, "side": "right" if sent.get("side") == "right" else "left",
+            "corner": sent["corner"] if sent.get("corner") in CORNERS else CORNERS[0]}
+
+
 class Moves:
     def __init__(self, settings, undo, obs, turns=None, sleep=time.sleep, background=True):
         self.settings, self.undo, self.obs, self.turns = settings, undo, obs, turns
@@ -137,20 +159,24 @@ class Moves:
     # ---- settings ----------------------------------------------------------------------------------------------------
 
     def config(self):
-        usual = {"on": False, "word": "!move", "seconds": 20, "side": "left", "corner": "bottom-right", "fill": True,
-                 "bits": "", "clips": "", "pairs": {}, **{key: "" for key in SOURCES}}
+        usual = {"on": False, "word": "!move", "seconds": 20, "fill": True, "bits": "", "clips": "", "scenes": {}}
         return dict(usual, **self.settings.get("moves", {}))
+
+    def names(self, config=None):
+        """Every name any scene has given a move, for the places that set one off."""
+        return sorted({one["name"] for rows in (config or self.config())["scenes"].values() for one in rows})
 
     def save(self, sent):
         kept = self.config()
-        for key in SOURCES:
-            if key in sent:
-                kept[key] = str(sent[key]).strip()[:200]
-        if "pairs" in sent:
-            if not isinstance(sent["pairs"], dict):
-                raise ValueError("Those are not pairs of sources.")
-            kept["pairs"] = {move: {side: str(pair.get(side, "")).strip()[:200] for side in ("a", "b")}
-                             for move, pair in sent["pairs"].items() if move in MOVES and isinstance(pair, dict) and (pair.get("a") or pair.get("b"))}
+        if "scene" in sent:                            # one scene's whole list
+            scene, rows = str(sent["scene"])[:200], sent.get("rows")
+            if not scene or not isinstance(rows, list) or len(rows) > MOST_ROWS:
+                raise ValueError("Those are not the moves for a scene.")
+            made = [row(one) for one in rows]
+            twice = next((one["name"] for number, one in enumerate(made) if one["name"] in [o["name"] for o in made[:number]]), None)
+            if twice:
+                raise ValueError(f"Two moves in {scene} are called {twice}.")
+            kept["scenes"] = {name: list_ for name, list_ in dict(kept["scenes"], **{scene: made}).items() if list_}
         for key in ("on", "fill"):
             if key in sent:
                 kept[key] = sent[key] is True
@@ -164,61 +190,54 @@ class Moves:
             if not isinstance(seconds, int) or not 3 <= seconds <= LONGEST:
                 raise ValueError(f"A move lasts from 3 to {LONGEST} seconds.")
             kept["seconds"] = seconds
-        for key, allowed in (("side", ("left", "right")), ("corner", CORNERS), ("bits", ("",) + tuple(MOVES)), ("clips", ("",) + tuple(MOVES))):
+        for key in ("bits", "clips"):
             if key in sent:
-                if sent[key] not in allowed:
-                    raise ValueError(f"{sent[key]} is not a choice for {key}.")
-                kept[key] = sent[key]
+                name = str(sent[key]).strip().lower()
+                if name and name not in self.names(kept):
+                    raise ValueError(f"There is no move called {name}.")
+                kept[key] = name
         self.settings.set("moves", kept)
 
     def status(self):
-        playing = self.playing
-        return {"config": self.config(), "moves": [{"id": key, "label": label} for key, label in MOVES.items()],
+        playing, config = self.playing, self.config()
+        return {"config": config, "kinds": [{"id": key, "label": label} for key, label in MOVES.items()], "names": self.names(config),
                 "corners": list(CORNERS), "playing": playing[0] if playing else "", "problem": self.problem,
                 "waiting": bool(self.undo.get("items"))}
 
-    def sources(self):
-        """The names of what is in the scene OBS is showing, for choosing from."""
+    def sources(self, scene=""):
+        """The scenes OBS has, and what is in one of them (the one showing, unless another is named)."""
         def work(obs):
-            scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
-            items = obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []
-            return {"scene": scene, "sources": [str(item.get("sourceName", "")) for item in items][::-1]}
+            found = obs.ask("GetSceneList")
+            current = found.get("currentProgramSceneName", "")
+            scenes = [s["sceneName"] for s in found.get("scenes", [])][::-1]
+            wanted = scene if scene in scenes else current
+            items = obs.ask("GetSceneItemList", {"sceneName": wanted}).get("sceneItems") or []
+            return {"scenes": scenes, "current": current, "scene": wanted, "sources": [str(item.get("sourceName", "")) for item in items][::-1]}
         return self.obs.run(work)
 
     # ---- moving ------------------------------------------------------------------------------------------------------
 
-    def pair(self, move, config, b=None):
-        """The two sources a move uses: its own, where it has been given them, or else the usual A and B."""
-        own = config["pairs"].get(move, {})
-        return dict(config, a=own.get("a") or config["a"], b=b or own.get("b") or config["b"])
-
-    def start(self, move, seconds=None, b=None, queue=True, until=None):
-        """Make a move. It ends after `seconds`, or when `until` is set, and either way when `back` is called."""
-        if move not in MOVES:
-            raise ValueError("That is not a move.")
-        config = self.pair(move, self.config(), b)
-        if not config["a"]:
-            raise ValueError("First choose source A, on the Scene moves page.")
-        if config["a"] == config["b"]:
-            raise ValueError("A and B are the same source. Choose two different ones.")
+    def start(self, name, seconds=None, queue=True, until=None):
+        """Make the move of this name in the scene showing. It ends after `seconds`, or when `until` is set, and either way
+        when `back` is called."""
+        name = str(name).lower()
+        config = self.config()
+        if name not in self.names(config) and name not in MOVES:
+            raise ValueError(f"No move is called {name}. Add one on the Scene moves page.")
         ended = until or threading.Event()
-        if until is None:
-            hold = max(3, min(LONGEST, int(seconds or config["seconds"])))
-        else:
-            hold = LONGEST
-        work = lambda: self.play(move, config, hold, ended, queue)
+        work = lambda: self.play(name, config, seconds, ended, queue, until is not None)
         if self.background:
             threading.Thread(target=work, daemon=True).start()
         else:
             work()
         return ended
 
-    def play(self, move, config, hold, ended, queue):
+    def play(self, name, config, seconds, ended, queue, going_with=False):
         who = f"move{id(ended)}"
         with self.one:
             if ended.is_set():
                 return
-            self.playing = (move, ended)
+            self.playing = (name, ended)
             try:
                 # On its own a move waits its turn like anything else. One going with an alert is part of that alert's turn.
                 if queue and self.turns:
@@ -227,9 +246,10 @@ class Moves:
                             return
                 if not self.put_back():
                     return                                   # never move on top of a move that is still to be undone
-                found = self.obs.run(lambda obs: self.go(obs, move, config))
+                found = self.obs.run(lambda obs: self.go(obs, name, config))
+                hold = LONGEST if going_with else max(3, min(LONGEST, int(seconds or found["seconds"] or config["seconds"])))
                 try:
-                    if move == "spin":
+                    if found["move"] == "spin":
                         self.obs.run(lambda obs: self.spin(obs, found, min(hold, 12), ended))
                     else:
                         waited = 0
@@ -239,6 +259,9 @@ class Moves:
                                 self.turns.ask(who, "silent", who)      # still here
                 finally:
                     self.put_back(slide=True)
+            except NotHere as error:
+                if not going_with:
+                    self.problem = str(error)
             except ValueError as error:
                 self.problem = str(error)
             finally:
@@ -246,36 +269,41 @@ class Moves:
                 if queue and self.turns:
                     self.turns.done(who)
 
-    def check(self, move):
+    def check(self, name):
         """Says now, before anything is waited for, why a move could not be made."""
-        if move not in MOVES:
-            return
-        config = self.pair(move, self.config())
-        if not config["a"]:
-            return
-        self.obs.run(lambda obs: self.look(obs, move, config))
+        config = self.config()
+        self.obs.run(lambda obs: self.look(obs, str(name).lower(), config))
 
-    def look(self, obs, move, config):
-        """The scene, its size and the sources a move would use, or why it cannot be made."""
+    def look(self, obs, name, config):
+        """The scene, the move of that name in it, its size and its two sources, or why it cannot be made."""
         scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
+        rows = config["scenes"].get(scene, [])
+        one = next((r for r in rows if r["name"] == name), None) or next((r for r in rows if r["move"] == name), None)
+        if not one:
+            raise NotHere(f"The scene {scene} has no move called {name}.")
+        if not one["a"]:
+            raise ObsError(f"{one['name']} in {scene} has no source A yet.")
+        if one["a"] == one["b"]:
+            raise ObsError(f"{one['name']} in {scene} has the same source as A and B.")
         video = obs.ask("GetVideoSettings")
         width, height = video.get("baseWidth", 1920), video.get("baseHeight", 1080)
         items = {str(i.get("sourceName", "")): i for i in obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []}
         found = {}
         for part in ("a", "b"):
-            item = items.get(config.get(part) or "")
+            item = items.get(one[part])
             if item:
                 transform = obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["sceneItemId"]})["sceneItemTransform"]
-                found[part] = {"part": part, "id": item["sceneItemId"], "name": config[part], "transform": transform,
+                found[part] = {"part": part, "id": item["sceneItemId"], "name": one[part], "transform": transform,
                                "index": item.get("sceneItemIndex", 0), "enabled": item.get("sceneItemEnabled", True)}
         if "a" not in found:
-            raise ObsError(f"{config['a']} is not in the scene {scene}, so nothing was moved.")
+            raise ObsError(f"{one['a']} is not in the scene {scene}, so nothing was moved.")
         if not found["a"]["transform"].get("sourceWidth", 1):
-            raise ObsError(f"{config['a']} has no picture yet, so nothing was moved. Open what it captures, or check it in OBS, and try again.")
-        return scene, width, height, found
+            raise ObsError(f"{one['a']} has no picture yet, so nothing was moved. Open what it captures, or check it in OBS, and try again.")
+        return scene, one, width, height, found
 
-    def go(self, obs, move, config):
-        scene, width, height, found = self.look(obs, move, config)
+    def go(self, obs, name, config):
+        scene, one, width, height, found = self.look(obs, name, config)
+        move, config = one["move"], dict(config, side=one["side"], corner=one["corner"])
         now = {part: rect(one["transform"]) for part, one in found.items()}
         planned, lift = plan(move, config, width, height, now)
         places = {part: place for part, place in planned.items() if part in found}
@@ -315,7 +343,7 @@ class Moves:
             self.slide(obs, scene, {small: ids[small]}, {small: point}, places, fill)
         else:
             self.slide(obs, scene, ids, starts, places, fill, follow)
-        return {"scene": scene, "items": found, "places": places}
+        return {"scene": scene, "items": found, "places": places, "move": move, "seconds": one["seconds"]}
 
     def over(self, obs, scene, above, below):
         """Lifts one source over another, if it is not over it already."""
@@ -423,10 +451,10 @@ class Moves:
                 ended.set()
             return
         config = self.config()
-        if config[kind] and self.pair(config[kind], config)["a"] and not self.playing:
+        if config[kind] and not self.playing:
             ended = self.with_ticket[key] = threading.Event()
             try:
-                self.start(config[kind], b=config[kind + "B"] or None, queue=False, until=ended)
+                self.start(config[kind], queue=False, until=ended)
             except ValueError as error:
                 self.problem = str(error)
 
@@ -441,8 +469,9 @@ class Moves:
         if parts[0] == "back":
             self.back()
             return ""
-        if parts[0] not in MOVES:
-            return f"Moves are: {', '.join(MOVES)}, or back."
+        names = self.names(config)
+        if parts[0] not in names and parts[0] not in MOVES:
+            return f"Moves are: {', '.join(names)}, or back." if names else "No moves are set up yet."
         try:
             self.start(parts[0], int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None)
         except ValueError as error:

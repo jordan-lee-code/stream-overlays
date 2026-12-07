@@ -371,7 +371,7 @@ class Handler(BaseHTTPRequestHandler):
             if rest == ["moves"]:
                 return self.json(app.moves.status())
             if rest == ["moves", "sources"]:
-                return self.json(app.moves.sources())
+                return self.json(app.moves.sources(str((query.get("scene") or [""])[0])))
             if rest == ["lobby"]:
                 return self.json(app.lobby_page())
             if rest == ["chatbot", "export"]:
