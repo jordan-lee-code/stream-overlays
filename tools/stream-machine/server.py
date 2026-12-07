@@ -286,6 +286,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.games.status())
             if rest == ["games", "order"]:
                 return self.json({"rows": app.games.order()})
+            if rest == ["bitalerts", "new"]:
+                return self.json({"files": app.bits.unnamed()})
             if rest == ["bitalerts"]:
                 amount = query.get("amount", [""])[0]
                 if amount.isascii() and amount.isdigit() and 0 < int(amount) <= 1000000:
@@ -462,6 +464,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.bit_alerts())
         if rest == ["bitalerts", "test"]:
             return self.json({"sent": app.fire_bit_alert(sent.get("amount"), sent.get("name", ""), sent.get("message", ""))})
+        if rest == ["bitalerts", "rename"]:
+            amount = sent.get("amount")
+            if not isinstance(amount, int) or isinstance(amount, bool):
+                raise ValueError("Give the number of bits.")
+            return self.json(app.bits.rename(amount, str(sent.get("name", "")), str(sent.get("to", ""))))
         if rest == ["bitalerts", "trim"]:
             amount = sent.get("amount")
             if not isinstance(amount, int) or isinstance(amount, bool):
@@ -772,7 +779,10 @@ class Handler(BaseHTTPRequestHandler):
         suffix = given.suffix.lower()
         if suffix not in MEDIA:
             raise Problem(415, "Sounds can be mp3, wav, ogg, m4a or webm files, pictures png, jpg, gif or webp, and videos mp4 or webm.")
-        url = self.app.assets.add(given.name, self.body(UPLOAD), query.get("for", [""])[0], self.app.name_of)
+        purpose = query.get("for", [""])[0]
+        url = self.app.assets.add(given.name, self.body(UPLOAD), purpose, self.app.name_of)
+        if purpose.startswith("bitalerts:"):
+            self.app.bits.named(url)                           # it was named as it was added
         self.json({"url": url})
 
     # ---- the overlays' own connection ----------------------------------------------------------------------------

@@ -6,6 +6,7 @@ the app straight away. Files are only ever added: nothing here is moved, renamed
 import filecmp
 import os
 import re
+import unicodedata
 import shutil
 from pathlib import Path
 from urllib.parse import quote
@@ -43,6 +44,13 @@ def tidy_name(text, fallback="file", longest=60):
     if not name:
         return fallback
     return f"{fallback}-{name}" if name.split(".")[0].lower() in RESERVED else name
+
+
+def kebab(text, fallback="video"):
+    """A name in lower case with hyphens between its words, such as two-bros-hot-tub."""
+    name = "".join(c for c in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(c))
+    name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", re.sub(r"['\u2019]", "", name)).lower()
+    return tidy_name(re.sub(r"[\W_]+", "-", name).strip("-")[:60].strip("-"), fallback)
 
 
 class Assets:
@@ -102,15 +110,16 @@ class Assets:
         return "/assets/" + "/".join(quote(part, safe="") for part in path.relative_to(self.root()).parts)
 
     def add(self, given, body, purpose="", names=lambda ident: ident):
-        """Keeps a file under the name it came with. The same file again is not kept twice, and a different one by a name
-        already there is numbered."""
+        """Keeps a file under the name it came with, or in kebab case for a bit alert. The same file again is not kept twice,
+        and a different one by a name already there is numbered."""
         given = Path(str(given).replace("\\", "/")).name
         suffix = Path(given).suffix.lower()
         if suffix not in EVERY:
             raise ValueError("Sounds can be mp3, wav, ogg, m4a or webm files, pictures png, jpg, gif or webp, and videos mp4 or webm.")
-        folder, stem = self.folder(purpose, suffix, names), tidy_name(Path(given).stem)
+        bits = purpose.startswith("bitalerts:")
+        folder, stem = self.folder(purpose, suffix, names), (kebab if bits else tidy_name)(Path(given).stem)
         for number in range(1, 1000):
-            path = folder / (f"{stem}{suffix}" if number == 1 else f"{stem} ({number}){suffix}")
+            path = folder / (f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}" if bits else f"{stem} ({number}){suffix}")
             try:
                 with open(path, "xb") as out:
                     out.write(body)

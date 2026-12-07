@@ -10,6 +10,7 @@
     function row(kids) { return el("div", { "class": "row", style: "margin-top:6px" }, kids); }
     function card(title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); }
     function text(value, label, more) { return el("input", Object.assign({ type: "text", value: value || "", "aria-label": label, placeholder: label }, more || {})); }
+    window.StreamBitRefresh = function () { rows.forEach(function (r) { if (document.body.contains(r.node)) r.look(); }); };
     var sourceHost = el("div"), listHost = el("div"), recentHost = el("div"), controlHost = el("div"), optionHost = el("div"), rows = [];
     function drawControls(d) {
       controlHost.textContent = "";
@@ -74,9 +75,28 @@
         thumbs.textContent = "";
         files.forEach(function (name, i) { thumbs.appendChild(thumb(name, urls[i], (trims || [])[i])); });
       }
-      // Once added, each video can be trimmed there and then, one after another.
-      function send(chosen) {
+      // Each is named first. Once added, each video can be trimmed there and then, one after another.
+      function send(files) {
+        var named = [], at = 0;
+        (function ask() {
+          if (at === files.length) return keep(named);
+          var file = files[at];
+          at += 1;
+          var address = URL.createObjectURL(file);
+          window.StreamNaming.ask(ui, {
+            title: "Name this " + (/\.(mp4|webm)$/i.test(file.name) ? "video" : "picture") + (files.length > 1 ? " (" + at + " of " + files.length + ")" : ""),
+            file: file.name, url: address, yes: "Add it", no: "Leave it out",
+            done: function (name) {
+              URL.revokeObjectURL(address);
+              if (name) named.push(new File([file], name, { type: file.type }));
+              ask();
+            }
+          });
+        }());
+      }
+      function keep(chosen) {
         var left = chosen.length, added = [];
+        if (!left) return;
         chosen.forEach(function (f) {
           var kept = el("input");
           ui.upload(f, kept, function (url) {
@@ -116,6 +136,7 @@
         if (!dropped.length) return ui.toast("Drop a video or a picture: mp4, webm, png, jpg, gif or webp.", true);
         if (amountFirst()) send(dropped);
       });
+      one.look = look;
       rows.push(one);
       listHost.insertBefore(one.node, before || listHost.lastChild);
     }

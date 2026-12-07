@@ -92,6 +92,35 @@ class BitAlerts(AppCase):
         found = self.app.ready_check() if hasattr(self.app, "ready_check") else self.ask("/api/ready", {})[1]
         self.assertIn("250", str(found))
 
+    def test_videos_added_for_bits_are_saved_in_kebab_case(self):
+        for given, saved in (("Two Bros Hot Tub.MP4", "two-bros-hot-tub.mp4"), ("MyGreat_video (final).webm", "my-great-video-final.webm"),
+                             ("Don't Stop!.mp4", "dont-stop.mp4"), ("Caf\u00e9 Party.mp4", "cafe-party.mp4"), ("???.mp4", "video.mp4")):
+            self.assertEqual(self.app.assets.add(given, given.encode(), "bitalerts:101").rsplit("/", 1)[1].replace("%C3%A9", "e"), saved)
+        self.assertTrue(self.app.assets.add("two bros hot tub.mp4", b"another", "bitalerts:101").endswith("two-bros-hot-tub-2.mp4"))
+        self.assertTrue(self.app.assets.add("Keeps Its Name.mp4", b"x", "videos").endswith("Keeps%20Its%20Name.mp4"), "only bit alerts are renamed")
+
+    def test_a_file_put_in_a_folder_by_hand_is_asked_about_once_it_has_arrived(self):
+        self.ask("/api/bitalerts", {"alerts": [{"amount": 101}]})
+        home = self.app.assets.root() / "Bit alerts" / "101"
+        (home / "VID 001.MP4").write_bytes(b"part")
+        new = lambda: self.ask("/api/bitalerts/new")[1]["files"]
+        self.assertEqual(new(), [], "just seen, so it may still be copying")
+        (home / "VID 001.MP4").write_bytes(b"part and the rest")
+        self.assertEqual(new(), [], "still growing")
+        found = new()
+        self.assertEqual([(f["amount"], f["name"]) for f in found], [(101, "VID 001.MP4")])
+        self.ask("/api/bitalerts/trim", {"amount": 101, "name": "VID 001.MP4", "start": 1, "end": 4})
+        code, done = self.ask("/api/bitalerts/rename", {"amount": 101, "name": "VID 001.MP4", "to": "Hot Tub!.mp4"})
+        self.assertEqual((code, done["name"]), (200, "hot-tub.mp4"))
+        self.assertEqual(sorted(p.name for p in home.iterdir()), ["hot-tub.mp4"])
+        self.assertEqual(self.app.bits.trim_of(done["url"]), {"start": 1.0, "end": 4.0}, "what was set for it goes with it")
+        self.assertEqual((new(), new()), ([], []))
+        (home / "other.mp4").write_bytes(b"x")
+        new()
+        self.assertEqual(self.ask("/api/bitalerts/rename", {"amount": 101, "name": "other.mp4", "to": "../../hot tub"})[1]["name"], "hot-tub-2.mp4", "never over another, and never elsewhere")
+        self.assertFalse((self.app.assets.root() / "hot-tub.mp4").exists())
+        self.assertEqual(self.ask("/api/bitalerts/rename", {"amount": 101, "name": "gone.mp4", "to": "a"})[0], 400)
+
     def test_a_cheer_is_given_one_at_random_never_the_same_twice_running(self):
         self.ask("/api/bitalerts", {"alerts": [{"amount": 101, "title": "Offer"}, {"amount": 7}, {"amount": 100, "more": True}]})
         for name in ("a.mp4", "b.mp4", "c.mp4"):

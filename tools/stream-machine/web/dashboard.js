@@ -964,6 +964,7 @@
   window.addEventListener("beforeunload", function (e) { if (view.querySelector(".top button.primary:not(:disabled)")) { e.preventDefault(); e.returnValue = ""; } });
   ui.openSettings = function (tab) { wantedTab = tab; go("app"); };
   window.StreamSearch(ui);
+  window.StreamNaming.watch(ui);
   var guide = window.StreamWizard(ui);
   ui.setUp = function () { guide.start(); };
   document.getElementById("guide").addEventListener("click", ui.setUp);
