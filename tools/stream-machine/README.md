@@ -167,9 +167,11 @@ Counting starts when the app does. **Fill in past bits from Twitch** brings in T
 
 ## Bit alerts
 
-Add the **Bit Alerts** overlay, then give amounts of bits their own videos on the **Bit alerts** page: 101 bits plays one, 102 another, and so on. An amount can be exact or "that many or more", and an exact one wins. Each can have a heading and its own volume, and pictures and GIFs work too. The video fills the browser source without being cropped, with a blurred copy behind where there is room to spare, and shows who cheered, how many bits and what they wrote.
+Add the **Bit Alerts** overlay, then set up amounts on the **Bit alerts** page. An amount can be exact or "that many or more", an exact one winning, with a heading and volume of its own.
 
-Every amount keeps its video in a folder named after it, `Bit alerts/101`, so the folder never turns into a heap. **Add a file** puts it there, a file chosen from anywhere else is copied there, and nothing is moved or deleted. You can also drop a video into the folder yourself and leave the box empty. If you rename or swap the file in the folder, the alert follows it. Web addresses are not used. **Try it** plays one without a real cheer, and it counts towards nothing. Cheers play one at a time, and an amount with nothing set shows nothing. Add the source in OBS at the size you want the video and tick **Control audio via OBS** to hear it. If you also run the Alert Box, a cheer sets off both.
+Each amount has a folder named after it, `Bit alerts/101`. Everything in it can play: a cheer of that amount picks one at random, never the same one twice running while there is another. There is nothing to select. Add files from the page, several at once if you like, or drop them into the folder, which **Open its folder** shows. A file added while you are live counts from the next cheer, and an amount with an empty folder shows nothing.
+
+The video fills the browser source without being cropped, with a blurred copy behind where there is room to spare, and shows who cheered, how many bits and what they wrote. Pictures and GIFs work too. **Try it** plays one without a real cheer, and it counts towards nothing. Cheers play one at a time. Add the source in OBS at the size you want the video and tick **Control audio via OBS** to hear it. If you also run the Alert Box, a cheer sets off both.
 
 ## Loyalty points
 

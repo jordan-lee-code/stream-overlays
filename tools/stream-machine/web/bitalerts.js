@@ -13,35 +13,54 @@
     var sourceHost = el("div"), listHost = el("div"), rows = [];
 
     view.appendChild(el("h2", { text: "Bit alerts" }));
-    view.appendChild(soft("Give an amount of bits a video or picture of its own. When somebody cheers that amount, it fills the Bit Alerts overlay with their name and message. An amount with nothing set shows nothing."));
+    view.appendChild(soft("Give an amount of bits its videos. When somebody cheers that amount, one of them fills the Bit Alerts overlay with their name and message. An amount with an empty folder shows nothing."));
     view.appendChild(card("On your stream", [sourceHost]));
-    view.appendChild(card("Amounts", [soft("Each amount's video lives in a folder named after it, such as Bit alerts/101. Add a file here, or drop one into that folder and press Save. A file chosen from anywhere else is copied in."),
+    view.appendChild(card("Amounts", [soft("Each amount has a folder named after it, such as Bit alerts/101. Everything in it can play: one is picked at random each time, never the same one twice running while there is another. Add files here or straight into the folder."),
       ui.state().remote ? null : el("div", { "class": "row" }, [button("Open the folder", function () { api("assets/open", { "for": "bitalerts" }).then(function () { ui.toast("Opened in your file manager."); }).catch(ui.failed); })]),
       listHost]));
 
     function add(a, before) {
       var one = { amount: el("input", { type: "number", value: a.amount || "", min: 1, max: 1000000, "aria-label": "Bits", placeholder: "Bits", style: "width:110px" }),
         more: el("select", { "aria-label": "Exactly, or that many and up" }, [["", "bits exactly"], ["more", "bits or more"]].map(function (o) { return el("option", { value: o[0], text: o[1], selected: (a.more ? "more" : "") === o[0] }); })),
-        media: text(a.media, "Video or picture (empty to use what is in the amount's folder)", { "class": "grow" }), title: text(a.title, "Heading (optional)", { style: "width:220px", maxlength: "80" }),
+        title: text(a.title, "Heading (optional)", { style: "width:220px", maxlength: "80" }),
         volume: el("input", { type: "range", min: 0, max: 100, value: a.volume === undefined ? 80 : a.volume, "aria-label": "Volume" }) };
       // Everything for an amount lives in a folder named after it, so the amount is needed first.
-      function home() { var n = parseInt(one.amount.value, 10); return n > 0 ? "bitalerts:" + n : "bitalerts"; }
       function amountFirst() { if (parseInt(one.amount.value, 10) > 0) return true; ui.toast("Type the number of bits first.", true); one.amount.focus(); return false; }
-      var file = el("input", { type: "file", accept: ".mp4,.webm,.png,.jpg,.jpeg,.gif,.webp", style: "display:none", onchange: function () { if (file.files[0]) ui.upload(file.files[0], one.media, function () {}, home); file.value = ""; } });
+      function home() { return "bitalerts:" + parseInt(one.amount.value, 10); }
+      var file = el("input", { type: "file", multiple: "multiple", accept: ".mp4,.webm,.png,.jpg,.jpeg,.gif,.webp", style: "display:none", onchange: function () {
+        var chosen = Array.prototype.slice.call(file.files), left = chosen.length;
+        chosen.forEach(function (f) {
+          ui.upload(f, el("input"), function () { left -= 1; if (!left) { ui.toast("Added " + chosen.length + (chosen.length === 1 ? " file." : " files.") + " Save to keep this amount."); look(); } }, home);
+        });
+        file.value = "";
+      } });
+      var held = el("p", { "class": "soft" });
+      function show(files) {
+        held.textContent = files.length ? files.length + (files.length === 1 ? " file: " : " files: ") + files.join(", ") : "The folder is empty, so this amount shows nothing yet.";
+      }
+      // What is in the folder as it stands, for an amount that has been saved.
+      function look() {
+        api("bitalerts").then(function (answer) {
+          var d = answer.found || answer, n = parseInt(one.amount.value, 10), found = d.alerts.filter(function (x) { return x.amount === n; })[0];
+          if (found) show(found.files); else held.textContent = "Save to see what is in its folder.";
+        }).catch(ui.failed);
+      }
+      if (a.files) show(a.files); else held.textContent = "";
       one.node = el("div", { "class": "card", style: "margin-top:8px" }, [
         row([one.amount, one.more, one.title, el("span", { text: "volume" }), one.volume,
           button("Try it", function () {
             api("bitalerts/test", { amount: parseInt(one.amount.value, 10) }).then(function (r) { ui.toast(r.sent ? "Sent. Save first if you have just changed it." : "The Bit Alerts source is not open, so there is nowhere to show it.", !r.sent); }).catch(ui.failed);
           }),
           button("Remove", function () { rows.splice(rows.indexOf(one), 1); one.node.remove(); }, "danger")]),
-        row([one.media, button("Add a file", function () { if (amountFirst()) file.click(); }), ui.mine("picture", one.media, function () {}, home),
-          ui.state().remote ? null : button("Open its folder", function () { if (amountFirst()) api("assets/open", { "for": home() }).then(function () { ui.toast("Opened in your file manager."); }).catch(ui.failed); }), file]),
-        a.missing ? bad("There is nothing in the Bit alerts/" + a.amount + " folder, so this amount shows nothing.") : null]);
+        row([button("Add files", function () { if (amountFirst()) file.click(); }),
+          ui.state().remote ? null : button("Open its folder", function () { if (amountFirst()) api("assets/open", { "for": home() }).then(function () { ui.toast("Opened in your file manager."); }).catch(ui.failed); }),
+          a.amount ? button("Look again", look) : null, file]),
+        held]);
       rows.push(one);
       listHost.insertBefore(one.node, before || listHost.lastChild);
     }
     function save() {
-      var sent = rows.map(function (r) { return { amount: parseInt(r.amount.value, 10), more: r.more.value === "more", media: r.media.value.trim(), title: r.title.value, volume: parseInt(r.volume.value, 10) }; });
+      var sent = rows.map(function (r) { return { amount: parseInt(r.amount.value, 10), more: r.more.value === "more", title: r.title.value, volume: parseInt(r.volume.value, 10) }; });
       api("bitalerts", { alerts: sent }).then(function (found) { ui.toast("Saved."); draw(found); }).catch(ui.failed);
     }
     function draw(d) {

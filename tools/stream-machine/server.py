@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import assets
 import backup
+import bitalerts
 import commands
 import commandwords
 import redeems
@@ -249,6 +250,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, (WEB.parent / "icon.png").read_bytes(), "image/png")
         if head == "spotify" and rest == ["now"]:
             return self.json(app.songs.now_playing())
+        if head == "bitalerts.json" and not rest:            # asked at each cheer, so a file just added counts
+            return self.json({"rules": bitalerts.current(app.data.settings.get("bitalerts", []), app.assets)})
         if head == "queue.json" and not rest:
             return self.json(app.songs.feed())
         if head == "ws" and not rest:

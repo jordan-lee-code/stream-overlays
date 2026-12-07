@@ -760,11 +760,13 @@ class App:
         found = [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]
         counts = self.hub.open_counts()
         saved = self.data.settings.get("bitalerts", [])
-        now = {(r["amount"], r["more"]): r["media"] for r in bitalerts.current(saved, self.assets)}
-        return {"alerts": [dict(r, media=now.get((r["amount"], r["more"]), r["media"]), missing=(r["amount"], r["more"]) not in now) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0)} for i in found]}
+        return {"alerts": [dict(r, files=[name for name, _ in bitalerts.inside(self.assets, r["amount"])]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0)} for i in found]}
 
     def save_bit_alerts(self, sent):
-        self.data.settings.set("bitalerts", bitalerts.settle(bitalerts.tidy(sent), self.assets))
+        rows = bitalerts.tidy(sent)
+        for row in rows:
+            self.assets.folder(f"bitalerts:{row['amount']}", "")          # made ready for its videos
+        self.data.settings.set("bitalerts", rows)
         self.reload(lambda overlay: overlay == "bit-alerts")
 
     def try_bit_alert(self, amount, message=""):

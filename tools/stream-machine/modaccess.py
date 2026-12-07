@@ -14,7 +14,7 @@ STORED = re.compile(r"token|secret|password|jwt|spotify", re.I)
 PINNED = ("serverUrl",)
 
 NAME = r"[A-Za-z0-9_-]+"
-GET = [r"assets/.+", rf"web/[a-z]+\.(js|css)", "dock", r"icon\.png", r"queue\.json", r"card/[a-z0-9-]+\.png", rf"speech/{NAME}", rf"overlay/{NAME}/widget\.(js|css)",
+GET = [r"assets/.+", rf"web/[a-z]+\.(js|css)", "dock", r"icon\.png", r"queue\.json", r"bitalerts\.json", r"card/[a-z0-9-]+\.png", rf"speech/{NAME}", rf"overlay/{NAME}/widget\.(js|css)",
        rf"try/{NAME}", rf"o/{NAME}", rf"c/{NAME}", "games/(wheel|lie)/state", rf"api/canvases/{NAME}", rf"api/fields/{NAME}", rf"api/overlays/{NAME}", "api/store/[^/]+",
        "api/(state|activity|themes|songs|control|chatbot|history|actions|ready|stream|speech|points|walkons|tally|hypetrain|sounds|moderation|stream/chat|totals|assets|shoutouts|commands|loyalty|bitalerts)"]
 POST = [rf"api/canvases(/{NAME})?", "api/overlays", rf"api/overlays/{NAME}", rf"api/overlays/{NAME}/(button|follow|import|again)", "api/totals(/preview)?", "api/themes(/default)?",
