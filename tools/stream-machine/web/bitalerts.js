@@ -75,42 +75,32 @@
         thumbs.textContent = "";
         files.forEach(function (name, i) { thumbs.appendChild(thumb(name, urls[i], (trims || [])[i])); });
       }
-      // Each is named first. Once added, each video can be trimmed there and then, one after another.
+      // One file at a time: name it, add it, and for a video choose the part that plays.
       function send(files) {
-        var named = [], at = 0;
-        (function ask() {
-          if (at === files.length) return keep(named);
-          var file = files[at];
+        var at = 0, added = 0;
+        function next() {
+          if (at === files.length) {
+            if (added) ui.toast("Added " + added + (added === 1 ? " file." : " files.") + " Save to keep this amount.");
+            return look();
+          }
+          var file = files[at], video = /\.(mp4|webm)$/i.test(file.name), address = URL.createObjectURL(file);
           at += 1;
-          var address = URL.createObjectURL(file);
+          var count = files.length > 1 ? " (" + at + " of " + files.length + ")" : "";
           window.StreamNaming.ask(ui, {
-            title: "Name this " + (/\.(mp4|webm)$/i.test(file.name) ? "video" : "picture") + (files.length > 1 ? " (" + at + " of " + files.length + ")" : ""),
-            file: file.name, url: address, yes: "Add it", no: "Leave it out",
+            title: video ? "Step 1 of 2: name this video" + count : "Name this picture" + count, file: file.name, url: address,
+            yes: video ? "Next: trim it" : "Add it", no: "Leave it out",
             done: function (name) {
               URL.revokeObjectURL(address);
-              if (name) named.push(new File([file], name, { type: file.type }));
-              ask();
+              if (!name) return next();
+              ui.upload(new File([file], name, { type: file.type }), el("input"), function (url) {
+                added += 1;
+                if (!video) return next();
+                window.StreamTrim(ui, { amount: parseInt(one.amount.value, 10), name: decodeURIComponent(url.split("/").pop()), url: url, kept: {}, step: ", step 2 of 2" + count, done: next });
+              }, home, next);
             }
           });
-        }());
-      }
-      function keep(chosen) {
-        var left = chosen.length, added = [];
-        if (!left) return;
-        chosen.forEach(function (f) {
-          var kept = el("input");
-          ui.upload(f, kept, function (url) {
-            added.push(url); left -= 1;
-            if (left) return;
-            ui.toast("Added " + chosen.length + (chosen.length === 1 ? " file." : " files.") + " Save to keep this amount.");
-            var videos = added.filter(function (u) { return /\.(mp4|webm)$/i.test(u); });
-            (function next() {
-              if (!videos.length) return look();
-              var url2 = videos.shift();
-              window.StreamTrim(ui, { amount: parseInt(one.amount.value, 10), name: decodeURIComponent(url2.split("/").pop()), url: url2, kept: {}, done: next });
-            }());
-          }, home);
-        });
+        }
+        next();
       }
       // What is in the folder as it stands, for an amount that has been saved.
       function look() {

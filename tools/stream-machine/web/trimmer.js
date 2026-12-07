@@ -10,7 +10,7 @@
     return m + ":" + (rest < 10 ? "0" : "") + rest;
   }
 
-  // `what` is { amount, name, url, kept: {start, end}, done }.
+  // `what` is { amount, name, url, kept: {start, end}, step, done }.
   window.StreamTrim = function (ui, what) {
     var el = ui.el, button = ui.button, api = ui.api;
     var length = 0, from = 0, to = 0, looping = false, raf = 0, closed = false;
@@ -110,7 +110,7 @@
       api("bitalerts/trim", { amount: what.amount, name: what.name, start: start, end: end }).then(function () { ui.toast(start || end ? "Trimmed." : "All of it will play."); close(); }).catch(ui.failed);
     }
     var panel = el("div", { "class": "picker card", role: "dialog", "aria-modal": "true", "aria-label": "Trim " + what.name, style: "width:min(760px, 94vw);overflow:auto" }, [
-      el("h2", { text: "Trim " + what.name }),
+      el("h2", { text: "Trim " + what.name + (what.step || "") }),
       el("p", { "class": "soft", text: "Drag the two handles to the start and end of the part you want, and click along the timeline to look. Your file is not changed." }),
       video, line, times,
       el("div", { "class": "row" }, [playing, button("Start here", function () { setFrom(video.currentTime); }), button("End here", function () { setTo(video.currentTime); })]),

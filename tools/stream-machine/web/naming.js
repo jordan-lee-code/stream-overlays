@@ -49,14 +49,17 @@
         var one = (answer.found || answer.files || []).filter(function (f) { return !later[f.url]; })[0];
         if (!one || busy()) return;
         asking = true;
+        var video = /\.(mp4|webm)$/i.test(one.name);
+        function finished() { asking = false; if (window.StreamBitRefresh) window.StreamBitRefresh(); }
         ask(ui, {
-          title: "A new file for " + one.amount.toLocaleString() + " bits", file: one.name, url: one.url, yes: "Save with this name", no: "Not now",
+          title: "A new file for " + one.amount.toLocaleString() + " bits" + (video ? ", step 1 of 2: name it" : ""), file: one.name, url: one.url,
+          yes: video ? "Next: trim it" : "Save with this name", no: "Not now",
           done: function (to) {
             if (!to) { later[one.url] = true; asking = false; return; }
             ui.api("bitalerts/rename", { amount: one.amount, name: one.name, to: to }).then(function (r) {
               ui.toast("Saved as " + r.name + ".");
-              asking = false;
-              if (window.StreamBitRefresh) window.StreamBitRefresh();
+              if (!video) return finished();
+              window.StreamTrim(ui, { amount: one.amount, name: r.name, url: r.url, kept: {}, step: ", step 2 of 2", done: finished });
             }).catch(function (e) { later[one.url] = true; asking = false; ui.failed(e); });
           }
         });
