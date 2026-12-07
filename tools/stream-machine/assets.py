@@ -9,6 +9,7 @@ import os
 import re
 import unicodedata
 import shutil
+import tempfile
 from pathlib import Path
 from urllib.parse import quote
 
@@ -206,11 +207,18 @@ class Assets:
 
 
 def folders(text):
-    """The folders inside a folder, for choosing one. Only names of folders are ever given."""
-    path = Path(os.path.expanduser(str(text).strip())) if str(text).strip() else Path.home()
-    if not path.is_absolute() or not path.is_dir():
-        path = Path.home()
-    path = Path(os.path.normpath(path))
+    """The folders inside a folder, for choosing one. Only names of folders are ever given, and only from the places people
+    keep files: their own folder and drives. Anywhere else can still be typed in."""
+    home = str(Path.home())
+    drives = [f"{letter}:\\" for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] if os.name == "nt" else ["/media", "/mnt", "/run/media", "/Volumes"]
+    wanted = os.path.join(os.path.normpath(os.path.expanduser(str(text).strip() or home)), "")
+    chosen = home
+    for place in [home, tempfile.gettempdir(), *drives]:
+        if wanted.startswith(os.path.join(place, "")):
+            chosen = os.path.normpath(wanted)
+    path = Path(chosen)
+    if not path.is_dir():
+        path = Path(home)
     try:
         inside = sorted((p.name for p in path.iterdir() if not p.name.startswith(".") and p.is_dir()), key=str.lower)[:500]
     except OSError:

@@ -1413,7 +1413,9 @@ def serve_chat(bot, stopped=None, tasks=None, status=None, feed=True):
                 raise SystemExit("Twitch authorization changed. Run setup again.")
             reconnect_at = time.monotonic() + min(3000, max(60, checked["expires_in"] - 60))
             raw = socket.create_connection(("irc.chat.twitch.tv", 6697), timeout=15)
-            with ssl.create_default_context().wrap_socket(raw, server_hostname="irc.chat.twitch.tv") as sock:
+            secure = ssl.create_default_context()
+            secure.minimum_version = ssl.TLSVersion.TLSv1_2
+            with secure.wrap_socket(raw, server_hostname="irc.chat.twitch.tv") as sock:
                 line_open[:] = [sock]
                 if stopped.is_set():
                     break

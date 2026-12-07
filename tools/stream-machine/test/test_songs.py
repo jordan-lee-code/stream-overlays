@@ -101,7 +101,7 @@ class InTheApp(AppCase):
         class Context:
             def wrap_socket(self, *_, **__):
                 return line
-        sr.ssl = types.SimpleNamespace(create_default_context=Context)
+        sr.ssl = types.SimpleNamespace(create_default_context=Context, TLSVersion=types.SimpleNamespace(TLSv1_2="1.2"))
 
         def back():
             sr.OAuth, sr.request, sr.socket, sr.ssl = saved

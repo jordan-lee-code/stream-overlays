@@ -41,6 +41,7 @@ MEDIA = dict(SOUNDS, **PICTURES)       # no SVG, which can carry a script
 # from the last stream to play one after another when OBS opens.
 CATCH_UP = {"alert-box": 120, "bit-alerts": 120}
 BODY = 2 * 1024 * 1024
+CARD_NAME = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-")
 PIECE = 4 * 1024 * 1024        # as much of a video as is read from the disk for one request
 UPLOAD = 60 * 1024 * 1024          # room for a short video alert
 
@@ -229,7 +230,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, app.library.read(rest[0], rest[1]).encode(), library.FILES[rest[1]] + "; charset=utf-8")
         if head == "speech" and len(rest) == 1:
             return self.answer(200, app.speech.sound(rest[0]), "audio/wav")
-        if head == "card" and len(rest) == 1 and re.fullmatch(r"[a-z0-9-]+\.png", rest[0]):
+        if head == "card" and len(rest) == 1 and rest[0].endswith(".png") and set(rest[0][:-4]) <= CARD_NAME:
             picture = app.card_picture(rest[0][:-4])
             if not picture:
                 raise KeyError(rest[0])

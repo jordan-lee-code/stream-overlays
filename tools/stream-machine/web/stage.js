@@ -9,6 +9,15 @@
   var layer = document.getElementById("layer"), effects = document.getElementById("effects");
   var FADE = 0.8;
 
+  // Only the app's own files and voices are ever played. The address is built again from its parts, never used as it came.
+  function local(url) {
+    var found = /^\/(assets|speech)\/([^?#\\]+)$/.exec(typeof url === "string" ? url : "");
+    if (!found) return "";
+    try {
+      var rest = found[2].split("/").map(function (part) { return encodeURIComponent(decodeURIComponent(part)); }).join("/");
+      return (found[1] === "assets" ? "/assets/" : "/speech/") + rest;
+    } catch (e) { return ""; }
+  }
   function moving(url) { return /\.(mp4|webm)(\?|#|$)/i.test(url || ""); }
   function loud(one) { return Math.max(0, Math.min(1, one.volume / 100)); }
   // Everything is brought to the same loudness before it starts, and then plays at the volume set for it.
@@ -177,7 +186,7 @@
   function connect() {
     var socket = new WebSocket("ws://" + window.location.host + "/ws?overlay=stage");
     socket.onopen = function () { wait = 1000; socket.send(JSON.stringify({ t: "ready" })); };
-    socket.onmessage = function (e) { var m = JSON.parse(e.data); if (m.t === "hello") { if (seen && m.rev !== seen) window.location.reload(); seen = m.rev; } else if (m.t === "play" && waiting.length < 20) { waiting.push(m); next(); } else if (m.t === "sound") ping(m); else if (m.t === "quiet") quiet(); };
+    socket.onmessage = function (e) { var m = JSON.parse(e.data); if (m.t === "hello") { if (seen && m.rev !== seen) window.location.reload(); seen = m.rev; } else if (m.t === "play" && waiting.length < 20) { m.sound = local(m.sound); m.picture = local(m.picture); waiting.push(m); next(); } else if (m.t === "sound") { m.sound = local(m.sound); ping(m); } else if (m.t === "quiet") quiet(); };
     socket.onclose = function () { window.setTimeout(connect, wait); wait = Math.min(wait * 2, 10000); };
   }
   connect();

@@ -45,7 +45,9 @@
     if (!ctx || !ours(url)) return Promise.resolve(1);
     var key = url + "|" + (from || 0) + "|" + (to || 0);          // a trimmed part is as loud as itself, not the whole file
     if (!found[key]) {
-      found[key] = fetch(url).then(function (r) {
+      // The address is built again on this page's own origin, so nothing can send the request anywhere else.
+      var here = new URL(url, window.location.origin);
+      found[key] = fetch(window.location.origin + "/" + here.pathname.replace(/^\/+/, "") + here.search).then(function (r) {
         if (!r.ok || Number(r.headers.get("Content-Length") || 0) > LARGEST) throw new Error("not measured");
         return r.arrayBuffer();
       }).then(function (bytes) {

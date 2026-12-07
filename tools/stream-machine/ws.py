@@ -154,7 +154,9 @@ def connect(url, timeout=15):
     sock = socket.create_connection((parts.hostname, port), timeout=timeout)
     try:
         if parts.scheme == "wss":
-            sock = ssl.create_default_context().wrap_socket(sock, server_hostname=parts.hostname)
+            secure = ssl.create_default_context()
+            secure.minimum_version = ssl.TLSVersion.TLSv1_2
+            sock = secure.wrap_socket(sock, server_hostname=parts.hostname)
         key = base64.b64encode(os.urandom(16)).decode()
         path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
         host = parts.hostname if parts.port is None else f"{parts.hostname}:{port}"
