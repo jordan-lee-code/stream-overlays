@@ -1,11 +1,20 @@
 """What each amount of bits plays on the Bit Alerts overlay.
 
 Each amount has a folder named after it, "Bit alerts/101". Whatever videos and pictures are in the folder are what can play:
-the overlay picks one at random, never the same one twice running while there is another. Nothing is chosen in the app, so
-adding or removing a file in the folder is all it takes."""
+one is picked at random, never the same one twice running while there is another. Nothing is chosen by hand, so adding or
+removing a file in the folder is all it takes.
+
+The app does the picking, as each cheer arrives, and tells the overlay which to play. So every open copy shows the same one,
+and a cheer can be played again exactly as it was."""
+import random
+import threading
+import time
+import uuid
+
 import assets
 
 MOST = 200
+RECENT = 30
 PLAYS = assets.KINDS["picture"]
 
 
@@ -22,6 +31,55 @@ def inside(kept, amount):
 def current(rows, kept):
     """The rules as the overlay is given them: each with the files in its folder now."""
     return [dict(row, videos=[url for _, url in inside(kept, row["amount"])]) for row in rows]
+
+
+class Alerts:
+    def __init__(self, settings, kept, clock=time.time, rand=random):
+        self.settings, self.kept, self.clock, self.rand = settings, kept, clock, rand
+        self.lock = threading.RLock()
+
+    def rules(self):
+        return self.settings.get("bitalerts", [])
+
+    def rule_for(self, amount):
+        """The amount set exactly, or failing that the highest "this many or more" the cheer reaches, among those with
+        something in their folder. Returns (rule, addresses), or (None, [])."""
+        ready = [(rule, [url for _, url in inside(self.kept, rule["amount"])]) for rule in self.rules()
+                 if (rule["amount"] == amount and not rule["more"]) or (rule["more"] and amount >= rule["amount"])]
+        ready = sorted((found for found in ready if found[1]), key=lambda found: (found[0]["more"], -found[0]["amount"]))
+        return ready[0] if ready else (None, [])
+
+    def choose(self, amount):
+        """What a cheer of this many plays, or None."""
+        with self.lock:
+            rule, videos = self.rule_for(amount)
+            if not rule:
+                return None
+            last = self.settings.get("bitalerts_last", {})
+            key = f"{rule['amount']}{'+' if rule['more'] else ''}"
+            media = self.rand.choice([v for v in videos if v != last.get(key)] or videos)
+            self.settings.set("bitalerts_last", dict(last, **{key: media}))
+            return {"media": media, "title": rule["title"], "volume": rule["volume"]}
+
+    def dress(self, listener, event):
+        """Gives a cheer what it plays before the overlays are told of it, and remembers it to play again."""
+        if listener != "cheer-latest":
+            return
+        try:
+            amount = int(event.get("amount") or 0)
+        except (TypeError, ValueError):
+            return
+        chosen = self.choose(amount)
+        if not chosen:
+            return
+        event["alert"] = chosen
+        with self.lock:
+            kept = {"id": uuid.uuid4().hex[:12], "at": round(self.clock()), "name": str(event.get("name") or "Anonymous")[:50],
+                    "amount": amount, "message": str(event.get("message") or "")[:400], "alert": chosen}
+            self.settings.set("bitalerts_recent", ([kept] + self.recent())[:RECENT])
+
+    def recent(self):
+        return self.settings.get("bitalerts_recent", [])
 
 
 def tidy(sent):

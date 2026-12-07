@@ -62,6 +62,19 @@
       });
     });
   }
+  // Play an amount's alert, or a recent cheer again.
+  function bitFire(b) {
+    if (!part("bitfire", b && (b.amounts.length || b.recent.length))) return;
+    draw("bitfire", b, function (host) {
+      function fire(path, sent) {
+        return function () { ask("/api/bitalerts/" + path, sent).then(function (r) { say(r.sent ? "Playing." : "The Bit Alerts source is not open.", !r.sent); }).catch(function (e) { say(e.message, true); }); };
+      }
+      host.appendChild(el("div", { "class": "row" }, b.amounts.map(function (n) { return button("Play " + n.toLocaleString(), fire("test", { amount: n })); })));
+      b.recent.forEach(function (r) {
+        host.appendChild(el("div", { "class": "row" }, [el("span", { "class": "grow", text: r.name + ", " + r.amount.toLocaleString() + " bits" }), button("Play again", fire("replay", { id: r.id }))]));
+      });
+    });
+  }
   function part(id, wanted) { document.getElementById(id).hidden = mod || !wanted; return !mod && wanted; }
   function after(r, show) {
     if (!part("after", show.after && r)) return;
@@ -340,7 +353,7 @@
       s.sections.forEach(function (x) { show[x.key] = x.show; });
       document.getElementById("main").hidden = choosing;
       document.getElementById("settings").hidden = !choosing;
-      if (!mod) { after(s.report, show); asked(s.requests || []); bots(s.bots, show); quick(s.alerts, show, s.walkons, s.sounds); board(s.sounds, show); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); modes(show, s.twitch.signedIn); }
+      if (!mod) { after(s.report, show); asked(s.requests || []); bitFire(s.bits); bots(s.bots, show); quick(s.alerts, show, s.walkons, s.sounds); board(s.sounds, show); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); modes(show, s.twitch.signedIn); }
       else ["after", "bots", "quick", "sounds", "modes", "hypetrain", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
       numbers(s.numbers, show);
       if (!mod) twitchParts(show, s.twitch.signedIn); else ["stream", "polls", "ads"].forEach(function (id) { document.getElementById(id).hidden = true; });

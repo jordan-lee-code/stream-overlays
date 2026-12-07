@@ -10,11 +10,17 @@
     function row(kids) { return el("div", { "class": "row", style: "margin-top:6px" }, kids); }
     function card(title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); }
     function text(value, label, more) { return el("input", Object.assign({ type: "text", value: value || "", "aria-label": label, placeholder: label }, more || {})); }
-    var sourceHost = el("div"), listHost = el("div"), rows = [];
+    var sourceHost = el("div"), listHost = el("div"), recentHost = el("div"), rows = [];
+    function played(r) { ui.toast(r.sent ? "Playing on stream." : "The Bit Alerts source is not open, so there is nowhere to show it.", !r.sent); }
 
     view.appendChild(el("h2", { text: "Bit alerts" }));
     view.appendChild(soft("Give an amount of bits its videos. When somebody cheers that amount, one of them fills the Bit Alerts overlay with their name and message. An amount with an empty folder shows nothing."));
     view.appendChild(card("On your stream", [sourceHost]));
+    var amount = el("input", { type: "number", min: 1, max: 1000000, "aria-label": "Bits to play", placeholder: "Bits", style: "width:110px" });
+    var who = text("", "Name to show (optional)", { style: "width:200px", maxlength: "50" }), said = text("", "Message to show (optional)", { "class": "grow", maxlength: "400" });
+    view.appendChild(card("Play one now", [soft("Fires the alert for an amount as if somebody had cheered it. It counts towards nothing."),
+      row([amount, who, said, button("Play it", function () { api("bitalerts/test", { amount: parseInt(amount.value, 10), name: who.value, message: said.value }).then(played).catch(ui.failed); }, "primary")])]));
+    view.appendChild(card("Recent cheers", [soft("Play one again, with the same video, name and message."), recentHost]));
     view.appendChild(card("Amounts", [soft("Each amount has a folder named after it, such as Bit alerts/101. Everything in it can play: one is picked at random each time, never the same one twice running while there is another. Add files here or straight into the folder."),
       ui.state().remote ? null : el("div", { "class": "row" }, [button("Open the folder", function () { api("assets/open", { "for": "bitalerts" }).then(function () { ui.toast("Opened in your file manager."); }).catch(ui.failed); })]),
       listHost]));
@@ -48,9 +54,7 @@
       if (a.files) show(a.files); else held.textContent = "";
       one.node = el("div", { "class": "card", style: "margin-top:8px" }, [
         row([one.amount, one.more, one.title, el("span", { text: "volume" }), one.volume,
-          button("Try it", function () {
-            api("bitalerts/test", { amount: parseInt(one.amount.value, 10) }).then(function (r) { ui.toast(r.sent ? "Sent. Save first if you have just changed it." : "The Bit Alerts source is not open, so there is nowhere to show it.", !r.sent); }).catch(ui.failed);
-          }),
+          button("Play it", function () { api("bitalerts/test", { amount: parseInt(one.amount.value, 10) }).then(played).catch(ui.failed); }),
           button("Remove", function () { rows.splice(rows.indexOf(one), 1); one.node.remove(); }, "danger")]),
         row([button("Add files", function () { if (amountFirst()) file.click(); }),
           ui.state().remote ? null : button("Open its folder", function () { if (amountFirst()) api("assets/open", { "for": home() }).then(function () { ui.toast("Opened in your file manager."); }).catch(ui.failed); }),
@@ -63,7 +67,18 @@
       var sent = rows.map(function (r) { return { amount: parseInt(r.amount.value, 10), more: r.more.value === "more", title: r.title.value, volume: parseInt(r.volume.value, 10) }; });
       api("bitalerts", { alerts: sent }).then(function (found) { ui.toast("Saved."); draw(found); }).catch(ui.failed);
     }
+    function drawRecent(list) {
+      recentHost.textContent = "";
+      if (!list.length) recentHost.appendChild(soft("None yet. A cheer that plays an alert is listed here."));
+      list.forEach(function (r) {
+        recentHost.appendChild(row([el("code", { text: r.amount.toLocaleString() }), el("span", { "class": "grow", text: r.name + (r.message ? ": " + r.message : "") }),
+          el("span", { "class": "soft", text: new Date(r.at * 1000).toLocaleTimeString() }),
+          button("Play again", function () { api("bitalerts/replay", { id: r.id }).then(played).catch(ui.failed); })]));
+      });
+      recentHost.appendChild(row([button("Look again", function () { api("bitalerts").then(function (answer) { drawRecent((answer.found || answer).recent); }).catch(ui.failed); })]));
+    }
     function draw(d) {
+      drawRecent(d.recent || []);
       sourceHost.textContent = "";
       if (!d.overlays.length) {
         sourceHost.appendChild(bad("You have not added the Bit Alerts overlay yet, so nothing can show."));

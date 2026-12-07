@@ -171,7 +171,9 @@ Add the **Bit Alerts** overlay, then set up amounts on the **Bit alerts** page. 
 
 Each amount has a folder named after it, `Bit alerts/101`. Everything in it can play: a cheer of that amount picks one at random, never the same one twice running while there is another. There is nothing to select. Add files from the page, several at once if you like, or drop them into the folder, which **Open its folder** shows. A file added while you are live counts from the next cheer, and an amount with an empty folder shows nothing.
 
-The video fills the browser source without being cropped, with a blurred copy behind where there is room to spare, and shows who cheered, how many bits and what they wrote. Pictures and GIFs work too. **Try it** plays one without a real cheer, and it counts towards nothing. Cheers play one at a time. Add the source in OBS at the size you want the video and tick **Control audio via OBS** to hear it. If you also run the Alert Box, a cheer sets off both.
+The video fills the browser source without being cropped, with a blurred copy behind where there is room to spare, and shows who cheered, how many bits and what they wrote. Pictures and GIFs work too. Cheers play one at a time. Add the source in OBS at the size you want the video and tick **Control audio via OBS** to hear it. If you also run the Alert Box, a cheer sets off both.
+
+**Firing and replaying.** **Play it** fires an amount's alert as if somebody had cheered, with a name and message of your own if you like. **Recent cheers** lists the last thirty that played something, and **Play again** shows one exactly as it was, same video and all. Both are on the page and in the OBS dock, and neither counts towards anything.
 
 ## Loyalty points
 

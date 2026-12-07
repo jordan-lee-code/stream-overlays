@@ -138,6 +138,8 @@ class App:
         self.hypetrain.tell = self.tell_trains
         self.speech = speech.Speech(self.data.settings)
         self.hub.dressers.append(self.speech.decorate)
+        self.bits = bitalerts.Alerts(self.data.settings, self.assets)
+        self.hub.dressers.append(self.bits.dress)
         self.obs = obs.Obs(self.data.settings, self.data.logins)
         self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
         self.redeems = redeems.Redeems(self.data.settings, self.points, self.hub, self.chatbot.say, self.speech, lambda: self.songs, self.obs,
@@ -254,7 +256,7 @@ class App:
 
     def forced(self, overlay, values):
         """What a live version's settings must be, whatever was kept: it is the app that says when a count starts again."""
-        if overlay == "bit-alerts":                           # what plays for which amount is set on the Bit alerts page
+        if overlay == "bit-alerts":                           # for the preview, which has no app to pick for it
             values["rules"] = bitalerts.current(self.data.settings.get("bitalerts", []), self.assets)
         made = self.library.replayed(overlay)
         if made:
@@ -381,7 +383,7 @@ class App:
                 "walkons": {"on": self.walkons.config()["on"], "set": any(p["on"] for p in self.walkons.config()["people"])},
                 "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
                 "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
-                "overlays": found, "sections": self.dock.sections(), "requests": self.redeems.requests()[:20], "songs": dict(self.songs.summary(), queue=self.songs.feed(),
+                "overlays": found, "sections": self.dock.sections(), "requests": self.redeems.requests()[:20], "bits": self.dock_bits(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),
                                                  taking=bool(bot and bot.state.get("enabled"))),
                 "activity": self.hub.recent(25), "live": self.history.live(),
                 "twitch": {"signedIn": self.account.status()["signedIn"], "state": self.eventsub.state},
@@ -755,12 +757,19 @@ class App:
         return {"settings": self.sounds.config(), "sounds": self.sounds.board(), "url": self.stage_url(),
                 "open": self.hub.open_counts().get("stage", 0), "access": list(chatbot.ACCESS)}
 
+    def dock_bits(self):
+        """The bit alerts for the dock's buttons, when there is an overlay to play them on."""
+        if not any(one.get("overlay") == "bit-alerts" for one in self.instances().values()):
+            return None
+        amounts = [r["amount"] for r in self.bits.rules() if bitalerts.inside(self.assets, r["amount"])]
+        return {"amounts": amounts, "recent": [{key: r[key] for key in ("id", "name", "amount")} for r in self.bits.recent()[:6]]}
+
     def bit_alerts(self):
         """What the Bit alerts page shows."""
         found = [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]
         counts = self.hub.open_counts()
         saved = self.data.settings.get("bitalerts", [])
-        return {"alerts": [dict(r, files=[name for name, _ in bitalerts.inside(self.assets, r["amount"])]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0)} for i in found]}
+        return {"recent": self.bits.recent(), "alerts": [dict(r, files=[name for name, _ in bitalerts.inside(self.assets, r["amount"])]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0)} for i in found]}
 
     def save_bit_alerts(self, sent):
         rows = bitalerts.tidy(sent)
@@ -769,15 +778,27 @@ class App:
         self.data.settings.set("bitalerts", rows)
         self.reload(lambda overlay: overlay == "bit-alerts")
 
-    def try_bit_alert(self, amount, message=""):
-        """A pretend cheer for the Bit Alerts overlays alone: it is counted nowhere."""
+    def fire_bit_alert(self, amount, name="", message=""):
+        """Plays the alert for an amount now, as if somebody had cheered it. It is counted nowhere."""
         if not isinstance(amount, int) or isinstance(amount, bool) or not 1 <= amount <= 1000000:
-            raise ValueError("Give the number of bits to try.")
-        event = {"type": "cheer", "name": "Test", "amount": amount, "message": str(message)[:400] or f"Cheer{amount} This is a test message."}
+            raise ValueError("Give the number of bits to play.")
+        chosen = self.bits.choose(amount)
+        if not chosen:
+            raise ValueError(f"There is nothing to play for {amount} bits. Put a video in its folder, and save the amount.")
+        return self.show_bit_alert({"name": str(name).strip()[:50] or "Test", "amount": amount, "message": str(message)[:400], "alert": chosen})
+
+    def replay_bit_alert(self, ident):
+        """Plays a recent cheer again, with the very same video."""
+        found = next((row for row in self.bits.recent() if row["id"] == ident), None)
+        if not found:
+            raise ValueError("That one is no longer in the list.")
+        return self.show_bit_alert({key: found[key] for key in ("name", "amount", "message", "alert")})
+
+    def show_bit_alert(self, event):
         sent = 0
         for found in self.bit_alerts()["overlays"]:
             if found["open"]:
-                self.hub.tell({"t": "event", "listener": "cheer-latest", "event": event}, instance=found["id"])
+                self.hub.tell({"t": "event", "listener": "cheer-latest", "event": dict(event, type="cheer")}, instance=found["id"])
                 sent += 1
         return sent
 

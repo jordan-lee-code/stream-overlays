@@ -1,52 +1,30 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
 /* Bit Alerts: each amount of bits has a folder of videos and pictures. A cheer of that amount plays one of them, picked at
- * random and never the same one twice running while there is another, filling the browser source with who cheered and what
- * they wrote. One plays at a time. An amount with nothing in its folder shows nothing. */
+ * random by the app, filling the browser source with who cheered and what they wrote.
+ * One plays at a time. An amount with nothing in its folder shows nothing. */
 (function () {
   "use strict";
 
   var MOST_WAITING = 20;
   // Cheer words are how the bits are written in a message, not something to read.
   var CHEERMOTE = /(^|\s)(cheer|biblethump|cheerwhal|corgo|uni|showlove|party|seemsgood|pride|kappa|frankerz|heyguys|dansgame|elegiggle|trihard|kreygasm|4head|swiftrage|notlikethis|failfish|vohiyo|pjsalt|mrdestructoid|bday|ripcheer|shamrock|bitboss|streamlabs|muxy|holidaycheer|goal|anon)\d+(?=\s|$)/gi;
-  var cfg = {}, rules = [], waiting = [], busy = false, timer = null, last = {}, MEMORY = "bitalerts_last";
+  var cfg = {}, rules = [], waiting = [], busy = false, timer = null, preview = false;
 
   function el(id) { return document.getElementById(id); }
   function num(v, fallback) { var n = parseFloat(v); return isNaN(n) ? fallback : n; }
   function words(v) { return String(v === undefined || v === null ? "" : v); }
 
-  // The amount set exactly, or failing that the highest "this many or more" that the cheer reaches.
-  function pick(amount) {
-    var ready = rules.filter(function (r) { return r.videos && r.videos.length; });
-    var exact = ready.filter(function (r) { return !r.more && r.amount === amount; })[0];
-    if (exact) return exact;
-    return ready.filter(function (r) { return r.more && amount >= r.amount; }).sort(function (a, b) { return b.amount - a.amount; })[0];
-  }
-
-  // What is in the folders now, which may have changed since this source loaded. If the app cannot be asked, what it
-  // was given at the start still plays.
-  function latest(then) {
-    if (typeof fetch !== "function") return then();
-    fetch("/bitalerts.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (found) {
-      if (found && found.rules) rules = found.rules;
-      then();
-    }, then);
-  }
-
-  // One at random, leaving out the one this amount played last whenever there is another to play.
-  function choose(rule) {
-    var key = rule.amount + (rule.more ? "+" : ""), all = rule.videos || [];
-    var others = all.filter(function (v) { return v !== last[key]; });
-    var from = others.length ? others : all;
-    var chosen = from[Math.floor(Math.random() * from.length)];
-    last[key] = chosen;
-    if (window.SE_API && window.SE_API.store) window.SE_API.store.set(MEMORY, last);
-    return chosen;
+  // The app picks which video each cheer plays. Only the preview on the dashboard has nobody to pick for it.
+  function standIn(amount) {
+    var ready = rules.filter(function (r) { return r.videos && r.videos.length && (r.more ? amount >= r.amount : r.amount === amount); });
+    ready.sort(function (a, b) { return (a.more ? 1 : 0) - (b.more ? 1 : 0) || b.amount - a.amount; });
+    return ready.length ? { media: ready[0].videos[0], title: ready[0].title, volume: ready[0].volume } : null;
   }
 
   function load(detail) {
     var f = detail.fieldData || {};
     rules = f.rules || [];
-    if (window.SE_API && window.SE_API.store) window.SE_API.store.get(MEMORY).then(function (kept) { if (kept && typeof kept === "object") last = kept; });
+    preview = !!(window.__streamMachine && window.__streamMachine.preview);
     cfg = { message: f.showMessage !== false, who: f.showWho !== false, word: words(f.bitsWord) || "bits", blur: f.blurSides !== false,
       longest: num(f.longest, 60), picture: num(f.pictureSeconds, 8), volume: num(f.volume, 80) };
     var app = el("bit-app"), font = words(f.fontFamily) || "Baloo 2";
@@ -77,8 +55,8 @@
   function next() {
     if (busy || !waiting.length) return;
     busy = true;
-    var one = waiting.shift(), rule = one.rule, app = el("bit-app"), stage = el("bit-stage"), back = el("bit-back");
-    var file = choose(rule);
+    var one = waiting.shift(), rule = one.alert, app = el("bit-app"), stage = el("bit-stage"), back = el("bit-back");
+    var file = words(rule.media);
     var isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(file);
     el("bit-card").classList.toggle("plain", !cfg.blur || !isVideo);
     el("bit-title").textContent = words(rule.title); el("bit-title").hidden = !rule.title;
@@ -112,21 +90,12 @@
     }
   }
 
-  var asking = Promise.resolve();          // cheers keep the order they came in, however long each look takes
   function cheer(event) {
-    asking = asking.then(function () {
-      return new Promise(function (done) {
-        latest(function () {
-          var amount = Math.floor(num(event.amount, 0)), rule = pick(amount);
-          if (rule && waiting.length < MOST_WAITING) {
-            var message = words(event.message).replace(CHEERMOTE, " ").replace(/\s+/g, " ").trim().slice(0, 400);
-            waiting.push({ rule: rule, name: words(event.name) || "Anonymous", amount: amount, message: message });
-            next();
-          }
-          done();
-        });
-      });
-    });
+    var amount = Math.floor(num(event.amount, 0)), alert = event.alert || (preview ? standIn(amount) : null);
+    if (!alert || !alert.media || waiting.length >= MOST_WAITING) return;
+    var message = words(event.message).replace(CHEERMOTE, " ").replace(/\s+/g, " ").trim().slice(0, 400);
+    waiting.push({ alert: alert, name: words(event.name) || "Anonymous", amount: amount, message: message });
+    next();
   }
 
   window.addEventListener("onWidgetLoad", function (e) { load(e.detail || {}); });

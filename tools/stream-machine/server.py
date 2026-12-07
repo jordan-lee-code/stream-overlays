@@ -250,8 +250,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, (WEB.parent / "icon.png").read_bytes(), "image/png")
         if head == "spotify" and rest == ["now"]:
             return self.json(app.songs.now_playing())
-        if head == "bitalerts.json" and not rest:            # asked at each cheer, so a file just added counts
-            return self.json({"rules": bitalerts.current(app.data.settings.get("bitalerts", []), app.assets)})
         if head == "queue.json" and not rest:
             return self.json(app.songs.feed())
         if head == "ws" and not rest:
@@ -459,7 +457,9 @@ class Handler(BaseHTTPRequestHandler):
             app.save_bit_alerts(sent.get("alerts"))
             return self.json(app.bit_alerts())
         if rest == ["bitalerts", "test"]:
-            return self.json({"sent": app.try_bit_alert(sent.get("amount"), sent.get("message", ""))})
+            return self.json({"sent": app.fire_bit_alert(sent.get("amount"), sent.get("name", ""), sent.get("message", ""))})
+        if rest == ["bitalerts", "replay"]:
+            return self.json({"sent": app.replay_bit_alert(str(sent.get("id", "")))})
         if rest == ["loyalty", "redeems"]:
             rows = redeems.tidy(sent.get("redeems"))
             commandwords.check(app, {r["command"] for r in rows if r["on"]} - {r["command"] for r in app.redeems.rows() if r["on"]}, "redeems")
