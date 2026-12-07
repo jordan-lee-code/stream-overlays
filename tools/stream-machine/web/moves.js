@@ -48,15 +48,19 @@
       }
       function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
       setup.appendChild(soft(found ? "Sources listed are those in the scene " + found.scene + ". Switch scene in OBS and reopen this page to see another's." : "OBS did not answer, so sources cannot be listed. Check the OBS page."));
-      var game = source("game", "Choose your game"), camera = source("camera", "No camera"), media = source("media", "Nothing");
-      setup.appendChild(line("Your game", game));
+      var game = source("game", "Choose it"), camera = source("camera", "No camera"), media = source("media", "Nothing");
+      setup.appendChild(line("Your main picture", game, [el("span", { "class": "soft", text: "Your game, or any other source that should make room" })]));
       setup.appendChild(line("Your camera", camera));
       setup.appendChild(line("What fills the space", media, [el("span", { "class": "soft", text: "A browser, video or capture source in the same scene" })]));
-      var side = choose("Side for the game", ["left", "right"], config.side), corner = choose("Corner", d.corners, config.corner), fill = tick("Split and stacked fill their half, trimming the edges", config.fill);
+      var side = choose("Side for the game", ["left", "right"], config.side), corner = choose("Corner", d.corners, config.corner), fill = tick("Trim each picture to fill its space, so there are no black bars", config.fill);
       var seconds = el("input", { type: "number", min: 3, max: 600, value: config.seconds, "aria-label": "Seconds", style: "width:80px" });
       setup.appendChild(line("In split screen, game goes", side));
       setup.appendChild(line("Small picture goes", corner));
       setup.appendChild(fill.node);
+      var edged = ui.state().overlays.some(function (o) { return o.overlay === "move-edge"; });
+      setup.appendChild(row([el("span", { "class": "soft", text: edged ? "The Move Edge overlay draws along the seam. Keep its source over the whole canvas, above both pictures." :
+        "For an edge that looks to pull the new picture across, add the Move Edge overlay over your whole canvas, above both pictures." }),
+        edged ? null : button("Add the edge", function () { api("overlays", { overlay: "move-edge" }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put it in OBS from its page, as large as the canvas."); ui.go("moves"); }).catch(ui.failed); })]));
       setup.appendChild(line("A move lasts", seconds, [el("span", { text: "seconds" })]));
       var bits = chooser(el, config.bits), clips = chooser(el, config.clips);
       var bitsMedia = source("bitsMedia", "Same as above"), clipsMedia = source("clipsMedia", "Same as above");

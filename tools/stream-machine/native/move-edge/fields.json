@@ -1,0 +1,37 @@
+{
+  "style": {
+    "type": "dropdown",
+    "label": "The edge",
+    "value": "pull",
+    "options": {
+      "pull": "Pull tab: a bar with a handle leading the way",
+      "glow": "Neon line",
+      "ribbon": "Striped ribbon",
+      "film": "Film strip",
+      "torn": "Torn paper",
+      "shadow": "Shadow only, as if sliding over"
+    },
+    "group": "Look"
+  },
+  "thickness": {
+    "type": "number",
+    "label": "Thickness, in pixels",
+    "value": 18,
+    "min": 2,
+    "max": 80,
+    "step": 1,
+    "group": "Look"
+  },
+  "cAccent": {
+    "type": "colorpicker",
+    "label": "Colour",
+    "value": "#BF94FF",
+    "group": "Look"
+  },
+  "cText": {
+    "type": "colorpicker",
+    "label": "Second colour",
+    "value": "#FFFFFF",
+    "group": "Look"
+  }
+}

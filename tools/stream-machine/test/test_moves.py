@@ -91,8 +91,63 @@ class Held(helpers.Case):
         game, media = self.obs.find(2)["sceneItemTransform"], self.obs.find(1)["sceneItemTransform"]
         self.assertEqual((game["positionX"], game["boundsWidth"], media["positionX"]), (480.0, 960.0, 1440.0))
         self.made.put_back()
-        self.during("split", {"side": "right", "fill": True})
+        self.during("split", {"side": "right"})
         self.assertEqual((self.obs.find(2)["sceneItemTransform"]["positionX"], self.obs.find(2)["sceneItemTransform"]["cropToBounds"]), (1440.0, True))
+
+    def test_pictures_are_trimmed_to_fill_unless_asked_not_to(self):
+        self.during("split")
+        for ident in (1, 2):
+            found = self.obs.find(ident)["sceneItemTransform"]
+            self.assertEqual((found["boundsType"], found["cropToBounds"]), ("OBS_BOUNDS_SCALE_OUTER", True))
+        self.made.put_back()
+        self.during("split", {"fill": False})
+        self.assertEqual(self.obs.find(1)["sceneItemTransform"]["boundsType"], "OBS_BOUNDS_SCALE_INNER")
+
+    def test_the_new_picture_is_pulled_in_against_the_edge_of_the_old(self):
+        seen = []
+        self.made.show_edge = lambda lines: seen.append(([dict(line) for line in lines], self.obs.find(2)["sceneItemTransform"], self.obs.find(1)["sceneItemTransform"]))
+        steps = []
+        ask = self.obs.ask
+
+        def watch(kind, data=None):
+            answer = ask(kind, data)
+            if kind == "SetSceneItemTransform" and data["sceneItemId"] == 1:
+                game, media = self.obs.find(2)["sceneItemTransform"], self.obs.find(1)["sceneItemTransform"]
+                steps.append((game["positionX"] + game["boundsWidth"] / 2, media["positionX"] - media["boundsWidth"] / 2))
+            return answer
+        self.obs.ask = watch
+        self.during("split")
+        self.assertEqual(len(steps), moves.STEPS)
+        for right_of_game, left_of_media in steps:
+            self.assertAlmostEqual(right_of_game, left_of_media, places=3)
+        self.assertEqual(steps[-1], (960.0, 960.0))
+        self.assertGreater(steps[0][1], 1800)
+        self.assertEqual(seen[-1][0], [{"flat": False, "before": False, "at": 0.5}])
+        self.made.put_back(slide=True)
+        self.assertEqual(seen[-1][0], [])
+        self.assertGreater(seen[-2][0][0]["at"], 0.99, "the edge leads it back out")
+
+    def test_no_gap_opens_while_the_screen_is_being_filled(self):
+        def covered():
+            """Whether the shown sources leave no corner or middle of the screen empty."""
+            spots = [(x, y) for x in (5, 480, 960, 1440, 1915) for y in (5, 270, 540, 810, 1075)]
+            boxes = [moves.rect(i["sceneItemTransform"]) for i in self.obs.items if i["sceneItemEnabled"] and i["sourceName"] != "Camera"]
+            return all(any(abs(x - bx) <= w / 2 + 0.5 and abs(y - by) <= h / 2 + 0.5 for bx, by, w, h, _ in boxes) for x, y in spots)
+        ask = self.obs.ask
+        for move in ("split", "stack", "pip", "squeeze"):
+            holes = []
+
+            def watch(kind, data=None, ask=ask):
+                answer = ask(kind, data)
+                if kind == "SetSceneItemTransform" and data["sceneItemId"] == (2 if move == "squeeze" else 1):
+                    holes.append(covered())
+                return answer
+            self.obs.find(1)["sceneItemEnabled"] = False
+            self.obs.ask = watch
+            self.during(move)
+            self.made.put_back(slide=True)
+            self.obs.ask = ask
+            self.assertTrue(holes and all(holes), f"{move}: {holes.count(False)} of {len(holes)} steps left a gap")
 
     def test_picture_in_picture_lifts_the_game_above_the_media(self):
         self.obs.ask("SetSceneItemIndex", {"sceneItemId": 2, "sceneItemIndex": 0})

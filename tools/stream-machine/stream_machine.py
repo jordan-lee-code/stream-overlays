@@ -200,6 +200,7 @@ class App:
         self.turns = turns.Turns(self.ducking)
         self.moves = moves.Moves(self.data.settings, Document(Path(self.data.folder) / "moves.json"), self.obs, self.turns)
         self.turns.watch = self.moves.turn
+        self.moves.show_edge = self.tell_edge
         self.chatbot.moves = self.moves
         self.actions.moves = self.moves
         self.cutter = cutting.Cutter(Path(self.data.folder) / "tools")
@@ -981,6 +982,12 @@ class App:
         key = self.hotkeys.key()
         return dict(self.hotkeys.status(), actions=[{"id": i, "label": label, "url": f"http://127.0.0.1:{self.port}/key/{key}/{quote(i, safe='')}"}
                                                       for i, label in self.shortcut_actions()])
+
+    def tell_edge(self, lines):
+        """Where the seam of a scene move is now, for the overlays that draw along it."""
+        for ident, found in self.instances().items():
+            if found.get("overlay") == "move-edge":
+                self.hub.tell({"t": "event", "listener": "move-edge", "event": {"lines": lines}}, instance=ident)
 
     def tell_lobby(self):
         """The queue has changed, so the sources showing it are told."""
