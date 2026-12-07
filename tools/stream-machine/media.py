@@ -112,9 +112,12 @@ class Imports:
             if not self.kept.there():
                 return []
             found = self.seen()
-            for folder in sorted(self.look()[1] - set(found["folders"])):
-                self.adopt(folder)                         # first, as this can rename a folder
             files, folders = self.look()
+            arrived = folders - set(found["folders"])
+            for folder in sorted(arrived):
+                self.adopt(folder)                         # this can rename a folder, so look again after
+            if arrived:
+                files, folders = self.look()
             before, self.sizes = self.sizes, {url: size for url, (_, size) in files.items()}
             after = {"root": found["root"], "files": [u for u in found["files"] if u in files], "folders": sorted(folders)}
             if after != found:                             # what is taken away is forgotten, so putting it back is new

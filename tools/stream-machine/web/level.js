@@ -47,15 +47,25 @@
     if (!found[key]) {
       // The address is built again on this page's own origin, so nothing can send the request anywhere else.
       var here = new URL(url, window.location.origin);
-      found[key] = fetch(window.location.origin + "/" + here.pathname.replace(/^\/+/, "") + here.search).then(function (r) {
-        if (!r.ok || Number(r.headers.get("Content-Length") || 0) > LARGEST) throw new Error("not measured");
-        return r.arrayBuffer();
-      }).then(function (bytes) {
-        return new Promise(function (resolve, reject) {
-          var also = ctx.decodeAudioData(bytes, resolve, reject);       // newer browsers say so twice, and both are heard
-          if (also && also.catch) also.catch(function () {});
+      var address = window.location.origin + "/" + here.pathname.replace(/^\/+/, "") + here.search;
+      // Working one out means decoding the whole file, which a game can feel. So the answer is remembered between visits,
+      // against the file's size: one byte is asked for to learn that, and the file itself only when it is new.
+      found[key] = fetch(address, { headers: { Range: "bytes=0-0" } }).then(function (r) {
+        var size = Number((r.headers.get("Content-Range") || "").split("/")[1]) || 0, name = "sm-gain:" + key + "|" + size, kept = null;
+        try { kept = parseFloat(window.localStorage.getItem(name)); } catch (e) { /* no memory, so it is worked out */ }
+        if (size && kept > 0) return kept;
+        if (!r.ok || size > LARGEST) throw new Error("not measured");
+        return fetch(address).then(function (whole) { return whole.arrayBuffer(); }).then(function (bytes) {
+          return new Promise(function (resolve, reject) {
+            var also = ctx.decodeAudioData(bytes, resolve, reject);     // newer browsers say so twice, and both are heard
+            if (also && also.catch) also.catch(function () {});
+          });
+        }).then(function (buffer) {
+          var gain = measure(buffer, from, to);
+          try { if (size) window.localStorage.setItem(name, String(gain)); } catch (e) { /* full, so worked out again */ }
+          return gain;
         });
-      }).then(function (buffer) { return measure(buffer, from, to); }).catch(function () { return 1; });
+      }).catch(function () { return 1; });
     }
     return found[key];
   }
@@ -96,9 +106,11 @@
     });
   }
 
-  // Measure ahead of time, one after another, so that the first play is already even.
+  // Measure ahead of time, so that the first play is already even: one after another with a breath between, and not in the
+  // first moments, when a source that has just opened has enough to do.
   function ready(urls) {
-    (urls || []).slice(0, 100).reduce(function (chain, url) { return chain.then(function () { return gainFor(url); }); }, Promise.resolve());
+    function pause(ms) { return new Promise(function (resolve) { window.setTimeout(resolve, ms); }); }
+    (urls || []).slice(0, 100).reduce(function (chain, url) { return chain.then(function () { return gainFor(url); }).then(function () { return pause(300); }); }, pause(4000));
   }
 
   window.StreamLevel = { apply: apply, ready: ready, gainFor: gainFor, measure: measure };

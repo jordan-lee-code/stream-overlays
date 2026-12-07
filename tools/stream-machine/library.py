@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -13,6 +14,7 @@ FILES = {"widget.js": "text/javascript", "widget.css": "text/css"}
 WEB = Path(__file__).resolve().parent / "web"
 # The app's own live overlays, which are drawn from its dataset and are not StreamElements widgets. Each borrows the page,
 # the stylesheet and the settings of the overlay it grew from, and brings its own script.
+LISTED_FOR = 3                    # seconds the list of overlays is taken as unchanged
 NATIVE = HERE / "native"
 
 
@@ -39,7 +41,7 @@ class Library:
     def __init__(self, folder):
         self.stamps = {}                  # overlay -> what its code was when first asked
         self.folder = Path(folder) if folder else None
-        self.own = None
+        self.own, self.listed, self.texts = None, None, {}
 
     def design_code(self):
         """The script the overlays' dev pages use for designs. A downloaded copy has it beside the overlays."""
@@ -96,8 +98,12 @@ class Library:
     def names(self):
         if not self.folder:
             return []
+        now = time.monotonic()
+        if self.listed and now - self.listed[0] < LISTED_FOR:     # asked hundreds of times for one page of the dashboard
+            return self.listed[1]
         found = {p.parent.parent.name for p in self.folder.glob("*/widget/fields.json") if NAME.match(p.parent.parent.name)}
-        return sorted(found | set(self.natives()))
+        self.listed = (now, sorted(found | set(self.natives())))
+        return self.listed[1]
 
     def has(self, name):
         return isinstance(name, str) and name in self.names()
@@ -108,9 +114,9 @@ class Library:
         made = self.native(name)
         if made:
             if made.get("own"):
-                return (NATIVE / name / file).read_text(encoding="utf-8")
+                return self.text(NATIVE / name / file)
             if file == "widget.js" and not made.get("replay"):
-                return (NATIVE / name / file).read_text(encoding="utf-8")
+                return self.text(NATIVE / name / file)
             text = self.read(made["base"], file)              # a replayed one runs the very script it grew from
             if file != "fields.json":
                 return text
@@ -119,7 +125,16 @@ class Library:
                 fields = dict(keepFor={"type": "dropdown", "label": "How long this one counts", "value": made["keep"], "group": "Counting",
                                        "options": {"stream": "This stream, starting afresh with the next", "reset": "Across streams, until you start it again"}}, **fields)
             return json.dumps(fields, ensure_ascii=False)
-        return (self.folder / name / "widget" / file).read_text(encoding="utf-8")
+        return self.text(self.folder / name / "widget" / file)
+
+    def text(self, path):
+        """A file's words, read again only when it has changed."""
+        found = path.stat()
+        mark = (found.st_mtime_ns, found.st_size)
+        kept = self.texts.get(path)
+        if not kept or kept[0] != mark:
+            kept = self.texts[path] = (mark, path.read_text(encoding="utf-8"))
+        return kept[1]
 
     def stamp(self, name):
         """Something that changes when the code an overlay's page runs changes, so that a source left open across an

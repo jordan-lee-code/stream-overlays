@@ -318,6 +318,7 @@
   var link = { run: 0, timer: null, seen: false, failures: 0, drawId: 0, noticeId: 0, replayId: 0, known: {} };
 
   var IDLE_DEG_PER_MS = 0.006; // ~6 degrees/second gentle drift
+  var IDLE_EVERY_MS = 30;
 
   var el = {};
   var ctx = null;
@@ -1136,6 +1137,8 @@
   function idleFrame(now) {
     if (!idleLast) idleLast = now;
     var dt = now - idleLast;
+    // Thirty times a second is as smooth as a drift this slow can look, and costs a game half as much as sixty.
+    if (dt > 0 && dt < IDLE_EVERY_MS) { requestAnimationFrame(idleFrame); return; }
     idleLast = now;
     if (cfg.idleSpin && !state.spinning && dt > 0 && dt < 500) {
       rotation = (rotation + dt * IDLE_DEG_PER_MS) % 360;

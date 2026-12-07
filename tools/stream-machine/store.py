@@ -24,7 +24,8 @@ def save_json(path, value, private=False):
     handle = os.open(spare, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600 if private else 0o644)
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as out:
-            json.dump(value, out, ensure_ascii=False, indent=1)
+            # In one go and without spacing: several times quicker, and some of these are written with every alert.
+            out.write(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
         os.replace(spare, path)
     finally:
         if spare.exists():

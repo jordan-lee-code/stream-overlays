@@ -85,12 +85,19 @@ def finder(word):
     return re.compile(rf"(?<!{letter})(?:{'|'.join(ways)})(?!{letter})")
 
 
+@functools.lru_cache(maxsize=8)
+def prepared(blocked):
+    """The blocked words made ready once, not again for every line of chat: (first letter, how to find it)."""
+    words = (plain(w).strip() for w in re.split(r"[,\n]", blocked))
+    return tuple((word[0], finder(word)) for word in words if word)
+
+
 def stopped(text, blocked):
     """Whether something holds a blocked word. `blocked` is the words with commas between."""
     found = plain(text)
     versions = (found, found.translate(LEET))
-    words = (plain(w).strip() for w in re.split(r"[,\n]", str(blocked)))
-    return any(finder(word).search(version) for word in words if word for version in versions)
+    # A word cannot be there if its first letter is not, which rules out most of the list at once.
+    return any(first in version and how.search(version) for version in versions for first, how in prepared(str(blocked)))
 
 
 def said_name(name, blocked=""):
