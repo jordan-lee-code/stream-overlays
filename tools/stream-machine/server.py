@@ -298,6 +298,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"rows": app.games.order()})
             if rest == ["thanks"]:
                 return self.json({"kinds": app.thanks.config(), "botOn": app.chatbot.on()})
+            if rest == ["chatbot", "export"]:
+                return self.json(app.chatbot.share())
             if rest == ["follows"]:
                 return self.json(dict(app.follows.config(), botOn=app.chatbot.on()))
             if rest == ["ducking"]:
@@ -566,6 +568,8 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["chatbot", "variable"]:
             app.chatbot.set_variable(sent.get("name", ""), sent.get("value", ""))
             return self.json({})
+        if rest == ["chatbot", "import"]:
+            return self.json(app.chatbot.take(sent, lambda words: commandwords.check(app, words, "")))
         if rest == ["chatbot", "stock"]:
             return self.json({"added": app.chatbot.stock()})
         if rest == ["chatbot", "reset"]:

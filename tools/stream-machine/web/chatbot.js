@@ -6,6 +6,15 @@
 
   function chatbot(ui) {
     var el = ui.el, button = ui.button, api = ui.api, view = ui.view;
+    var importing = el("input", { type: "file", accept: ".json,application/json", style: "display:none", onchange: function () {
+      var file = importing.files[0];
+      importing.value = "";
+      if (!file || file.size > 500000) return;
+      file.text().then(function (text) { return api("chatbot/import", JSON.parse(text)); }).then(function (r) {
+        ui.toast("Added " + r.added.length + ", switched off for you to look over." + (r.left.length ? " Left out " + r.left.length + ": " + r.left.slice(0, 3).map(function (x) { return x.name; }).join(", ") + "." : ""), !r.added.length);
+        ui.go("chatbot");
+      }).catch(function (e) { ui.failed(e instanceof SyntaxError ? new Error("That file could not be read.") : e); });
+    } });
     function card(title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); }
     function soft(text) { return el("p", { "class": "soft", text: text }); }
     function row(kids) { return el("div", { "class": "row", style: "margin-top:6px" }, kids); }
@@ -227,6 +236,11 @@
       view.appendChild(row([button("Save the chat bot", function () { save().catch(ui.failed); }, "primary")]));
       view.appendChild(card("Chat bot commands", [soft("Say puts it in chat. Mention puts the asker's name on the front. Reply answers their message. Whisper sends it to them alone, which Twitch only allows from an account with a verified phone number, and limits."),
         row([el("span", { text: "The app's own commands, such as !points, !subs and !watchtime, answer with" }), builtin]), search, host, row([button("Build a new command", function () { addCommand({ name: "!", reply: "", group: "Your own" }, true); }, "primary"),
+        button("Export commands", function () {
+          api("chatbot/export").then(function (d) { ui.save("stream-machine-commands.json", new Blob([JSON.stringify(d, null, 2)], { type: "application/json" })); }).catch(ui.failed);
+        }),
+        button("Import commands", function () { importing.click(); }),
+        importing,
         button("Bring back ready-made ones", function () {
           save().then(function () { return api("chatbot/stock", {}); }).then(function (r) { ui.toast(r.added ? "Added " + r.added + "." : "They are all there already."); if (r.added) ui.go("chatbot"); }).catch(ui.failed);
         })])]));

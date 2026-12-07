@@ -175,6 +175,32 @@ class ChatBot:
             self.stock(newer_than=had)
             self.settings.set("chatbot_stocked", readymade.VERSION)
 
+    SHARED = ("name", "reply", "access", "cooldown", "group", "how", "cost")
+
+    def share(self):
+        """The commands as something to give to somebody else. What a command plays is a file on this computer, so it is
+        left out, and so is a command that only plays something."""
+        return {"streamMachineCommands": 1, "commands": [{k: row[k] for k in self.SHARED if k in row} for row in self.config()["commands"] if row.get("reply")]}
+
+    def take(self, shared, check):
+        """Adds somebody else's commands, switched off until they have been looked over. One whose word is taken, or that
+        is not a sound command, is left out and named with why."""
+        if not isinstance(shared, dict) or shared.get("streamMachineCommands") != 1 or not isinstance(shared.get("commands"), list):
+            raise ValueError("That is not a file of commands from Stream Machine.")
+        added, left = [], []
+        for given in shared["commands"][:300]:
+            row = {k: given[k] for k in self.SHARED if isinstance(given, dict) and k in given}
+            row["on"] = False
+            name = str(row.get("name", "")).strip().lower()
+            try:
+                check([name])
+                config = self.config()
+                self.save(dict(config, commands=config["commands"] + [row]))
+                added.append(name)
+            except (ValueError, TypeError, AttributeError) as error:
+                left.append({"name": name or "a command", "why": str(error)})
+        return {"added": added, "left": left}
+
     def stock(self, newer_than=0):
         """Add the ready-made commands that are not there. One you already have by the same word is left as yours, and
         when new ones arrive with an update only those are added, so that what you removed stays removed. Returns how

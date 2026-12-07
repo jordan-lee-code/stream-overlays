@@ -49,7 +49,7 @@ def find(places=None, which=shutil.which):
 
 
 def command(browser, address, profile):
-    return [browser, f"--app={address}", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
+    return [browser, f"--app={address}", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--disk-cache-size=52428800",
             "--window-size=1320,900", "--class=StreamMachine"]
 
 

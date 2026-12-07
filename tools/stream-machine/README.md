@@ -115,6 +115,8 @@ Arrivals are shouted out once a stream each, while you are live and the chat bot
 
 What it says depends on what the other streamer was last doing. A game is named ("They were last playing Stardew Valley!"). Categories that are not games, such as Just Chatting, Pools, Hot Tubs, and Beaches, ASMR, Music, Art or Food & Drink, each have their own words, which you can change, remove or add to, and a channel with no category gets a message that needs none. Messages can use `{name}`, `{login}`, `{game}`, `{title}`, `{viewers}` and any part from the builder, and you can try one against a real channel or a pretend category without sending anything. It writes as your channel. Moderation is left to Twitch's AutoMod and your usual tools.
 
+**Sharing commands.** **Export commands** saves them to a file to give to a friend or keep, and **Import commands** adds somebody's file. Imported ones arrive switched off for you to look over, one whose word you already use is left out, and sounds are not included since they are files on your computer.
+
 ## Rewards
 
 Under **Rewards**, a channel point reward can play a sound, show a picture and words, change OBS scene (and change back), and say something in chat. Sounds and pictures play on the **stage**, one more browser source: make it the size of your canvas and put it above the rest.

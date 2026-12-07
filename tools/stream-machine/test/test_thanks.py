@@ -45,6 +45,17 @@ class Saying(AppCase):
         self.happen("subscriber-latest", name="/clear", amount=1)
         self.assertEqual(self.said, ["clear"])
 
+    def test_commands_can_be_given_to_somebody_else_and_arrive_switched_off(self):
+        config = self.app.chatbot.config()
+        self.app.chatbot.save(dict(config, commands=[{"name": "!hug", "reply": "{user} sends a hug"}, {"name": "!horn", "sound": "/assets/Sounds/h.mp3"}]))
+        shared = self.ask("/api/chatbot/export")[1]
+        self.assertEqual([(c["name"], "sound" in c) for c in shared["commands"]], [("!hug", False)])
+        shared["commands"] += [{"name": "!wave", "reply": "o/"}, {"name": "!points", "reply": "mine now"}, {"name": "bad", "reply": "x"}, "nonsense"]
+        done = self.ask("/api/chatbot/import", shared)[1]
+        self.assertEqual((done["added"], [x["name"] for x in done["left"]]), (["!wave"], ["!hug", "!points", "bad", "a command"]))
+        self.assertEqual([c["on"] for c in self.app.chatbot.config()["commands"] if c["name"] == "!wave"], [False])
+        self.assertEqual(self.ask("/api/chatbot/import", {"commands": []})[0], 400)
+
 
 if __name__ == "__main__":
     unittest.main()
