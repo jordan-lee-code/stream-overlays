@@ -12,6 +12,7 @@ import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import blocklist
 import naturalvoice
 import pronouns
 import speech
@@ -99,6 +100,18 @@ class Voices(unittest.TestCase):
         self.speech.save({"choose": True})
         self.speech.command("voice default", "Ann")
         self.assertEqual(self.speech.kind_for("Ann"), "neutral")
+
+    def test_the_blocked_words_start_filled_in_and_match_whole_words_only(self):
+        blocked = self.speech.config()["blocked"]
+        self.assertEqual(blocked, blocklist.WORDS)
+        for word in blocked.split(", "):
+            for typed in (word, word.upper() + "!", "well " + word + " then", "".join(c * 3 for c in word), " ".join(word.replace(" ", ""))):
+                self.assertEqual(speech.readable(typed, blocked), "", word[:1] + "..." + str(len(word)))
+        for fine in ("Scunthorpe is lovely", "a grape and a raccoon", "flying to Niger", "do not snigger", "spicy food", "here's pic of my cat", "my therapist",
+                     "check my pedometer", "fire retardant", "the analyst had a cocktail", "queer and gay and proud", "they/them", "Dickens is on the telly"):
+            self.assertEqual(speech.readable(fine, blocked), fine)
+        self.speech.save({"blocked": "pineapple"})
+        self.assertEqual([speech.readable(t, self.speech.config()["blocked"]) for t in ("p1neapple", "pineapples", "an apple")], ["", "", "an apple"])
 
     def test_pronouns_choose_the_voice_unless_the_viewer_has(self):
         for held, kind in ((("sheher", None), "femme"), (("sheher", "theythem"), "femme"), (("theythem", "sheher"), "femme"), (("hehim", None), "masc"),

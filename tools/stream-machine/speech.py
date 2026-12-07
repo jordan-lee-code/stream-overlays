@@ -7,6 +7,7 @@ out, and a message with a word you have listed is not read at all.
 
 Which kind of voice reads somebody is what they chose with `!tts voice`, or else the one that goes with their pronouns."""
 import collections
+import functools
 import io
 import os
 import re
@@ -17,9 +18,11 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import wave
 from pathlib import Path
 
+import blocklist
 import naturalvoice
 
 KINDS = {"cheer-latest": "bits", "tip-latest": "tips", "subscriber-latest": "subs", "redemption-latest": "points"}
@@ -28,7 +31,7 @@ KEPT = 60
 CHEERMOTE = re.compile(r"\b[A-Za-z]{2,25}\d{1,7}\b")
 LINK = re.compile(r"\b(?:https?://|www\.)\S+|\b\S+\.(?:com|net|org|tv|gg|io|co\.uk)\b\S*", re.I)
 KINDS_OF_VOICE = ("femme", "masc", "neutral")
-DEFAULTS = {"on": False, "bits": 100, "tips": 1, "subs": True, "points": False, "blocked": "",
+DEFAULTS = {"on": False, "bits": 100, "tips": 1, "subs": True, "points": False, "blocked": blocklist.WORDS,
             "voice": "neutral", "choose": True, "pronouns": True, "femme": "af_heart", "masc": "am_michael", "blend": 50, "speed": 100, "threads": 2}
 RANGES = {"blend": (0, 100), "speed": (50, 200), "threads": (1, 8)}
 MOST_CHOICES = 20000
@@ -59,16 +62,44 @@ def command(voice, text_file, sound_file):
     return [program, "-f", text_file, "-w", sound_file], {}
 
 
+LEET = str.maketrans("013457@$!|", "oieastasii")
+
+
+def plain(text):
+    """Lower case, without accents and other marks."""
+    return "".join(c for c in unicodedata.normalize("NFKD", str(text).lower()) if not unicodedata.combining(c))
+
+
+@functools.lru_cache(maxsize=2000)
+def finder(word):
+    """A blocked word as it might really be typed: as a whole word, with letters stretched or spaced out, or as a plural.
+    Only whole words, so that blocking one does not also block every longer word that happens to hold it."""
+    if not word.isascii():
+        return re.compile(re.escape(word))              # other scripts often have no spaces to tell words apart
+    letter = r"[^\W\d_]"
+    parts = ["".join(re.escape(c) + "+" for c in part) for part in word.split()]
+    ways = [r"[\W_]*".join(parts) + r"(?:s+|es|z+)?"]
+    single = word.replace(" ", "")
+    if len(single) > 2:
+        ways.append(r"[\W_]+".join(re.escape(c) + "+" for c in single))
+    return re.compile(rf"(?<!{letter})(?:{'|'.join(ways)})(?!{letter})")
+
+
+def stopped(text, blocked):
+    """Whether something holds a blocked word. `blocked` is the words with commas between."""
+    found = plain(text)
+    versions = (found, found.translate(LEET))
+    words = (plain(w).strip() for w in re.split(r"[,\n]", str(blocked)))
+    return any(finder(word).search(version) for word in words if word for version in versions)
+
+
 def readable(message, blocked=""):
     """A viewer's message as it should be read, or nothing when it should not be."""
     text = "".join(c for c in str(message) if c.isprintable())
+    if stopped(text, blocked):
+        return ""
     text = LINK.sub(" a link ", CHEERMOTE.sub(" ", text))
-    text = " ".join(text.split())[:LONGEST]
-    low = text.lower()
-    for word in (w.strip().lower() for w in str(blocked).split(",")):
-        if word and word in low:
-            return ""
-    return text
+    return " ".join(text.split())[:LONGEST]
 
 
 class Speech:
@@ -94,7 +125,7 @@ class Speech:
                     raise ValueError("Give the smallest amount as a whole number.")
                 kept[key] = sent[key]
         if "blocked" in sent:
-            kept["blocked"] = str(sent["blocked"])[:2000]
+            kept["blocked"] = str(sent["blocked"])[:5000]
         for key in ("choose", "pronouns"):
             if key in sent:
                 kept[key] = sent[key] is True
@@ -121,7 +152,7 @@ class Speech:
 
     def status(self):
         natural = dict(self.natural.status(), names=naturalvoice.NAMES, femmes=list(naturalvoice.FEMME), mascs=list(naturalvoice.MASC)) if self.natural else {}
-        return dict(self.config(), voice=self.can(), problem=self.problem, natural=natural, choices=len(self.choices()))
+        return dict(self.config(), voice=self.can(), problem=self.problem, natural=natural, choices=len(self.choices()), starter=blocklist.WORDS)
 
     # ---- which voice reads whose messages --------------------------------------------------------------------------
 

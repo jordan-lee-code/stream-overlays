@@ -87,10 +87,23 @@
     function drawSpeech(v) {
       speechHost.textContent = "";
       var on = tick("Read viewers' messages aloud with alerts", v.on), bits = number(v.bits, 0, 1000000, "Fewest bits"), tips = number(v.tips, 0, 1000000, "Smallest tip");
-      var subs = tick("Resub messages", v.subs), rewards = tick("Messages sent with channel point rewards", v.points), blocked = text(v.blocked, "Words that stop a message being read, with commas between", { "class": "grow" });
+      var subs = tick("Resub messages", v.subs), rewards = tick("Messages sent with channel point rewards", v.points), blocked = el("textarea", { "aria-label": "Words that stop a message being read, with commas between", rows: 8, style: "width:100%" });
+      blocked.value = v.blocked;
       speechHost.appendChild(on.node);
       speechHost.appendChild(row([el("span", { text: "Cheers from" }), bits, el("span", { text: "bits, and tips from" }), tips]));
-      speechHost.appendChild(subs.node); speechHost.appendChild(rewards.node); speechHost.appendChild(row([blocked]));
+      speechHost.appendChild(subs.node); speechHost.appendChild(rewards.node);
+      var count = v.blocked.split(/[,\n]/).filter(function (w) { return w.trim(); }).length;
+      // Folded away, so these are only in front of you when you come looking for them.
+      speechHost.appendChild(el("details", { style: "margin-top:8px" }, [
+        el("summary", { text: "Words that stop a message being read (" + count + "). Contains offensive language." }),
+        soft("It starts with common slurs and the worst language, so you do not have to think of them. Add or remove as you like, with commas between. Only whole words count, including stretched or spaced out spellings. This applies to everything read aloud."),
+        blocked,
+        row([button("Add the starting list back", function () {
+          var have = blocked.value.split(/[,\n]/).map(function (w) { return w.trim(); }).filter(Boolean);
+          v.starter.split(", ").forEach(function (w) { if (have.indexOf(w) < 0) have.push(w); });
+          blocked.value = have.join(", ");
+          ui.toast("Added. Press Save reading aloud to keep it.");
+        })])]));
       speechHost.appendChild(row([button("Save reading aloud", function () {
         api("speech", { on: on.box.checked, bits: whole(bits), tips: whole(tips), subs: subs.box.checked, points: rewards.box.checked, blocked: blocked.value })
           .then(function (r) { ui.toast("Saved."); drawSpeech(r); }).catch(ui.failed);

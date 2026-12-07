@@ -786,8 +786,10 @@ class App:
         """Where a cheer's message can be heard, when messages are to be read aloud after the video."""
         if not self.bits.options()["aloud"] or not self.speech.can():
             return ""
-        words = speech.readable(message, self.speech.config().get("blocked", ""))
-        return self.speech.offer(f"{name} says: {words}", speaker=name) if words else ""
+        blocked = self.speech.config()["blocked"]
+        words = speech.readable(message, blocked)
+        said = speech.readable(name, blocked) or "Someone"
+        return self.speech.offer(f"{said} says: {words}", speaker=name) if words else ""
 
     def alert_box_is_quiet(self, instance, listener, event):
         """Whether the Alert Box is spared a cheer that Bit Alerts is showing, or holding. Never while no Bit Alerts source
