@@ -151,7 +151,9 @@ Backups leave out sign-ins, and the keys some overlays hold (for Last.fm, Pear, 
 
 ## Quote book
 
-`!quote` says one at random, or `!quote 12`, or `!quote pancakes` for one with that word. Moderators add with `!addquote` and remove with `!delquote 12`, and the **Chat bot** page lists them all. Each keeps the game and the day, and when one is removed the quotes after it move down a number, so there are never gaps.
+You and your moderators add a quote with who said it: `!quote add "Hello There" - @journeyingjordan`. The name is checked with Twitch, and the quote is kept against that person, so it stays theirs if they change their name. Leave the `- @name` off and it is kept with nobody named. `!quote remove 3` takes one out, and those after it move down a number.
+
+Anyone can ask: `!quote` for one at random, `!quote 3` by number, `!quote pizza` for one with that word in it, or `!quote @journeyingjordan` for something that person said. The reply names them, which on Twitch also lets them know. Quotes can be added and removed on the **Chat bot** page too, where each name links to the channel. `!addquote` and `!delquote` still work.
 
 ## How commands answer
 

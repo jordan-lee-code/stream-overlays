@@ -86,7 +86,8 @@ def chat_bot(app):
                 {"type": row["name"], "anyone": row["access"] == "everyone", "does": row["reply"], "for": row["access"]})
     for name in sorted(own, key=lambda n: (n != "Your own", n)):
         groups.append({"title": f"Chat bot: {name}", "who": "", "commands": own[name]})
-    built = []
+    built = [{"type": '!quote add "words" - @name', "anyone": False, "does": "Keeps a quote and who said it"},
+             {"type": "!quote remove <number>", "anyone": False}]
     if config["shoutout"]["command"]:
         built.append({"type": "!so <name>", "anyone": False, "does": "Gives a shoutout"})
     if app.tally.on():

@@ -575,7 +575,10 @@ class Handler(BaseHTTPRequestHandler):
             book = app.chatbot.quotes()
             if "remove" in sent:
                 return self.json({"removed": book.remove(sent.get("remove"))})
-            return self.json({"number": book.add(sent.get("add", ""))})
+            said, number = app.chatbot.add_quote(str(sent.get("add", "")), str(sent.get("by", "")))
+            if not number:
+                raise ValueError(said)
+            return self.json({"number": number})
         if rest == ["backup"]:
             return self.answer(200, backup.make(app.data.folder), "application/zip")
         if len(rest) == 2 and rest[0] == "songs":

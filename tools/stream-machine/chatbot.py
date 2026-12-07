@@ -225,7 +225,39 @@ class ChatBot:
             found = self.ask("channels?broadcaster_id=" + me) if me else []
             return found[0].get("game_name", "") if found else ""
         changed = (lambda held: self.settings.set("quotes", held)) if kept else (lambda held: None)
-        return quotebook.Quotes(self.settings.get("quotes", {}), changed, game, self.clock)
+        return quotebook.Quotes(self.settings.get("quotes", {}), changed, game, self.clock,
+                                lambda login: self.twitch_user(login) or None)
+
+    def twitch_user(self, login):
+        """Who a name belongs to, {} when Twitch has nobody by it, or None when it could not be asked."""
+        try:
+            found = (self.account.helix("users?login=" + login).get("data") or [None])[0]
+        except TwitchError:
+            return None
+        return {"login": login, "name": str(found.get("display_name") or login), "id": str(found.get("id", ""))} if found else {}
+
+    def add_quote(self, text, by=""):
+        """Keep a quote from chat or the page. Returns what to say about it, and its number or nothing."""
+        words, named = quotebook.split(text)
+        login = str(by).strip().lstrip("@").lower() or named
+        if not words:
+            return "Type the quote after !quote add, such as !quote add \"Hello there\" - @name", ""
+        if login and (not re.fullmatch(r"[a-z0-9_]{1,25}", login) or self.twitch_user(login) == {}):
+            return f"There is nobody on Twitch called {login[:25]}, so nothing was saved.", ""
+        number = self.quotes().add(words, login)
+        return (f"Saved as quote number {number}." if number else "The quote book is full."), number
+
+    def quote_command(self, rest, badges):
+        """!quote add and !quote remove, for you and your moderators. What to say, or None for anything else."""
+        action, _, more = rest.partition(" ")
+        action, more = action.lower(), more.strip()
+        if not badges & {"broadcaster", "moderator"} or not more:
+            return None
+        if action == "add":
+            return self.add_quote(more)[0]
+        if action == "remove" and more.lstrip("#").isdigit():
+            return "Quote removed." if self.quotes().remove(more) else f"There is no quote number {more.lstrip('#')}."
+        return None
 
     def variables(self):
         return expressions.Variables(self.settings.get("chatbot_variables", {}),
@@ -360,6 +392,10 @@ class ChatBot:
         config = self.config()
         if word == "!so" and config["shoutout"]["command"] and badges & {"broadcaster", "moderator"} and rest:
             return self.shout(rest.split()[0].lstrip("@"))
+        if word == "!quote":
+            said = self.quote_command(rest, badges)
+            if said is not None:
+                return self.answer(config["builtinHow"], said, event)
         mine = any(row["name"] == word and row["on"] for row in config["commands"])
         if self.tally and not mine:
             said = self.tally.command(word, rest, str(event.get("chatter_user_name", "")), badges)

@@ -236,6 +236,28 @@ class Bot(helpers.Case):
         self.assertEqual(said(), "Unpacking!")
         self.assertEqual(self.bot.try_shoutout({}, game="Tetris", message="{lastcategory}")["said"], "Tetris")
 
+    def test_a_quote_is_kept_against_whoever_said_it(self):
+        self.bot.stock()
+        usual = self.account.helix
+        self.account.helix = lambda path, method="GET", body=None: (
+            {"data": [{"id": "77", "display_name": "JourneyingJordan"}] if path.endswith("=journeyingjordan") else []}
+            if path.startswith("users?login=") else usual(path, method, body))
+        self.bot.save(self.bot.config())
+        mod = lambda text: self.hear(text, badges=["moderator"])
+        self.hear('!quote add "not allowed" - @journeyingjordan')
+        mod('!quote add "Hello There" - @JourneyingJordan')
+        rows = self.bot.quotes().rows
+        self.assertEqual([(r["text"], r["by"]) for r in rows], [("Hello There", {"login": "journeyingjordan", "name": "JourneyingJordan", "id": "77"})])
+        self.assertIn("Saved as quote number 1.", self.account.said()[-1])
+        mod("!quote add \u201cwell-known - fact\u201d")
+        self.assertEqual((self.bot.quotes().rows[1]["text"], "by" in self.bot.quotes().rows[1]), ("well-known - fact", False))
+        mod('!quote add "who?" - @nobodyhere')
+        self.assertEqual(len(self.bot.quotes().rows), 2)
+        self.assertIn("nobody on Twitch called nobodyhere", self.account.said()[-1])
+        self.assertIn('"Hello There" - @JourneyingJordan (', self.bot.quotes().said("@journeyingjordan", __import__("random")))
+        mod("!quote remove 1")
+        self.assertEqual([r["text"] for r in self.bot.quotes().rows], ["well-known - fact"])
+
     def test_a_raid_is_shouted_out(self):
         self.set(shoutout={"raid": True, "minViewers": 5, "message": "see {name} ({viewers})"})
         self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 3})
