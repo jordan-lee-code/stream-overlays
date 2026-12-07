@@ -88,7 +88,8 @@
       var one = { reward: p.text(r.reward, "Reward name, exactly as on Twitch", { "class": "grow" }), words: p.text(r.words, "Words on stream: {user} {input} {reward}", { "class": "grow" }),
         message: p.text(r.message, "Say in chat: {user} {input} {reward}", { "class": "grow" }), sound: p.text(r.sound, "Sound", { "class": "grow" }), picture: p.text(r.picture, "Picture", { "class": "grow" }),
         scene: p.text(r.scene, "Change OBS to this scene", { list: "scenes", "class": "grow" }), volume: p.number(r.volume === undefined ? 70 : r.volume, 0, 100, "Volume"),
-        seconds: p.number(r.seconds || 8, 1, 120, "Seconds"), back: p.tick("Change back afterwards", r.back), on: p.tick("On", r.on !== false) };
+        seconds: p.number(r.seconds || 8, 1, 120, "Seconds"), back: p.tick("Change back afterwards", r.back), on: p.tick("On", r.on !== false),
+        move: window.StreamMoveChooser(el, r.move) };
       function chooser(input, accept, label, kind) {
         var file = el("input", { type: "file", accept: accept, style: "display:none", onchange: function () { if (file.files[0]) ui.upload(file.files[0], input, function () {}, "rewards"); } });
         return [button(label, function () { file.click(); }), ui.mine(kind, input, function () {}, "rewards"), file];
@@ -96,7 +97,7 @@
       one.node = el("div", { "class": "card", style: "margin-top:12px" }, [p.row([one.reward, one.on.node]), p.row([one.words]),
         p.row([one.sound].concat(chooser(one.sound, ".mp3,.wav,.ogg,.m4a,.webm", "Add a sound", "sound"), [el("span", { text: "volume" }), one.volume])),
         p.row([one.picture].concat(chooser(one.picture, ".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm", "Add a picture or video", "picture"), [el("span", { text: "seconds" }), one.seconds])),
-        p.row([one.scene, one.back.node]), p.row([one.message]),
+        p.row([one.scene, one.back.node, one.move]), p.row([one.message]),
         p.row([button("Test (save first)", function () {
           ui.api("actions/test", { index: rules.indexOf(one) }).then(function (d) { ui.toast(d.problem || (d.open ? "Played." : "The stage is not open."), !!d.problem || !d.open); }).catch(ui.failed);
         }), button("Remove", function () { rules.splice(rules.indexOf(one), 1); one.node.remove(); }, "danger")])]);
@@ -106,7 +107,7 @@
     view.appendChild(p.row([button("Add a reward action", function () { add({}); }), button("Save", function () {
       ui.api("actions", { rules: rules.map(function (r) {
         return { reward: r.reward.value, words: r.words.value, message: r.message.value, sound: r.sound.value, picture: r.picture.value, scene: r.scene.value,
-          volume: parseInt(r.volume.value, 10), seconds: parseInt(r.seconds.value, 10), back: r.back.box.checked, on: r.on.box.checked };
+          volume: parseInt(r.volume.value, 10), seconds: parseInt(r.seconds.value, 10), back: r.back.box.checked, on: r.on.box.checked, move: r.move.value };
       }) }).then(function () { ui.toast("Saved."); }).catch(ui.failed);
     }, "primary")]));
     p.found("actions").then(function (d) { d.rules.forEach(add); if (d.problem) ui.toast(d.problem, true); }).catch(ui.failed);

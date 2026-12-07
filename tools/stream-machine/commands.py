@@ -28,6 +28,7 @@ ACTIONS = {
     "stream-goals": ("show", "set <what> <n>", "add <what> <n>", "subtract <what> <n>", "reset", "pause", "resume", "show snapshot", "hide snapshot"),
     "sub-goals": ("show incentives", "add incentive <subs> <words>", "remove incentive <number or words>", "clear incentives", "add subs <n>", "subtract subs <n>", "set subs <n>", "add bits <n>", "add tips <amount>", "reset subs", "start subs", "stop subs"),
     "subathon": ("show", "add <time>", "subtract <time>", "set <time>", "pause", "resume", "lock", "unlock", "release", "reset", "reset cap", "set day <n>", "set powerup <times> [time] [events]", "set powerup off", "sleep", "wake", "add incentive", "remove incentive", "clear incentives", "show incentives", "add subs <n>", "subtract subs <n>", "set subs <n>", "add bits <n>", "add tips <amount>", "reset subs", "start subs", "stop subs"),
+    "transitions": ("show [kind] [seconds]", "close [kind]", "open"),
     "task-list": ("show", "add <words>", "done <number or words>", "undo <number or words>", "edit <number> <words>", "remove <number or words>", "clear", "clear all"),
     "tier3-spotlight": ("next", "add <name>", "remove <name>", "clear"),
     "unified-bar": ("show [card]", "hide", "next", "add <card> <part>", "remove <card> [part]", "clear <part>", "set <what> <n>", "reset"),
@@ -124,6 +125,11 @@ def active(app):
         groups.append({"title": "Song requests", "who": "", "commands": songs})
     elif app.songs.used():
         idle.append({"title": "Song requests", "why": "The song bot is not switched on."})
+    if app.moves.config()["on"]:
+        word = app.moves.config()["word"]
+        groups.insert(0, {"title": "Scene moves", "who": "You and moderators", "note": "" if app.chatbot.on() else "The chat bot is not running, so these are not heard.",
+                          "commands": [{"type": f"{word} <move> [seconds]", "anyone": False, "does": "Makes a move: split, stack, pip, camera, squeeze, drop, tiny, upside or spin"},
+                                       {"type": f"{word} back", "anyone": False, "does": "Puts the scene back"}]})
     if app.lobby.config()["on"]:
         word = app.lobby.config()["word"]
         groups.insert(0, {"title": "Viewer queue", "who": "Anyone", "note": "" if app.chatbot.on() else "The chat bot is not running, so these are not heard.",

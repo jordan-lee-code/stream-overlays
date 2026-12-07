@@ -15,6 +15,7 @@ MOST = 100
 class Turns:
     def __init__(self, ducking=None, clock=time.monotonic):
         self.ducking, self.clock = ducking, clock
+        self.watch = lambda key, on: None   # told as each turn begins and ends
         self.lock = threading.RLock()
         self.line = []                      # [{"key", "kind", "who": {id: last heard}, "since": when it began or None}]
 
@@ -32,6 +33,7 @@ class Turns:
         self.line.remove(ticket)
         if ticket["since"] is not None:
             self.duck(ticket, False)
+            self.watch(ticket["key"], False)
 
     def ask(self, who, kind, key):
         """Whether it is this player's turn yet. Asked again and again until it is, and now and then while it goes on."""
@@ -51,6 +53,7 @@ class Turns:
                 return False
             if ticket["since"] is None:
                 ticket["since"] = now
+                self.watch(ticket["key"], True)
             self.duck(ticket, True)
             return True
 

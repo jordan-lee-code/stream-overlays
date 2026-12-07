@@ -1,0 +1,70 @@
+{
+  "width": 480,
+  "height": 270,
+  "fields": {
+    "animate": false
+  },
+  "script": "chat('!transition close curtains');",
+  "pictures": [
+    {
+      "file": "default.png",
+      "width": 480,
+      "height": 270,
+      "base": "scene",
+      "fields": {
+        "animate": false
+      }
+    }
+  ],
+  "variants": [
+    {
+      "label": "curtains",
+      "fields": {
+        "animate": false
+      },
+      "script": "chat('!transition close curtains');"
+    },
+    {
+      "label": "wipe",
+      "fields": {
+        "animate": false
+      },
+      "script": "chat('!transition close wipe');"
+    },
+    {
+      "label": "swoosh",
+      "fields": {
+        "animate": false
+      },
+      "script": "chat('!transition close swoosh');"
+    },
+    {
+      "label": "iris",
+      "fields": {
+        "animate": false
+      },
+      "script": "chat('!transition close iris');"
+    },
+    {
+      "label": "blinds",
+      "fields": {
+        "animate": false
+      },
+      "script": "chat('!transition close blinds');"
+    },
+    {
+      "label": "pixels",
+      "fields": {
+        "animate": false
+      },
+      "script": "chat('!transition close pixels');"
+    },
+    {
+      "label": "static",
+      "fields": {
+        "animate": false
+      },
+      "script": "chat('!transition close static');"
+    }
+  ]
+}

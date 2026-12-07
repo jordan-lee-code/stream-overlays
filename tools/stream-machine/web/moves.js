@@ -1,0 +1,84 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+/* The Scene moves page: saying which OBS sources are which, trying each move, and choosing what sets one off. */
+(function () {
+  "use strict";
+  var NAMES = { split: "Split screen", stack: "Stacked", pip: "Picture in picture", camera: "Big camera", squeeze: "TV squeeze", drop: "Drop down",
+    tiny: "Tiny", upside: "Upside down", spin: "Spin" };
+  // A drop down of the moves, for the other pages that can set one off.
+  function chooser(el, chosen, none) {
+    return el("select", { "aria-label": "Scene move" }, [el("option", { value: "", text: none || "No scene move" })].concat(Object.keys(NAMES).map(function (key) {
+      return el("option", { value: key, text: NAMES[key], selected: key === chosen });
+    })));
+  }
+  function movesView(ui) {
+    var el = ui.el, button = ui.button, api = ui.api, view = ui.view;
+    function soft(text) { return el("p", { "class": "soft", text: text }); }
+    function row(kids) { return el("div", { "class": "row", style: "margin-top:6px;flex-wrap:wrap" }, kids); }
+    function card(title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); }
+    var state = el("div"), tries = el("div"), setup = el("div");
+    view.appendChild(el("h2", { text: "Scene moves" }));
+    view.appendChild(soft("OBS slides your game or camera aside to make room for something, then puts everything back where it was. It needs OBS connected, on the OBS page."));
+    view.appendChild(card("Try one", [state, tries]));
+    view.appendChild(card("Your sources and what sets a move off", [setup]));
+
+    function showState(d) {
+      state.textContent = "";
+      var words = d.playing ? NAMES[d.playing] + " is on." : d.waiting ? "The scene still needs putting back." : "Everything is where you left it.";
+      state.appendChild(row([button("Put the scene back", function () { api("moves/back", {}).then(showState).catch(ui.failed); }, d.playing || d.waiting ? "primary" : ""), el("span", { "class": "soft", text: words })]));
+      if (d.problem) state.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
+    }
+    function showTries(d) {
+      tries.textContent = "";
+      tries.appendChild(soft("Each runs for five seconds on the scene OBS is showing now. Try them before you are live."));
+      d.moves.forEach(function (m) {
+        tries.appendChild(row([button("Try", function () { api("moves/try", { move: m.id }).then(showState).catch(ui.failed); }), el("span", { text: m.label })]));
+      });
+    }
+    function showSetup(d, found) {
+      var config = d.config, names = found ? found.sources : [];
+      setup.textContent = "";
+      function source(key, none) {
+        var list = names.slice();
+        if (config[key] && list.indexOf(config[key]) === -1) list.push(config[key]);
+        return el("select", { "aria-label": key }, [el("option", { value: "", text: none })].concat(list.map(function (name) { return el("option", { value: name, text: name, selected: name === config[key] }); })));
+      }
+      function line(label, control, more) { return row([el("span", { style: "min-width:210px", text: label }), control].concat(more || [])); }
+      function choose(label, values, chosen) {
+        return el("select", { "aria-label": label }, values.map(function (v) { return el("option", { value: v, text: v.charAt(0).toUpperCase() + v.slice(1).replace("-", " "), selected: v === chosen }); }));
+      }
+      function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
+      setup.appendChild(soft(found ? "Sources listed are those in the scene " + found.scene + ". Switch scene in OBS and reopen this page to see another's." : "OBS did not answer, so sources cannot be listed. Check the OBS page."));
+      var game = source("game", "Choose your game"), camera = source("camera", "No camera"), media = source("media", "Nothing");
+      setup.appendChild(line("Your game", game));
+      setup.appendChild(line("Your camera", camera));
+      setup.appendChild(line("What fills the space", media, [el("span", { "class": "soft", text: "A browser, video or capture source in the same scene" })]));
+      var side = choose("Side for the game", ["left", "right"], config.side), corner = choose("Corner", d.corners, config.corner), fill = tick("Split and stacked fill their half, trimming the edges", config.fill);
+      var seconds = el("input", { type: "number", min: 3, max: 600, value: config.seconds, "aria-label": "Seconds", style: "width:80px" });
+      setup.appendChild(line("In split screen, game goes", side));
+      setup.appendChild(line("Small picture goes", corner));
+      setup.appendChild(fill.node);
+      setup.appendChild(line("A move lasts", seconds, [el("span", { text: "seconds" })]));
+      var bits = chooser(el, config.bits), clips = chooser(el, config.clips);
+      var bitsMedia = source("bitsMedia", "Same as above"), clipsMedia = source("clipsMedia", "Same as above");
+      setup.appendChild(line("While a bit alert plays", bits, [el("span", { text: "filling the space with" }), bitsMedia]));
+      setup.appendChild(line("While a clip shoutout plays", clips, [el("span", { text: "filling the space with" }), clipsMedia]));
+      var on = tick("You and moderators can type a command in chat", config.on);
+      var word = el("input", { type: "text", value: config.word, "aria-label": "Chat word", style: "width:120px" });
+      setup.appendChild(row([on.node, word]));
+      setup.appendChild(soft("For example " + config.word + " split, " + config.word + " pip 60 or " + config.word + " back. Channel point rewards and When things happen can make a move too, and so can the Shortcuts page."));
+      setup.appendChild(row([button("Save", function () {
+        api("moves", { game: game.value, camera: camera.value, media: media.value, side: side.value, corner: corner.value, fill: fill.box.checked, seconds: parseInt(seconds.value, 10),
+          bits: bits.value, clips: clips.value, bitsMedia: bitsMedia.value, clipsMedia: clipsMedia.value, on: on.box.checked, word: word.value })
+          .then(function (r) { ui.toast("Saved."); showState(r); showSetup(r, found); }).catch(ui.failed);
+      }, "primary")]));
+    }
+    api("moves").then(function (d) {
+      showState(d); showTries(d); showSetup(d, null);
+      api("moves/sources").then(function (found) { showSetup(d, found); }).catch(function () {});
+    }).catch(ui.failed);
+    ui.onRefresh(function () { api("moves").then(showState).catch(function () {}); });
+  }
+  window.StreamViews = window.StreamViews || {};
+  window.StreamViews.moves = movesView;
+  window.StreamMoveChooser = chooser;
+}());

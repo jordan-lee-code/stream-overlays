@@ -22,6 +22,10 @@ const ALLOWED = {
   camera: [2, "the covered window and the open one are two states of the same frame"],
   subathon: [3, "the goals panel appears once there is a goal, below a clock that stays where it is"]
 };
+// Overlays whose whole job is to move, so there is nothing that should hold still, and why.
+const MOVING = {
+  transitions: "its curtains, slats and stripes are meant to travel across the screen, and there is no panel behind them"
+};
 // The headings, clocks, big numbers and totals that have to hold still while everything around them changes.
 // The alert box has none: each alert is laid out afresh for its own picture and message, inside a panel that stays one size.
 const ANCHORS = {
@@ -171,6 +175,7 @@ async function watch(page, base, name) {
   const page = await browser(chromium);
   let failed = 0;
   for (const name of names) {
+    if (MOVING[name]) { console.log(name.padEnd(16) + "moves by design: " + MOVING[name]); continue; }
     const r = await watch(page, base, name);
     const most = ALLOWED[name] ? ALLOWED[name][0] : 1;
     const sized = r.samples > 0 && r.boxes.length <= most;

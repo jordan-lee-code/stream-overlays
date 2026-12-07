@@ -368,6 +368,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"now": app.ads.status(), "config": dict(app.ads.config(), botOn=app.chatbot.on())})
             if rest == ["shortcuts"]:
                 return self.json(app.shortcut_page())
+            if rest == ["moves"]:
+                return self.json(app.moves.status())
+            if rest == ["moves", "sources"]:
+                return self.json(app.moves.sources())
             if rest == ["lobby"]:
                 return self.json(app.lobby_page())
             if rest == ["chatbot", "export"]:
@@ -584,6 +588,17 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["goals"]:
             app.values.save_goals(sent.get("goals"))
             return self.json({"goals": app.values.goals()})
+        if rest == ["moves"]:
+            if "word" in sent and sent.get("on"):
+                commandwords.check(app, [str(sent["word"]).strip().lower()], "moves")
+            app.moves.save(sent)
+            return self.json(app.moves.status())
+        if rest == ["moves", "try"]:
+            app.moves.start(str(sent.get("move", "")), 5)
+            return self.json(app.moves.status())
+        if rest == ["moves", "back"]:
+            app.moves.back()
+            return self.json(app.moves.status())
         if rest == ["triggers"]:
             app.triggers.save(sent)
             return self.json(app.triggers.status())

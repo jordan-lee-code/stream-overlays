@@ -35,7 +35,7 @@
         var message = k.text(rule.message, "Say in chat"), discord = k.text(rule.discord, "Post to Discord"), everyone = k.tick("May ping @everyone", rule.everyone);
         var sound = k.text(rule.sound, "Sound"), picture = k.text(rule.picture, "Picture or video"), words = k.text(rule.words, "Words on stream");
         var scene = k.text(rule.scene, "OBS scene to switch to"), back = k.tick("Switch back after", rule.back), seconds = k.number(rule.seconds || 8, "Seconds");
-        var volume = k.number(rule.volume === undefined ? 70 : rule.volume, "Volume");
+        var volume = k.number(rule.volume === undefined ? 70 : rule.volume, "Volume"), move = window.StreamMoveChooser(el, rule.move);
         function file(input, label, accept, kind) {
           var chosen = el("input", { type: "file", accept: accept, style: "display:none", onchange: function () { if (chosen.files[0]) ui.upload(chosen.files[0], input, function () {}, "rewards"); } });
           return [button(label, function () { chosen.click(); }), ui.mine(kind, input, function () {}, "rewards"), chosen];
@@ -51,10 +51,10 @@
           k.row([message]), k.row([discord, everyone.node]),
           k.row([sound].concat(file(sound, "Add a sound", ".mp3,.wav,.ogg,.m4a,.webm", "sound"), [el("span", { text: "volume" }), volume])),
           k.row([picture].concat(file(picture, "Add a picture", ".png,.jpg,.jpeg,.gif,.webp,.mp4,.webm", "picture"))),
-          k.row([words]), k.row([scene, back.node, seconds, el("span", { "class": "soft", text: "seconds" })])]);
+          k.row([words]), k.row([scene, back.node, seconds, el("span", { "class": "soft", text: "seconds" }), move])]);
         var one = { read: function () {
           return { when: when.value, on: on.box.checked, least: parseFloat(least.value) || 0, message: message.value, discord: discord.value, everyone: everyone.box.checked,
-            sound: sound.value, volume: parseInt(volume.value, 10), picture: picture.value, words: words.value, scene: scene.value, back: back.box.checked, seconds: parseInt(seconds.value, 10) };
+            sound: sound.value, volume: parseInt(volume.value, 10), picture: picture.value, words: words.value, scene: scene.value, back: back.box.checked, seconds: parseInt(seconds.value, 10), move: move.value };
         } };
         rows.push(one);
         list.appendChild(node);

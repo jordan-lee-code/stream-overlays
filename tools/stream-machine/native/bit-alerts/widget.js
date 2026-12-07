@@ -107,7 +107,7 @@
     function enter() {
       if (!window.StreamTurn) return present(one);
       var sounds = /\.(mp4|webm|mov)(\?|$)/i.test(words(playing.media)) || playing.speech;
-      release = window.StreamTurn(sounds ? "bitalerts" : "silent", [one.name, one.amount, one.message, playing.media].join("|"), function () {
+      release = window.StreamTurn(sounds ? "bitalerts" : "silent", "bits|" + [one.name, one.amount, one.message, playing.media].join("|"), function () {
         window.setTimeout(function () { if (turn === mine) present(one); }, 0);
       });
     }

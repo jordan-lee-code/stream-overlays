@@ -5,6 +5,7 @@ import threading
 
 from assets import URL
 from chatbot import fill
+import moves
 
 MEDIA = re.compile(r"^" + URL + "$")          # a file in your files folder: a link elsewhere can go away
 
@@ -28,7 +29,10 @@ def tidy(sent):
         for key, low, high, usual in (("volume", 0, 100, 70), ("seconds", 1, 120, 8)):
             value = row.get(key)
             rule[key] = value if isinstance(value, int) and low <= value <= high else usual
-        rule.update(words=str(row.get("words", "")).strip()[:200], message=str(row.get("message", "")).strip()[:450],
+        move = str(row.get("move", "")).strip()
+        if move and move not in moves.MOVES:
+            raise ValueError(f"{reward}: that is not a scene move.")
+        rule.update(move=move, words=str(row.get("words", "")).strip()[:200], message=str(row.get("message", "")).strip()[:450],
                     scene=str(row.get("scene", "")).strip()[:200], back=row.get("back") is True)
         rules.append(rule)
     return rules
@@ -40,6 +44,7 @@ class Actions:
         self.settings, self.hub, self.obs, self.say = settings, hub, obs, say
         self.later = later or self.timer
         self.problem = ""
+        self.moves = None
 
     @staticmethod
     def timer(seconds, work):
@@ -68,6 +73,11 @@ class Actions:
                            "words": words, "seconds": rule["seconds"]}, instance="stage")
         if rule["message"]:
             self.say(fill(rule["message"], user=user, input=said[:200], reward=rule["reward"]))
+        if rule.get("move") and self.moves:
+            try:
+                self.moves.start(rule["move"], rule["seconds"])
+            except ValueError as error:
+                self.problem = str(error)
         if rule["scene"]:
             if background:                   # OBS can be slow to answer, and Twitch's events must not wait for it
                 threading.Thread(target=self.scene, args=(rule,), daemon=True).start()

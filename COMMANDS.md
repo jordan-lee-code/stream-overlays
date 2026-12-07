@@ -20,6 +20,7 @@ Square brackets mark what can be left off. A moderator can still enter somebody 
 | Be Right Back | `!brb show`, `start [time]`, `start at 20:30`, `start meeting [time]`, `start custom <words>`, `add [meeting] <time>`, `subtract <time>`, `stop` |
 | Bit Alerts (Stream Machine) | `!bits skip`, `hold`, `release` |
 | Text to speech (Stream Machine) | `!tts voice femme`, `masc`, `neutral`, `default` |
+| Scene moves (Stream Machine) | `!move <move> [seconds]`, `back`. Moves: `split`, `stack`, `pip`, `camera`, `squeeze`, `drop`, `tiny`, `upside`, `spin` |
 | Viewer Queue (Stream Machine) | `!lobby join`, `leave`, `open`, `close`, `next [n]`, `remove <name>`, `clear` |
 | Camera | `!camera show`, `hide`, `cover <words>`, `cover brb [time]`, `cover away [time]` |
 | Chat Feed | `!chatfeed show`, `clear`, `hide <name>`, `show <name>` |
@@ -43,6 +44,7 @@ Square brackets mark what can be left off. A moderator can still enter somebody 
 | Task List | `!task show`, `add <words>`, `done <number or words>`, `undo <number or words>`, `edit <number> <words>`, `remove <number or words>`, `clear`, `clear all` |
 | Tier 3 Spotlight | `!tier3 next`, `add <name>`, `remove <name>`, `clear` |
 | Two Truths and a Lie | `!lie next`, `skip`, `back`, `reset`, `reload`, `start [60s] [A, B, C]`, `reveal <letter>`, `end`, `add <seconds>`, `restart`, `cancel`, `undo`, `show results`, `show scores`, `clear scores`, `hide` |
+| Transitions | `!transition show [kind] [seconds]`, `close [kind]`, `open` |
 | Unified Bar | `!bar show [card]`, `hide`, `next`, `add <card> <part>`, `remove <card> [part]`, `clear <part>`, `set <what> <n>`, `reset` |
 | This stream (Stream Machine) | `!totals set bits <n>`, `set subs <n>`, `set bitsgoal <n>`, `set subsgoal <n>`, `reset` |
 

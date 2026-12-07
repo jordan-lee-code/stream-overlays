@@ -66,6 +66,7 @@ import ducking          # noqa: E402
 import follows          # noqa: E402
 import thanks           # noqa: E402
 import viewerqueue      # noqa: E402
+import moves            # noqa: E402
 import shortcuts        # noqa: E402
 import triggers         # noqa: E402
 import ads              # noqa: E402
@@ -197,6 +198,10 @@ class App:
                                        lambda ident: self.canvases.has(ident) or ident in self.instances())
         self.ducking = ducking.Ducking(self.data.settings, lambda: self.songs.spotify())
         self.turns = turns.Turns(self.ducking)
+        self.moves = moves.Moves(self.data.settings, Document(Path(self.data.folder) / "moves.json"), self.obs, self.turns)
+        self.turns.watch = self.moves.turn
+        self.chatbot.moves = self.moves
+        self.actions.moves = self.moves
         self.cutter = cutting.Cutter(Path(self.data.folder) / "tools")
         self.imports = media.Imports(self.data.settings, self.assets, self.walkons, self.chatbot,
                                      lambda amount: self.save_bit_alerts(self.bits.rules() + [{"amount": amount}]),
@@ -942,6 +947,8 @@ class App:
         actions = [("stop", "Stop everything"), ("skip-bits", "Skip the bit alert that is playing"), ("hold-bits", "Hold or release bit alerts"),
                    ("hold-alerts", "Hold or release the Alert Box"), ("clip", "Make a clip"), ("marker", "Mark this moment"),
                    ("next-player", "Next player in the viewer queue"), ("skip-song", "Skip the song"), ("snooze-ad", "Snooze the next ad")]
+        if self.moves.config()["game"]:
+            actions += [("move-back", "Put the scene back")] + [("move:" + key, "Scene move: " + label) for key, label in moves.MOVES.items()]
         return actions + [("sound:" + s["name"], f"Play the sound {s['name']}") for s in self.sounds.board() if s["on"]]
 
     def do_shortcut(self, action):
@@ -963,6 +970,10 @@ class App:
             self.songs.queue_action("skip")
         elif action == "snooze-ad":
             self.ads.snooze()
+        elif action == "move-back":
+            self.moves.back()
+        elif action.startswith("move:"):
+            self.moves.start(action.split(":", 1)[1])
         else:
             self.sounds.press(action.split(":", 1)[1])
 
@@ -1003,6 +1014,7 @@ class App:
         """Stops whatever is playing on stream and throws away what is waiting behind it."""
         self.turns.clear()
         self.sounds.stop()
+        self.moves.back()
         for ident in list(self.instances()) + list(self.custom.all()):
             self.hub.tell({"t": "event", "listener": "stream-stop", "event": {}}, instance=ident)
 
@@ -1553,6 +1565,7 @@ class App:
 
     def start(self):
         self.hotkeys.begin()
+        threading.Thread(target=self.moves.put_back, daemon=True).start()   # a move cut short last time is undone
         self.ads.start()
         threading.Thread(target=self.watch_values, daemon=True).start()
         if self.speech.config()["on"] or (self.bit_sources() and self.bits.options()["aloud"]):
@@ -1588,6 +1601,8 @@ class App:
         self.quit()
 
     def close(self):
+        self.moves.back()
+        self.moves.put_back()
         self.window.close()
         self.hotkeys.close()
         self.ads.stopped.set()
