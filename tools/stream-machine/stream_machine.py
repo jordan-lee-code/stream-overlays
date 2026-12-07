@@ -111,7 +111,7 @@ class App:
         self.library = library.Library(overlays_folder)
         self.hub = Hub(self.data)
         self.themes = themes.Themes(self.data.settings)
-        self.canvases = canvases.Canvases(self.data.settings, self.instances, self.hub)
+        self.canvases = canvases.Canvases(self.data.settings, self.placeable, self.hub)
         self.account = Account(self.data.logins)
         self.extensions = extensions.Extensions(self.data.settings, self.data.logins, self.hub)
         self.goals = goals.Goals(self.account, self.hub, self.data.settings, self.followers)
@@ -178,6 +178,7 @@ class App:
                                         lambda: self.lobby.state(), lambda: self.data.settings.get("chatbot_variables", {}),
                                         lambda: str(self.history.streams[-1]["started"]) if self.history.live() else "")
         self.hub.watchers.append(self.values.event)
+        self.hub.watchers.append(self.raid_extra)
         self.values_told, self.values_stop = {}, threading.Event()
         self.custom = custom.Custom(Document(Path(self.data.folder) / "custom.json"))
         self.ads = ads.Ads(self.account, self.data.settings, lambda text: self.chatbot.say(text) if self.chatbot.on() else None,
@@ -883,14 +884,47 @@ class App:
         for ident, _ in found:
             self.hub.tell({"t": "event", "listener": "clip", "event": dict(clip, arriving=arriving)}, instance=ident)
 
+    def placeable(self):
+        """What a canvas can hold: the overlays added, and those made of your own code."""
+        every = dict(self.instances())
+        every.update((ident, {"overlay": "code", "name": one["name"]}) for ident, one in self.custom.all().items())
+        return every
+
     def custom_page(self, ident, preview):
         shim = (Path(__file__).resolve().parent / "web" / "sandbox-shim.js").read_text(encoding="utf-8")
         return self.custom.page(ident, preview, shim, custom.session_data(self.values.snapshot()), self.channel())
 
     def code_overlay(self, ident):
         one = self.custom.get(ident)
-        return dict({k: one[k] for k in ("name", "html", "css", "js", "fields", "settings", "rev", "width", "height")},
+        return dict({k: one[k] for k in ("name", "html", "css", "js", "fields", "settings", "rev", "width", "height")}, **self.custom.turning(ident),
                     id=ident, url=f"http://127.0.0.1:{self.port}/custom/{ident}")
+
+    def raid_extra(self, listener, event, background=True):
+        """Finds a raider's picture and what they were playing for any Raid Welcome that is open, without keeping the raid
+        itself waiting."""
+        if listener != "raid-latest":
+            return
+        counts = self.hub.open_counts()
+        wanted = [i for i, f in self.instances().items() if f.get("overlay") == "raid-welcome" and counts.get(i)]
+        if not wanted:
+            return
+
+        def find(name=str(event.get("name", ""))):
+            try:
+                login = name.lower()
+                if not re.fullmatch(r"\w{2,25}", login) or not self.account.saved():
+                    return
+                person = (self.account.helix("users?login=" + login).get("data") or [{}])[0]
+                channel = (self.account.helix("channels?broadcaster_id=" + str(person.get("id", ""))).get("data") or [{}])[0]
+            except (TwitchError, ValueError, OSError):
+                return
+            found = {"name": name, "avatar": str(person.get("profile_image_url", "")), "game": self.clean(str(channel.get("game_name", "")))}
+            for ident in wanted:
+                self.hub.tell({"t": "event", "listener": "raid-extra", "event": found}, instance=ident)
+        if background:
+            threading.Thread(target=find, daemon=True).start()
+        else:
+            find()
 
     def about_channel(self):
         """The channel's title, category and address, for a post saying you are live."""
@@ -1030,9 +1064,17 @@ class App:
         words = self.speech.line(name, message)
         return self.speech.offer(words, speaker=name) if words else ""
 
+    def raid_welcomed(self, event):
+        """Whether a Raid Welcome that is open will show this raid."""
+        counts = self.hub.open_counts()
+        return any(f.get("overlay") == "raid-welcome" and counts.get(i) and event.get("amount", 0) >= (self.field_data(dict(f, id=i)).get("least") or 0)
+                   for i, f in self.instances().items())
+
     def alert_box_is_quiet(self, instance, listener, event):
         """Whether the Alert Box is spared a cheer that Bit Alerts is showing, or holding. Never while no Bit Alerts source
         is open, since then nobody would see anything."""
+        if listener == "raid-latest":
+            return (self.instances().get(instance) or {}).get("overlay") == "alert-box" and self.raid_welcomed(event)
         if listener != "cheer-latest" or not ("alert" in event or event.get("bitHeld")) or not self.bits.options()["quiet"]:
             return False
         found = self.instances().get(instance) or {}
@@ -1494,7 +1536,7 @@ class App:
         boards = [{"id": ident, "name": c["name"], "width": c["width"], "height": c["height"], "open": counts.get(ident, 0),
                    "items": [i["overlay"] for i in c["items"]]} for ident, c in self.canvases.all().items()]
         return {"setup": {"offer": fresh}, "games": {name: self.games.config(name)["on"] for name in ("wheel", "lie")},
-                "canvases": boards, "overlays": overlays, "library": self.offered(), "variants": self.variants(), "twitch": self.account.status(),
+                "canvases": boards, "code": [{"id": i, "name": o["name"], "width": o["width"], "height": o["height"]} for i, o in self.custom.all().items()], "overlays": overlays, "library": self.offered(), "variants": self.variants(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "assets": self.assets.status(), "update": self.updates.status(), "live": self.history.live(),
                 "report": self.unseen_report(), "shortcuts": self.shortcuts(), "startup": self.startup_status(),

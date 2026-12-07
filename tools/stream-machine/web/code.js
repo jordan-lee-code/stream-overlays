@@ -48,6 +48,12 @@
         boxes[key] = box;
         return el("details", { open: key === "html" || key === "js" ? "open" : null, style: "margin-top:8px" }, [el("summary", { text: label }), box]);
       }
+      var turns = el("input", { type: "checkbox", checked: d.turns }), quiet = el("input", { type: "checkbox", checked: d.quietMusic });
+      var lasts = el("input", { type: "number", value: d.turnSeconds, min: 1, max: 120, "aria-label": "Seconds each alert lasts", style: "width:80px" });
+      var turnRow = el("div", { style: "margin-top:8px" }, [
+        el("div", { "class": "row", style: "flex-wrap:wrap" }, [el("label", { "class": "row" }, [turns, el("span", { text: "This is an alert: wait for its turn" })]), el("span", { text: "and give it" }), lasts, el("span", { text: "seconds each" }),
+          el("label", { "class": "row" }, [quiet, el("span", { text: "pause the music for it" })])]),
+        soft("Follows, subs, bits, tips, raids and rewards then reach it one at a time, after whatever else is playing. A widget that calls SE_API.resumeQueue() hands the turn on as soon as it is done. Untick this for something that only updates, such as a latest follower label.")]);
       var settings = el("div"), read = {};
       var fields = {};
       try { fields = JSON.parse(d.fields || "{}"); } catch (e) { /* said when saved */ }
@@ -62,7 +68,7 @@
         settings.appendChild(el("div", { "class": "row", style: "margin-top:6px" }, [el("span", { style: "min-width:160px", text: f.label || key }), input]));
       });
       function save(withSettings) {
-        var sent = { name: name.value, width: parseInt(width.value, 10), height: parseInt(height.value, 10), html: boxes.html.value, css: boxes.css.value, js: boxes.js.value, fields: boxes.fields.value };
+        var sent = { turns: turns.checked, quietMusic: quiet.checked, turnSeconds: parseInt(lasts.value, 10), name: name.value, width: parseInt(width.value, 10), height: parseInt(height.value, 10), html: boxes.html.value, css: boxes.css.value, js: boxes.js.value, fields: boxes.fields.value };
         if (withSettings) { sent.settings = {}; Object.keys(read).forEach(function (k) { sent.settings[k] = read[k](); }); }
         return api("code/" + encodeURIComponent(d.id), sent).then(function (r) { dirty = false; ui.toast("Saved."); look(); draw(r); }).catch(ui.failed);
       }
@@ -70,7 +76,7 @@
       edit.appendChild(card(d.name, [
         row([name, el("span", { text: "size" }), width, height, button("Save", function () { save(true); }, "primary"), button("Copy its address for OBS", function () { ui.copyText(d.url); }),
           button("Remove", function () { if (window.confirm("Remove " + d.name + " and its code?")) api("code/" + encodeURIComponent(d.id), undefined, "DELETE").then(function () { chosen = null; dirty = false; edit.textContent = ""; look(); }).catch(ui.failed); }, "danger")]),
-        frame,
+        frame, turnRow,
         row([el("span", { "class": "soft", text: "Pretend:" })].concat(PRETEND.map(function (p) { return button(p[0], function () { if (frame.contentWindow) frame.contentWindow.postMessage({ t: "event", listener: p[1], event: p[2] }, "*"); }); }))),
         area("html", "HTML"), area("css", "CSS"), area("js", "JavaScript"), area("fields", "Fields (the settings it asks for)"),
         Object.keys(read).length ? el("h3", { text: "Its settings" }) : null, settings]));

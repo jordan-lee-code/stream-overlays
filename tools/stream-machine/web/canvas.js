@@ -23,7 +23,9 @@
         frame = frames[item.overlay] = document.createElement("iframe");
         frame.title = item.overlay;
         frame.setAttribute("allow", "autoplay");
-        frame.src = "/o/" + encodeURIComponent(item.overlay) + (preview ? "?preview=1&own=1" : "");
+        // One made of your own code has its own sealed page.
+        var sealed = item.overlay.indexOf("code-") === 0;
+        frame.src = (sealed ? "/custom/" : "/o/") + encodeURIComponent(item.overlay) + (preview ? "?preview=1&own=1" : "");
         root.appendChild(frame);
       }
       // Stretched as a picture, it is laid out at one size and drawn at another. Neither loads it again.

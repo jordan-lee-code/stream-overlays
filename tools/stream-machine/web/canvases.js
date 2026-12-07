@@ -48,7 +48,8 @@
       var saved = JSON.stringify(canvas), draft = JSON.parse(saved), boxes = {}, chosen = null, scale = 1, watcher;
       var lockShape = false, against = "", zoom = 0, snapping = kept("snap", "on") === "on", grid = parseInt(kept("grid", "0"), 10) || 0;      // a zoom of 0 fits the room there is
       var remote = ui.state().remote;
-      function names() { var out = {}; ui.state().overlays.forEach(function (o) { out[o.id] = o; }); return out; }
+      function code() { return (ui.state().code || []).map(function (c) { return { id: c.id, name: c.name, overlay: "code" }; }); }
+      function names() { var out = {}; ui.state().overlays.concat(code()).forEach(function (o) { out[o.id] = o; }); return out; }
       function number(value, label, change) {
         var box = el("input", { type: "number", value: value, "aria-label": label, style: "width:85px" });
         box.addEventListener("change", function () { var n = parseInt(box.value, 10); if (!isNaN(n)) change(n); });
@@ -89,9 +90,9 @@
       function choices() {
         var s = ui.state(), on = {}, taken = {};
         draft.items.forEach(function (i) { on[i.overlay] = true; });
-        s.overlays.forEach(function (o) { if (on[o.id]) taken[o.name.toLowerCase()] = true; });
+        s.overlays.concat(code()).forEach(function (o) { if (on[o.id]) taken[o.name.toLowerCase()] = true; });
         adding.textContent = "";
-        var mine = s.overlays.filter(function (o) { return !on[o.id] && !taken[o.name.toLowerCase()]; });
+        var mine = s.overlays.concat(code()).filter(function (o) { return !on[o.id] && !taken[o.name.toLowerCase()]; });
         if (mine.length) adding.appendChild(el("optgroup", { label: "Overlays you have" }, mine.map(function (o) { return el("option", { value: "have:" + o.id, text: o.name }); })));
         // One you already have by the usual name is used again, not made a second time.
         var gone = s.library.filter(function (l) { return l.replaced; }).map(function (l) { return l.name; });
@@ -302,7 +303,7 @@
           var label = (known[item.overlay] || {}).name || item.overlay;
           var grips = ["n", "s", "e", "w", "ne", "nw", "se", "sw"].map(function (side) { return el("span", { "class": "grip " + side, "data-side": side, "aria-hidden": "true" }); });
           var box = el("div", { "class": "placed", tabindex: "0", role: "group", "aria-label": label }, [
-            el("iframe", { title: "Preview of " + label, src: "/o/" + encodeURIComponent(item.overlay) + "?preview=1&own=1", tabindex: "-1" }), el("span", { "class": "tag", text: label })].concat(grips));
+            el("iframe", { title: "Preview of " + label, src: (item.overlay.indexOf("code-") === 0 ? "/custom/" : "/o/") + encodeURIComponent(item.overlay) + "?preview=1&own=1", tabindex: "-1" }), el("span", { "class": "tag", text: label })].concat(grips));
           function mine() { return draft.items.filter(function (i) { return i.overlay === item.overlay; })[0]; }
           box.addEventListener("pointerdown", function (e) { chosen = item.overlay; position(); fine(); drag(box, mine(), e.target.getAttribute("data-side") || "", e); box.focus({ preventScroll: true }); });
           box.addEventListener("focus", function () { if (chosen !== item.overlay) { chosen = item.overlay; position(); fine(); } });

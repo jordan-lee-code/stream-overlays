@@ -99,6 +99,7 @@
       ["Golden Kappa, nearly out of time", running(5, 2000, 45, "golden_kappa")], ["Train over", train("cooldown", function (n) { return { until: n + 3600, past: [{ id: "preview", level: 5 }] }; })]]]] },
     "clip-shoutout": { sections: [["A shoutout (the real one plays the clip)", [["Show it", event("clip", function () { return { id: "PretendClip", name: "Mossy", title: "That boss fight", seconds: 6 }; })]]]] },
     "emote-wall": { sections: [["Emotes", [["A message with emotes", message("Kappa Kappa", "viewer", null, { emotes: [emote("Kappa", "25"), emote("Kappa", "25")] })], ["A raid shower", raid(25)]]]] },
+    "raid-welcome": { sections: [["A raid", [["25 raiders", raid(25)], ["One friend", raid(1)], ["A big one", raid(500)]]]] },
     "my-overlay": { sections: [["Something happens", [["Follow", follow()], ["Raid", raid(25)], ["500 bits", bits(500, "lovely stream")]]]] },
     "viewer-queue": { sections: [["A pretend queue", [["Open, with people waiting", lobby(true, ["Mossy"], ["Pip", "Bramble", "Fern", "Wren"])], ["Somebody new playing", lobby(true, ["Pip"], ["Bramble", "Fern", "Wren"])], ["Closed and empty", lobby(false, [], [])]]]] },
     "bit-alerts": { sections: [["A cheer (set up amounts on the Bit alerts page)", [["100 bits", bits(100, "Cheer100 lovely stream")], ["101 bits", bits(101, "Cheer101 this one is for you")], ["1,000 bits", bits(1000, "huge!")]]]] },

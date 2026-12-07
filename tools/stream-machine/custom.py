@@ -14,6 +14,8 @@ MOST = 40
 LARGEST = 400000
 SANDBOX = "sandbox allow-scripts; object-src 'none'; base-uri 'none'; form-action 'none'"
 PARTS = ("html", "css", "js", "fields")
+# An alert of your own waits its turn like the app's do, unless told it is not one. A label that merely updates should be.
+TURNING = {"turns": True, "turnSeconds": 8, "quietMusic": True}
 KEEP_MOST, KEEP_LARGEST = 100, 200000
 STARTER = {
     "html": '<div id="hello">Waiting for something to happen</div>\n',
@@ -86,6 +88,11 @@ class Custom:
             if "settings" in sent:
                 known = read_fields(one["fields"])
                 one["settings"] = {k: v for k, v in dict(sent["settings"]).items() if k in known and isinstance(v, (str, int, float, bool))}
+            for key in ("turns", "quietMusic"):
+                if key in sent:
+                    one[key] = sent[key] is True
+            if isinstance(sent.get("turnSeconds"), int) and 1 <= sent["turnSeconds"] <= 120:
+                one["turnSeconds"] = sent["turnSeconds"]
             for key in ("width", "height"):
                 if isinstance(sent.get(key), int) and 20 <= sent[key] <= 7680:
                     one[key] = sent[key]
@@ -100,6 +107,10 @@ class Custom:
             every.pop(ident, None)
             self.document.set("overlays", every)
             self.document.set("kept:" + ident, None)
+
+    def turning(self, ident):
+        one = self.get(ident)
+        return {key: one.get(key, usual) for key, usual in TURNING.items()}
 
     def values(self, ident):
         one = self.get(ident)
@@ -129,7 +140,7 @@ class Custom:
         one = self.get(ident)
         values = self.values(ident)
         config = {"id": ident, "token": "" if preview else one["token"], "preview": preview, "rev": one["rev"], "fieldData": values,
-                  "channel": channel, "session": session}
+                  "channel": channel, "session": session, **self.turning(ident)}
         embedded = json.dumps(config).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
         style = filled(one["css"], values).replace("</style", "<\\/style")
         code = filled(one["js"], values).replace("</script", "<\\/script")

@@ -939,7 +939,10 @@
       return api("obs/add", { id: id, scene: seen.current, width: width || seen.width, height: height || seen.height });
     }).then(function (r) { toast(r.said); }).catch(function (e) { toast(e.message + " See the OBS page.", true); });
   }
-  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, mine: mine, folder: folder, addToObs: addToObs, shape: function (id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return o && SHAPES[o.overlay] ? sizeOf(id) : null; },
+  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, mine: mine, folder: folder, addToObs: addToObs, shape: function (id) {
+      var made = (state.code || []).filter(function (x) { return x.id === id; })[0];
+      if (made) return [made.width, made.height];
+      var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return o && SHAPES[o.overlay] ? sizeOf(id) : null; },
     state: function () { return state; }, onRefresh: function (fn) { refresh = fn; } };
   var wantedReport = null, wantedTab = "";
   ui.go = go;

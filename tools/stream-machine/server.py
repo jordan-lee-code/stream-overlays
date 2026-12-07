@@ -40,7 +40,7 @@ PICTURES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".
 MEDIA = dict(SOUNDS, **PICTURES)       # no SVG, which can carry a script
 # How far back an overlay is given what it missed, where the usual twelve hours would be wrong: nobody wants every alert
 # from the last stream to play one after another when OBS opens.
-CATCH_UP = {"alert-box": 120, "bit-alerts": 120}
+CATCH_UP = {"alert-box": 120, "bit-alerts": 120, "raid-welcome": 120}
 BODY = 2 * 1024 * 1024
 CARD_NAME = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-")
 PIECE = 4 * 1024 * 1024        # as much of a video as is read from the disk for one request
@@ -208,6 +208,7 @@ class Handler(BaseHTTPRequestHandler):
         socket = ws.WebSocket(self.rfile, self.wfile, self.connection, masked=False)
         client = app.hub.join(socket, ident, 0)
         client.send({"t": "hello", "rev": app.custom.get(ident)["rev"]})
+        mine, tag = set(), f"{ident}:{secrets.token_hex(4)}:"         # the turns this connection holds or waits for
         try:
             while True:
                 try:
@@ -218,11 +219,20 @@ class Handler(BaseHTTPRequestHandler):
                         client.send({"t": "got", "n": said.get("n"), "value": app.custom.kept(ident, said.get("key"))})
                     elif said.get("t") == "set":
                         app.custom.keep(ident, said.get("key"), said.get("value"))
+                    elif said.get("t") == "turn" and len(mine) < 20:
+                        who, kind = tag + str(said.get("id"))[:12], "alerts" if said.get("kind") == "alerts" else "silent"
+                        mine.add(who)
+                        client.send({"t": "go" if app.turns.ask(who, kind, ident + " " + str(said.get("key", ""))[:300]) else "wait", "id": said.get("id")})
+                    elif said.get("t") == "done":
+                        app.turns.done(tag + str(said.get("id"))[:12])
+                        mine.discard(tag + str(said.get("id"))[:12])
                 except (ValueError, AttributeError, KeyError):
                     continue
         except ws.Closed:
             pass
         finally:
+            for who in mine:
+                app.turns.done(who)
             app.hub.leave(client)
             socket.close()
 
@@ -900,6 +910,7 @@ class Handler(BaseHTTPRequestHandler):
     def delete(self, parts, query):
         if len(parts) == 3 and parts[:2] == ["api", "code"]:
             self.app.custom.remove(parts[2])
+            self.app.canvases.drop(parts[2])
             return self.json({})
         if len(parts) == 3 and parts[:2] == ["api", "themes"]:
             self.app.themes.remove(parts[2])

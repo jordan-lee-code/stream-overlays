@@ -64,6 +64,36 @@ class Sealed(AppCase):
         self.assertEqual(self.fetch("/custom/" + self.ident)[0], 404)
         self.assertIn("onWidgetLoad", custom.STARTER["js"] + (self.app.custom_page(self.ask("/api/code", {})[1]["id"], True)))
 
+    def test_it_can_go_on_a_canvas_and_comes_off_when_removed(self):
+        board = self.ask("/api/canvases", {"name": "Main"})[1]["id"]
+        found = self.ask("/api/canvases/" + board, {"items": [{"overlay": self.ident, "x": 0, "y": 0, "w": 400, "h": 200}]})
+        self.assertEqual(found[0], 200, found)
+        self.assertEqual([c["id"] for c in self.ask("/api/state")[1]["code"]], [self.ident])
+        self.ask("/api/code/" + self.ident, method="DELETE")
+        self.assertEqual(self.app.canvases.get(board)["items"], [])
+
+    def test_its_turn_is_its_own_choice(self):
+        self.assertEqual({k: self.ask("/api/code/" + self.ident)[1][k] for k in custom.TURNING}, custom.TURNING)
+        changed = self.ask("/api/code/" + self.ident, {"turns": False, "turnSeconds": 20, "quietMusic": False})[1]
+        self.assertEqual((changed["turns"], changed["turnSeconds"], changed["quietMusic"]), (False, 20, False))
+        self.assertIn('"turns": false', self.app.custom_page(self.ident, False))
+
+
+class Raids(AppCase):
+    def test_a_raid_welcome_gets_their_picture_and_the_alert_box_leaves_it_alone(self):
+        box = self.ask("/api/overlays", {"overlay": "alert-box"})[1]["id"]
+        welcome = self.ask("/api/overlays", {"overlay": "raid-welcome"})[1]["id"]
+        self.assertFalse(self.app.alert_box_is_quiet(box, "raid-latest", {"amount": 5}), "nothing open to welcome them")
+        told = []
+        self.app.hub.tell = lambda m, instance=None, but=None: told.append((instance, m["listener"], m["event"]))
+        self.app.hub.open_counts = lambda: {welcome: 1, box: 1}
+        self.assertTrue(self.app.alert_box_is_quiet(box, "raid-latest", {"amount": 5}))
+        self.assertFalse(self.app.alert_box_is_quiet(welcome, "raid-latest", {"amount": 5}))
+        self.app.account.saved = lambda: {"user_id": "1"}
+        self.app.account.helix = lambda path, method="GET", body=None: {"data": [{"id": "9", "profile_image_url": "https://static-cdn.jtvnw.net/x.png"}]} if path.startswith("users") else {"data": [{"game_name": "Stardew"}]}
+        self.app.raid_extra("raid-latest", {"name": "Kit", "amount": 5}, background=False)
+        self.assertEqual(told, [(welcome, "raid-extra", {"name": "Kit", "avatar": "https://static-cdn.jtvnw.net/x.png", "game": "Stardew"})])
+
 
 if __name__ == "__main__":
     unittest.main()
