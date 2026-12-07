@@ -6,6 +6,16 @@ A StreamElements custom widget for the things you keep telling people. One small
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Up to twelve entries are written in the settings, and nothing else needs setting up.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Side tab | The heading runs down a coloured tab on the left |
+| Sticky note | A yellow note held up with tape |
+
 ## Features
 
 - Stays put in OBS: the panel is always as tall as the box you draw, with its content in the middle, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.

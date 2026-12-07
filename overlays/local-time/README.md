@@ -6,6 +6,16 @@ A StreamElements custom widget that shows the time. A small line above it says w
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install, and nothing in it needs the internet except the font.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| One line | Label, time and date side by side |
+| Time on a tile | The time on a dark tile, like an old flip clock |
+
 ## Features
 
 - A timezone of your choice: GMT, UTC, the UK, around fifty places across the world from a list, this computer's own timezone, or any timezone's own name typed in, such as `Asia/Kathmandu`.

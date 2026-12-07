@@ -75,5 +75,25 @@
       }
     }
   ],
-  "setup": "var __t=(function(){var d=new Date();d.setHours(19,55,28,0);return d.getTime();})();Date.now=function(){return __t;};"
+  "setup": "var __t=(function(){var d=new Date();d.setHours(19,55,28,0);return d.getTime();})();Date.now=function(){return __t;};",
+  "variants": [
+    {
+      "label": "corner",
+      "fields": {
+        "view": "corner"
+      }
+    },
+    {
+      "label": "lower",
+      "fields": {
+        "view": "lower"
+      }
+    },
+    {
+      "label": "side",
+      "fields": {
+        "view": "side"
+      }
+    }
+  ]
 }

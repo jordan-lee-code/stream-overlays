@@ -830,6 +830,12 @@
     if (now() - saved > 60000) { saved = now(); save(); }
   }, TICK_MS);
 
+  // Another arrangement of the same card, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (obj) {
+    var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("ub-app");
+    if (card && card.classList) ["pills", "line"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+  });
+
   window.addEventListener("onWidgetLoad", function (obj) {
     cfg = readConfig((obj && obj.detail && obj.detail.fieldData) || {});
     bind();

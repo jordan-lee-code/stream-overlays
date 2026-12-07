@@ -631,6 +631,12 @@
   // The schedule marks today, so it moves on at midnight without anyone touching it.
   setInterval(function () { if (loaded && cfg.mode === "schedule") render(); }, 60000);
 
+  // Another arrangement of the same card, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (obj) {
+    var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("tl-app");
+    if (card && card.classList) ["notebook", "pills"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+  });
+
   window.addEventListener("onWidgetLoad", function (obj) {
     cfg = readConfig((obj && obj.detail && obj.detail.fieldData) || {});
     bind();

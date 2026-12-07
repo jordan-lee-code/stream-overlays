@@ -555,6 +555,12 @@
 
   setInterval(function () { if (cfg.timezone !== undefined) render(); }, TICK_MS);
 
+  // Another arrangement of the same card, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (obj) {
+    var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("lt-app");
+    if (card && card.classList) ["inline", "tiles"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+  });
+
   window.addEventListener("onWidgetLoad", function (obj) {
     cfg = readConfig((obj && obj.detail && obj.detail.fieldData) || {});
     bind();

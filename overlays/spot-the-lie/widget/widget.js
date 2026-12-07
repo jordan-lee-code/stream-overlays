@@ -1844,6 +1844,12 @@
   }
   // ---- end of the decorations ----
 
+  // Another arrangement of the same card, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (obj) {
+    var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("vote-card");
+    if (card && card.classList) ["cards", "paper"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+  });
+
   window.addEventListener("onWidgetLoad", function (obj) {
     var fieldData = (obj && obj.detail && obj.detail.fieldData) || {};
     readConfig(fieldData);

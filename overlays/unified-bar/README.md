@@ -4,6 +4,16 @@ One bar in place of a screen full of cards. It is split into up to six parts, an
 
 <p align="center"><img src="docs/default.png" alt="A wide dark bar in four parts: Hype Train Ready, a bits goal of 2000 out of 5000, the top bits supporter, and No music playing" width="100%"></p>
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Separate pills | Each part floats in a pill of its own |
+| Underline | Words only, with an accent line under them |
+
 ## The cards
 
 | Card | What it shows | Needs Stream Machine |

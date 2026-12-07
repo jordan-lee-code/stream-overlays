@@ -17,5 +17,25 @@
         "seconds": 600
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "marquee",
+      "fields": {
+        "view": "marquee"
+      }
+    },
+    {
+      "label": "medal",
+      "fields": {
+        "view": "medal"
+      }
+    },
+    {
+      "label": "lower",
+      "fields": {
+        "view": "lower"
+      }
+    }
   ]
 }

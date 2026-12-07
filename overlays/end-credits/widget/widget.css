@@ -221,3 +221,11 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#ec-app.v-side {width:40%!important;margin-left:auto!important}
+#ec-app.v-side .ec-roll {zoom:.65}
+#ec-app.v-crawl .ec-window {transform:perspective(110cqh) rotateX(20deg) scale(1.08);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(transparent,#000 40%);mask-image:linear-gradient(transparent,#000 40%)}
+#ec-app.v-film .ec-window::before, #ec-app.v-film .ec-window::after {content:'';position:absolute;top:0;bottom:0;width:5%;z-index:3;background:repeating-linear-gradient(#000 0 2cqh,#f4f1e8 2cqh 4.5cqh,#000 4.5cqh 6.5cqh) center/45% 100% no-repeat,#000}
+#ec-app.v-film .ec-window::before {left:0}
+#ec-app.v-film .ec-window::after {right:0}

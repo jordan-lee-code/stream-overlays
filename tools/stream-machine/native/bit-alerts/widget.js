@@ -206,4 +206,9 @@
     else if (detail.listener === "bit-control") control((detail.event || {}).verb);
     else if (detail.listener === "stream-stop") { waiting = []; done(); }
   });
+  // Another arrangement of the same thing, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (e) {
+    var f = (e.detail || {}).fieldData || {};
+    ["below", "beside"].forEach(function (kind) { el("bit-app").classList.toggle("v-" + kind, f.view === kind); });
+  });
 }());

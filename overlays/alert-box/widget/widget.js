@@ -787,6 +787,12 @@
     for (var k in ids) { if (ids.hasOwnProperty(k)) el[k] = byId(ids[k]); }
   }
 
+  // Another arrangement of the same card, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (obj) {
+    var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("ab-app");
+    if (card && card.classList) ["banner", "polaroid", "headline"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+  });
+
   window.addEventListener("onWidgetLoad", function (obj) {
     rawFields = (obj && obj.detail && obj.detail.fieldData) || {};
     cfg = readConfig(rawFields);

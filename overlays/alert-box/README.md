@@ -4,6 +4,17 @@ A StreamElements custom widget that tells your stream when somebody follows, sub
 
 <p align="center"><img src="docs/default.png" alt="A soft black rounded card saying Alice cheered 500 bits, with their message underneath" width="420"></p>
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Banner | The picture to one side and the words beside it |
+| Polaroid | A white photo card, set at a slight angle |
+| Big headline | No card, only large outlined words |
+
 ## Features
 
 - Follows, new subs, resubs, gift subs, cheers and Power-ups, tips, raids and channel point redemptions, each with its own switch, wording, picture, sound and volume.

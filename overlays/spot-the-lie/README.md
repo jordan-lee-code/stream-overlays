@@ -8,6 +8,16 @@ It has two parts. The **overlay** is a self-contained widget that works on its o
 
 <p><img src="docs/result.png" alt="A finished vote with option C lit under the label The lie was C" width="340"></p>
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Cards side by side | Each statement on its own upright card |
+| Case file | Statements typed on paper, like evidence |
+
 ## Running a round
 
 **With the answer server and all three statements in your running order**, run `!lie next`. The card shows "Name's Answers" over "Spot the lie..", with a statement on each of A, B and C, and chat can vote at once. The answers stay up, even after the clock stops, until you run `!lie next` again to light the lie. You do not need `!lie start` first.

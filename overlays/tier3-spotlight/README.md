@@ -4,6 +4,17 @@ A card that takes turns showing your Tier 3 subscribers, for the people who give
 
 <p align="center"><img src="docs/default.png" alt="A card headed Tier 3 supporters, showing the name Mossy_Fern with a line of thanks and 1 of 3" width="420"></p>
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Theatre marquee | A ring of chasing light bulbs |
+| Medallion | A round badge |
+| Name strap | A slim strap with the name large |
+
 ## Where the names come from
 
 - **In [Stream Machine](../../tools/stream-machine)**, the app asks Twitch for everyone subscribed at Tier 3 right now, so someone who has lapsed drops off. Your own channel is left out.

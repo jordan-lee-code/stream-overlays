@@ -35,5 +35,25 @@
       },
       "script": "gift(10);"
     }
+  ],
+  "variants": [
+    {
+      "label": "banner",
+      "fields": {
+        "view": "banner"
+      }
+    },
+    {
+      "label": "polaroid",
+      "fields": {
+        "view": "polaroid"
+      }
+    },
+    {
+      "label": "headline",
+      "fields": {
+        "view": "headline"
+      }
+    }
   ]
 }

@@ -57,6 +57,24 @@
       "fields": {
         "showFrame": false
       }
+    },
+    {
+      "label": "polaroid",
+      "fields": {
+        "view": "polaroid"
+      }
+    },
+    {
+      "label": "tag",
+      "fields": {
+        "view": "tag"
+      }
+    },
+    {
+      "label": "neon",
+      "fields": {
+        "view": "neon"
+      }
     }
   ],
   "pictures": [

@@ -16,5 +16,6 @@
   "radius": {"type": "number", "label": "Corner roundness, in pixels", "value": 12, "min": 0, "max": 100, "step": 1, "group": "Frame"},
   "cText": {"type": "colorpicker", "label": "Text colour", "value": "#FFFFFF", "group": "Look"},
   "cAccent": {"type": "colorpicker", "label": "Colour of the amount", "value": "#BF94FF", "group": "Look"},
-  "colorPanel": {"type": "colorpicker", "label": "Colour behind the video", "value": "#12101A", "group": "Look"}
+  "colorPanel": {"type": "colorpicker", "label": "Colour behind the video", "value": "#12101A", "group": "Look"},
+  "view": {"type": "dropdown", "label": "How it's shown", "value": "standard", "options": {"standard": "As it is now", "below": "Words under the video", "beside": "Words beside the video"}, "group": "Frame"}
 }

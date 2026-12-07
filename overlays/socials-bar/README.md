@@ -6,6 +6,16 @@ A StreamElements custom widget that puts your social links on screen in one hori
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install, and nothing in it needs the internet except the font. The logos are drawn by the widget itself, so they cannot go missing.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Separate pills | Each name in a pill of its own, with no bar behind |
+| Underline | Words only, with an accent line under them |
+
 ## Features
 
 - Sixteen sites: Instagram, YouTube, TikTok, Twitter or X, Bluesky, Twitch, Discord, Facebook, Threads, Mastodon, Snapchat, GitHub, Kick and Reddit on the left, and Ko-fi and Patreon on the right. A site with a blank handle is left out, so you only show the ones you use.

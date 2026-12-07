@@ -255,3 +255,8 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#tl-app.v-notebook {background:linear-gradient(90deg,transparent 2.1em,#e58b8b 2.1em 2.2em,transparent 2.2em),repeating-linear-gradient(#fbf8f1 0 1.55em,#bcd0e8 1.55em 1.62em)!important;color:#2a2733!important;padding-left:2.7em!important}
+#tl-app.v-notebook * {color:#2a2733!important;text-shadow:none!important}
+#tl-app.v-pills .tl-list > li {background:rgba(127,127,127,.28);border-radius:999px;padding:.25em .9em!important;margin-bottom:.3em}

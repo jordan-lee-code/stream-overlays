@@ -1,4 +1,16 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "corner": "Corner card",
+      "lower": "Lower band",
+      "side": "Side panel"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word",

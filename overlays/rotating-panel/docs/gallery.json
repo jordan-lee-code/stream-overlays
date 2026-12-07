@@ -55,5 +55,19 @@
         "animate": false
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "tab",
+      "fields": {
+        "view": "tab"
+      }
+    },
+    {
+      "label": "note",
+      "fields": {
+        "view": "note"
+      }
+    }
   ]
 }

@@ -6,6 +6,16 @@ A StreamElements custom widget that shows your song request queue: the song that
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. I made it because requesting a song is a small way of being part of the stream, and it is nice for someone to see their name come up the list.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Tickets | Each request as a torn ticket stub |
+| Now playing record | The current song beside a turning record |
+
 ## Features
 
 - Who is next: the song playing, then the queue in the order it will play, with each artist.

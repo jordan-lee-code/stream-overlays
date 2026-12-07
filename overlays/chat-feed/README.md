@@ -6,6 +6,17 @@ A StreamElements custom widget that shows your chat on screen, with each person'
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. The pictures and pronouns come from two free public services, described under [Where the pictures and pronouns come from](#where-the-pictures-and-pronouns-come-from), and each can be switched off.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Speech bubbles | Each message in a bubble with a tail |
+| Zigzag | Messages take turns on the left and the right |
+| Terminal | Green type on black, as on an old computer |
+
 ## Features
 
 - Chat on screen: names in each person's chat colour, their badges, and emotes as pictures, with `/me` messages in italics.

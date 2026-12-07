@@ -6,6 +6,17 @@ A StreamElements custom widget that shows what you are playing: the track, the a
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Moderators and you can hide it from chat for a song you would rather not have on screen. It does not play, control or record any music: it only reads what is playing.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Cover on top | A large cover with the words under it |
+| Spinning record | The cover becomes a record that turns |
+| Slim strip | A thin single row, out of the way |
+
 ## Features
 
 - Four ways to read what is playing: Last.fm, Tuna, Spotify and Pear Desktop, chosen with one setting. Each is explained below, and which one suits you depends on the player and on whether you want to sign in to anything.

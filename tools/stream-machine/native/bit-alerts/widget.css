@@ -41,3 +41,9 @@
 @keyframes bit-pop { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
 @keyframes bit-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bit-slide { from { opacity: 0; transform: translateY(8%); } to { opacity: 1; transform: translateY(0); } }
+/* Other layouts, chosen under How it's shown. */
+#bit-app.v-below #bit-stage { bottom: 24%; height: 76%; }
+#bit-app.v-below #bit-stage > * { height: 100%; }
+#bit-app.v-below #bit-words { top: auto; bottom: 2cqmin; transform: none; }
+#bit-app.v-beside #bit-stage { right: 38%; width: 62%; }
+#bit-app.v-beside #bit-words { left: 63%; right: 1%; width: auto; max-width: none; top: 50%; bottom: auto; transform: translateY(-50%); }

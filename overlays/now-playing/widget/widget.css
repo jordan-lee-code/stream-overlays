@@ -223,3 +223,18 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#np-app.v-stacked {flex-direction:column!important;text-align:center;width:auto!important;max-width:62cqh}
+#np-app.v-stacked .np-art-wrap {width:34cqh!important;height:34cqh!important;margin:0 auto .5em!important;flex:none!important}
+#np-app.v-stacked .np-body {width:100%}
+#np-app.v-vinyl .np-art-wrap {border-radius:50%!important;overflow:hidden;position:relative;animation:np-spin 6s linear infinite;box-shadow:0 0 0 .22em #111,0 0 0 .3em #333}
+#np-app.v-vinyl .np-art {border-radius:50%!important}
+#np-app.v-vinyl .np-art-wrap::after {content:'';position:absolute;inset:40%;border-radius:50%;background:#111;border:.12em solid #bbb}
+#np-app.v-strip {border-radius:999px!important;zoom:.7}
+#np-app.v-strip .np-label, #np-app.v-strip .np-album, #np-app.v-strip .np-progress {display:none!important}
+#np-app.v-strip .np-body {display:flex;gap:.6em;align-items:baseline}
+#np-app.v-strip .np-art-wrap {width:2em!important;height:2em!important}
+@keyframes np-spin{to{transform:rotate(360deg)}}
+#np-app.v-stacked { width: min(100%, 125cqh) !important; margin: 0 auto; }
+#np-app.v-strip { height: auto !important; min-height: 0 !important; flex: 0 1 auto !important; align-self: center; }

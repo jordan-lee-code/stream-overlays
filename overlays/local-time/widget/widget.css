@@ -200,3 +200,8 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#lt-app.v-inline {display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;align-content:center;gap:.8em;white-space:nowrap}
+#lt-app.v-inline > * {margin:0!important;zoom:.55}
+#lt-app.v-tiles .lt-digits {background:linear-gradient(#262633 49%,#0d0d14 49% 51%,#1d1d29 51%);color:#fff!important;border-radius:.18em;padding:0 .18em;text-shadow:none!important}

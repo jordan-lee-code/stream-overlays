@@ -1,4 +1,15 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "cards": "Cards side by side",
+      "paper": "Case file"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word, followed by an action: next, skip, back, reset, reload, start (on its own for A, B and C), reveal (a letter), end, add (seconds), restart, cancel, undo, show results, show scores, clear scores or hide",

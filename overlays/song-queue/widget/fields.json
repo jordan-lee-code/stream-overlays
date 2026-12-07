@@ -1,4 +1,15 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "tickets": "Tickets",
+      "record": "Now playing record"
+    }
+  },
   "feedUrl": {
     "type": "text",
     "value": "http://127.0.0.1:8784/queue.json",

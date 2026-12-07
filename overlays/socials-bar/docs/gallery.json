@@ -53,5 +53,19 @@
         "decorationPlacement": "edges"
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "pills",
+      "fields": {
+        "view": "pills"
+      }
+    },
+    {
+      "label": "line",
+      "fields": {
+        "view": "line"
+      }
+    }
   ]
 }

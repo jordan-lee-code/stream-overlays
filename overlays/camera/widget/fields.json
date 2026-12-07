@@ -1,4 +1,16 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "polaroid": "Polaroid",
+      "tag": "Floating name tag",
+      "neon": "Neon frame"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word. Moderators and you type it with off, on, brb [time], away [time] or cover <message>",

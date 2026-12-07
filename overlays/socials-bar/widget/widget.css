@@ -205,3 +205,11 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#sb-app.v-pills {background:transparent!important;border:0!important;box-shadow:none!important}
+#sb-app.v-pills::after {display:none!important}
+#sb-app.v-pills .sb-item {background:var(--w-bg);border-radius:999px;padding:.2em .45em;box-shadow:0 .2em .6em rgba(0,0,0,.35)}
+#sb-app.v-line {background:transparent!important;border:0!important;border-bottom:.22em solid var(--w-accent)!important;border-radius:0!important;box-shadow:none!important;text-shadow:0 0 .3em #000,0 0 .3em #000}
+#sb-app.v-line::after {display:none!important}
+#sb-app.v-line { flex: 0 0 auto !important; height: auto !important; }

@@ -6,6 +6,17 @@ A StreamElements custom widget for your camera. It sits in front of the camera a
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. It uses the same style presets as the rest of the set, so it sits with your other overlays and matches them. It replaces the Over Camera and Under Camera overlays, which did the two halves of this separately, as two widgets in two layers.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Polaroid | A thick white photo border with your name underneath |
+| Floating name tag | The name sits over the corner of the picture |
+| Neon frame | A glowing outline in your accent colour |
+
 ## Features
 
 - A window for the camera, framed: the widget goes in front of your camera, and the window is where the camera shows through. It takes whatever room the nameplate leaves, or keeps a shape you choose (16 by 9, 4 by 3, 3 by 2, square or portrait), and resizing the box resizes the window, the frame and the nameplate together. It can be a rounded rectangle or a circle.

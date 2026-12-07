@@ -326,3 +326,14 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#cf-app.v-bubbles .cf-list > li {position:relative;background:var(--w-bg);border-radius:1.2em;padding:.45em .8em;margin:0 0 .75em .5em;width:fit-content;max-width:95%}
+#cf-app.v-bubbles .cf-list > li::after {content:'';position:absolute;left:.9em;bottom:-.45em;border:.5em solid transparent;border-top-color:var(--w-bg);border-bottom:0;border-left:0}
+#cf-app.v-zigzag .cf-list {display:flex;flex-direction:column}
+#cf-app.v-zigzag .cf-list > li {width:86%;background:var(--w-bg);border-radius:.8em;padding:.35em .7em;box-sizing:border-box}
+#cf-app.v-zigzag .cf-list > li:nth-child(even) {align-self:flex-end;text-align:right}
+#cf-app.v-terminal {background:#05100a!important;color:#6dff9a!important;font-family:'Courier New',monospace!important}
+#cf-app.v-terminal * {color:#6dff9a!important;font-family:'Courier New',monospace!important;text-shadow:0 0 .35em rgba(109,255,154,.6)!important}
+#cf-app.v-terminal .cf-list > li {background:transparent!important}
+#cf-app.v-terminal .cf-list > li::before {content:'> '}

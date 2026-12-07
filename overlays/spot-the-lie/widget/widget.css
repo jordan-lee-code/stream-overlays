@@ -654,3 +654,14 @@
 .vote-notice { transition: opacity var(--in-s) ease; }
 .vote-notice.leaving { opacity: 0; }
 .vote-notice[hidden] { display: none; }
+
+/* Other layouts, chosen under How it's shown. */
+#vote-card.v-cards .vote-options {display:flex!important;flex-direction:row!important;align-items:stretch;gap:.5em}
+#vote-card.v-cards .vote-option {flex:1 1 0;min-width:0;display:flex!important;flex-direction:column!important;align-items:center;justify-content:space-between;text-align:center;gap:.4em;padding:.6em .35em!important}
+#vote-card.v-cards .vote-label {white-space:normal!important;overflow-wrap:anywhere;font-size:.8em}
+#vote-card.v-cards .vote-bar {width:100%;flex:none}
+#vote-card.v-paper {background:#fbf8f1!important;color:#2a2733!important;text-shadow:none!important;font-family:'Courier New',monospace!important}
+#vote-card.v-paper .vote-title, #vote-card.v-paper .vote-label, #vote-card.v-paper .vote-total, #vote-card.v-paper .vote-hint, #vote-card.v-paper .vote-eyebrow {color:#2a2733!important;text-shadow:none!important;font-family:'Courier New',monospace!important}
+#vote-card.v-cards .vote-option { min-height: 6em; }
+#vote-card.v-cards .vote-bar { height: .55em; min-height: .55em; }
+#vote-card.v-cards .vote-key { font-size: 1.3em; }

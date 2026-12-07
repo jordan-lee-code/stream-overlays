@@ -1,4 +1,16 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "stacked": "Cover on top",
+      "vinyl": "Spinning record",
+      "strip": "Slim strip"
+    }
+  },
   "source": {
     "type": "dropdown",
     "label": "Where to read what is playing from. Each needs its own setup, in the group with its name below",

@@ -90,4 +90,9 @@
     waiting.push({ name: String(ev.name || "A friend"), amount: amount });
     next();
   });
+  // Another arrangement of the same thing, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (e) {
+    var f = (e.detail || {}).fieldData || {};
+    ["banner", "shout"].forEach(function (kind) { el("rw-app").classList.toggle("v-" + kind, f.view === kind); });
+  });
 }());

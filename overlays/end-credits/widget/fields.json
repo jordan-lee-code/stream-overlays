@@ -1,4 +1,16 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "side": "Down one side",
+      "crawl": "Tilted crawl",
+      "film": "Film strip"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word",

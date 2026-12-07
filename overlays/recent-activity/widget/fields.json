@@ -1,4 +1,15 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "timeline": "Timeline",
+      "chips": "Chips"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word",

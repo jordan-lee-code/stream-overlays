@@ -6,6 +6,16 @@ A StreamElements custom widget with two jobs, each a quiet kind of company on sc
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Which of the two it shows is one setting, so a stream can have one of each, side by side.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Notebook page | Lined paper with a red margin |
+| Separate pills | Each task in a pill of its own |
+
 ## Features
 
 - Stays put in OBS: the panel is always as tall as the box you draw, with its list starting at the top so that its heading holds still, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.

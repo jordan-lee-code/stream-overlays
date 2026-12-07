@@ -56,5 +56,19 @@
         "decorationPlacement": "scatter"
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "sticky",
+      "fields": {
+        "view": "sticky"
+      }
+    },
+    {
+      "label": "bubble",
+      "fields": {
+        "view": "bubble"
+      }
+    }
   ]
 }

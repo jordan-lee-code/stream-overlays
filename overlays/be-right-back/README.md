@@ -6,6 +6,17 @@ A StreamElements custom widget for the moments you step away. Type `!brb start 5
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. It is designed around a full 1920 by 1080 scene, and it stretches to any box you draw for it.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Corner card | A small card in the bottom corner, leaving your scene in view |
+| Lower band | A band across the bottom of the screen |
+| Side panel | A panel down the right hand side |
+
 ## Features
 
 - Set from chat: `!brb start 5m` for back in five minutes, `!brb start at 20:30` for a time of day, or `!brb start` for no set time.

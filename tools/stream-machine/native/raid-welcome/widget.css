@@ -12,3 +12,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 #rw-app.in #rw-card { animation: rw-in .6s cubic-bezier(.2, 1.4, .35, 1); }
 #rw-app.out { opacity: 0; transition: opacity .4s ease; }
 @keyframes rw-in { from { opacity: 0; transform: scale(.55) translateY(8vmin); } to { opacity: 1; transform: none; } }
+/* Other layouts, chosen under How it's shown. */
+#rw-app.v-banner { align-items: flex-start; }
+#rw-app.v-banner #rw-card { width: 100%; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: .8em; border-width: 0 0 var(--thick, 6px); border-radius: 0; zoom: .7; }
+#rw-app.v-banner #rw-face { width: 2.6em; height: 2.6em; }
+#rw-app.v-shout #rw-card { background: transparent; border: 0; box-shadow: none; text-shadow: 0 0 .2em #000, 0 0 .2em #000, 0 .12em .3em #000; }
+#rw-app.v-shout #rw-head { font-size: 3.4em; -webkit-text-stroke: .04em #000; paint-order: stroke fill; }

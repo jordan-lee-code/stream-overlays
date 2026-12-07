@@ -962,6 +962,12 @@
 
   setInterval(tick, 500);
 
+  // Another arrangement of the same card, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (obj) {
+    var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("cf-app");
+    if (card && card.classList) ["bubbles", "zigzag", "terminal"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+  });
+
   window.addEventListener("onWidgetLoad", function (obj) {
     loaded = false;
     cfg = readConfig((obj && obj.detail && obj.detail.fieldData) || {});

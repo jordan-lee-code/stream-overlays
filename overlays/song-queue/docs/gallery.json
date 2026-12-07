@@ -68,5 +68,19 @@
         "decorationPlacement": "edges"
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "tickets",
+      "fields": {
+        "view": "tickets"
+      }
+    },
+    {
+      "label": "record",
+      "fields": {
+        "view": "record"
+      }
+    }
   ]
 }

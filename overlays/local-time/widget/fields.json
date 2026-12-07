@@ -1,4 +1,15 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "inline": "One line",
+      "tiles": "Time on a tile"
+    }
+  },
   "timezone": {
     "type": "dropdown",
     "label": "Timezone to show",

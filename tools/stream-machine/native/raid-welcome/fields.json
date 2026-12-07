@@ -15,5 +15,6 @@
   "cAccent": {"type": "colorpicker", "label": "Accent colour", "value": "#BF94FF", "group": "Look"},
   "colorPanel": {"type": "colorpicker", "label": "Card colour", "value": "#12101A", "group": "Look"},
   "borderWidth": {"type": "number", "label": "Border, in pixels", "value": 6, "min": 0, "max": 30, "step": 1, "group": "Look"},
-  "radius": {"type": "number", "label": "Corner roundness, in pixels", "value": 28, "min": 0, "max": 100, "step": 1, "group": "Look"}
+  "radius": {"type": "number", "label": "Corner roundness, in pixels", "value": 28, "min": 0, "max": 100, "step": 1, "group": "Look"},
+  "view": {"type": "dropdown", "label": "How it's shown", "value": "standard", "options": {"standard": "As it is now", "banner": "Banner across the top", "shout": "Big words, no card"}, "group": "Look"}
 }

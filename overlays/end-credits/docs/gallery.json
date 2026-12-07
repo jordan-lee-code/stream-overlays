@@ -56,5 +56,25 @@
         "decorationMotion": "still"
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "side",
+      "fields": {
+        "view": "side"
+      }
+    },
+    {
+      "label": "crawl",
+      "fields": {
+        "view": "crawl"
+      }
+    },
+    {
+      "label": "film",
+      "fields": {
+        "view": "film"
+      }
+    }
   ]
 }

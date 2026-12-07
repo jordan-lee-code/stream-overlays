@@ -196,3 +196,16 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#ts-app.v-marquee {position:relative;border:.7em dotted #ffd84d!important;animation:ts-bulbs .5s steps(2) infinite}
+#ts-app.v-medal {border-radius:50%!important;aspect-ratio:1;width:min(100%,80vh)!important;margin:0 auto!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;border:.5em double var(--w-accent)!important;flex:none!important}
+#ts-app.v-medal > * {max-width:78%}
+#ts-app.v-lower {text-align:left;border:0!important;border-left:.7em solid var(--w-accent)!important;border-radius:.2em!important}
+#ts-app.v-lower .ts-name {font-size:1.5em}
+#ts-app.v-lower .ts-title {font-size:.7em;text-transform:uppercase;letter-spacing:.12em}
+@keyframes ts-bulbs{50%{border-color:#fff3b8}}
+#ts-app.v-medal .ts-title { font-size: .55em; letter-spacing: 0; overflow-wrap: normal; word-break: keep-all; }
+#ts-app.v-medal > * { max-width: 88%; }
+#ts-app.v-medal .ts-name { font-size: 1.15em !important; }
+#ts-app.v-medal .ts-line { font-size: .62em !important; }

@@ -6,6 +6,17 @@ A StreamElements custom widget that says thank you at the end of a stream, prope
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. It is designed around a full 1920 by 1080 scene and stretches to any box. Until you roll the credits it shows the card with your title held still in the middle, ready for the end of the stream. If you would rather nothing showed until the roll, untick **Show the card with its title while waiting for the roll**.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Down one side | The roll runs down the right of the screen over your scene |
+| Tilted crawl | The names recede into the distance as they rise |
+| Film strip | Sprocket holes run down both edges |
+
 ## Features
 
 - Names collected as you stream: followers, subscribers and resubscribers, gifters, cheerers, tippers, raiders and anyone who chats, each kept once however often they appear.

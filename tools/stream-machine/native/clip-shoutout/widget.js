@@ -61,4 +61,9 @@
     waiting.push(ev);
     next();
   });
+  // Another arrangement of the same thing, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (e) {
+    var f = (e.detail || {}).fieldData || {};
+    ["full", "polaroid"].forEach(function (kind) { el("cs-app").classList.toggle("v-" + kind, f.view === kind); });
+  });
 }());

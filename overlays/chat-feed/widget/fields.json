@@ -1,4 +1,16 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "bubbles": "Speech bubbles",
+      "zigzag": "Zigzag",
+      "terminal": "Terminal"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word",

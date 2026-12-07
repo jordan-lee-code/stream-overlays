@@ -27,6 +27,24 @@
       "fields": {
         "showProgress": false
       }
+    },
+    {
+      "label": "stacked",
+      "fields": {
+        "view": "stacked"
+      }
+    },
+    {
+      "label": "vinyl",
+      "fields": {
+        "view": "vinyl"
+      }
+    },
+    {
+      "label": "strip",
+      "fields": {
+        "view": "strip"
+      }
     }
   ],
   "pictures": [

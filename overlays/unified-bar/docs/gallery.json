@@ -76,6 +76,18 @@
         "slot5": "clock",
         "slot6": "message"
       }
+    },
+    {
+      "label": "pills",
+      "fields": {
+        "view": "pills"
+      }
+    },
+    {
+      "label": "line",
+      "fields": {
+        "view": "line"
+      }
     }
   ]
 }

@@ -1,4 +1,15 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "pills": "Separate pills",
+      "line": "Underline"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Chat command",

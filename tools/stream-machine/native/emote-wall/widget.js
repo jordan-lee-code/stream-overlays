@@ -26,6 +26,13 @@
     } else if (cfg.style === "pop") {
       var y = rand(0, Math.max(1, high - size));
       frames = [{ transform: at(x, y, 0.1), opacity: 0 }, { transform: at(x, y, 1.25), opacity: 1, offset: 0.2 }, { transform: at(x, y, 1), opacity: 1, offset: 0.75 }, { transform: at(x, y, 0.6), opacity: 0 }];
+    } else if (cfg.style === "fountain") {
+      var from = wide / 2 - size / 2, reach = rand(-wide * 0.45, wide * 0.45), peak = high - size - rand(high * 0.45, high * 0.85);
+      frames = [{ transform: at(from, high), offset: 0 }, { transform: at(from + reach * 0.5, peak, 1, reach / 4), offset: 0.45 }, { transform: at(from + reach, high, 1, reach / 2), offset: 1 }];
+      easing = "cubic-bezier(.25,.6,.75,.4)";
+    } else if (cfg.style === "across") {
+      var lane = rand(0, Math.max(1, high - size));
+      frames = [{ transform: at(-size, lane) }, { transform: at(wide * 0.5, lane + rand(-50, 50), 1, 12) }, { transform: at(wide, lane, 1, -12) }];
     } else frames = [{ transform: at(x, high), opacity: 1 }, { transform: at(x + rand(-40, 40), high * 0.55), opacity: 1 }, { transform: at(x + rand(-90, 90), -size), opacity: 0 }];
     host.appendChild(img);
     on += 1;

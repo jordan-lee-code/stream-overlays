@@ -701,6 +701,12 @@
 
   setInterval(tick, 250);
 
+  // Another arrangement of the same card, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (obj) {
+    var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("cam-root");
+    if (card && card.classList) ["polaroid", "tag", "neon"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+  });
+
   window.addEventListener("onWidgetLoad", function (obj) {
     loaded = false; shown = "";
     if (waitTimer) clearTimeout(waitTimer);

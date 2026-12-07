@@ -1,4 +1,15 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "pills": "Separate pills",
+      "line": "Underline"
+    }
+  },
   "instagram": {
     "type": "text",
     "label": "Instagram (your handle as you want it shown; leave blank to hide it)",

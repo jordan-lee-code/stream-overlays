@@ -65,5 +65,19 @@
         "animate": false
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "timeline",
+      "fields": {
+        "view": "timeline"
+      }
+    },
+    {
+      "label": "chips",
+      "fields": {
+        "view": "chips"
+      }
+    }
   ]
 }

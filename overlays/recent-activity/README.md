@@ -6,6 +6,16 @@ A StreamElements custom widget that shows the latest events on your stream: new 
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Every sentence is wording you can change, so it can say what suits your channel.
 
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Timeline | A line with a dot for each event |
+| Chips | Events as small pills that wrap along |
+
 ## Features
 
 - Stays put in OBS: the panel is always as tall as the box you draw, with its list starting at the top so that its heading holds still, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
