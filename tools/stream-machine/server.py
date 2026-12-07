@@ -90,6 +90,7 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
             + ("<script src=\"/web/pretend.js\"></script>\n" if preview and not live else "") +
             ("<script src=\"/web/look.js\"></script>\n<script src=\"/web/native.js\"></script>\n" if live else
              "<script src=\"/web/replay.js\"></script>\n" if replay and not preview else "<script src=\"/web/shim.js\"></script>\n")
+            + "<script src=\"/web/clip.js\"></script>\n"
             + ("<script src=\"/web/level.js\"></script>\n" if made and made.get("own") else "")
             + ("<script src=\"/web/beat.js\"></script>\n" if music else "")
             + ("<script src=\"/web/spotify.js\"></script>\n" if through else "") +
@@ -206,6 +207,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, code.encode(), "text/javascript; charset=utf-8")
         if head == "web" and rest == ["presets.js"]:
             return self.answer(200, app.library.presets_code().encode(), "text/javascript; charset=utf-8")
+        if head == "trims.json" and not rest:
+            return self.json(app.imports.trims())
         if head == "web" and rest == ["appearance.css"]:
             return self.answer(200, appearance.css(app.data.settings.get("appearance", {})).encode(), "text/css; charset=utf-8")
         if head == "web" and rest == ["look.js"]:
@@ -291,8 +294,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.games.status())
             if rest == ["games", "order"]:
                 return self.json({"rows": app.games.order()})
-            if rest == ["bitalerts", "new"]:
-                return self.json({"files": app.bits.unnamed()})
+            if rest == ["media", "new"]:
+                return self.json({"files": app.imports.new()})
             if rest == ["bitalerts"]:
                 amount = query.get("amount", [""])[0]
                 if amount.isascii() and amount.isdigit() and 0 < int(amount) <= 1000000:
@@ -472,16 +475,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.bit_alerts())
         if rest == ["bitalerts", "test"]:
             return self.json({"sent": app.fire_bit_alert(sent.get("amount"), sent.get("name", ""), sent.get("message", ""))})
-        if rest == ["bitalerts", "rename"]:
-            amount = sent.get("amount")
-            if not isinstance(amount, int) or isinstance(amount, bool):
-                raise ValueError("Give the number of bits.")
-            return self.json(app.bits.rename(amount, str(sent.get("name", "")), str(sent.get("to", ""))))
-        if rest == ["bitalerts", "trim"]:
-            amount = sent.get("amount")
-            if not isinstance(amount, int) or isinstance(amount, bool):
-                raise ValueError("Give the number of bits.")
-            return self.json(app.bits.trim(amount, str(sent.get("name", "")), sent.get("start"), sent.get("end")))
+        if rest == ["media", "trim"]:
+            return self.json(app.imports.trim(str(sent.get("url", "")), sent.get("start"), sent.get("end")))
+        if rest == ["media", "finish"]:
+            return self.json(app.imports.finish(str(sent.get("url", "")), str(sent.get("to", "")), str(sent.get("command", ""))))
         if rest == ["bitalerts", "control"]:
             return self.json({"released": app.bit_control(str(sent.get("verb", ""))), "held": app.bits.held()})
         if rest == ["bitalerts", "options"]:
@@ -789,8 +786,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Problem(415, "Sounds can be mp3, wav, ogg, m4a or webm files, pictures png, jpg, gif or webp, and videos mp4 or webm.")
         purpose = query.get("for", [""])[0]
         url = self.app.assets.add(given.name, self.body(UPLOAD), purpose, self.app.name_of)
-        if purpose.startswith("bitalerts:"):
-            self.app.bits.named(url)                           # it was named as it was added
+        self.app.imports.mark(url)                             # it was named as it was added
         self.json({"url": url})
 
     # ---- the overlays' own connection ----------------------------------------------------------------------------

@@ -150,9 +150,6 @@
     if (isVideo) {
       media.playsInline = true;
       media.volume = Math.max(0, Math.min(1, (rule.volume === undefined ? cfg.volume : rule.volume) / 100));
-      var from = Math.max(0, num(rule.start, 0)), to = Math.max(0, num(rule.end, 0));
-      if (from) media.addEventListener("loadedmetadata", function () { media.currentTime = from; if (cfg.blur) back.currentTime = from; });
-      if (to > from) media.addEventListener("timeupdate", function () { if (media.currentTime >= to) { media.pause(); after(); } });
       media.addEventListener("ended", after);
       media.addEventListener("error", done);
       media.src = file;

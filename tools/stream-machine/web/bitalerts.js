@@ -10,7 +10,6 @@
     function row(kids) { return el("div", { "class": "row", style: "margin-top:6px" }, kids); }
     function card(title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); }
     function text(value, label, more) { return el("input", Object.assign({ type: "text", value: value || "", "aria-label": label, placeholder: label }, more || {})); }
-    window.StreamBitRefresh = function () { rows.forEach(function (r) { if (document.body.contains(r.node)) r.look(); }); };
     var sourceHost = el("div"), listHost = el("div"), recentHost = el("div"), controlHost = el("div"), optionHost = el("div"), rows = [];
     function drawControls(d) {
       controlHost.textContent = "";
@@ -66,7 +65,7 @@
         picture.style.cssText = "width:120px;height:80px;object-fit:cover;border-radius:8px;background:#000;display:block";
         var trimmed = kept && (kept.start || kept.end);
         return el("figure", { style: "margin:0;width:120px" }, [picture, el("figcaption", { "class": "soft", title: name, text: name, style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }),
-          video ? button(trimmed ? "Trimmed" : "Trim", function () { window.StreamTrim(ui, { amount: parseInt(one.amount.value, 10), name: name, url: url, kept: kept || {}, done: look }); }) : null]);
+          video ? button(trimmed ? "Trimmed" : "Trim", function () { window.StreamTrim(ui, { name: name, url: url, kept: kept || {}, done: look }); }) : null]);
       }
       var showing = { files: [], urls: [], trims: [] };
       function show(files, urls, trims) {
@@ -75,32 +74,11 @@
         thumbs.textContent = "";
         files.forEach(function (name, i) { thumbs.appendChild(thumb(name, urls[i], (trims || [])[i])); });
       }
-      // One file at a time: name it, add it, and for a video choose the part that plays.
+      // Each goes through the import wizard in turn.
       function send(files) {
-        var at = 0, added = 0;
-        function next() {
-          if (at === files.length) {
-            if (added) ui.toast("Added " + added + (added === 1 ? " file." : " files.") + " Save to keep this amount.");
-            return look();
-          }
-          var file = files[at], video = /\.(mp4|webm)$/i.test(file.name), address = URL.createObjectURL(file);
-          at += 1;
-          var count = files.length > 1 ? " (" + at + " of " + files.length + ")" : "";
-          window.StreamNaming.ask(ui, {
-            title: video ? "Step 1 of 2: name this video" + count : "Name this picture" + count, file: file.name, url: address,
-            yes: video ? "Next: trim it" : "Add it", no: "Leave it out",
-            done: function (name) {
-              URL.revokeObjectURL(address);
-              if (!name) return next();
-              ui.upload(new File([file], name, { type: file.type }), el("input"), function (url) {
-                added += 1;
-                if (!video) return next();
-                window.StreamTrim(ui, { amount: parseInt(one.amount.value, 10), name: decodeURIComponent(url.split("/").pop()), url: url, kept: {}, step: ", step 2 of 2" + count, done: next });
-              }, home, next);
-            }
-          });
-        }
-        next();
+        files.forEach(function (file) {
+          ui.upload(file, el("input"), function () { ui.toast("Added. Save to keep this amount."); look(); }, home);
+        });
       }
       // What is in the folder as it stands, for an amount that has been saved.
       function look() {
@@ -126,7 +104,6 @@
         if (!dropped.length) return ui.toast("Drop a video or a picture: mp4, webm, png, jpg, gif or webp.", true);
         if (amountFirst()) send(dropped);
       });
-      one.look = look;
       rows.push(one);
       listHost.insertBefore(one.node, before || listHost.lastChild);
     }

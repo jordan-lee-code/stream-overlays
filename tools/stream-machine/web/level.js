@@ -70,6 +70,8 @@
   // Call before playing an audio or video element. Resolves when its level is set, or soon after if measuring is slow, in
   // which case the level is set as soon as it is known. Never leaves something silent that would otherwise be heard.
   function apply(element, url, from, to) {
+    var kept = window.StreamClips && window.StreamClips.of(url);     // a trimmed file is levelled on the part that plays
+    if (kept && !from && !to) { from = kept[0]; to = kept[1]; }
     var ctx = audio();
     if (!ctx || !ours(url)) {
       var held = wired && wired.get(element);

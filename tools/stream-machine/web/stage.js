@@ -38,7 +38,7 @@
     if (one.fade) {
       timers.push(window.setTimeout(function () { ramp(audio.volume, 0, FADE); }, Math.max(0, (one.seconds - FADE) * 1000)));
     }
-    return { done: function () { return stopped || audio.ended || !!audio.error; },
+    return { done: function () { return stopped || audio.ended || !!audio.clipEnded || !!audio.error; },
       stop: function () { stopped = true; timers.forEach(function (t) { window.clearInterval(t); window.clearTimeout(t); }); audio.pause(); audio.removeAttribute("src"); } };
   }
 

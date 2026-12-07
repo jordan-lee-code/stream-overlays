@@ -68,16 +68,16 @@ class Folder(AppCase):
         for name in assets.TOP + (assets.NOTE,):
             self.assertTrue((root / name).exists(), name)
 
-    def test_files_go_where_they_belong_and_keep_their_names(self):
+    def test_files_go_where_they_belong_with_tidy_names(self):
         overlay = self.add("socials-bar")
-        for name, purpose, url in (("Air%20Horn.mp3", "sounds", "/assets/Sounds/Air%20Horn.mp3"), ("in.mp4", "walkons:@Bea", "/assets/Walk-ons/bea/in.mp4"),
+        for name, purpose, url in (("Air%20Horn.mp3", "sounds", "/assets/Sounds/air-horn.mp3"), ("in.mp4", "walkons:@Bea", "/assets/Walk-ons/bea/in.mp4"),
                                    ("p.png", "rewards", "/assets/Rewards/p.png"), ("logo.png", f"overlay:{overlay}", "/assets/Overlays/Socials%20Bar/logo.png"),
                                    ("x.gif", "", "/assets/Pictures/x.gif"), ("x.mp4", "walkons:../..", "/assets/Walk-ons/x.mp4")):
             status, made = self.send(name, name.encode(), purpose)
             self.assertEqual((status, made.get("url")), (200, url), name)
             self.assertEqual(self.ask(url)[0], 200, url)
-        self.assertEqual(self.send("Air%20Horn.mp3", b"Air%20Horn.mp3", "sounds")[1]["url"], "/assets/Sounds/Air%20Horn.mp3", "the same file is kept once")
-        self.assertEqual(self.send("Air%20Horn.mp3", b"another", "sounds")[1]["url"], "/assets/Sounds/Air%20Horn%20%282%29.mp3")
+        self.assertEqual(self.send("Air%20Horn.mp3", b"Air%20Horn.mp3", "sounds")[1]["url"], "/assets/Sounds/air-horn.mp3", "the same file is kept once")
+        self.assertEqual(self.send("Air%20Horn.mp3", b"another", "sounds")[1]["url"], "/assets/Sounds/air-horn-2.mp3")
 
     def test_what_is_dropped_in_by_hand_can_be_picked_and_used(self):
         (self.app.assets.root() / "Walk-ons" / "bea").mkdir(parents=True)

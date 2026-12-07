@@ -181,7 +181,7 @@ Make the browser source the area you want alerts in: each video is framed at its
 
 **With the Alert Box.** A cheer that has its own video here does not set off the Alert Box too, unless you untick that, and only while a Bit Alerts source is open. **Read the message aloud** speaks it after the video, with the same voice and blocked words as other messages.
 
-Drag videos onto an amount, or use **Add files**, and each video goes through two steps, a name and then a trim. The name is saved in kebab case such as `two-bros-hot-tub.mp4`. A file you put into a folder with your file manager is noticed within a few seconds, and the dashboard takes it through the same two steps. The trim step shows a timeline of its frames, and **Trim** under a picture reopens it afterwards, with a handle at each end of the clip, a playhead to scrub with and the clip playing round to check. Only the start and stop are kept, so the file itself stays whole. You can also see a small picture of each, and choose how an alert arrives: popping, fading or sliding in. The ready check warns about an amount with an empty folder.
+Drag videos onto an amount, or use **Add files**, and each goes through the import wizard described under **Adding sounds and videos**. You can also see a small picture of each, and choose how an alert arrives: popping, fading or sliding in. The ready check warns about an amount with an empty folder.
 
 ## Loyalty points
 
@@ -200,6 +200,21 @@ A command word belongs to one thing. Saving a chat bot command, a redeem, an ove
 ## Stream Machine's colours
 
 At the top of **Themes**, choose how the app itself looks: Violet as it comes, Rose, Ocean, Forest, Ember, Candy, Slate, or two colours of your own. The primary colours buttons and highlights and tints the backgrounds, and the accent colours outlines, icons and links. Shades are adjusted so text can still be read. It applies to the dashboard, the OBS dock and the moderators' page, and leaves your overlays alone.
+
+## Adding sounds and videos
+
+Every sound, picture and video goes through the same wizard, wherever you add it:
+
+1. **Name it.** It is saved in kebab case, such as `Walk-ons/mossy/blow-music.mp3`.
+2. **Trim it,** for sounds and videos. A timeline shows the frames, or how loud it is, with a handle at each end, and the clip plays round to try it. Only the start and stop are kept, so the file stays whole, and everything in the app plays just that part.
+
+You can also put files straight into your folders with your file manager. With the dashboard open they are noticed within a few seconds and go through the same two steps, and are put to use where you put them:
+
+- a new folder under `Walk-ons` named after somebody's Twitch login gives them a walk-on, and the first track and picture in it become theirs;
+- a new number folder under `Bit alerts` adds that amount;
+- a sound under `Sounds` can be given a chat command as you name it.
+
+Files that were already there when the folder was first looked at are left as they are.
 
 ## Text to speech
 

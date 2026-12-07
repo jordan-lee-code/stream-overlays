@@ -60,6 +60,7 @@ import speech           # noqa: E402
 import naturalvoice     # noqa: E402
 import pronouns         # noqa: E402
 import appearance       # noqa: E402
+import media            # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
@@ -157,6 +158,9 @@ class App:
         self.beat = beat.Beat(self.data.settings, self.obs, self.hub, self.instances)
         self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.announce,
                                        lambda ident: self.canvases.has(ident) or ident in self.instances())
+        self.imports = media.Imports(self.data.settings, self.assets, self.walkons, self.chatbot,
+                                     lambda amount: self.save_bit_alerts(self.bits.rules() + [{"amount": amount}]),
+                                     lambda: [r["amount"] for r in self.bits.rules()], lambda words, area: commandwords.check(self, words, area))
         self.emotes = emotes.Emotes(self.data.settings, self.account)
         self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals, watch=self.heard,
                                  decorate=self.emotes.add_to)

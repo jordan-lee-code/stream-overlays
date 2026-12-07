@@ -2,7 +2,8 @@
 
 You choose where it is. Inside it are folders for each kind of use, made as they are needed: a person's walk-on files go in a
 folder with their name, and an overlay's in one with its name. Anything you drop into any of them yourself can be picked in
-the app straight away. Files are only ever added: nothing here is moved, renamed or deleted for you."""
+the app straight away. Files are only ever added: nothing here is moved or deleted for you, and a file is only renamed when
+you give it a name."""
 import filecmp
 import os
 import re
@@ -110,16 +111,15 @@ class Assets:
         return "/assets/" + "/".join(quote(part, safe="") for part in path.relative_to(self.root()).parts)
 
     def add(self, given, body, purpose="", names=lambda ident: ident):
-        """Keeps a file under the name it came with, or in kebab case for a bit alert. The same file again is not kept twice,
-        and a different one by a name already there is numbered."""
+        """Keeps a file under its name in kebab case. The same file again is not kept twice, and a different one by a name
+        already there is numbered."""
         given = Path(str(given).replace("\\", "/")).name
         suffix = Path(given).suffix.lower()
         if suffix not in EVERY:
             raise ValueError("Sounds can be mp3, wav, ogg, m4a or webm files, pictures png, jpg, gif or webp, and videos mp4 or webm.")
-        bits = purpose.startswith("bitalerts:")
-        folder, stem = self.folder(purpose, suffix, names), (kebab if bits else tidy_name)(Path(given).stem)
+        folder, stem = self.folder(purpose, suffix, names), kebab(Path(given).stem, "file")
         for number in range(1, 1000):
-            path = folder / (f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}" if bits else f"{stem} ({number}){suffix}")
+            path = folder / (f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}")
             try:
                 with open(path, "xb") as out:
                     out.write(body)

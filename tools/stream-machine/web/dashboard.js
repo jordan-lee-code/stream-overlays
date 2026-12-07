@@ -434,9 +434,15 @@
       api("assets/open", { "for": typeof purpose === "function" ? purpose() : purpose }).then(function () { toast("Opened in your file manager."); }).catch(failed);
     });
   }
+  // Every file added anywhere goes through the import wizard, one at a time.
+  var importing = Promise.resolve();
   function upload(chosen, input, change, purpose, gaveUp) {
-    fetch("/api/media?for=" + encodeURIComponent((typeof purpose === "function" ? purpose() : purpose) || "") + "&name=" + encodeURIComponent(chosen.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: chosen })
-      .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error); input.value = x.url; change(x.url); }); }).catch(function (e) { failed(e); if (gaveUp) gaveUp(); });
+    var home = (typeof purpose === "function" ? purpose() : purpose) || "";
+    importing = importing.then(function () {
+      return new Promise(function (over) {
+        window.StreamNaming.add(ui, chosen, home, function (url) { input.value = url; change(url); }, gaveUp, over);
+      });
+    });
   }
 
   // The input for one setting, as its kind asks for. `change` is told each new value.

@@ -1,6 +1,6 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* Choosing the part of a video that plays: a timeline of its frames with a handle at each end of the clip, a playhead to
- * scrub with, and the clip played round and round to see it as it will be. Only the start and stop are kept. */
+/* Choosing the part of a video or sound that plays: a timeline of its frames, or of how loud it is, with a handle at each
+ * end of the clip, a playhead to scrub with, and the clip played round and round to try it. Only the start and stop are kept. */
 (function () {
   "use strict";
   var SHORTEST = 0.5, FRAMES = 12, HIGH = 64;
@@ -10,11 +10,14 @@
     return m + ":" + (rest < 10 ? "0" : "") + rest;
   }
 
-  // `what` is { amount, name, url, kept: {start, end}, step, done }.
+  // `what` is { name, url, kept: {start, end}, step, done }.
   window.StreamTrim = function (ui, what) {
     var el = ui.el, button = ui.button, api = ui.api;
     var length = 0, from = 0, to = 0, looping = false, raf = 0, closed = false;
+    var sound = /\.(mp3|wav|ogg|m4a)$/i.test(what.name);
     var video = el("video", { src: what.url, preload: "auto", playsinline: "playsinline", style: "width:100%;max-height:42vh;background:#000;border-radius:8px;cursor:pointer" });
+    video.untrimmed = true;                                   // the whole of it, however it was trimmed before
+    if (sound) video.style.display = "none";
     var strip = el("canvas", { width: 960, height: HIGH, style: "position:absolute;inset:0;width:100%;height:100%;display:block" });
     function layer(style) { return el("div", { style: "position:absolute;top:0;bottom:0;" + style }); }
     var before = layer("left:0;background:rgba(0,0,0,.68)"), beyond = layer("right:0;background:rgba(0,0,0,.68)");
@@ -80,7 +83,7 @@
     // The frames along the timeline, taken one after another from a second copy so the preview is not disturbed.
     function frames() {
       var source = document.createElement("video"), paint = strip.getContext("2d"), n = 0, wide = strip.width / FRAMES;
-      source.muted = true; source.preload = "auto"; source.src = what.url;
+      source.untrimmed = true; source.muted = true; source.preload = "auto"; source.src = what.url;
       source.addEventListener("loadeddata", function () { source.currentTime = length / (FRAMES * 2); });
       source.addEventListener("seeked", function () {
         if (closed) return;
@@ -93,12 +96,31 @@
       });
     }
 
+    // A sound is drawn as how loud it is along its length.
+    function wave() {
+      var Context = window.AudioContext || window.webkitAudioContext;
+      if (!Context) return;
+      var context = new Context();
+      fetch(what.url).then(function (r) { return r.arrayBuffer(); }).then(function (bytes) { return context.decodeAudioData(bytes); }).then(function (buffer) {
+        var paint = strip.getContext("2d"), data = buffer.getChannelData(0), per = Math.max(1, Math.floor(data.length / strip.width));
+        paint.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent") || "#bf94ff";
+        for (var x = 0; x < strip.width; x++) {
+          var peak = 0;
+          for (var i = x * per; i < Math.min(data.length, (x + 1) * per); i += 8) peak = Math.max(peak, Math.abs(data[i]));
+          var tall = Math.max(1, peak * (HIGH - 4));
+          paint.fillRect(x, (HIGH - tall) / 2, 1, tall);
+        }
+        strip.setAttribute("data-wave", "drawn");
+      }).catch(function () {}).then(function () { context.close(); });
+    }
+
     video.addEventListener("loadedmetadata", function () {
-      if (!isFinite(video.duration) || !video.duration) { times.textContent = "This video does not say how long it is, so it cannot be trimmed here."; return; }
+      if (!isFinite(video.duration) || !video.duration) { times.textContent = "This file does not say how long it is, so it cannot be trimmed here."; return; }
       length = video.duration;
       from = Math.min((what.kept || {}).start || 0, Math.max(0, length - SHORTEST));
       to = (what.kept || {}).end ? Math.min(what.kept.end, length) : length;
-      seek(from); frames();
+      seek(from);
+      if (sound) wave(); else frames();
     });
 
     function key(e) { if (e.key === "Escape") close(); }
@@ -107,7 +129,10 @@
       if (what.done) what.done();
     }
     function keep(start, end) {
-      api("bitalerts/trim", { amount: what.amount, name: what.name, start: start, end: end }).then(function () { ui.toast(start || end ? "Trimmed." : "All of it will play."); close(); }).catch(ui.failed);
+      api("media/trim", { url: what.url, start: start, end: end }).then(function () {
+        if (window.StreamClips) window.StreamClips.load();
+        ui.toast(start || end ? "Trimmed." : "All of it will play."); close();
+      }).catch(ui.failed);
     }
     var panel = el("div", { "class": "picker card", role: "dialog", "aria-modal": "true", "aria-label": "Trim " + what.name, style: "width:min(760px, 94vw);overflow:auto" }, [
       el("h2", { text: "Trim " + what.name + (what.step || "") }),

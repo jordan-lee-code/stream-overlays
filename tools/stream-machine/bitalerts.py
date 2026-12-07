@@ -12,7 +12,6 @@ import random
 import threading
 import time
 import uuid
-from pathlib import Path
 
 import assets
 
@@ -34,23 +33,6 @@ def inside(kept, amount):
     return [(p.name, kept.url(p)) for p in sorted(files, key=lambda p: p.name.lower()) if kept.find(["Bit alerts", str(amount), p.name])]
 
 
-def every(kept):
-    """Everything in every amount's folder, as (amount, name, address, size)."""
-    home = kept.root() / "Bit alerts"
-    try:
-        amounts = sorted(int(p.name) for p in home.iterdir() if p.is_dir() and p.name.isascii() and p.name.isdigit() and int(p.name) > 0)
-    except OSError:
-        return []
-    found = []
-    for amount in amounts:
-        for name, url in inside(kept, amount):
-            try:
-                found.append((amount, name, url, (home / str(amount) / name).stat().st_size))
-            except OSError:
-                pass
-    return found
-
-
 def current(rows, kept):
     """The rules as the overlay is given them: each with the files in its folder now."""
     return [dict(row, videos=[url for _, url in inside(kept, row["amount"])]) for row in rows]
@@ -60,7 +42,6 @@ class Alerts:
     def __init__(self, settings, kept, clock=time.time, rand=random):
         self.settings, self.kept, self.clock, self.rand = settings, kept, clock, rand
         self.lock = threading.RLock()
-        self.sizes = {}                                # as the folders were last looked at, to tell a copy has finished
         self.speak = lambda name, message: ""          # the address a message can be heard at, when it is to be read aloud
 
     def rules(self):
@@ -86,85 +67,10 @@ class Alerts:
             self.settings.set("bitalerts_last", dict(last, **{key: media}))
             return dict({"media": media, "title": rule["title"], "volume": rule["volume"]}, **self.trim_of(media))
 
-    # ---- names -----------------------------------------------------------------------------------------------------
-
-    def named(self, url):
-        """Remembers that a file has been given its name, so it is not asked about."""
-        with self.lock:
-            known = self.settings.get("bitalerts_named", [])
-            if url not in known:
-                self.settings.set("bitalerts_named", known + [url])
-
-    def unnamed(self):
-        """Files put straight into the folders that have not been named yet. One still being copied is left until it has
-        stopped growing."""
-        with self.lock:
-            found = every(self.kept)
-            known, sizes = set(self.settings.get("bitalerts_named", [])), self.sizes
-            self.sizes = {url: size for _, _, url, size in found}
-            here = [url for url in self.settings.get("bitalerts_named", []) if url in self.sizes]
-            if len(here) != len(known):                        # one taken away and put back is a new file
-                self.settings.set("bitalerts_named", here)
-            return [{"amount": amount, "name": name, "url": url} for amount, name, url, size in found
-                    if url not in known and size and sizes.get(url) == size]
-
-    def rename(self, amount, name, to):
-        """Gives a file in an amount's folder a name in kebab case, keeping its kind, and what was set for it."""
-        old_url = next((url for found, url in inside(self.kept, amount) if found == name), None)
-        if not old_url:
-            raise ValueError("That file is not in the folder any more.")
-        old = self.kept.root() / "Bit alerts" / str(amount) / name
-        stem, suffix = assets.kebab(Path(str(to).replace("\\", "/")).stem), old.suffix.lower()
-        for number in range(1, 1000):
-            new = old.with_name(f"{stem}{suffix}" if number == 1 else f"{stem}-{number}{suffix}")
-            if new.name == name or not new.exists() or (new.name.lower() == name.lower() and new.samefile(old)):
-                break
-        else:
-            raise ValueError("There are too many files by that name.")
-        with self.lock:
-            if new.name != name:
-                try:
-                    old.rename(new)
-                except OSError:
-                    raise ValueError("The file could not be renamed. Close anything that has it open and try again.") from None
-            url = self.kept.url(new)
-            for key in ("bitalerts_trims", "bitalerts_last"):
-                held = dict(self.settings.get(key, {}))
-                if key == "bitalerts_trims" and old_url in held:
-                    held[url] = held.pop(old_url)
-                else:
-                    held = {k: url if v == old_url else v for k, v in held.items()}
-                self.settings.set(key, held)
-            self.settings.set("bitalerts_recent", [dict(r, alert=dict(r["alert"], media=url)) if r.get("alert", {}).get("media") == old_url else r
-                                                   for r in self.recent()])
-            self.named(url)
-        return {"name": new.name, "url": url}
-
     def trim_of(self, media):
         """Where a video starts and stops, or nothing when all of it plays. An end of 0 is the end of the video."""
-        found = self.settings.get("bitalerts_trims", {}).get(media)
+        found = self.settings.get("trims", {}).get(media)
         return {"start": found[0], "end": found[1]} if found else {}
-
-    def trim(self, amount, name, start, end):
-        """Keeps the part of a video in an amount's folder that is to play. Nothing given means all of it."""
-        media = next((url for found, url in inside(self.kept, amount) if found == name), None)
-        if not media:
-            raise ValueError("That file is not in the folder any more.")
-        times = []
-        for value in (start, end):
-            if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 <= value <= 36000:
-                raise ValueError("Give where it starts and stops, in seconds.")
-            times.append(round(float(value), 2))
-        if times[1] and times[1] - times[0] < 0.5:
-            raise ValueError("Leave at least half a second to play.")
-        with self.lock:
-            trims = dict(self.settings.get("bitalerts_trims", {}))
-            if any(times):
-                trims[media] = times
-            else:
-                trims.pop(media, None)
-            self.settings.set("bitalerts_trims", trims)
-        return self.trim_of(media)
 
     def options(self):
         return dict(OPTIONS, **self.settings.get("bitalerts_options", {}))
