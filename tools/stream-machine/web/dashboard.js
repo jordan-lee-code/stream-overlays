@@ -424,6 +424,14 @@
       window.StreamFiles.picker(ui, kind, typeof purpose === "function" ? purpose() : purpose, function (url) { input.value = url; change(url); });
     });
   }
+  // Opens the folder for what is being done in the computer's file manager. Only at the computer itself, so a moderator
+  // with the dashboard is not shown it.
+  function folder(purpose, label) {
+    if (state && state.remote) return null;
+    return button(label || "Open the folder", function () {
+      api("assets/open", { "for": typeof purpose === "function" ? purpose() : purpose }).then(function () { toast("Opened in your file manager."); }).catch(failed);
+    });
+  }
   function upload(chosen, input, change, purpose) {
     fetch("/api/media?for=" + encodeURIComponent((typeof purpose === "function" ? purpose() : purpose) || "") + "&name=" + encodeURIComponent(chosen.name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: chosen })
       .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error); input.value = x.url; change(x.url); }); }).catch(failed);
@@ -733,7 +741,10 @@
     var cards = isBar(d.instance.overlay) ? window.StreamBar.board({ el: el }, function () { return draft; },
       function () { return state.overlays; }, function (k, v) { set(k, v, null); }) : null;
 
-    var settings = el("section", { "aria-label": "Settings" }, [cards ? cards.node : null, search, importer, host,
+    // One that takes files of its own has a folder for them.
+    var takes = Object.keys(fields).some(function (k) { return fields[k].type === "sound-input" || fields[k].type === "image-input"; });
+    var theirs = takes ? folder("overlay:" + id, "Open this overlay's folder") : null;
+    var settings = el("section", { "aria-label": "Settings" }, [cards ? cards.node : null, search, importer, theirs, host,
       el("p", { style: "margin-top:12px" }, [button("Reset every setting", function () {
         if (!window.confirm("Put every setting back to how the overlay comes? Nothing changes on stream until you save.")) return;
         Object.keys(fields).forEach(function (k) { if (fields[k].type !== "button") draft[k] = fields[k].value; });
@@ -920,7 +931,7 @@
       return api("obs/add", { id: id, scene: seen.current, width: width || seen.width, height: height || seen.height });
     }).then(function (r) { toast(r.said); }).catch(function (e) { toast(e.message + " See the OBS page.", true); });
   }
-  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, mine: mine, addToObs: addToObs, shape: function (id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return o && SHAPES[o.overlay] ? sizeOf(id) : null; },
+  var ui = { el: el, button: button, api: api, toast: toast, failed: failed, view: view, load: load, copyText: copyText, save: saveFile, upload: upload, mine: mine, folder: folder, addToObs: addToObs, shape: function (id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return o && SHAPES[o.overlay] ? sizeOf(id) : null; },
     state: function () { return state; }, onRefresh: function (fn) { refresh = fn; } };
   var wantedReport = null, wantedTab = "";
   ui.go = go;

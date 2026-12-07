@@ -1047,11 +1047,14 @@ class App:
         found = self.instances().get(ident)
         return found["name"] if found else ident
 
-    def open_folder(self):
-        """Shows the files folder in the computer's own file manager."""
-        folder = str(self.assets.root())
+    def open_folder(self, purpose=""):
+        """Shows the files folder, or the one inside it for what is being done, in the computer's own file manager."""
         if not self.assets.prepare():
             raise ValueError("That folder is not there.")
+        # Only a folder the app names itself: nothing sent here is ever part of the path.
+        what, _, which = purpose.partition(":")
+        known = what in ("sounds", "rewards", "bitalerts", "walkons") or (what == "overlay" and which in self.instances())
+        folder = str(self.assets.folder(purpose, "", self.name_of) if known else self.assets.root())
         try:
             if os.name == "nt":
                 os.startfile(folder)                                          # nosec B606

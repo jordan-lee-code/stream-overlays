@@ -29,6 +29,9 @@ Overlays    a folder for each overlay you have given a file of its own
 
 Drop files into any of these yourself and they can be picked in the app straight away.
 """
+# The note as it read before the folder had a place for bit alerts, so that one left as it was can be brought up to date.
+EARLIER = (WORDS.replace("Bit alerts  the videos that play for amounts of bits\n", ""),)
+NEAR = {"bitalerts": "Bit alerts", "rewards": "Rewards", "sounds": "Sounds"}
 MOST = 3000                    # files listed
 DEEP = 4                       # folders within folders looked into
 LARGEST = 200 * 1024 * 1024    # a file added by hand that is bigger than this is not played
@@ -68,8 +71,13 @@ class Assets:
             return False
         for name in TOP:
             (root / name).mkdir(parents=True, exist_ok=True)
-        if not (root / NOTE).exists():
-            (root / NOTE).write_text(WORDS, encoding="utf-8")
+        note = root / NOTE
+        try:
+            written = note.read_text(encoding="utf-8") if note.exists() else None
+        except (OSError, UnicodeError):
+            written = ""
+        if written is None or written in EARLIER:           # one you have written in is left alone
+            note.write_text(WORDS, encoding="utf-8")
         return True
 
     def folder(self, purpose, suffix, names=lambda ident: ident):
@@ -150,7 +158,7 @@ class Assets:
         """What can be picked, with what is in the folder for this purpose first."""
         wanted = KINDS.get(kind, EVERY)
         what, _, which = str(purpose).partition(":")
-        near = ("Walk-ons/" + which.lower().lstrip("@")) if what == "walkons" and which else ""
+        near = ("Walk-ons/" + which.lower().lstrip("@")) if what == "walkons" and which else NEAR.get(what, "")
         out = [{"url": self.url(self.root() / path), "name": path.name, "folder": "/".join(path.parts[:-1])}
                for path in self.files() if path.suffix.lower() in wanted]
         earlier = self.data / "media"                               # what was added before there was a folder to choose

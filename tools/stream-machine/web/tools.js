@@ -81,6 +81,7 @@
     view.appendChild(p.soft("What a channel point reward sets off. Sounds, pictures and words play on the stage, a browser source of its own: make it the size of your canvas, above everything else."));
     view.appendChild(p.row([p.text(stage.url, "Stage address", { readonly: "readonly", "class": "url" }), button("Copy", function () { ui.copyText(stage.url); }),
       button("Add to OBS", function () { ui.addToObs("stage"); }), el("span", { "class": "soft", text: stage.open ? "Open." : "Not open yet." })]));
+    view.appendChild(p.row([el("span", { "class": "soft", text: "Sounds and pictures for rewards are kept in the Rewards folder of your files." }), ui.folder("rewards")]));
     var scenes = el("datalist", { id: "scenes" });
     ui.api("obs/look", {}).then(function (d) { d.scenes.forEach(function (s) { scenes.appendChild(el("option", { value: s })); }); }).catch(function () {});
     function add(r) {

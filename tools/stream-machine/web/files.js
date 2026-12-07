@@ -74,7 +74,7 @@
           row([button("Use this folder", function () { use(path.value); }, "primary"), d.chosen ? button("Go back to the usual place", function () { use(""); }) : null,
             d.there ? button("Open it", function () { api("assets/open", {}).catch(ui.failed); }) : null])])]));
       host.appendChild(card("What goes where", [
-        soft("Sounds: sounds for chat commands. Pictures and Videos: anything to use anywhere. Walk-ons: a folder for each person, named after them. Rewards: what channel point rewards play and show. Overlays: a folder for each overlay you have given a file."),
+        soft("Sounds: sounds for chat commands. Pictures and Videos: anything to use anywhere. Walk-ons: a folder for each person, named after them. Rewards: what channel point rewards play and show. Bit alerts: the videos that play for amounts of bits. Overlays: a folder for each overlay you have given a file."),
         soft("Folders are made as they are needed. Drop files into them yourself, or add them from any page, and pick them with My files.")]));
       host.appendChild(card("In it now", [row([button("See my files", function () { picker(ui, "any", "", function (url) { ui.copyText(url); }); })])]));
     }

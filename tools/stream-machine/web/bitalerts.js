@@ -15,7 +15,9 @@
     view.appendChild(el("h2", { text: "Bit alerts" }));
     view.appendChild(soft("Give an amount of bits a video or picture of its own. When somebody cheers that amount, it fills the Bit Alerts overlay with their name and message. An amount with nothing set shows nothing."));
     view.appendChild(card("On your stream", [sourceHost]));
-    view.appendChild(card("Amounts", [listHost]));
+    view.appendChild(card("Amounts", [soft("Your videos are kept in the Bit alerts folder of your files. Add, rename or remove them there, then choose them with My files."),
+      ui.state().remote ? null : el("div", { "class": "row" }, [button("Open the folder", function () { api("assets/open", { "for": "bitalerts" }).then(function () { ui.toast("Opened in your file manager."); }).catch(ui.failed); })]),
+      listHost]));
 
     function add(a, before) {
       var one = { amount: el("input", { type: "number", value: a.amount || "", min: 1, max: 1000000, "aria-label": "Bits", placeholder: "Bits", style: "width:110px" }),

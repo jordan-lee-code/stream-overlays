@@ -7,6 +7,7 @@ from pathlib import Path
 import assets
 import backup
 import modaccess
+import stream_machine
 from test_app import AppCase
 
 SEND = {"Content-Type": "application/octet-stream"}
@@ -15,6 +16,36 @@ SEND = {"Content-Type": "application/octet-stream"}
 class Folder(AppCase):
     def send(self, name, body=b"data", purpose=""):
         return self.ask(f"/api/media?name={name}&for={purpose}", body, headers=SEND)
+
+    def test_bit_alerts_have_a_folder_of_their_own_listed_first_and_the_note_is_brought_up_to_date(self):
+        kept = self.app.assets
+        kept.prepare()
+        note = kept.root() / assets.NOTE
+        note.write_text(assets.EARLIER[0], encoding="utf-8")
+        kept.add("hello.mp3", b"x", "sounds")
+        url = kept.add("101.mp4", b"y", "bitalerts")
+        self.assertEqual(url, "/assets/Bit%20alerts/101.mp4")
+        self.assertIn("Bit alerts", note.read_text(encoding="utf-8"))
+        self.assertEqual(kept.listing("any", "bitalerts")[0]["folder"], "Bit alerts")
+        opened = []
+        usual, stream_machine.subprocess.Popen = stream_machine.subprocess.Popen, lambda line, **_: opened.append(line[-1])
+        self.addCleanup(setattr, stream_machine.subprocess, "Popen", usual)
+        if hasattr(os, "startfile"):                       # Windows opens folders another way
+            native, os.startfile = os.startfile, opened.append
+            self.addCleanup(setattr, os, "startfile", native)
+        self.assertEqual(self.ask("/api/assets/open", {"for": "bitalerts"})[0], 200)
+        self.assertEqual(self.ask("/api/assets/open", {"for": "../.."})[0], 200)
+        self.assertEqual(opened, [str(kept.root() / "Bit alerts"), str(kept.root())], "nothing sent is ever part of the path")
+        counter = self.ask("/api/overlays", {"overlay": "alert-box"})[1]["id"]
+        del opened[:]
+        for purpose in ("sounds", "rewards", "walkons", "walkons:ann", f"overlay:{counter}", "overlay:nothing", "walkons:../../x"):
+            self.assertEqual(self.ask("/api/assets/open", {"for": purpose})[0], 200, purpose)
+        root = kept.root()
+        self.assertEqual(opened, [str(root / "Sounds"), str(root / "Rewards"), str(root / "Walk-ons"), str(root / "Walk-ons" / "ann"),
+                                  str(root / "Overlays" / "Alert Box"), str(root), str(root / "Walk-ons")])
+        note.write_text("my own notes", encoding="utf-8")
+        kept.prepare()
+        self.assertEqual(note.read_text(encoding="utf-8"), "my own notes")
 
     def test_it_comes_ready_organised(self):
         root = self.app.assets.root()

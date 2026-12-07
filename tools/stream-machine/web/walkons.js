@@ -49,6 +49,7 @@
         })])),
         row([el("span", { text: "Play from" }), start, el("span", { text: "seconds in, for" }), seconds, el("span", { text: "seconds, volume" }), volume, fade.node]),
         row([picture].concat(chooser(picture, ".mp4,.webm,.png,.jpg,.jpeg,.gif,.webp", "Add a video or picture", "picture", whose))),
+        row([ui.folder(whose, "Open their folder")]),
         row([place, el("span", { text: "size %" }), size, effect, layer]),
         row([words]), row([message])];
       return { nodes: nodes, read: function () {
@@ -86,7 +87,7 @@
         box.open = !!opened; people.push(one); list.appendChild(box); none.hidden = true;
       }
 
-      host.appendChild(card("People", [soft("Write {user} or {tier} in the words."), none, list,
+      host.appendChild(card("People", [soft("Write {user} or {tier} in the words. Each person's tracks and videos are kept in a folder with their name, inside Walk-ons."), row([ui.folder("walkons")]), none, list,
         row([button("Add a person", function () { add({ login: "", on: true, sound: "", start: 0, seconds: 8, volume: 70, fade: true, picture: "", place: "centre", size: 60, effect: "none", layer: "", words: "", message: "" }, true); })])]));
       d.people.forEach(function (p) { add(p, false); });
       host.appendChild(row([button("Save walk-ons", function () { save().then(draw).catch(ui.failed); }, "primary")]));

@@ -60,7 +60,7 @@
     view.appendChild(warnings);
     view.appendChild(card("How points are gathered", [pointsHost]));
     view.appendChild(card("Waiting for you", [askedHost]));
-    view.appendChild(card("Redeems", [soft("What viewers can spend points on, each with a command of its own. {user} is whoever redeemed it and {input} what they typed after the command. Points are only kept when it can happen."), redeemHost]));
+    view.appendChild(card("Redeems", [soft("What viewers can spend points on, each with a command of its own. {user} is whoever redeemed it and {input} what they typed after the command. Points are only kept when it can happen. Their sounds and pictures are kept in the Rewards folder of your files."), row([ui.folder("rewards")]), redeemHost]));
     view.appendChild(card("Balances", [soft("Gift points to one person or to everybody in chat, and put anybody's balance right."), peopleHost]));
 
       function drawPoints(p) {

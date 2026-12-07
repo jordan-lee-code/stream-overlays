@@ -169,7 +169,7 @@ Counting starts when the app does. **Fill in past bits from Twitch** brings in T
 
 Add the **Bit Alerts** overlay, then give amounts of bits their own videos on the **Bit alerts** page: 101 bits plays one, 102 another, and so on. An amount can be exact or "that many or more", and an exact one wins. Each can have a heading and its own volume, and pictures and GIFs work too. The video fills the browser source without being cropped, with a blurred copy behind where there is room to spare, and shows who cheered, how many bits and what they wrote.
 
-Files can be added from the page and are kept in the **Bit alerts** folder of your files. **Try it** plays one without a real cheer, and it counts towards nothing. Cheers play one at a time, and an amount with nothing set shows nothing. Add the source in OBS at the size you want the video and tick **Control audio via OBS** to hear it. If you also run the Alert Box, a cheer sets off both.
+Files can be added from the page and are kept in the **Bit alerts** folder of your files, which **Open the folder** shows so you can manage them there. Renaming or removing a file that an amount uses means choosing it again. **Try it** plays one without a real cheer, and it counts towards nothing. Cheers play one at a time, and an amount with nothing set shows nothing. Add the source in OBS at the size you want the video and tick **Control audio via OBS** to hear it. If you also run the Alert Box, a cheer sets off both.
 
 ## Loyalty points
 
@@ -290,9 +290,10 @@ One folder holds your sounds, pictures and videos, and it is where the app looks
 | `Pictures`, `Videos` | Anything to use anywhere |
 | `Walk-ons` | A folder for each person with a walk-on, named after them |
 | `Rewards` | What channel point rewards play and show |
+| `Bit alerts` | The videos that play for amounts of bits |
 | `Overlays` | A folder for each overlay you have given a file of its own |
 
-- **Add** buttons around the app keep a file in the right folder under its own name. **My files** picks from what is already there, with a person's own folder first on their walk-on.
+- **Add** buttons around the app keep a file in the right folder under its own name. **Open the folder**, wherever files are used, shows that folder in your file manager so you can manage what is in it. **My files** picks from what is already there, with the folder for what you are doing first: a person's own on their walk-on, and `Bit alerts` on that page.
 - You can drop files into any of these folders yourself and pick them straight away.
 - Choosing another folder can copy your files across. Nothing in either folder is moved, renamed or deleted, and a file already there is never written over.
 - If the folder is on a drive that is unplugged, the ready check says so, and the app does not make a new one in its place.

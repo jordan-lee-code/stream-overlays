@@ -367,7 +367,7 @@ class Handler(BaseHTTPRequestHandler):
                 app.assets.person(person["login"])
             return self.json(dict(app.assets.status(), copied=copied))
         if rest == ["assets", "open"]:
-            app.open_folder()
+            app.open_folder(str(sent.get("for", "")))
             return self.json({})
         if rest == ["totals", "preview"]:
             return self.json({"data": dataset.pretend(sent.get("events"), app.dataset.config())})
