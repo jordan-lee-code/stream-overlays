@@ -329,7 +329,7 @@
       '<h2>Chat commands</h2>' +
       '<div class="row">' +
         '<input id="chat-user" type="text" value="Streamer" placeholder="username">' +
-        '<input id="chat-text" type="text" value="!squats -5" placeholder="command">' +
+        '<input id="chat-text" type="text" value="!squats subtract 5" placeholder="command">' +
       '</div>' +
       '<div class="row">' +
         '<label><input type="checkbox" id="r-broadcaster" checked> broadcaster</label>' +
@@ -337,9 +337,9 @@
       '</div>' +
       '<div class="row"><button id="send-chat" class="go">Send message</button></div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!squats -5">!squats -5</button>' +
-        '<button class="alt" data-cmd="!squats +5">!squats +5</button>' +
-        '<button class="alt" data-cmd="!squats">!squats</button>' +
+        '<button class="alt" data-cmd="!squats subtract 5">!squats subtract 5</button>' +
+        '<button class="alt" data-cmd="!squats add 5">!squats add 5</button>' +
+        '<button class="alt" data-cmd="!squats show">!squats show</button>' +
         '<button class="alt" data-cmd="!squats reset">!squats reset</button>' +
       '</div>' +
       '<div class="row">' +
@@ -348,7 +348,7 @@
       '</div>' +
       '<p class="hint">The quick buttons send as the broadcaster. Untick broadcaster and tick mod (or neither) to feel the permissions.</p>' +
       '<p class="hint">While the count is locked a padlock sits on the sticker and gift bombs ' +
-      'add nothing, but !squats -5 and the reset still work, which is the shape of a stream ' +
+      'add nothing, but !squats subtract 5 and the reset still work, which is the shape of a stream ' +
       'where the squats are being worked off instead of piling up.</p>' +
       '<h2>Every setting (re-applies on change)</h2>' +
       '<p class="hint">Generated from <code>fields.json</code>, so it is exactly what StreamElements will offer. Buttons here are the Manual controls.</p>' +

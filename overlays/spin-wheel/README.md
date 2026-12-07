@@ -1,6 +1,6 @@
 # Spin Wheel Overlay
 
-A StreamElements custom widget: a spinning wheel for giveaways, raffles and forfeits. Viewers type `!enter` or `!join` to put their name on the wheel, and the streamer types `!spin` to draw a winner live.
+A StreamElements custom widget: a spinning wheel for giveaways, raffles and forfeits. Viewers type `!enter` or `!join` to put their name on the wheel, and the streamer types `!wheel spin` to draw a winner live.
 
 <p align="center"><img src="docs/raffle.png" alt="A semicircle wheel in shades of white and grey with nine viewer names, status pills and a toast saying fern joined" width="480"></p>
 
@@ -8,13 +8,13 @@ It started as a raffle and grew into a wheel that also runs forfeit spins, weigh
 
 ## Features
 
-- Giveaway raffle: viewers join with `!enter` or `!join`, their name lands on the wheel with a small toast, and `!spin` draws a winner with a reveal and confetti.
+- Giveaway raffle: viewers join with `!enter` or `!join`, their name lands on the wheel with a small toast, and `!wheel spin` draws a winner with a reveal and confetti.
 - Forfeits mode: a wheel of things chat makes you do, starting empty and built live from chat. Forfeits can be crossed off as they are landed on, and the wheel can spin itself on a bits, subs, follows or donation trigger.
 - Truth or... mode: chat submits questions, the wheel draws one, and it stays on screen while it is answered. A set number of lifelines lets the streamer skip questions, and moderators can delete an inappropriate one for free.
 - Entry limits: keep a giveaway to followers and subscribers, and ask for a follow by a date you choose.
 - Subscriber-weighted odds: give subscribers and VIPs extra slots, reflected both in the maths and in how wide their slice is.
 - Goal auto-spin: spin on each new sub, every N followers, or when cumulative bits or tips cross a threshold, with an optional progress bar.
-- Multi-winner draws: `!spin 3` draws several distinct winners in a row.
+- Multi-winner draws: `!wheel spin 3` draws several distinct winners in a row.
 - Entry countdown: optionally close entries automatically after a set number of seconds.
 - Recent-winner cooldown: keep the last few winners out of the next draws.
 - Re-roll and re-show: put the last winner back and draw again, or re-show the most recent winner.
@@ -28,7 +28,7 @@ It started as a raffle and grew into a wheel that also runs forfeit spins, weigh
 
 ## Screenshots
 
-**Forfeits mode.** A wheel of forfeits built live with `!spin forfeit add`, shown here as a full circle. Long labels are made smaller to fit, shortened only if they still do not, and shown in full in the reveal.
+**Forfeits mode.** A wheel of forfeits built live with `!wheel add forfeit`, shown here as a full circle. Long labels are made smaller to fit, shortened only if they still do not, and shown in full in the reveal.
 
 <p><img src="docs/forfeits.png" alt="A full circle wheel with six forfeits in shades of white and grey" width="420"></p>
 
@@ -89,28 +89,28 @@ If you would rather import, `npm run build` writes `dist/spinning-wheel.overlay.
 
 ## Chat commands
 
-Viewers join a giveaway with `!enter` or `!join`. Everything else starts with `!spin`. You can change the join words and the command word in the settings.
+Viewers join a giveaway with `!enter` or `!join`. Everything else starts with `!wheel`. You can change the join words and the command word in the settings.
 
 | Command | Who | What it does |
 | --- | --- | --- |
 | `!enter` or `!join` | anyone | Joins the giveaway (giveaway mode, while entries are open). |
-| `!spin` | broadcaster, mods | Spins and draws a winner. |
-| `!spin 3` | broadcaster, mods | Draws several winners in one go. |
-| `!spin open` | broadcaster, mods | Opens entries. |
-| `!spin close` | broadcaster, mods | Closes entries. |
-| `!spin clear` | broadcaster, mods | Removes everyone from the wheel. |
-| `!spin remove Alice` | broadcaster, mods | Removes one entrant. |
-| `!spin add Alice, Bob` | broadcaster, mods | Adds entrants by hand, comma separated. |
-| `!spin reroll` | broadcaster, mods | Puts the last winner back and draws again. |
-| `!spin winner` | broadcaster, mods | Re-shows the most recent winner. |
-| `!spin mode giveaway`, `forfeits` or `questions` | broadcaster, mods | Switches wheel mode. |
-| `!spin forfeit add Karaoke, Pyjama party` | broadcaster, mods | Forfeits: adds one or more, comma separated. |
-| `!spin forfeit remove Karaoke` | broadcaster, mods | Forfeits: removes one by name. |
-| `!spin forfeit clear` | broadcaster, mods | Forfeits: clears the wheel. |
-| `!spin ask What was your first job?` | anyone | Truth or...: submits a question. |
-| `!spin skip` | broadcaster, mods | Truth or...: skips the current question, spending a lifeline. |
-| `!spin delete` | mods | Truth or...: removes the current question for free. |
-| `!spin lives reset` | broadcaster, mods | Truth or...: tops the lifelines back up. |
+| `!wheel spin` | broadcaster, mods | Spins and draws a winner. |
+| `!wheel spin 3` | broadcaster, mods | Draws several winners in one go. |
+| `!wheel open` | broadcaster, mods | Opens entries. |
+| `!wheel close` | broadcaster, mods | Closes entries. |
+| `!wheel clear` | broadcaster, mods | Removes everyone from the wheel. |
+| `!wheel remove Alice` | broadcaster, mods | Removes one entrant. |
+| `!wheel add Alice, Bob` | broadcaster, mods | Adds entrants by hand, comma separated. |
+| `!wheel reroll` | broadcaster, mods | Puts the last winner back and draws again. |
+| `!wheel show winner` | broadcaster, mods | Re-shows the most recent winner. |
+| `!wheel set mode giveaway`, `forfeits` or `questions` | broadcaster, mods | Switches wheel mode. |
+| `!wheel add forfeit Karaoke, Pyjama party` | broadcaster, mods | Forfeits: adds one or more, comma separated. |
+| `!wheel remove forfeit Karaoke` | broadcaster, mods | Forfeits: removes one by name. |
+| `!wheel clear forfeits` | broadcaster, mods | Forfeits: clears the wheel. |
+| `!wheel ask What was your first job?` | anyone | Truth or...: submits a question. |
+| `!wheel skip` | broadcaster, mods | Truth or...: skips the current question, spending a lifeline. |
+| `!wheel delete` | mods | Truth or...: removes the current question for free. |
+| `!wheel reset lives` | broadcaster, mods | Truth or...: tops the lifelines back up. |
 
 Whether moderators can use the streamer commands, or only the broadcaster, is a setting.
 
@@ -121,7 +121,7 @@ Two settings under **Rules** control who can join a giveaway. Both are off to be
 - **Only followers and subscribers may enter.** Anyone with a subscriber badge gets straight in, and everyone else has to follow you.
 - **Must have followed on or before this date.** Write it as `YYYY-MM-DD`, so `2026-11-29` lets in anyone who followed by the end of 29 November, on the clock of the computer showing the overlay. **Everyone has to meet it, subscribers, VIPs and moderators included.** Filling in a date asks for a follow even if the first setting is unticked.
 
-If **Only subscribers may enter** is also ticked, it still applies, so an entrant has to pass both. A VIP or moderator who neither follows nor subscribes stays out of a followers-only giveaway. You can always get in with `!enter`, and names you add with `!spin add` are not checked. These settings leave Truth or... mode alone.
+If **Only subscribers may enter** is also ticked, it still applies, so an entrant has to pass both. A VIP or moderator who neither follows nor subscribes stays out of a followers-only giveaway. You can always get in with `!enter`, and names you add with `!wheel add` are not checked. These settings leave Truth or... mode alone.
 
 ### Setting up the follow check
 
@@ -138,19 +138,19 @@ For each person who needs checking, your channel name, their username and your t
 
 A name joins the wheel a moment after its `!enter` or `!join`. Most DecAPI answers have come in under a second, but some have taken more than 15. If there is no answer after 2 seconds, the wheel asks again, up to three times in all, and uses whichever answer arrives first. It waits up to 45 seconds for each, so give the last entrants a little while before you draw. DecAPI limits how fast it can be asked, so the wheel checks four people at a time and sends up to 90 requests a minute, repeats included. Anyone over that waits their turn. Someone who typed while entries were open still gets in if their check finishes after entries close.
 
-While anyone is waiting, a **Checking** pill shows how many, and **a giveaway can't be drawn** until every check has finished. That covers `!spin`, the Spin button and re-roll. `!spin` doesn't queue itself, so run it again once the pill has gone. A goal spin waits and then runs by itself, and so does the next draw of a `!spin 3` if someone joins part way through. **Close entries with `!spin close` before you draw**, so new joiners can't keep the wheel waiting.
+While anyone is waiting, a **Checking** pill shows how many, and **a giveaway can't be drawn** until every check has finished. That covers `!wheel spin`, the Spin button and re-roll. `!wheel spin` doesn't queue itself, so run it again once the pill has gone. A goal spin waits and then runs by itself, and so does the next draw of a `!wheel spin 3` if someone joins part way through. **Close entries with `!wheel close` before you draw**, so new joiners can't keep the wheel waiting.
 
 People who don't qualify are left off without any message. If the check itself fails, nobody who needs it is added, and the overlay shows **Can't check follows, see settings**. Look at the date, token and channel name first. They can type `!enter` again once it's sorted.
 
 ## Forfeits mode
 
-Switch with `!spin mode forfeits`. The wheel starts empty and is built live: `!spin forfeit add Karaoke hour, Pyjama party` adds one or more forfeits (each optionally `label|weight|#colour`), `!spin forfeit remove` takes one out and `!spin forfeit clear` empties the wheel. Forfeits are saved, so a refresh keeps what has been built. By default a forfeit is **crossed off** once it is landed on, so the wheel works like a bucket list to spin through. Turn that off if forfeits should stay and repeat.
+Switch with `!wheel set mode forfeits`. The wheel starts empty and is built live: `!wheel add forfeit Karaoke hour, Pyjama party` adds one or more forfeits (each optionally `label|weight|#colour`), `!wheel remove forfeit` takes one out and `!wheel clear forfeits` empties the wheel. Forfeits are saved, so a refresh keeps what has been built. By default a forfeit is **crossed off** once it is landed on, so the wheel works like a bucket list to spin through. Turn that off if forfeits should stay and repeat.
 
 The forfeit wheel can spin itself. In the **Goal auto-spin** group, turn on auto-spin and choose a trigger: each new subscriber, every N followers, bits or a StreamElements donation. For bits and donations, **Cumulative** adds them up until they reach the threshold and then spins, carrying the remainder. **Each** spins once for every individual cheer or donation that meets the threshold. Auto-spin works in any mode.
 
 ## Truth or... mode
 
-Chat submits questions with `!spin ask`, and the wheel draws one that stays on screen while it is answered. A set number of **lifelines** (4 by default) lets the streamer pass on a question with `!spin skip`, and moderators can use `!spin delete` on an inappropriate one without it costing a lifeline. Showing who asked is a toggle. What happens if a question is not answered is left to the streamer, and nothing in the widget names or encourages a consequence.
+Chat submits questions with `!wheel ask`, and the wheel draws one that stays on screen while it is answered. A set number of **lifelines** (4 by default) lets the streamer pass on a question with `!wheel skip`, and moderators can use `!wheel delete` on an inappropriate one without it costing a lifeline. Showing who asked is a toggle. What happens if a question is not answered is left to the streamer, and nothing in the widget names or encourages a consequence.
 
 ## Theming
 

@@ -104,7 +104,7 @@ Each goal has a **raise** amount. When the goal is reached it shows the reached 
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!goals` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!goals show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
@@ -113,7 +113,7 @@ The command word is a setting. Viewers can type the bare `!goals` to make the ti
 | `!goals add tips 5.50` | Adds money to the tip goal. |
 | `!goals reset` | Starts every goal again. |
 | `!goals pause` and `!goals resume` | Stops and starts counting, for example before you go live. |
-| `!goals snapshot` and `!goals snapshot hide` | Shows, or hides, a snapshot for troubleshooting (see [Troubleshooting with a snapshot](#troubleshooting-with-a-snapshot)). |
+| `!goals show snapshot` and `!goals hide snapshot` | Shows, or hides, a snapshot for troubleshooting (see [Troubleshooting with a snapshot](#troubleshooting-with-a-snapshot)). |
 
 An amount is a number: `500`, `5.50` or `5,50`. For tips it can also have a currency sign in front or behind, such as `$5`, or the symbol you set for tips, such as `5 kr`. Anything else is refused and changes nothing, and is never guessed at. That includes `1,250` (a comma could mean a thousands separator or a decimal, and a wrong guess would add the wrong number), `1e3` and `1k`.
 
@@ -209,7 +209,7 @@ The harness must be served over http (opening it as a file will not work), and f
 
 When something looks wrong on stream, you can bring it into the dev page exactly as it was, settings, counts and time included, so it can be looked at calmly and tried again.
 
-1. On the overlay, press **Show a snapshot for troubleshooting** under Troubleshooting, or type `!goals snapshot` as a moderator. A box of text appears over the widget, already selected. It is also copied to the clipboard where the browser allows it, and written to the browser console, so it can be copied from there as well. In OBS, right-click the source and choose Interact to select and copy it. It hides again by itself after three minutes, or with `!goals snapshot hide`.
+1. On the overlay, press **Show a snapshot for troubleshooting** under Troubleshooting, or type `!goals show snapshot` as a moderator. A box of text appears over the widget, already selected. It is also copied to the clipboard where the browser allows it, and written to the browser console, so it can be copied from there as well. In OBS, right-click the source and choose Interact to select and copy it. It hides again by itself after three minutes, or with `!goals hide snapshot`.
 2. On the dev page, paste it into the **Troubleshooting import** panel and press **Load this**. The settings and the saved counts are put back, and the page's clock is set to when the snapshot was taken, so a goal part way through a stream is not treated as the start of a new one. A whole line copied from the console works as it is.
 
 If the button shows nothing, or the browser will not let it copy, the **Data** tab of the StreamElements widget editor works too. Copy everything in it and paste it into the same panel. It brings across the settings only, with no counts and no clock, and leaves the counts on the dev page as they were. A Data tab that holds the settings of another widget changes nothing.
@@ -241,7 +241,7 @@ It cannot see when a stream starts, so a new stream is recognised by a quiet gap
 
 Time only counts while the widget is running. A browser source that is closed does not note that it is alive, which is what lets the next load see the gap.
 
-A StreamElements widget can read chat but cannot write to it, so `!goals` makes the title pop instead of replying.
+A StreamElements widget can read chat but cannot write to it, so `!goals show` makes the title pop instead of replying.
 
 The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 

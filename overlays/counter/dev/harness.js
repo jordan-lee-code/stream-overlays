@@ -14,24 +14,24 @@
       "hint": "Sent as the broadcaster.",
       "buttons": [
         {
-          "label": "!count +1",
+          "label": "!count add 1",
           "kind": "chat",
-          "text": "!count +1"
+          "text": "!count add 1"
         },
         {
-          "label": "!count -1",
+          "label": "!count subtract 1",
           "kind": "chat",
-          "text": "!count -1"
+          "text": "!count subtract 1"
         },
         {
-          "label": "!count +5",
+          "label": "!count add 5",
           "kind": "chat",
-          "text": "!count +5"
+          "text": "!count add 5"
         },
         {
-          "label": "!count -5",
+          "label": "!count subtract 5",
           "kind": "chat",
-          "text": "!count -5"
+          "text": "!count subtract 5"
         },
         {
           "label": "!count set 50",
@@ -59,14 +59,14 @@
           "text": "!count unlock"
         },
         {
-          "label": "!count",
+          "label": "!count show",
           "kind": "chat",
-          "text": "!count"
+          "text": "!count show"
         }
       ]
     }
   ],
-  "chatDefault": "!count +1"
+  "chatDefault": "!count add 1"
 };
   var PREFIX = "se_" + CFG.store + "_";
   var offsetMs = 0;

@@ -34,7 +34,7 @@
   },
   "overlay-kit": {
     "exceptions": {
-      "tmCommand": "The Subathon is two widgets in one: command is the goals half (!incentive) and tmCommand is the clock (!subathon), so each half keeps its own base word."
+      "tmCommand": "The Subathon is two widgets in one: command is the goals half and tmCommand is the clock, and both are !subathon, so whoever is typing sees one overlay."
     }
   }
 }

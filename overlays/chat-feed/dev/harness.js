@@ -117,9 +117,9 @@
       "title": "Quick commands",
       "buttons": [
         {
-          "label": "!chatfeed",
+          "label": "!chatfeed show",
           "kind": "chat",
-          "text": "!chatfeed",
+          "text": "!chatfeed show",
           "role": "viewer"
         },
         {
@@ -133,9 +133,9 @@
           "text": "!chatfeed hide demo_alice"
         },
         {
-          "label": "!chatfeed unhide demo_alice",
+          "label": "!chatfeed show demo_alice",
           "kind": "chat",
-          "text": "!chatfeed unhide demo_alice"
+          "text": "!chatfeed show demo_alice"
         }
       ]
     }

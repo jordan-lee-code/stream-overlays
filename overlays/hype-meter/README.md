@@ -109,12 +109,12 @@ When nothing has happened for the **delay** (30 seconds by default), the meter s
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!hype` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!hype show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
 | `!hype add 50` | Adds 50 points. |
-| `!hype level 3` | Jumps to level 3 with an empty bar. |
+| `!hype set level 3` | Jumps to level 3 with an empty bar. |
 | `!hype reset` | Back to level 1. |
 | `!hype pause` and `!hype resume` | Stops earning and falling, for example between games. |
 
@@ -190,7 +190,7 @@ The widget uses the StreamElements events `onWidgetLoad` and `onEventReceived` w
 
 The meter only falls while the widget is on screen and running, so time spent with the browser source closed does not count as quiet.
 
-A StreamElements widget can read chat but cannot write to it, so `!hype` makes the title pop instead of replying.
+A StreamElements widget can read chat but cannot write to it, so `!hype show` makes the title pop instead of replying.
 
 The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 

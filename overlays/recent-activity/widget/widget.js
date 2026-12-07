@@ -525,8 +525,10 @@
     var text = String(data.text || "").replace(/^\s+|\s+$/g, "");
     var base = cfg.command.toLowerCase(), low = text.toLowerCase();
     if (low !== base && low.indexOf(base + " ") !== 0) return;
-    var verb = text.slice(base.length).replace(/^\s+|\s+$/g, "").toLowerCase();
-    if (!verb) { popTitle(); return; }                     // anyone can ask to see it
+    var m = /^(\S+)\s*(.*)$/.exec(text.slice(base.length).replace(/^\s+|\s+$/g, ""));
+    if (!m) return;                                         // the word on its own does nothing: an action always follows it
+    var verb = m[1].toLowerCase(), more = m[2].replace(/^\s+|\s+$/g, "");
+    if (verb === "show") { popTitle(); return; }            // anyone can ask to see it
     if (!canManage(cfg, rolesOf(data))) return;
     if (verb === "clear") clearFeed(false);
     else if (verb === "reset") clearFeed(true);

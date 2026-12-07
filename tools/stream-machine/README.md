@@ -246,7 +246,7 @@ The **This stream** page holds their numbers:
 
 - **Goals are per stream.** Bits and subs start from nothing with each new stream. They stay up for 15 minutes after a stream ends, and anything that arrives while you are getting ready is carried into the next one.
 - **Goals for every stream** sets the usual targets, how far each moves on when reached, and whether the bits goal is counted from your Twitch bits goal.
-- **Put a count right** fixes it everywhere at once. You and your moderators can do the same from chat with `!totals bits 2000`, `!totals subs 12`, `!totals bitsgoal 8000`, `!totals subsgoal 20` and `!totals reset`.
+- **Put a count right** fixes it everywhere at once. You and your moderators can do the same from chat with `!totals set bits 2000`, `!totals set subs 12`, `!totals set bitsgoal 8000`, `!totals set subsgoal 20` and `!totals reset`.
 
 The stream reports and `!subs` and `!bits` count the same things, including what arrived while you were getting ready. Stream Goals also takes its sub and bit goals, and whether to follow your Twitch bits goal, from **This stream**; its tips and follows goals stay its own. Turning a Stream Goals or a Unified Bar live carries its sub and bit goals there, if you have not set any yet. A count put right there is passed to the bars and Stream Goals; the others are corrected with their own commands. Overlays that are not live versions still count for themselves, as they do in StreamElements.
 
@@ -292,7 +292,7 @@ They play on the **stage** browser source, one at a time. Nobody walks on twice 
 
 The **Giveaway Wheel** and **Two Truths and a Lie** run inside Stream Machine, with nothing else to install or host. Add the overlay, then switch the game on from the overlay's page or the **Games** page. There is no server address or key to type in: the overlay is pointed at the app.
 
-- The wheel reads chat and replies as the channel you signed in with. Its commands are the ones described with the overlay, such as `!spin open`, `!spin`, `!spin ban @name` and `!enter`.
+- The wheel reads chat and replies as the channel you signed in with. Its commands are the ones described with the overlay, such as `!giveaway open`, `!giveaway spin`, `!giveaway ban @name` and `!enter`.
 - Two Truths can **import a CSV file** whose first row names the columns `Twitch Username`, `Truth 1`, `Truth 2` and `Lie`. People keep their order, and where each lie sits among A, B and C is shuffled so that the letters come up evenly, never the same one three times running, and never A, B, C straight through. Importing replaces the running order and starts from the top, without showing you the answers.
 - Each step of a Two Truths round is written into the app's record, so its source can be closed or reloaded without losing the round, the votes or the leaderboard.
 - Two Truths takes its running order from the page, which keeps the answers hidden until you ask for them. Moderators with full access never see it.

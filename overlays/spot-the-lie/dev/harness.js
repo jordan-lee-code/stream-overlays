@@ -340,24 +340,24 @@
       '<div id="look-panel"></div>' +
       '<h2>Start a poll</h2>' +
       '<div class="row">' +
-        '<input id="poll-text" class="wide" type="text" value="!vote">' +
+        '<input id="poll-text" class="wide" type="text" value="!lie start">' +
       '</div>' +
       '<div class="row">' +
         '<button id="poll-start" class="go">Send as broadcaster</button>' +
-        '<button class="alt" data-poll="!vote 10s Quick A, Quick B">10s poll</button>' +
+        '<button class="alt" data-poll="!lie start 10s Quick A, Quick B">10s poll</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-poll="!vote Fact A, Fact B, The lie">3 options</button>' +
-        '<button class="alt" data-poll="!vote A, B, C, D, E, F">6 options</button>' +
+        '<button class="alt" data-poll="!lie start Fact A, Fact B, The lie">3 options</button>' +
+        '<button class="alt" data-poll="!lie start A, B, C, D, E, F">6 options</button>' +
       '</div>' +
       '<p class="hint">A leading <code>60s</code> sets the length for that poll. Options are ' +
       'comma-separated, two to eight of them, duplicates dropped.</p>' +
 
       '<h2>Reveal the lie</h2>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!vote reveal A">A was the lie</button>' +
-        '<button class="alt" data-cmd="!vote reveal B">B</button>' +
-        '<button class="alt" data-cmd="!vote reveal C">C</button>' +
+        '<button class="alt" data-cmd="!lie reveal A">A was the lie</button>' +
+        '<button class="alt" data-cmd="!lie reveal B">B</button>' +
+        '<button class="alt" data-cmd="!lie reveal C">C</button>' +
       '</div>' +
       '<p class="hint">These work with no server. To have the lie revealed for you, host the answer server and put ' +
       'its address in the Answer server address setting under Reveals below. ' +
@@ -365,7 +365,7 @@
       '<p class="hint">For automatic reveals, your server needs a public <code>https</code> address. The hosting guide uses ' +
       'Cloudflare Tunnel, and a permanent address needs your own domain on Cloudflare. Enter that address under ' +
       '<strong>Reveals, Answer server address</strong>, without the key on the end. To run the round without chatbot commands, also put the key in ' +
-      '<strong>Reveals, Secret key</strong>. Revealing with <code>!vote reveal B</code> needs no server or tunnel.</p>' +
+      '<strong>Reveals, Secret key</strong>. Revealing with <code>!lie reveal B</code> needs no server or tunnel.</p>' +
 
       '<h2>Chat votes</h2>' +
       '<div class="row">' +
@@ -392,17 +392,17 @@
 
       '<h2>Running the poll</h2>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!vote extend 20">+20 seconds</button>' +
-        '<button class="alt" data-cmd="!vote end">End now</button>' +
+        '<button class="alt" data-cmd="!lie add 20">+20 seconds</button>' +
+        '<button class="alt" data-cmd="!lie end">End now</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!vote restart">Restart</button>' +
-        '<button class="alt" data-cmd="!vote cancel">Cancel</button>' +
-        '<button class="alt" data-cmd="!vote undo">Undo</button>' +
+        '<button class="alt" data-cmd="!lie restart">Restart</button>' +
+        '<button class="alt" data-cmd="!lie cancel">Cancel</button>' +
+        '<button class="alt" data-cmd="!lie undo">Undo</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!vote results">Re-show result</button>' +
-        '<button class="alt" data-cmd="!vote hide">Hide</button>' +
+        '<button class="alt" data-cmd="!lie show results">Re-show result</button>' +
+        '<button class="alt" data-cmd="!lie hide">Hide</button>' +
       '</div>' +
       '<p class="hint">Undo walks backwards through everything: ending, cancelling, restarting, ' +
       'and a poll being replaced by a newer one. Press it a few times in a row and watch it ' +
@@ -410,8 +410,8 @@
 
       '<h2>Permissions</h2>' +
       '<div class="row">' +
-        '<button class="alt" id="try-viewer">Try !vote as a viewer</button>' +
-        '<button class="alt" id="try-mod">Try !vote as a mod</button>' +
+        '<button class="alt" id="try-viewer">Try !lie start as a viewer</button>' +
+        '<button class="alt" id="try-mod">Try !lie start as a mod</button>' +
       '</div>' +
       '<p class="hint">A viewer should be ignored. A mod should work, unless you set the widget ' +
       'to broadcaster-only below.</p>' +
@@ -445,10 +445,10 @@
     };
     document.getElementById("sim-stop").onclick = stopSim;
     document.getElementById("try-viewer").onclick = function () {
-      sendChat("!vote Sneaky A, Sneaky B", { nick: "Randomer" });
+      sendChat("!lie start Sneaky A, Sneaky B", { nick: "Randomer" });
     };
     document.getElementById("try-mod").onclick = function () {
-      sendChat("!vote Mod A, Mod B", { nick: "Marlow", mod: true });
+      sendChat("!lie start Mod A, Mod B", { nick: "Marlow", mod: true });
     };
 
     // Stop any rush first, so its votes do not spill into the next poll.

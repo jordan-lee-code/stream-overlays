@@ -202,7 +202,7 @@ asection("the website");
       assert.ok(page.indexOf('href="' + n + '/dev/"') !== -1, n + " is not mentioned");
       if (word && section) assert.ok(section.indexOf("Command word: <code>" + word + "</code>") !== -1, n + " does not name " + word + " as its command word");
     });
-    ["!lie</code>", "!lierefresh</code>", "!brb meeting 30m", "!brb custom", "!spin ask What", "!chatfeed hide NoisyBot"].forEach(c => assert.ok(page.indexOf("<code>" + c) !== -1, c + " is missing"));
+    ["!lie next</code>", "!lie reload</code>", "!brb start meeting 30m", "!brb start custom", "!wheel ask What", "!chatfeed hide NoisyBot"].forEach(c => assert.ok(page.indexOf("<code>" + c) !== -1, c + " is missing"));
     assert.ok(page.indexOf("href=\"#meetings\"") === -1 && page.indexOf("server/README.md") === -1, "a link into a README would lead nowhere");
   });
   atest("command tables are read from a README, once each, with who can use them", () => {

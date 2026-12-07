@@ -158,9 +158,9 @@
       "hint": "Sent as the broadcaster.",
       "buttons": [
         {
-          "label": "!goals",
+          "label": "!goals show",
           "kind": "chat",
-          "text": "!goals"
+          "text": "!goals show"
         },
         {
           "label": "!goals set subs 45",

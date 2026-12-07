@@ -4,7 +4,7 @@
   "fields": {
     "animate": false
   },
-  "script": "chat('!countdown at 20:00');",
+  "script": "chat('!countdown start at 20:00');",
   "pictures": [
     {
       "file": "default.png",
@@ -13,7 +13,7 @@
       "fields": {
         "animate": false
       },
-      "script": "chat('!countdown at 20:00');"
+      "script": "chat('!countdown start at 20:00');"
     },
     {
       "file": "live.png",
@@ -22,7 +22,7 @@
       "fields": {
         "animate": false
       },
-      "script": "chat('!countdown 1s');__t+=2000;"
+      "script": "chat('!countdown start 1s');__t+=2000;"
     },
     {
       "file": "idle.png",
@@ -42,7 +42,7 @@
         "animate": false,
         "themePreset": "trans"
       },
-      "script": "chat('!countdown at 21:00');"
+      "script": "chat('!countdown start at 21:00');"
     },
     {
       "file": "custom.png",
@@ -61,7 +61,7 @@
         "showStartTime": false,
         "messages": "Settle in with a warm drink"
       },
-      "script": "chat('!countdown at 20:00');"
+      "script": "chat('!countdown start at 20:00');"
     },
     {
       "file": "decorations.png",

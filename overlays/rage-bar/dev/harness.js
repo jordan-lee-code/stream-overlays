@@ -406,7 +406,7 @@
 
       '<h2>Chat commands</h2>' +
       '<div class="row">' +
-        '<input id="chat-text" type="text" value="!bar lock 60" placeholder="command" style="flex:1;min-width:150px">' +
+        '<input id="chat-text" type="text" value="!rage lock 60" placeholder="command" style="flex:1;min-width:150px">' +
         '<button id="send-chat" class="go">Send</button>' +
       '</div>' +
       '<div class="row">' +
@@ -414,28 +414,28 @@
         '<label><input type="checkbox" id="r-mod"> mod</label>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!bar">!bar</button>' +
-        '<button class="alt" data-cmd="!bar +10">!bar +10</button>' +
-        '<button class="alt" data-cmd="!bar set 45">!bar set 45</button>' +
-        '<button class="alt" data-cmd="!bar reset">!bar reset</button>' +
-        '<button class="alt" data-cmd="!bar reset 1">!bar reset 1</button>' +
+        '<button class="alt" data-cmd="!rage show">!rage show</button>' +
+        '<button class="alt" data-cmd="!rage add 10">!rage add 10</button>' +
+        '<button class="alt" data-cmd="!rage set 45">!rage set 45</button>' +
+        '<button class="alt" data-cmd="!rage reset">!rage reset</button>' +
+        '<button class="alt" data-cmd="!rage set level 1">!rage set level 1</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!bar lock 60">!bar lock 60</button>' +
-        '<button class="alt" data-cmd="!bar lock 5m">!bar lock 5m</button>' +
-        '<button class="alt" data-cmd="!bar unlock">!bar unlock</button>' +
+        '<button class="alt" data-cmd="!rage lock 60">!rage lock 60</button>' +
+        '<button class="alt" data-cmd="!rage lock 5m">!rage lock 5m</button>' +
+        '<button class="alt" data-cmd="!rage unlock">!rage unlock</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!bar sub 5">!bar sub 5</button>' +
-        '<button class="alt" data-cmd="!bar bits 500">!bar bits 500</button>' +
-        '<button class="alt" data-cmd="!bar fill">!bar fill</button>' +
-        '<button class="alt" data-cmd="!bar nope">!bar nope</button>' +
+        '<button class="alt" data-cmd="!rage test subs 5">!rage test subs 5</button>' +
+        '<button class="alt" data-cmd="!rage test bits 500">!rage test bits 500</button>' +
+        '<button class="alt" data-cmd="!rage fill">!rage fill</button>' +
+        '<button class="alt" data-cmd="!rage nope">!rage nope</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!bar off">!bar off</button>' +
-        '<button class="alt" data-cmd="!bar on">!bar on</button>' +
+        '<button class="alt" data-cmd="!rage hide">!rage hide</button>' +
+        '<button class="alt" data-cmd="!rage show">!rage show</button>' +
       '</div>' +
-      '<p class="hint">A bare number is seconds, so !bar lock 60 is one minute. 90s, 5m and 1h ' +
+      '<p class="hint">A bare number is seconds, so !rage lock 60 is one minute. 90s, 5m and 1h ' +
       'all work too, and a mod\'s lock ignores the caps chat plays by. The quick buttons send as ' +
       'the broadcaster; untick it and tick mod, or neither, to feel the permissions.</p>' +
       '<h2>Every setting (re-applies on change)</h2>' +

@@ -109,7 +109,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[starting a poll]");
   load(); await wait(5);
   ok(!shown(), "nothing on screen until a poll opens");
-  chat("!vote Truth A, Truth B, The lie", boss); await wait(5);
+  chat("!poll start Truth A, Truth B, The lie", boss); await wait(5);
   ok(shown(), "the card appears when a poll opens");
   ok(labels().join("|") === "Truth A|Truth B|The lie", "options parsed in order (" + labels().join("|") + ")");
   ok(timer() === 45, "default 45 second clock (" + timer() + ")");
@@ -118,20 +118,20 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // B. permissions
   console.log("\n[permissions]");
   load(); await wait(5);
-  chat("!vote One, Two", { nick: "Randomer" }); await wait(5);
+  chat("!poll start One, Two", { nick: "Randomer" }); await wait(5);
   ok(!shown(), "a viewer cannot open a poll");
-  chat("!vote One, Two", { mod: true }); await wait(5);
+  chat("!poll start One, Two", { mod: true }); await wait(5);
   ok(shown(), "a mod can open a poll");
   load({ whoCanManage: "broadcaster" }); await wait(5);
-  chat("!vote One, Two", { mod: true }); await wait(5);
+  chat("!poll start One, Two", { mod: true }); await wait(5);
   ok(!shown(), "a mod cannot open one in broadcaster-only mode");
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!poll start One, Two", boss); await wait(5);
   ok(shown(), "the broadcaster still can");
 
   // C. how a vote is recognised
   console.log("\n[casting votes]");
   load(); await wait(5);
-  chat("!vote Truth A, Truth B, The lie", boss); await wait(5);
+  chat("!poll start Truth A, Truth B, The lie", boss); await wait(5);
   chat("2", { nick: "ann" });
   ok(votes().join(",") === "0,1,0", "a bare number votes (" + votes().join(",") + ")");
   chat("C", { nick: "ben" });
@@ -147,39 +147,39 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // D. one person, one vote
   console.log("\n[one person, one vote]");
   load(); await wait(5);
-  chat("!vote A thing, B thing", boss); await wait(5);
+  chat("!poll start A thing, B thing", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("1", { nick: "ann" }); chat("1", { nick: "ann" });
   ok(votes().join(",") === "1,0", "the same person voting three times counts once (" + votes().join(",") + ")");
   chat("2", { nick: "ann" });
   ok(votes().join(",") === "0,1", "changing your mind moves the vote across");
   load({ allowChangeVote: false }); await wait(5);
-  chat("!vote A thing, B thing", boss); await wait(5);
+  chat("!poll start A thing, B thing", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("2", { nick: "ann" });
   ok(votes().join(",") === "1,0", "with changes off, the first answer stands");
 
   // E. inline duration
   console.log("\n[inline duration]");
   load(); await wait(5);
-  chat("!vote 60s Truth A, Truth B, The lie", boss); await wait(5);
+  chat("!poll start 60s Truth A, Truth B, The lie", boss); await wait(5);
   ok(timer() === 60, "a leading 60s overrides the 45 second default (" + timer() + ")");
   ok(labels()[0] === "Truth A", "the duration token is not treated as an option");
 
   // F. parsing edges
   console.log("\n[parsing edges]");
   load(); await wait(5);
-  chat("!vote OnlyOne", boss); await wait(5);
+  chat("!poll start OnlyOne", boss); await wait(5);
   ok(!shown(), "one option is not a poll");
-  chat("!vote  Same , same ,  Other ", boss); await wait(5);
+  chat("!poll start Same , same ,  Other ", boss); await wait(5);
   ok(labels().join("|") === "Same|Other", "duplicates collapse and whitespace is tidied (" + labels().join("|") + ")");
-  chat("!vote one,two,three,four,five,six,seven,eight,nine,ten", boss); await wait(5);
+  chat("!poll start one,two,three,four,five,six,seven,eight,nine,ten", boss); await wait(5);
   ok(labels().length === 8, "options are capped at 8 (" + labels().length + ")");
 
   // G. declaring a winner
   console.log("\n[declaring a winner]");
   load(); await wait(5);
-  chat("!vote Truth A, Truth B, The lie", boss); await wait(5);
+  chat("!poll start Truth A, Truth B, The lie", boss); await wait(5);
   chat("3", { nick: "ann" }); chat("3", { nick: "ben" }); chat("1", { nick: "cat" });
-  chat("!vote end", boss); await wait(5);
+  chat("!poll end", boss); await wait(5);
   ok(winners() === 1, "one winner is highlighted (" + winners() + ")");
   ok(html().indexOf('data-votes="2"') > -1, "the winning option kept its two votes");
   ok(eyebrow() === "Chat says", "the result tag reads Chat says (" + eyebrow() + ")");
@@ -188,53 +188,53 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // H. ties and empty polls
   console.log("\n[ties and empty polls]");
   load(); await wait(5);
-  chat("!vote Truth A, Truth B", boss); await wait(5);
+  chat("!poll start Truth A, Truth B", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("2", { nick: "ben" });
-  chat("!vote end", boss); await wait(5);
+  chat("!poll end", boss); await wait(5);
   ok(winners() === 2, "a tie highlights both options (" + winners() + ")");
   ok(eyebrow() === "It's a tie", "the tie tag shows (" + eyebrow() + ")");
   load({ tieBreak: "random" }); await wait(5);
-  chat("!vote Truth A, Truth B", boss); await wait(5);
+  chat("!poll start Truth A, Truth B", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("2", { nick: "ben" });
-  chat("!vote end", boss); await wait(5);
+  chat("!poll end", boss); await wait(5);
   ok(winners() === 1, "random tiebreak picks exactly one (" + winners() + ")");
   load(); await wait(5);
-  chat("!vote Truth A, Truth B", boss); await wait(5);
-  chat("!vote end", boss); await wait(5);
+  chat("!poll start Truth A, Truth B", boss); await wait(5);
+  chat("!poll end", boss); await wait(5);
   ok(winners() === 0 && eyebrow() === "Nobody voted", "an empty poll declares nobody, not a false winner");
 
   // H2. one command word: options start a poll, a lone verb runs it
   console.log("\n[one command word]");
   load(); await wait(5);
-  chat("!vote End of year, Tacos", boss); await wait(5);
+  chat("!poll start End of year, Tacos", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat", "a first option that begins with a verb word still starts a poll (" + elements["vote-hint"].textContent + ")");
-  chat("1", { nick: "ann" }); chat("!vote end", boss); await wait(5);
+  chat("1", { nick: "ann" }); chat("!poll end", boss); await wait(5);
   ok(winners() === 1 && eyebrow() === "Chat says", "while a line that is only the verb ends it (" + eyebrow() + ")");
   load(); await wait(5);
-  chat("!vote Cancel the stream, Keep going", boss); await wait(5);
+  chat("!poll start Cancel the stream, Keep going", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat", "so a poll about cancelling is not a cancel");
-  chat("!vote cancel", { nick: "viewer" }); await wait(5);
+  chat("!poll cancel", { nick: "viewer" }); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat", "and a viewer typing the verb changes nothing");
-  chat("!vote extend 20", boss); chat("!vote extend", boss); await wait(5);
+  chat("!poll add 20", boss); chat("!poll add", boss); await wait(5);
   ok(true, "extend takes a number, or none (15 seconds)");
   load({ command: "!poll" }); await wait(5);
-  chat("!poll One, Two", boss); chat("!vote Three, Four", boss); await wait(5);
+  chat("!poll One, Two", boss); chat("!poll start Three, Four", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat", "the command word is a setting");
 
   // I. cancel: chat was not ready, bin it entirely
   console.log("\n[cancel]");
   load(); await wait(5);
-  chat("!vote Truth A, Truth B", boss); await wait(5);
+  chat("!poll start Truth A, Truth B", boss); await wait(5);
   chat("1", { nick: "ann" });
-  chat("!vote cancel", boss); await wait(5);
+  chat("!poll cancel", boss); await wait(5);
   ok(!shown(), "cancelling takes the card off screen with nothing declared");
 
   // J. restart: same options, clean slate
   console.log("\n[restart]");
   load(); await wait(5);
-  chat("!vote 60s Truth A, Truth B, The lie", boss); await wait(5);
+  chat("!poll start 60s Truth A, Truth B, The lie", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("2", { nick: "ben" });
-  chat("!vote restart", boss); await wait(5);
+  chat("!poll restart", boss); await wait(5);
   ok(shown(), "the card stays up after a restart");
   ok(votes().join(",") === "0,0,0", "restart wipes the votes (" + votes().join(",") + ")");
   ok(labels().join("|") === "Truth A|Truth B|The lie", "restart keeps the same options");
@@ -245,20 +245,20 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // K. extend
   console.log("\n[extend]");
   load(); await wait(5);
-  chat("!vote Truth A, Truth B", boss); await wait(5);
-  chat("!vote extend 20", boss); await wait(5);
+  chat("!poll start Truth A, Truth B", boss); await wait(5);
+  chat("!poll add 20", boss); await wait(5);
   ok(timer() === 65, "20 seconds are added to the clock (" + timer() + ")");
-  chat("!vote extend", boss); await wait(5);
+  chat("!poll add", boss); await wait(5);
   ok(timer() === 80, "a bare extend adds the default 15 (" + timer() + ")");
 
   // L. undo, the actual rollback
   console.log("\n[undo]");
   load(); await wait(5);
-  chat("!vote Truth A, Truth B, The lie", boss); await wait(5);
+  chat("!poll start Truth A, Truth B, The lie", boss); await wait(5);
   chat("3", { nick: "ann" }); chat("3", { nick: "ben" });
-  chat("!vote end", boss); await wait(5);
+  chat("!poll end", boss); await wait(5);
   ok(winners() === 1, "poll ended and declared");
-  chat("!vote undo", boss); await wait(5);
+  chat("!poll undo", boss); await wait(5);
   ok(winners() === 0, "undo takes the result back off");
   ok(votes().join(",") === "0,0,2", "undo keeps the votes that were cast (" + votes().join(",") + ")");
   ok(timer() > 40 && timer() <= 45, "undoing an early end gives back the time that was left (" + timer() + ")");
@@ -267,49 +267,49 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   console.log("\n[undo a cancel]");
   load(); await wait(5);
-  chat("!vote Truth A, Truth B", boss); await wait(5);
+  chat("!poll start Truth A, Truth B", boss); await wait(5);
   chat("1", { nick: "ann" });
-  chat("!vote cancel", boss); await wait(5);
+  chat("!poll cancel", boss); await wait(5);
   ok(!shown(), "cancelled");
-  chat("!vote undo", boss); await wait(5);
+  chat("!poll undo", boss); await wait(5);
   ok(shown() && votes().join(",") === "1,0", "undo brings a cancelled poll back with its votes");
 
   console.log("\n[undo a replaced poll]");
   load(); await wait(5);
-  chat("!vote First A, First B", boss); await wait(5);
+  chat("!poll start First A, First B", boss); await wait(5);
   chat("1", { nick: "ann" });
-  chat("!vote Second A, Second B", boss); await wait(5);
+  chat("!poll start Second A, Second B", boss); await wait(5);
   ok(labels()[0] === "Second A", "a new poll replaces the old one");
-  chat("!vote undo", boss); await wait(5);
+  chat("!poll undo", boss); await wait(5);
   ok(labels()[0] === "First A" && votes().join(",") === "1,0", "undo restores the poll that was replaced");
 
   // M. blind polls
   console.log("\n[blind polls]");
   load({ liveResults: false }); await wait(5);
-  chat("!vote Truth A, Truth B", boss); await wait(5);
+  chat("!poll start Truth A, Truth B", boss); await wait(5);
   chat("1", { nick: "ann" });
   ok(elements["vote-card"].classList.contains("blind"), "a blind poll hides its counts while running");
   ok(html().indexOf("50%") === -1, "no percentages leak into the row while blind");
   ok(total().indexOf("1 vote in") === 0, "the total still shows that votes are landing (" + total() + ")");
-  chat("!vote end", boss); await wait(5);
+  chat("!poll end", boss); await wait(5);
   ok(!elements["vote-card"].classList.contains("blind"), "the counts open up when it ends");
   ok(votes().join(",") === "1,0", "the votes were being counted all along");
 
   // N. hide and re-show
   console.log("\n[hide and re-show]");
   load(); await wait(5);
-  chat("!vote Truth A, Truth B", boss); await wait(5);
+  chat("!poll start Truth A, Truth B", boss); await wait(5);
   chat("1", { nick: "ann" });
-  chat("!vote end", boss); await wait(5);
-  chat("!vote hide", boss); await wait(5);
+  chat("!poll end", boss); await wait(5);
+  chat("!poll hide", boss); await wait(5);
   ok(!shown(), "hide takes the card away");
-  chat("!vote results", boss); await wait(5);
+  chat("!poll show results", boss); await wait(5);
   ok(shown() && winners() === 1, "the result can be put back up");
 
   // O. a browser-source refresh mid-poll
   console.log("\n[surviving a refresh]");
   load(); await wait(5);
-  chat("!vote 60s Truth A, Truth B, The lie", boss); await wait(5);
+  chat("!poll start 60s Truth A, Truth B, The lie", boss); await wait(5);
   chat("3", { nick: "ann" }); chat("3", { nick: "ben" });
   await wait(350);
   elements["vote-options"].innerHTML = "";
@@ -323,13 +323,13 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // P. the clock running out on its own
   console.log("\n[the clock running out]");
   load(); await wait(5);
-  chat("!vote 5s Truth A, Truth B", boss); await wait(5);
+  chat("!poll start 5s Truth A, Truth B", boss); await wait(5);
   chat("1", { nick: "ann" });
   ok(winners() === 0, "still running at the start");
   await wait(5400);
   ok(winners() === 1, "the poll declared itself when the clock ran out");
   ok(eyebrow() === "Chat says", "and tagged the result");
-  chat("!vote undo", boss); await wait(5);
+  chat("!poll undo", boss); await wait(5);
   ok(winners() === 0 && timer() > 0 && timer() <= 15,
     "undoing a poll that ran out reopens it on the grace window (" + timer() + ")");
   ok(votes().join(",") === "1,0", "with the votes it already had (" + votes().join(",") + ")");
@@ -337,18 +337,18 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // Q. option text is escaped, because it comes from chat
   console.log("\n[escaping]");
   load(); await wait(5);
-  chat('!vote <img src=x onerror=alert(1)>, Safe option', boss); await wait(5);
+  chat('!poll start <img src=x onerror=alert(1)>, Safe option', boss); await wait(5);
   ok(html().indexOf("<img") === -1, "html in an option is escaped, not rendered");
   ok(html().indexOf("&lt;img") > -1, "and shows as text instead");
 
   // R. contains mode
   console.log("\n[contains mode]");
   load({ matchMode: "contains" }); await wait(5);
-  chat("!vote pineapple, mushroom", boss); await wait(5);
+  chat("!poll start pineapple, mushroom", boss); await wait(5);
   chat("definitely pineapple for me", { nick: "ann" });
   ok(votes().join(",") === "1,0", "in contains mode the option can sit in a sentence (" + votes().join(",") + ")");
   load(); await wait(5);
-  chat("!vote pineapple, mushroom", boss); await wait(5);
+  chat("!poll start pineapple, mushroom", boss); await wait(5);
   chat("definitely pineapple for me", { nick: "ann" });
   ok(votes().join(",") === "0,0", "in exact mode the same sentence is not a vote");
 
@@ -374,10 +374,10 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load({ themePreset: "custom", cAccent: "#123456" }); await wait(5);
   ok(elements["vote-app"].style["--accent"] === "#123456", "custom uses the colour picker");
   load(); await wait(5);
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!poll start One, Two", boss); await wait(5);
   ok(html().indexOf("--seg:#FFFFFF") > -1 && html().indexOf("--seg:#D9D9D9") > -1, "by default the options are shades of white and grey");
   load({ themePreset: "cosycabin" }); await wait(5);
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!poll start One, Two", boss); await wait(5);
   ok(html().indexOf("--seg:#CB9265") > -1, "each option gets its own colour from a coloured preset's palette");
 
   console.log("\n[scale]");
@@ -395,7 +395,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   delete storeData[KEY];
   lastFD = fieldData();
   window.dispatchEvent(new CustomEvent("onWidgetLoad", { detail: { fieldData: lastFD } }));
-  chat("!vote Truth A, Truth B, The lie", boss);   // no await: the store read is still in flight
+  chat("!poll start Truth A, Truth B, The lie", boss);   // no await: the store read is still in flight
   ok(shown(), "the poll opens straight away");
   await wait(30);
   ok(shown(), "and survives the store answering with nothing");
@@ -407,18 +407,18 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[letters-only polls]");
   const keysOnly = () => elements["vote-card"].classList.contains("keys-only");
   load(); await wait(5);
-  chat("!vote A, B, C, D", boss); await wait(5);
-  ok(keysOnly(), "!vote A, B, C, D is recognised as letters only");
+  chat("!poll start A, B, C, D", boss); await wait(5);
+  ok(keysOnly(), "!poll start A, B, C, D is recognised as letters only");
   ok(labels().length === 0, "no labels are rendered (" + labels().length + ")");
   ok(html().indexOf(">A<") > -1, "the keyword chips are still there to vote with");
   ok(html().indexOf("vote-bar") > -1, "and the bars still show the split");
   chat("1", { nick: "ann" }); chat("d", { nick: "ben" });
   ok(votes().join(",") === "1,0,0,1", "voting still works by number and letter (" + votes().join(",") + ")");
 
-  chat("!vote 1, 2, 3", boss); await wait(5);
-  ok(keysOnly() && labels().length === 0, "!vote 1, 2, 3 is treated the same way");
+  chat("!poll start 1, 2, 3", boss); await wait(5);
+  ok(keysOnly() && labels().length === 0, "!poll start 1, 2, 3 is treated the same way");
 
-  chat("!vote B, A, C", boss); await wait(5);
+  chat("!poll start B, A, C", boss); await wait(5);
   ok(keysOnly() && labels().length === 0, "letters typed out of order still show as A, B, C");
   chat("B", { nick: "ann" });
   ok(votes().join(",") === "0,1,0",
@@ -426,41 +426,41 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   chat("2", { nick: "ben" });
   ok(votes().join(",") === "0,2,0", "the number agrees with the letter");
 
-  chat("!vote 3, 1, 2", boss); await wait(5);
+  chat("!poll start 3, 1, 2", boss); await wait(5);
   ok(keysOnly() && labels().length === 0, "numbers out of order too");
 
-  chat("!vote A, B, Z", boss); await wait(5);
+  chat("!poll start A, B, Z", boss); await wait(5);
   ok(!keysOnly() && labels().join("|") === "A|B|Z",
     "a letter outside the set keeps every label, so Z does not vanish behind a chip reading C");
 
-  chat("!vote Truth A, Truth B", boss); await wait(5);
+  chat("!poll start Truth A, Truth B", boss); await wait(5);
   ok(!keysOnly() && labels().length === 2, "an ordinary poll is unaffected");
   chat("truth b", { nick: "cat" });
   ok(votes().join(",") === "0,1", "and still matches on its label text (" + votes().join(",") + ")");
 
   console.log("\n[blank wording stays blank]");
   load({ hintSuffix: "", blindSuffix: "", liveResults: false }); await wait(5);
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!poll start One, Two", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B", "a blank hint ending leaves none, with no stray space (" + JSON.stringify(elements["vote-hint"].textContent) + ")");
   chat("1", { nick: "ann" });
   ok(total() === "1 vote", "and a blank 'in' after the total leaves just the total (" + total() + ")");
 
   console.log("\n[the hint stays short]");
   load(); await wait(5);
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!poll start One, Two", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat",
     "two options (" + elements["vote-hint"].textContent + ")");
-  chat("!vote One, Two, Three", boss); await wait(5);
+  chat("!poll start One, Two, Three", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A, B or C in chat",
     "three options (" + elements["vote-hint"].textContent + ")");
-  chat("!vote One, Two, Three, Four, Five, Six", boss); await wait(5);
+  chat("!poll start One, Two, Three, Four, Five, Six", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A to F in chat",
     "six options collapse to a range (" + elements["vote-hint"].textContent + ")");
 
   // V. a big chat: every distinct voter counted exactly once
   console.log("\n[a rush of two thousand]");
   load({ duration: 600 }); await wait(5);
-  chat("!vote 600s Truth A, Truth B, The lie", boss); await wait(5);
+  chat("!poll start 600s Truth A, Truth B, The lie", boss); await wait(5);
   const expected = [0, 0, 0];
   // Counted in this test's own processor time, so a machine busy with other things does not make the widget look slow.
   const began = process.cpuUsage();
@@ -491,16 +491,16 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // ---- wording
   console.log("\n[wording]");
   load({ voteWord: "ballot", votesWord: "ballots", blindSuffix: " cast", hintVerb: "say", hintOr: "or maybe", hintSuffix: "below", hintTo: "through", timerSuffix: "s" }); await wait(5);
-  chat("!vote A, B, C", boss); await wait(5);
+  chat("!poll start A, B, C", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "say A, B or maybe C below", "hint line wording (" + elements["vote-hint"].textContent + ")");
   ok(total() === "0 ballots", "plural vote word (" + total() + ")");
   chat("A", { nick: "ann" });
   ok(total() === "1 ballot", "singular vote word (" + total() + ")");
   ok(/s$/.test(elements["vote-timer"].textContent), "timer suffix (" + elements["vote-timer"].textContent + ")");
-  chat("!vote 1, 2, 3, 4, 5", boss); await wait(5);
+  chat("!poll start 1, 2, 3, 4, 5", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "say 1 through 5 below" || elements["vote-hint"].textContent === "say A through E below", "range wording (" + elements["vote-hint"].textContent + ")");
   load({ liveResults: false, blindSuffix: " cast" }); await wait(5);
-  chat("!vote One, Two", boss); await wait(5); chat("1", { nick: "a" });
+  chat("!poll start One, Two", boss); await wait(5); chat("1", { nick: "a" });
   ok(total() === "1 vote cast", "blind total suffix (" + total() + ")");
 
   // ---- look settings
@@ -536,7 +536,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(V["--c-eyebrow-bg"] === "#050505" && V["--c-eyebrow"] === "#060606" && V["--c-key"] === "#070707" && V["--c-label"] === "#080808", "Custom result label, chip and option colours");
   ok(V["--c-row"] === "rgba(0, 0, 0, 0.3)" && V["--c-track"] === "rgba(255, 255, 255, 0.4)", "Custom row and track tints (" + V["--c-row"] + ")");
   ok(V["--c-count"] === "#090909" && V["--c-win-bg"] === "#0A0A0A" && V["--c-win"] === "#0B0B0B" && V["--c-foot"] === "#0C0C0C", "Custom count, winner and footer colours");
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!poll start One, Two", boss); await wait(5);
   ok(html().indexOf("--seg:#AA0000") > -1 && html().indexOf("--seg:#00AA00") > -1, "Custom option colours");
   load({ themePreset: "cosycabin", colorBorder: "#010101", colorKey: "#070707" }); await wait(5);
   ok(V["--c-border"] === "#7C6142" && V["--c-key"] !== "#070707", "a preset ignores the custom colours");
@@ -563,10 +563,10 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // ---- urgent seconds
   console.log("\n[urgent seconds]");
   load({ urgentSeconds: 30 }); await wait(5);
-  chat("!vote 20s One, Two", boss); await wait(5);
+  chat("!poll start 20s One, Two", boss); await wait(5);
   ok(elements["vote-timer"]._cls.has("urgent"), "the timer pulses from the chosen number of seconds out (" + elements["vote-timer"].textContent + ")");
   load({ urgentSeconds: 0 }); await wait(5);
-  chat("!vote 20s One, Two", boss); await wait(5);
+  chat("!poll start 20s One, Two", boss); await wait(5);
   ok(!elements["vote-timer"]._cls.has("urgent"), "and not at all when set to 0");
 
   // ---- sounds
@@ -575,28 +575,28 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   const clearLog = () => { audioLog.length = 0; };
   const withSounds = (o) => Object.assign({ openSound: "data:open", voteSound: "data:vote", tickSound: "data:tick", resultSound: "data:result" }, o || {});
   load(); await wait(5); clearLog();
-  chat("!vote One, Two", boss); chat("1", { nick: "a" }); chat("!vote end", boss);
+  chat("!poll start One, Two", boss); chat("1", { nick: "a" }); chat("!poll end", boss);
   ok(played().length === 0, "no sound plays when none are chosen");
   load(withSounds()); await wait(5); clearLog();
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!poll start One, Two", boss); await wait(5);
   ok(played().join() === "open", "opening a poll plays the open sound (" + played() + ")");
   clearLog(); chat("1", { nick: "a" });
   ok(played().join() === "vote", "a counted vote plays the vote sound (" + played() + ")");
   clearLog(); chat("1", { nick: "a" }); chat("banana", { nick: "b" });
   ok(played().length === 0, "a repeated vote or a non-vote is silent (" + played() + ")");
-  clearLog(); chat("!vote end", boss);
+  clearLog(); chat("!poll end", boss);
   ok(played().join() === "result", "ending plays the result sound (" + played() + ")");
   load(withSounds({ urgentSeconds: 60 })); await wait(5); clearLog();
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!poll start One, Two", boss); await wait(5);
   ok(played().indexOf("tick") !== -1, "the last seconds tick (" + played() + ")");
   const ticks = played().filter(x => x === "tick").length;
   chat("1", { nick: "a" }); chat("2", { nick: "b" });
   ok(played().filter(x => x === "tick").length === ticks, "once a second at most, not once per render");
   load(withSounds({ voteSoundVolume: 25 })); await wait(5); clearLog();
-  chat("!vote One, Two", boss); chat("1", { nick: "a" });
+  chat("!poll start One, Two", boss); chat("1", { nick: "a" });
   ok(audioLog.filter(a => a.src === "data:vote")[0].volume === 0.25, "each sound has its own volume");
   load(withSounds({ mute: true })); await wait(5); clearLog();
-  chat("!vote One, Two", boss); chat("1", { nick: "a" }); chat("!vote end", boss);
+  chat("!poll start One, Two", boss); chat("1", { nick: "a" }); chat("!poll end", boss);
   ok(played().length === 0, "unticking Play sounds mutes everything");
   load(withSounds()); await wait(5); clearLog();
   button("btnSoundOpen"); button("btnSoundVote"); button("btnSoundTick"); button("btnSoundResult");

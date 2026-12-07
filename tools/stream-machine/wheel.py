@@ -47,7 +47,7 @@ MESSAGES = {
 WHO = ("anyone", "followers", "subscribers")
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 LOGIN = re.compile(r"[a-z0-9_]{1,25}")
-# Some chat tools add a character nobody can see when the same thing is typed twice. Left in, "!spin" becomes unknown.
+# Some chat tools add a character nobody can see when the same thing is typed twice. Left in, "!giveaway spin" becomes unknown.
 HIDDEN = re.compile(r"[\u034f\u200b-\u200f\u2060\ufeff\U000e0000-\U000e007f]")
 
 
@@ -59,7 +59,7 @@ def rules(given=None):
     """The rules as the giveaway uses them, from what the Games page keeps."""
     given = given or {}
     return {"who": given.get("who", "followers"), "followedBy": given.get("followedBy", ""),
-            "command": str(given.get("command", "!spin")).lower() or "!spin",
+            "command": str(given.get("command", "!giveaway")).lower() or "!giveaway",
             "joinWords": [w for w in re.split(r"[\s,]+", str(given.get("joinWords", "!enter, !join")).lower()) if w] or ["!enter", "!join"],
             "whoCanSpin": given.get("whoCanSpin", "mods"), "confirm": given.get("confirm", True) is not False,
             "removeWinner": given.get("removeWinner", True) is not False, "subWeight": given.get("subWeight", 1),
@@ -672,7 +672,7 @@ class Wheel:
     def hold_spin(self, run):
         """A spin asked for while the last is on screen waits its turn. Only one waits, so typing twice never draws twice."""
         self.waiting_spin = run
-        self.answer(f"A {self.cfg['command']} is in the queue, one moment")
+        self.answer(f"A {self.cfg['command']} spin is in the queue, one moment")
         if self.spin_timer:
             return
 
@@ -853,7 +853,7 @@ class Wheel:
         found = re.fullmatch(r"(\d{4})(\d{2})(\d{2})", typed) or re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", typed)
         day = "" if typed == "off" else f"{found[1]}-{found[2]}-{found[3]}" if found else None
         if day is None or (day and deadline(day) is None):
-            return self.answer(f"That isn't a date. Try {self.cfg['command']} follows 20261128, or off")
+            return self.answer(f"That isn't a date. Try {self.cfg['command']} set follows 20261128, or off")
         if day != self.follow_day():
             self.change_rules(lambda: self.data.__setitem__("followedBy", day), bool(day))
         self.notice(self.follow_rule() if day else "Follow date removed")
@@ -866,7 +866,7 @@ class Wheel:
             self.replies.confirm(self.rule_sentence())
             return
         if typed not in WHO:
-            return self.answer(f"Try {self.cfg['command']} who followers, subscribers or anyone")
+            return self.answer(f"Try {self.cfg['command']} set who followers, subscribers or anyone")
         was = self.who()
         if typed != was:
             self.change_rules(lambda: self.data.__setitem__("who", typed), typed == "subscribers" or (typed == "followers" and was == "anyone"))
@@ -981,6 +981,19 @@ class Wheel:
         self.replies.confirm(" ".join(s for s in (f"Unbanned {', '.join(done)}. They can enter again." if done else "",
                                                   f"Not banned: {', '.join(unknown)}." if unknown else "") if s))
 
+    @staticmethod
+    def asked(action, rest):
+        """Chat writes !giveaway, an action, then what it acts on. What that asks for inside, or None for anything else."""
+        words = rest.split(" ")
+        what, more = words[0].lower(), " ".join(words[1:])
+        if action == "spin":
+            return (rest, "") if re.fullmatch(r"\d*", rest) else None
+        if action == "show":
+            return (what, "") if not more and what in ("entries", "winner", "who", "follows") else None
+        if action == "set":
+            return (what, more) if more and what in ("who", "follows") else None
+        return (action, rest) if action in ("open", "close", "lock", "unlock", "clear", "wipe", "remove", "ban", "unban", "add", "reroll") else None
+
     def manage(self, verb, arg):
         command = self.cfg["command"]
         if re.fullmatch(r"\d*", verb) and not arg:
@@ -1069,7 +1082,9 @@ class Wheel:
                 if not (m["broadcaster"] or (self.cfg["whoCanSpin"] == "mods" and m["mod"])):
                     return
                 self.log("Command: " + m["text"])
-                self.manage(parts[1].lower() if len(parts) > 1 else "", " ".join(parts[2:]))
+                wanted = self.asked(parts[1].lower() if len(parts) > 1 else "", " ".join(parts[2:]))
+                if wanted:
+                    self.manage(*wanted)
             elif first in self.cfg["joinWords"]:
                 # Only names written with an @ count, so "!enter please" still enters whoever typed it.
                 others = [re.sub(r"[@,]", "", w).lower() for w in parts[1:] if re.fullmatch(r"@[A-Za-z0-9_]{1,25},?", w)]

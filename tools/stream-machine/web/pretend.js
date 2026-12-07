@@ -71,7 +71,7 @@
     var say = function (text) { service.notice = { id: ++notices, text: text, at: Date.now() }; };
     var people = function (n) { for (var i = 0; i < n; i++) { var who = name(); service.entries = service.entries.concat([{ id: who + "-" + picked, name: who, color: "", weight: 1 }]); } };
     var draw = function (count) {
-      if (service.locked) return say("The wheel is locked. Type !spin unlock first");
+      if (service.locked) return say("The wheel is locked. Type !giveaway unlock first");
       var left = service.entries.slice(), rounds = [];
       if (!left.length) return say("There is nobody on the wheel yet");
       for (var i = 0; i < count && left.length; i++) {

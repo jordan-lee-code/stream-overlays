@@ -1,6 +1,6 @@
 # Be Right Back Overlay
 
-A StreamElements custom widget for the moments you step away. Type `!brb 5m` and a big clock counts down to your return on a "Be right back" screen, with a bar that fills, the time you will be back, and a few friendly lines that take turns. Type `!brb` on its own and it counts up instead, so chat can see how long you have been gone. When you are back, `!brb back` hides the overlay until your next break.
+A StreamElements custom widget for the moments you step away. Type `!brb start 5m` and a big clock counts down to your return on a "Be right back" screen, with a bar that fills, the time you will be back, and a few friendly lines that take turns. Type `!brb start` on its own and it counts up instead, so chat can see how long you have been gone. When you are back, `!brb stop` hides the overlay until your next break.
 
 <p align="center"><img src="docs/default.png" alt="A full-screen be right back card with Back in above a large clock reading 04:32, a bar, the words Back at 20:00 and a friendly line underneath, in a white frame" width="640"></p>
 
@@ -8,7 +8,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Features
 
-- Set from chat: `!brb 5m` for back in five minutes, `!brb at 20:30` for a time of day, or `!brb` for no set time.
+- Set from chat: `!brb start 5m` for back in five minutes, `!brb start at 20:30` for a time of day, or `!brb start` for no set time.
 - Two kinds of clock: Back in, counting down to when you said, with a bar that fills and Back at 20:35 beneath it, or Away for, counting up the time you have been gone when you did not say.
 - Kind when you run late: if the time you gave passes and you are not back, the clock goes and the headline changes to "Back any moment now", and stays until you clear it, so there is no countdown stuck on zero.
 - Lines that take turns: "Grab a drink and stretch your legs", "Chat is open, say hi to each other", or whatever you like, changing every few seconds.
@@ -45,24 +45,24 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 1. In StreamElements, edit your overlay and add **+ Add Widget, Static/Custom, Custom Widget**.
 2. Select the widget, open **Settings, Open Editor**, and paste each file from `widget/` into the matching tab: `widget.html` into HTML, `widget.css` into CSS, `widget.js` into JS, and `fields.json` into Fields.
 3. Click **Done**. The settings are grouped into Commands, Break, Messages, Size, Manual controls, Look, Custom colours and Troubleshooting.
-4. Make the widget as big as your scene, 1920 by 1080 for a full screen, and put it at the front of a "Be right back" scene with your own background behind it. Switch to that scene when you step away, and type `!brb` in chat. The overlay is hidden until a break starts, so a blank overlay before then is expected.
+4. Make the widget as big as your scene, 1920 by 1080 for a full screen, and put it at the front of a "Be right back" scene with your own background behind it. Switch to that scene when you step away, and type `!brb start` in chat. The overlay is hidden until a break starts, so a blank overlay before then is expected.
 
 The widget reads Twitch chat through StreamElements, so it works as soon as it is on an active overlay.
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!brb` to make the headline pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!brb show` to make the headline pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
-| `!brb` | Starts a break with no set time, and the clock counts up how long you have been away. If you set a default length, it starts one of that length instead. |
-| `!brb 5m` | Starts a break that ends in five minutes. |
-| `!brb at 20:30` | Starts one that ends at the next 20:30 on the computer running the overlay. `8pm` and `8:30 pm` work too. |
+| `!brb start` | Starts a break with no set time, and the clock counts up how long you have been away. If you set a default length, it starts one of that length instead. |
+| `!brb start 5m` | Starts a break that ends in five minutes. |
+| `!brb start at 20:30` | Starts one that ends at the next 20:30 on the computer running the overlay. `8pm` and `8:30 pm` work too. |
 | `!brb add 5m` | Pushes your return back by five minutes. Adding to a break with no set time gives it one, counted from now. |
-| `!brb less 2m` | Brings your return forward by two minutes. |
-| `!brb back` | You are back: clears the break and hides the overlay. `stop`, `clear` and `done` do the same. |
-| `!brb meeting 30m` | Starts a break for a meeting, with its own headline. It takes the same times as `!brb`, or none. See [Meetings](#meetings). |
-| `!brb custom "Popping to the shop!"` | Starts a break with your own headline. See [A custom headline](#a-custom-headline). |
+| `!brb subtract 2m` | Brings your return forward by two minutes. |
+| `!brb stop` | You are back: clears the break and hides the overlay. `stop`, `clear` and `done` do the same. |
+| `!brb start meeting 30m` | Starts a break for a meeting, with its own headline. It takes the same times as `!brb start`, or none. See [Meetings](#meetings). |
+| `!brb start custom "Popping to the shop!"` | Starts a break with your own headline. See [A custom headline](#a-custom-headline). |
 
 **Writing a length of time.** `90s`, `10m`, `1h30m`, `1d`, `1.5h`, `1:30:00` (hours, minutes, seconds), `5:00` (minutes and seconds), or a bare number, which is minutes. A break can be set up to two days ahead, and anything longer or unreadable is ignored.
 
@@ -70,27 +70,27 @@ The command word is a setting. Viewers can type the bare `!brb` to make the head
 
 ## Meetings
 
-Type `!brb meeting` and the headline reads "Currently in a meeting, be back soon <3", with the clock counting up. It takes the same words as `!brb`, so `!brb meeting 30m`, `!brb meeting at 15:00` and `!brb meeting back` all work, and the same people can use it. The default break length does not apply to a meeting, so it has no set time unless you give it one.
+Type `!brb start meeting` and the headline reads "Currently in a meeting, be back soon <3", with the clock counting up. It takes the same words as `!brb start`, so `!brb start meeting 30m`, `!brb start meeting at 15:00` and `!brb start meeting back` all work, and the same people can use it. The default break length does not apply to a meeting, so it has no set time unless you give it one.
 
-Using `add` or `less` keeps a meeting a meeting, and starting a new break with `!brb` returns to the usual headline. If the meeting runs past the time you gave, the late headline shows as it does for any break. The wording is a setting, **What the headline says during a meeting**.
+Using `add` or `subtract` keeps a meeting a meeting, and starting a new break with `!brb start` returns to the usual headline. If the meeting runs past the time you gave, the late headline shows as it does for any break. The wording is a setting, **What the headline says during a meeting**.
 
-If you would rather not show a clock in meetings, untick **Show the clock during a meeting**. That also hides the words above it, the bar and the time you will be back, leaving the headline and the rotating lines. A meeting you give a time, such as `!brb meeting 30m`, still shows them. Ordinary breaks are not affected.
+If you would rather not show a clock in meetings, untick **Show the clock during a meeting**. That also hides the words above it, the bar and the time you will be back, leaving the headline and the rotating lines. A meeting you give a time, such as `!brb start meeting 30m`, still shows them. Ordinary breaks are not affected.
 
 ## A custom headline
 
-For a one-off, put your own words after `custom`, such as `!brb custom "I'm heading out to the shop, see you soon!"`. They become the headline for that break, and the clock counts up. The quote marks are optional.
+For a one-off, put your own words after `custom`, such as `!brb start custom "I'm heading out to the shop, see you soon!"`. They become the headline for that break, and the clock counts up. The quote marks are optional.
 
-Everything after `custom` becomes the headline. To set a return time, use `!brb add 10m` afterwards. It counts from now and keeps your words. `!brb back` or a new break clears it. Headlines are cut at 140 characters, and one longer than 45 gets smaller letters to leave room for the clock. The same people who can run a break can set one. If the headline is switched off in the settings, custom words are hidden too.
+Everything after `custom` becomes the headline. To set a return time, use `!brb add 10m` afterwards. It counts from now and keeps your words. `!brb stop` or a new break clears it. Headlines are cut at 140 characters, and one longer than 45 gets smaller letters to leave room for the clock. The same people who can run a break can set one. If the headline is switched off in the settings, custom words are hidden too.
 
 ## Without a clock
 
 If you would rather not show a clock, untick **Show the clock**. Breaks, meetings and custom headlines with no time typed then show only the headline and the rotating lines, without the words above the clock, the bar or the time you will be back. To do this in meetings only, leave it ticked and untick **Show the clock during a meeting**.
 
-Typing a time in chat shows the clock even with either setting unticked, as in `!brb 30m`, `!brb meeting at 15:00` or `!brb add 10m`. The **Add five minutes** button does too. A break using your default length has no typed time, so its clock stays hidden, and the late headline still appears when it runs out. The bar and the time you will be back keep following their own settings.
+Typing a time in chat shows the clock even with either setting unticked, as in `!brb start 30m`, `!brb start meeting at 15:00` or `!brb add 10m`. The **Add five minutes** button does too. A break using your default length has no typed time, so its clock stays hidden, and the late headline still appears when it runs out. The bar and the time you will be back keep following their own settings.
 
 ## When you run late
 
-If the time you gave passes and you have not typed `!brb back`, the clock and bar go and the headline changes to the words in **What the headline says when the time you gave has passed**, "Back any moment now" by default. It stays until you clear it, or give a new time with `!brb add 5m`, which counts from now. A break that ran past its time while the overlay was closed shows the same way as soon as it loads.
+If the time you gave passes and you have not typed `!brb stop`, the clock and bar go and the headline changes to the words in **What the headline says when the time you gave has passed**, "Back any moment now" by default. It stays until you clear it, or give a new time with `!brb add 5m`, which counts from now. A break that ran past its time while the overlay was closed shows the same way as soon as it loads.
 
 ## The rotating lines
 

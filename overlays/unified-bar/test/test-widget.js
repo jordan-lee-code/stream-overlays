@@ -86,23 +86,23 @@ const only = (list, more) => Object.assign({ slot1: list, slot2: "", slot3: "", 
   await w.advance(5200); ok(texts()[0] === "Welcome in", "an empty queue takes no turn from another card");
 
   section("what is kept");
-  await fresh(only("message"), true); chat("!bar add 2 clock");
+  await fresh(only("message"), true); chat("!bar add clock 2");
   ok(Object.keys(w.storeData).join() === "unifiedbar_v1", "the first bar keeps the plain name (" + Object.keys(w.storeData) + ")");
   w = make(); w.fake = T0; w.window.__streamMachine = { preview: false, id: "unified-bar-4669" };
-  await w.load(only("message"), true); chat("!bar add 2 clock");
+  await w.load(only("message"), true); chat("!bar add clock 2");
   ok(Object.keys(w.storeData).join() === "unifiedbar_v1_unified-bar-4669", "and each other one its own (" + Object.keys(w.storeData) + ")");
 
   section("dropping cards in and out");
   await fresh(only("message"));
-  chat("!bar add 3 clock", "viewer"); ok(texts().length === 1, "a viewer cannot");
-  chat("!bar add 3 clock"); ok(texts().length === 2, "you can add a card to a part (" + texts() + ")");
-  chat("!bar remove 1"); ok(texts().length === 1 && /:/.test(texts()[0]), "empty a part");
+  chat("!bar add clock 3", "viewer"); ok(texts().length === 1, "a viewer cannot");
+  chat("!bar add clock 3"); ok(texts().length === 2, "you can add a card to a part (" + texts() + ")");
+  chat("!bar clear 1"); ok(texts().length === 1 && /:/.test(texts()[0]), "empty a part");
   await reload(only("message")); ok(texts().length === 1 && /:/.test(texts()[0]), "it is remembered");
   chat("!bar reset"); ok(texts()[0] === "Welcome in", "and reset");
-  chat("!bar add 1 clock"); chat("!bar remove message"); ok(/:/.test(texts()[0]), "a card can be taken from everywhere");
+  chat("!bar add clock 1"); chat("!bar remove message"); ok(/:/.test(texts()[0]), "a card can be taken from everywhere");
   await reload(only("message", { messageTitle: "Hi", slot2: "clock" })); ok(texts()[0] === "Hi", "changing the cards in the settings wins over chat (" + texts() + ")");
-  chat("!bar hide"); ok(!shown(), "the bar can be hidden"); chat("!bar on"); ok(shown(), "and brought back");
-  chat("!bar add 9 clock"); chat("!bar add 1 nonsense"); ok(slots().length === 2, "odd requests do nothing");
+  chat("!bar hide"); ok(!shown(), "the bar can be hidden"); chat("!bar show"); ok(shown(), "and brought back");
+  chat("!bar add clock 9"); chat("!bar add nonsense 1"); ok(slots().length === 2, "odd requests do nothing");
   await fresh(only("Hype Train, , HYPE")); se("hype-train", { phase: "ready" }); ok(slots().length === 1 && texts()[0] === "Hype Train Ready", "names are forgiving");
   await fresh(only("Bit Goal, bits")); ok(texts()[0] === "0/5000", "and have other names");
 

@@ -19,14 +19,14 @@
             "text": "!panel next"
           },
           {
-            "label": "!panel prev",
+            "label": "!panel back",
             "kind": "chat",
-            "text": "!panel prev"
+            "text": "!panel back"
           },
           {
-            "label": "!panel go 3",
+            "label": "!panel show 3",
             "kind": "chat",
-            "text": "!panel go 3"
+            "text": "!panel show 3"
           },
           {
             "label": "!panel pause",
@@ -39,19 +39,19 @@
             "text": "!panel resume"
           },
           {
-            "label": "!panel off",
+            "label": "!panel hide",
             "kind": "chat",
-            "text": "!panel off"
+            "text": "!panel hide"
           },
           {
-            "label": "!panel on",
+            "label": "!panel show",
             "kind": "chat",
-            "text": "!panel on"
+            "text": "!panel show"
           },
           {
-            "label": "!panel",
+            "label": "!panel show",
             "kind": "chat",
-            "text": "!panel"
+            "text": "!panel show"
           }
         ]
       }

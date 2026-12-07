@@ -535,20 +535,23 @@
     var text = String(data.text || "").replace(/^\s+|\s+$/g, "");
     var base = cfg.command.toLowerCase(), low = text.toLowerCase();
     if (low !== base && low.indexOf(base + " ") !== 0) return;
-    var rest = text.slice(base.length).replace(/^\s+|\s+$/g, "");
-    if (!rest) { popTitle(); return; }                     // anyone can ask to see it
+    var m = /^(\S+)\s*(.*)$/.exec(text.slice(base.length).replace(/^\s+|\s+$/g, ""));
+    if (!m) return;                                         // the word on its own does nothing: an action always follows it
+    var verb = m[1].toLowerCase(), more = m[2].replace(/^\s+|\s+$/g, "");
+    if (verb === "show") { popTitle(); return; }            // anyone can ask to see it
     if (!canManage(cfg, rolesOf(data))) return;
-    var m = /^(\S+)\s*(.*)$/.exec(rest), first = m[1], more = m[2];
-    switch (first.toLowerCase()) {
-      case "clear": if (more.toLowerCase() === "all") clearAll(); else clearShowing(); return;
+    switch (verb) {
+      case "clear": if (more.toLowerCase() === "all") clearAll(); else if (!more) clearShowing(); return;
       case "snooze":
         var ms = more ? parseDuration(more) : cfg.snoozeMs;
         if (!isNaN(ms) && ms > 0 && ms <= MAX_MS) snooze(ms);
         return;
-      case "cancel": cancel(more); return;
+      case "remove": cancel(more); return;
+      case "add":
+        var part = /^(\S+)\s*(.*)$/.exec(more), dur = part ? parseDuration(part[1]) : NaN;
+        if (!isNaN(dur)) add(dur, part[2]);
+        return;
     }
-    var dur = parseDuration(first);
-    if (!isNaN(dur)) add(dur, more);
   }
   function handleButton(field) {
     switch (field) {

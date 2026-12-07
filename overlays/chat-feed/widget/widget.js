@@ -895,12 +895,13 @@
   }
   function handleCommand(rest, data) {
     var m = /^(\S+)\s*(.*)$/.exec(rest);
-    if (!m) { pop(); return; }                           // anyone can ask to see it
-    if (!canManage(cfg, rolesOf(data))) return;
+    if (!m) return;                                      // the word on its own does nothing
     var verb = m[1].toLowerCase(), who = m[2].replace(/^\s+|\s+$/g, "").replace(/^@/, "").toLowerCase();
+    if (verb === "show" && !who) { pop(); return; }      // anyone can ask to see it
+    if (!canManage(cfg, rolesOf(data))) return;
     if (verb === "clear") clearAll();
     else if (verb === "hide" && validLogin(who)) { hidden[who] = true; dropWhere(function (x) { return x.nick === who; }); saveHidden(); }
-    else if (verb === "unhide" && validLogin(who)) { delete hidden[who]; saveHidden(); }
+    else if (verb === "show" && validLogin(who)) { delete hidden[who]; saveHidden(); }
   }
   function clearAll() { dropWhere(function () { return true; }); }
   function saveHidden() { storeSave(STORE_KEY, { hidden: Object.keys(hidden) }); }

@@ -313,7 +313,7 @@
   var cosplay = false;       // showing the joke banner in place of an outright reset
   var cosplayResumeFill = 0; // what the bar had before the banner, restored once it clears
   var ender = "";            // whoever ended it outright, for the note under the bar
-  var pausedAt = 0;          // wall clock ms when !bar off stopped time; 0 means on
+  var pausedAt = 0;          // wall clock ms when !rage hide stopped time; 0 means on
   var resetCount = 0;        // successful resets so far, which is what makes each bar bigger
 
   var saveTimer = null;
@@ -376,7 +376,7 @@
       // five breaks a lock in one go. Zero means a lock cannot be broken at all.
       lockBreakSubs: Math.max(0, num(f.lockBreakSubs, 25)),
 
-      cmd: title(f.command) || "!bar",
+      cmd: title(f.command) || "!rage",
       whoCanManage: str(f.whoCanManage, "mods"),
 
       nopeRewardTitle: title(f.nopeRewardTitle),
@@ -770,7 +770,7 @@
     return cfg.whoCanManage === "mods" && roles.mod;
   }
 
-  /* "!bar lock 60" is a minute, not an hour. A bare number is seconds, which is the
+  /* "!rage lock 60" is a minute, not an hour. A bare number is seconds, which is the
      same reading the subathon timer uses, and anything else can be spelled out:
      90s, 5m, 1h, 1m30s. Nobody should have to remember which unit this particular
      widget decided on halfway through a tense climb. */
@@ -1432,7 +1432,7 @@
     /* Correcting the number while the clock is running is overruling the panic,
        not restarting it. Nudging a bar that is still full leaves the window and
        everything chat has chipped into it exactly where they were, because a mod
-       typing "!bar +1" should not hand back the ninety seconds and throw
+       typing "!rage add 1" should not hand back the ninety seconds and throw
        away four people's subs. Dropping it below the top is what actually calls
        the whole thing off. */
     if (phase !== "filling") {
@@ -1457,22 +1457,14 @@
     pop();
   }
 
-  function applyAdjustment(rest) {
-    var m = String(rest).trim().match(/^(set\s+|=\s*)?([+-]?\d+(?:\.\d+)?)$/i);
-    if (!m) return;
-    var n = num(m[2], NaN);
-    if (isNaN(n)) return;
-    if (m[1]) setFill(n);
-    else setFill(fill + n);
-  }
 
-  /* !bar sub 5 pretends five tier 1 subs just arrived, for testing, and it goes
+  /* !rage test subs 5 pretends five tier 1 subs just arrived, for testing, and it goes
      through exactly the same door a real gift of five would. That is the point
-     of it: !bar +5 moves the number, but this fills the bar, chips into a save
+     of it: !rage add 5 moves the number, but this fills the bar, chips into a save
      during the countdown, piles up against a lock, and a big enough number ends
      the run outright, so what you see is what a real gift would do. For the
      same reason it does nothing while the bar is switched off, because real
-     subs do nothing then either. A tier can go on the end: !bar sub 3 t3. */
+     subs do nothing then either. A tier can go on the end: !rage test subs 3 t3. */
   function testSubs(rest, who) {
     var parts = String(rest || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
     var count = 1;
@@ -1496,7 +1488,7 @@
        correcting the bar is exactly what you do between streams. */
     if (takingBack) { takeBack(count * weightForTier(tier)); return; }
     if (pausedAt) {
-      debugLog("!bar sub while switched off, ignored the way a real sub would be", { count: count });
+      debugLog("!rage test subs while switched off, ignored the way a real sub would be", { count: count });
       return;
     }
     handleSub({ gifted: true, bulkGifted: true, amount: count, tier: tier, sender: who });
@@ -1535,40 +1527,36 @@
 
   function handleMessage(data) {
     if (!data) return;
-    var text = String(data.text || "").trim();
-    if (!text) return;
-    var first = text.toLowerCase().split(/\s+/)[0];
-    var rest = text.replace(/^\S+\s*/, "").trim();
-    var roles = rolesOf(data);
+    var words = String(data.text || "").trim().split(/\s+/);
+    if (words[0].toLowerCase() !== cfg.cmd) return;
+    var verb = String(words[1] || "").toLowerCase(), what = String(words[2] || "").toLowerCase();
     var name = str(data.displayName, str(data.nick, ""));
-
-    // One command word with verbs after it. A bare !bar just draws the eye to the bar,
-    // for anyone; everything else is for the broadcaster and mods.
-    if (first !== cfg.cmd) return;
-    if (!rest) { pop(); return; }
+    var roles = rolesOf(data);
+    if (verb === "show") { if (canManage(roles)) switchOn(); pop(); return; }   // anyone can draw the eye to it
     if (!canManage(roles)) return;
-    var parts = /^(\S+)\s*(.*)$/.exec(rest), verb = parts[1].toLowerCase(), arg = parts[2];
+    var amount = /^\d+(\.\d+)?$/.test(what) ? num(what, NaN) : NaN;
     switch (verb) {
-      case "sub": testSubs(arg, name); break;
-      case "bits": testBits(arg, name); break;
-      case "on": switchOn(); break;
-      case "off": switchOff(); break;
-      case "reset":
-        /* A bare !bar reset clears the bar and keeps how far the escalation has got.
-           With a bar number after it, !bar reset 1 goes back to the first bar and
-           !bar reset 3 jumps to the third, which is how a miscount gets put right. */
-        if (/^\d+$/.test(arg)) resetCount = clamp(parseInt(arg, 10), 1, 100) - 1;
-        clearAll();
+      case "test":
+        if (what === "subs") testSubs(words.slice(3).join(" "), name);
+        else if (what === "bits") testBits(words.slice(3).join(" "), name);
         break;
+      case "hide": switchOff(); break;
+      case "add": setFill(fill + (what ? amount || 0 : 1)); break;
+      case "subtract": setFill(fill - (what ? amount || 0 : 1)); break;
+      case "set":
+        /* !rage set level 1 goes back to the first bar and set level 3 jumps to the third, which is how a miscount is put right. */
+        if (what === "level") { if (/^\d+$/.test(words[3] || "")) { resetCount = clamp(parseInt(words[3], 10), 1, 100) - 1; clearAll(); } }
+        else if (!isNaN(amount)) setFill(amount);
+        break;
+      case "reset": clearAll(); break;
       case "unlock": lockUntil = 0; lockBreakPool = 0; saveState(); render(); break;
-      case "lock": applyLock(parseMinutes(arg, cfg.manualLockMinutes), name, true); break;
+      case "lock": applyLock(parseMinutes(what, cfg.manualLockMinutes), name, true); break;
       case "nope": nope(name); break;
       case "fill": if (phase === "filling") { fill = capacityNow(); enterPending(); } break;
-      default: applyAdjustment(rest);
     }
   }
 
-  /* !bar off for the streams that are not this game. Subs and cheers keep coming
+  /* !rage hide for the streams that are not this game. Subs and cheers keep coming
      in on those nights, and none of them were meant as a vote on a climb the streamer is
      not doing, so while it is off nothing chat spends reaches the bar at all.
      Mod commands and the settings panel still work, because correcting the bar

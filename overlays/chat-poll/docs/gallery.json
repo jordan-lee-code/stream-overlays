@@ -2,7 +2,7 @@
   "width": 300,
   "height": 200,
   "fields": {},
-  "script": "chat(\"!vote Pizza, Tacos, Sushi\");function vote(n,k,t){for(var i=0;i<n;i++)chat(t,{nick:k+i});} vote(5,\"a\",\"1\");vote(8,\"b\",\"2\");vote(3,\"c\",\"3\");",
+  "script": "chat(\"!poll start Pizza, Tacos, Sushi\");function vote(n,k,t){for(var i=0;i<n;i++)chat(t,{nick:k+i});} vote(5,\"a\",\"1\");vote(8,\"b\",\"2\");vote(3,\"c\",\"3\");",
   "pictures": [
     {
       "file": "poll-open.png",
@@ -15,7 +15,7 @@
       "width": 300,
       "height": 210,
       "base": "scene",
-      "script": "chat(\"!vote end\");"
+      "script": "chat(\"!poll start end\");"
     },
     {
       "file": "custom.png",

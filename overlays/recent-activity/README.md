@@ -107,7 +107,7 @@ Every sentence is a setting. These tokens can be used in them:
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!activity` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!activity show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
@@ -188,7 +188,7 @@ It shows events as they arrive while it is running. It does not read the stream'
 
 It is a list, not an alert: there is no pop-up, media or text-to-speech. If you want those, use the alerts that StreamElements and Streamlabs already provide.
 
-A StreamElements widget can read chat but cannot write to it, so `!activity` makes the title pop instead of replying.
+A StreamElements widget can read chat but cannot write to it, so `!activity show` makes the title pop instead of replying.
 
 The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 

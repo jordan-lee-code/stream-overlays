@@ -3,7 +3,7 @@
  *
  * Reads all configuration from the editor Fields (delivered on onWidgetLoad),
  * listens to Twitch chat + goal events on onEventReceived, and drives a canvas
- * wheel for a giveaway raffle (!enter to join, !spin to draw) plus a
+ * wheel for a giveaway raffle (!enter to join, !wheel spin to draw) plus a
  * fixed-forfeit mode, subscriber-weighted odds, mod controls and goal auto-spins.
  *
  * It has no dependency on the StreamElements runtime beyond the two custom
@@ -325,7 +325,7 @@
   var segments = [];           // current render model (names or forfeits)
   var rotation = 0;            // current wheel rotation, degrees clockwise
   var pendingWinner = null;
-  var lastDraw = null;         // { entry, removed } for !spin reroll
+  var lastDraw = null;         // { entry, removed } for !wheel reroll
   var saveTimer = null;
   var timerInterval = null;
   var idleStarted = false;
@@ -362,7 +362,7 @@
     f = f || {};
     cfg = {
       decor: readDecor(f),
-      cmd: str(f.command, "!spin").toLowerCase().trim(),
+      cmd: str(f.command, "!wheel").toLowerCase().trim(),
       enterWords: wordList(f.enterCommand, "!enter, !join"),
       whoCanSpin: str(f.whoCanSpin, "mods"),
       defaultMode: str(f.defaultMode, "giveaway"),
@@ -798,7 +798,7 @@
     followChecksChanged();
   }
 
-  // Truth or...: a viewer submits a question with !spin ask <question>.
+  // Truth or...: a viewer submits a question with !wheel ask <question>.
   function handleAsk(data, roles, rawText) {
     if (state.mode !== "questions" || !state.open) return;
     if (cfg.subscriberOnly && !roles.sub && !roles.vip && !roles.mod && !roles.broadcaster) return;
@@ -1033,7 +1033,7 @@
     for (var i = 0; i < forfeits.length; i++) if (forfeits[i].label.toLowerCase() === key) return i;
     return -1;
   }
-  // !spin forfeit add Karaoke hour, Pyjama party  (each item may be label|weight|#colour)
+  // !wheel add forfeit Karaoke hour, Pyjama party  (each item may be label|weight|#colour)
   function addForfeit(rest) {
     var added = false;
     String(rest || "").split(",").forEach(function (part) {
@@ -1320,7 +1320,7 @@
     return pool[pool.length - 1];
   }
 
-  // count = how many winners to draw in this sequence (via `!spin 3`).
+  // count = how many winners to draw in this sequence (via `!wheel spin 3`).
   function triggerSpin(count) {
     if (state.spinning || drawHeld()) return;
     if (state.mode === "questions") { questionAdvance(true); return; }
@@ -1868,7 +1868,7 @@
       el.idle.textContent = state.mode === "questions"
         ? tpl(cfg.words.idleQuestions, { cmd: cfg.cmd + " ask" })
         : state.mode === "forfeits"
-        ? tpl(cfg.words.idleForfeits, { cmd: cfg.cmd + " forfeit add" })
+        ? tpl(cfg.words.idleForfeits, { cmd: cfg.cmd + " add forfeit" })
         : tpl(cfg.idleMessage, { cmd: cfg.enterWords[0] });
     }
     fitWheel();
@@ -1917,18 +1917,15 @@
     // Viewers join with their own words. Everything else is one command word with verbs after it: on its own
     // or with a number it draws, "ask" is open to everyone, and the rest is for the broadcaster and mods.
     var parts = /^(\S+)\s*(.*)$/.exec(rest);
-    if (!parts || /^\d+$/.test(rest)) {
-      if (canManage(roles)) triggerSpin(parseInt(rest, 10) || 1);
-      return;
-    }
-    var verb = parts[1].toLowerCase(), arg = parts[2];
+    if (!parts) return;                                  // the word on its own does nothing
+    var verb = parts[1].toLowerCase(), arg = parts[2], what = arg.toLowerCase();
     if (verb === "ask") { handleAsk(data, roles, arg); return; }
     if (!canManage(roles)) return;
-    var forfeit = /^forfeit\s+(add|remove|clear)\b\s*(.*)$/i.exec(rest);
-    if (forfeit) {
-      var fv = forfeit[1].toLowerCase();
-      if (fv === "add") addForfeit(forfeit[2]);
-      else if (fv === "remove") removeForfeit(forfeit[2]);
+    if (verb === "spin") { if (!arg || /^\d+$/.test(arg)) triggerSpin(parseInt(arg, 10) || 1); return; }
+    var forfeit = /^forfeits?\b\s*(.*)$/i.exec(arg);
+    if (forfeit && (verb === "add" || verb === "remove" || verb === "clear")) {
+      if (verb === "add") addForfeit(forfeit[1]);
+      else if (verb === "remove") removeForfeit(forfeit[1]);
       else clearForfeits();
       return;
     }
@@ -1938,12 +1935,12 @@
       case "clear": clearEntries(); break;
       case "remove": removeEntrant(arg); break;
       case "add": addManualEntry(arg); break;
-      case "mode": setMode(arg.toLowerCase()); break;
-      case "winner": showLastWinner(); break;
+      case "set": if (/^mode\s+/.test(what)) setMode(what.replace(/^mode\s+/, "")); break;
+      case "show": if (what === "winner") showLastWinner(); break;
       case "reroll": reroll(); break;
       case "skip": veto(); break;
       case "delete": strike(); break;
-      case "lives": if (arg.toLowerCase() === "reset") resetLifelines(); break;
+      case "reset": if (what === "lives") resetLifelines(); break;
     }
   }
 

@@ -8,36 +8,36 @@
     "store": "brb",
     "storeKey": "be_right_back_v1",
     "timeMachine": true,
-    "chatDefault": "!brb 5m",
+    "chatDefault": "!brb start 5m",
     "sections": [
       {
         "title": "Quick commands",
         "hint": "Sent as the broadcaster.",
         "buttons": [
           {
-            "label": "!brb",
+            "label": "!brb start",
             "kind": "chat",
-            "text": "!brb"
+            "text": "!brb start"
           },
           {
-            "label": "!brb 5m",
+            "label": "!brb start 5m",
             "kind": "chat",
-            "text": "!brb 5m"
+            "text": "!brb start 5m"
           },
           {
-            "label": "!brb 15m",
+            "label": "!brb start 15m",
             "kind": "chat",
-            "text": "!brb 15m"
+            "text": "!brb start 15m"
           },
           {
-            "label": "!brb 90s",
+            "label": "!brb start 90s",
             "kind": "chat",
-            "text": "!brb 90s"
+            "text": "!brb start 90s"
           },
           {
-            "label": "!brb at 20:30",
+            "label": "!brb start at 20:30",
             "kind": "chat",
-            "text": "!brb at 20:30"
+            "text": "!brb start at 20:30"
           },
           {
             "label": "!brb add 5m",
@@ -45,29 +45,29 @@
             "text": "!brb add 5m"
           },
           {
-            "label": "!brb less 1m",
+            "label": "!brb subtract 1m",
             "kind": "chat",
-            "text": "!brb less 1m"
+            "text": "!brb subtract 1m"
           },
           {
-            "label": "!brb back",
+            "label": "!brb stop",
             "kind": "chat",
-            "text": "!brb back"
+            "text": "!brb stop"
           },
           {
-            "label": "!brb meeting",
+            "label": "!brb start meeting",
             "kind": "chat",
-            "text": "!brb meeting"
+            "text": "!brb start meeting"
           },
           {
-            "label": "!brb meeting 30m",
+            "label": "!brb start meeting 30m",
             "kind": "chat",
-            "text": "!brb meeting 30m"
+            "text": "!brb start meeting 30m"
           },
           {
-            "label": "!brb custom",
+            "label": "!brb start custom",
             "kind": "chat",
-            "text": "!brb custom \"I'm heading out to the shop, see you soon!\""
+            "text": "!brb start custom \"I'm heading out to the shop, see you soon!\""
           }
         ]
       }

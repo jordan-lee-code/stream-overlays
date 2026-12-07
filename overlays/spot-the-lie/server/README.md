@@ -37,10 +37,10 @@ It is a list with one entry for each person:
 | `number` | Their place in the round: 1, 2, 3 and so on, with no gaps. |
 | `username` | Who sent the statements. |
 | `letter` | Which statement is the lie: `A`, `B` or `C`. It has to match the order you read them out. |
-| `a`, `b`, `c` | The three statements. With all three, the first `!lie` puts them on the overlay for chat to vote on. |
+| `a`, `b`, `c` | The three statements. With all three, the first `!lie next` puts them on the overlay for chat to vote on. |
 | `lie` | The lie, in words. You can leave this out when `a`, `b` and `c` are there, because `letter` says which one it is. |
 
-An entry without all three statements still works: the first `!lie` then shows only who it was, and you open the vote with `!vote`.
+An entry without all three statements still works: the first `!lie next` then shows only who it was, and you open the vote with `!lie start`.
 
 This file is the answers, so keep it off your stream and out of anything public.
 
@@ -143,18 +143,18 @@ With a shared address, `https://overlays.example.com/yourchannel/spot-the-lie` t
 
 ## 6. Add the chat commands
 
-There are two ways to run the five commands, `!lie`, `!lieprev`, `!lienext`, `!liereset` and `!lierefresh`. **Pick one**, because with both set up a single message can move the round on twice.
+There are two ways to run the five commands, `!lie next`, `!lie back`, `!lie skip`, `!lie reset` and `!lie reload`. **Pick one**, because with both set up a single message can move the round on twice.
 
 | | The overlay runs them | Your chatbot runs them |
 | --- | --- | --- |
-| Setting up | Put the address and the key in the widget's settings | Add five commands to the chatbot |
+| Setting up | Put the address and the key in the widget's settings | Add one command to the chatbot |
 | What you see | The card, with a short message on it for skips, going back and problems | A reply in chat, and the card |
 | The overlay must be open | Yes | No |
 | Where the key is kept | The widget's settings | The chatbot's commands |
 
 ### The overlay runs them
 
-Put your key in **Reveals, Secret key**, beside the address from step 7, and remove or switch off any of these five commands in your chatbot. You and your moderators can then type them in chat, or only you if **Who can run polls** is set to the broadcaster. Nothing is posted in chat in reply. If the editor and OBS both have the overlay open, the server still runs each message once.
+Put your key in **Reveals, Secret key**, beside the address from step 7, and remove or switch off the `!lie` command in your chatbot. You and your moderators can then type them in chat, or only you if **Who can run polls** is set to the broadcaster. Nothing is posted in chat in reply. If the editor and OBS both have the overlay open, the server still runs each message once.
 
 The key can read every answer. It is saved with the widget's settings, so it shows in the editor, in a copy of the **Data** tab or `fields.json`, and to whatever else can load the widget with its settings. Take it out before you share any of those.
 
@@ -162,25 +162,23 @@ If you update from an older copy, update `lie-server.js` on your server too and 
 
 ### Your chatbot runs them
 
-Leave **Secret key** empty. Add these in your chatbot, with your own address in place of `lie.example.com` and your key in place of `KEY`. **Set all five to moderators only.**
+Leave **Secret key** empty. Add one command in your chatbot, with your own address in place of `lie.example.com` and your key in place of `KEY`. **Set it to moderators only.**
 
 | Command | Response |
 | --- | --- |
-| `!lie` | `${customapi.https://lie.example.com/?q=step&key=KEY}` |
-| `!lieprev` | `${customapi.https://lie.example.com/?q=prev&key=KEY}` |
-| `!lienext` | `${customapi.https://lie.example.com/?q=next&key=KEY}` |
-| `!liereset` | `${customapi.https://lie.example.com/?q=reset&key=KEY}` |
-| `!lierefresh` | `${customapi.https://lie.example.com/?q=refresh&key=KEY}` |
+| `!lie` | `${customapi.https://lie.example.com/?say=${1}&key=KEY}` |
+
+`${1}` is the word typed after `!lie`, so `!lie next` and the others below all go through it. If you set this up before with `!lieprev`, `!lienext`, `!liereset` and `!lierefresh`, remove those.
 
 The key sits inside the command's response, so anyone who can edit your chatbot commands can read it. Keep your chatbot dashboard off stream.
 
 ### What each one does
 
-- `!lie` shows who #1 was with their three statements on the overlay, then reveals their lie, then moves to #2. Chat replies name who it was and then the lie. Each reply names its number, so a stray press is easy to notice.
-- `!lieprev` undoes the last `!lie`, `!lienext` or `!liereset`. Use it again to go further back, up to 100 changes. The overlay takes the undone name or lie off its card. Voting does not reopen, and chat will still have seen what was posted.
-- `!lienext` skips whoever is up, or the rest of them if their name has been read. Nothing is revealed.
-- `!liereset` goes back to the top.
-- `!lierefresh` rereads `running-order.json` after you edit it. It keeps your place.
+- `!lie next` shows who #1 was with their three statements on the overlay, then reveals their lie, then moves to #2. Chat replies name who it was and then the lie. Each reply names its number, so a stray press is easy to notice.
+- `!lie back` undoes the last `!lie next`, `!lie skip` or `!lie reset`. Use it again to go further back, up to 100 changes. The overlay takes the undone name or lie off its card. Voting does not reopen, and chat will still have seen what was posted.
+- `!lie skip` skips whoever is up, or the rest of them if their name has been read. Nothing is revealed.
+- `!lie reset` goes back to the top.
+- `!lie reload` rereads `running-order.json` after you edit it. It keeps your place.
 
 To check one answer without moving on, `?q=who+3&key=KEY` or `?q=lie+3&key=KEY` replies without changing the round or the overlay.
 
@@ -190,10 +188,10 @@ In the widget's settings, put `https://lie.example.com` in **Reveals, Answer ser
 
 ## Before you go live
 
-1. Run `!liereset`.
-2. Run `!lie`. The card should show whose answers they are, with all three statements. If your entries do not have all three, type `!vote` first.
-3. Run `!lie` again and check that the lie lights up.
-4. Run `!liereset` again.
+1. Run `!lie reset`.
+2. Run `!lie next`. The card should show whose answers they are, with all three statements. If your entries do not have all three, type `!lie start` first.
+3. Run `!lie next` again and check that the lie lights up.
+4. Run `!lie reset` again.
 
 ## Settings
 
@@ -205,7 +203,7 @@ These go in `/etc/lie-server.env`. Restart with `sudo systemctl restart lie-serv
 | `LIE_PORT` | The port, 8099 unless you change it. |
 | `LIE_PATH` | The path this server sits under on a shared address, such as `/yourchannel/spot-the-lie`. Empty means none. |
 | `LIE_HOST` | `127.0.0.1`, so only this machine, and a tunnel on it, can connect. Change it only if your tunnel or proxy runs on another machine. |
-| `LIE_SOURCE_URL` | Optional. An address that returns the same JSON list as `running-order.json`. `!lierefresh` then downloads it and saves it. A failed or empty reply keeps the old list. Anyone who can open that address can read your answers, so keep it private. |
+| `LIE_SOURCE_URL` | Optional. An address that returns the same JSON list as `running-order.json`. `!lie reload` then downloads it and saves it. A failed or empty reply keeps the old list. Anyone who can open that address can read your answers, so keep it private. |
 | `LIE_DATA` | The folder for `running-order.json` and `state.json`, which is the server's own folder unless you change it. |
 
 ## If something is wrong

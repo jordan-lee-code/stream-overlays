@@ -17,7 +17,7 @@ It is one widget with no dependencies and nothing to install. The sub goals are 
 - Elapsed time and day number: the big clock can count up instead of down, or show the other time on a line under it, and the status line can say which day it is (see [Elapsed time and the day number](#elapsed-time-and-the-day-number)).
 - Lock and pause: pause the clock, or lock it so new time is banked while you decide what to do.
 - Chat control: add, subtract, set, pause, resume, lock, power up and more, from chat, for the broadcaster or moderators.
-- Sub goals underneath: the same goals as `!incentive add 15 chat confessions`, filling as subs, bits and tips land, in the same panel style.
+- Sub goals underneath: the same goals as `!subathon add incentive 15 chat confessions`, filling as subs, bits and tips land, in the same panel style.
 - Twenty-three style presets: one setting styles the clock and the goals together, and the same twenty-three presets are in every overlay in this set.
 - Customisable: over 170 settings cover values, commands, sizes, colours, fonts, sounds and animation.
 - Saved: the clock, the cap, banked time, power-ups and lock all survive a browser-source refresh, and a refresh while running keeps counting through the gap.
@@ -117,7 +117,7 @@ Subtracting time hands its allowance back, `!subathon release` moves banked time
 
 ## Power-ups and sleep mode
 
-A power-up multiplies everything that comes in. Start one from chat with `!subathon powerup 2 30m` for double time for half an hour, or `!subathon powerup 3 0 10` for triple time for the next ten events. The status line counts it down.
+A power-up multiplies everything that comes in. Start one from chat with `!subathon set powerup 2 30m` for double time for half an hour, or `!subathon set powerup 3 0 10` for triple time for the next ten events. The status line counts it down.
 
 Sleep mode is a second, steadier multiplier (0.5 by default) for the hours when fewer people are around. It is switched on with `!subathon sleep` and off with `!subathon wake`, and it multiplies with a power-up, so double time while asleep at half speed is a plain 1x.
 
@@ -139,7 +139,7 @@ Elapsed time is how long the clock has actually been running. Time while it was 
 - *Every 24 hours of running time* is for one long continuous stream, where Day 2 starts after 24 hours elapsed.
 - *Only when I change it* never changes by itself.
 
-In every mode you can set it by hand, and the number carries on counting from what you set with `!subathon day 3`, `!subathon day +1` or `!subathon day -1`, or with the **Next day** and **Previous day** buttons, and it never goes below 1. Applying the start time puts it back to Day 1.
+In every mode you can set it by hand, and the number carries on counting from what you set with `!subathon set day 3`, `!subathon set day +1` or `!subathon set day -1`, or with the **Next day** and **Previous day** buttons, and it never goes below 1. Applying the start time puts it back to Day 1.
 
 ## Chat commands
 
@@ -153,16 +153,16 @@ The base word is a setting. The defaults are below, and every command needs the 
 | `!subathon pause` and `!subathon resume` | Pause and resume the clock. |
 | `!subathon lock` and `!subathon unlock` | New time is banked while locked. |
 | `!subathon release` | Moves banked time onto the clock, as far as the cap allows. |
-| `!subathon capreset` | Counts the cap from the clock as it is now. |
-| `!subathon powerup 2 30m` | Starts a power-up: double time for half an hour. |
-| `!subathon powerup 3 0 10` | Starts one that lasts for events and not minutes: triple time for the next ten. |
-| `!subathon powerup off` | Ends it. |
+| `!subathon reset cap` | Counts the cap from the clock as it is now. |
+| `!subathon set powerup 2 30m` | Starts a power-up: double time for half an hour. |
+| `!subathon set powerup 3 0 10` | Starts one that lasts for events and not minutes: triple time for the next ten. |
+| `!subathon set powerup off` | Ends it. |
 | `!subathon sleep` and `!subathon wake` | Sleep mode on and off. |
-| `!subathon day 3`, `day +1`, `day -1` | Sets the day number, or moves it by one. |
+| `!subathon set day 3`, `day +1`, `day -1` | Sets the day number, or moves it by one. |
 | `!subathon reset` | Puts the clock back on the start time. Broadcaster only. |
-| `!incentive add 15 chat confessions` | Adds a sub goal underneath the clock. The goals take all of the Sub Goals commands. |
+| `!subathon add incentive 15 chat confessions` | Adds a sub goal underneath the clock. The goals take all of the Sub Goals commands. |
 
-The goals have their own commands, such as `!incentive add 15 chat confessions` and `!incentive stop`. They are listed in the [Sub Goals Overlay](../sub-goals#chat-commands) README.
+The goals have their own commands, such as `!subathon add incentive 15 chat confessions` and `!subathon stop subs`. They are listed in the [Sub Goals Overlay](../sub-goals#chat-commands) README.
 
 ## Configuration
 
@@ -239,7 +239,7 @@ docs/     screenshots used in this README
 
 The widget uses the StreamElements events `onWidgetLoad` and `onEventReceived` with `message`, `subscriber-latest`, `cheer-latest`, `tip-latest`, `follower-latest`, `raid-latest` and `widget-button`, and `SE_API.store`. The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 
-Subs and bits reach the clock through the goals module, so `!incentive stop`, which pauses goal tracking before a stream begins, also stops subs and bits adding time, while tips, follows and raids still do. `!incentive start` lets them through again. Time added while the clock is paused is kept, and it is still there when you resume.
+Subs and bits reach the clock through the goals module, so `!subathon stop subs`, which pauses goal tracking before a stream begins, also stops subs and bits adding time, while tips, follows and raids still do. `!subathon resume subs` lets them through again. Time added while the clock is paused is kept, and it is still there when you resume.
 
 A StreamElements widget can read chat but cannot write to it, so the clock cannot reply. If you would like chat to see the time, add a StreamElements chatbot command that reads it out.
 

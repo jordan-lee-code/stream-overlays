@@ -1034,7 +1034,7 @@ class App:
                 duration = max(5, min(600, int(float(values.get("duration") or 45))))
             except (TypeError, ValueError):
                 duration = 45
-            found[ident] = {"command": str(values.get("command") or "!vote").strip().lower(), "duration": duration,
+            found[ident] = {"command": str(values.get("command") or "!poll").strip().lower(), "duration": duration,
                             "anywhere": values.get("matchMode") == "contains", "mods": values.get("whoCanManage") != "broadcaster",
                             "lie": one["overlay"] == "live-spot-the-lie"}
         return found

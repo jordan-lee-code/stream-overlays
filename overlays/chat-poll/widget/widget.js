@@ -2,7 +2,7 @@
 /* Chat Voting. StreamElements custom widget logic.
  *
  * A quick poll for chat, handy for rounds like Two Truths and a Lie. The
- * streamer (or a trusted mod) opens one with `!vote Truth A, Truth B, The lie`
+ * streamer (or a trusted mod) opens one with `!poll start Truth A, Truth B, The lie`
  * and a countdown starts; chat votes by typing the option, its number, or its
  * letter; when the clock runs out the widget declares what chat picked.
  *
@@ -332,7 +332,7 @@
     f = f || {};
     cfg = {
       decor: readDecor(f),
-      cmd: cmd(f.command, "!vote"),
+      cmd: cmd(f.command, "!poll"),
       whoCanManage: str(f.whoCanManage, "mods"),
       duration: clamp(Math.round(num(f.duration, 45)), 5, 600),
       allowChangeVote: bool(f.allowChangeVote, true),
@@ -693,7 +693,7 @@
 
   /* Options arrive as one comma-separated run, because typing a poll into chat
      mid-stream wants to be one quick line. A leading "60s" sets the length for
-     this poll only, which keeps the common case (`!vote a, b, c`) short. */
+     this poll only, which keeps the common case (`!poll start a, b, c`) short. */
   function parseStart(rest) {
     var duration = cfg.duration;
     var text = String(rest || "").trim();
@@ -834,7 +834,7 @@
 
     /* In a letters-only poll the labels are not shown and the chips are what
        chat is reading, so matching on label text would send a vote to the wrong
-       row: `!vote B, A, C` displays as A, B, C, and someone typing B means the
+       row: `!poll start B, A, C` displays as A, B, C, and someone typing B means the
        second row, not the one that happens to be labelled B. Position is
        the only thing that can be trusted here. */
     var byPositionOnly = keysOnlyPoll();
@@ -996,13 +996,13 @@
   }
 
   /* True when the options are nothing but the poll's own keys, as in
-     `!vote A, B, C` or `!vote 1, 2, 3`. Order does not matter, so `!vote B, A, C`
+     `!poll start A, B, C` or `!poll start 1, 2, 3`. Order does not matter, so `!poll start B, A, C`
      counts too and simply shows as A, B, C.
 
      It asks whether the labels are the complete set of keys, instead of checking
      them one position at a time. Options are deduplicated on the way in, so a
      poll of three whose labels contain all of A, B and C can only be those three
-     in some order. `!vote A, B, Z` is not the set, so it keeps its labels and Z
+     in some order. `!poll start A, B, Z` is not the set, so it keeps its labels and Z
      stays visible. Otherwise it would vanish behind a chip reading C. */
   function keysOnlyPoll() {
     if (!poll || !poll.options.length) return false;
@@ -1242,28 +1242,28 @@
     var rest = text.replace(/^\S+\s*/, "").trim();
     var roles = rolesOf(data);
     var manage = canManage(roles);
-    // Commands first, so a poll option that happens to look like a command word
-    // can never be voted for by accident. One command word does everything: with
-    // options it starts a poll, and with one of these verbs on its own it runs the
-    // poll. A line is a verb only when it is exactly that verb, so
-    // "!vote End of year, Tacos" is still a poll with two options.
+    // Commands first, so a poll option that happens to look like a command word can never be voted for by accident. Every one
+    // is the command word, an action, and then what it acts on.
     if (first === cfg.cmd) {
       if (!manage) return;
-      var verb = rest.toLowerCase();
-      var ext = /^extend(?:\s+(\d+))?$/.exec(verb);
-      if (verb === "end") endPoll("manual");
+      var parts = rest.split(/\s+/), verb = String(parts[0] || "").toLowerCase();
+      var more = rest.replace(/^\S+\s*/, "").trim(), what = more.toLowerCase();
+      if (verb === "start") {
+        var parsed = parseStart(more);
+        if (parsed) startPoll(parsed.labels, parsed.duration);
+      }
+      else if (verb === "add") { if (!what || /^\d+$/.test(what)) extendPoll(what ? num(what, 15) : 15); }
+      else if (verb === "show" && what === "results") {
+        if (poll && poll.result) {
+          poll.status = "ended"; render(); scheduleHide();
+        }
+      }
+      else if (what) return;
+      else if (verb === "end") endPoll("manual");
       else if (verb === "cancel") cancelPoll();
       else if (verb === "restart") restartPoll();
       else if (verb === "undo") undo();
-      else if (ext) extendPoll(ext[1] ? num(ext[1], 15) : 15);
-      else if (verb === "results") {
-        if (poll && poll.result) { poll.status = "ended"; render(); scheduleHide(); }
-      } else if (verb === "hide") {
-        if (poll) { poll.status = "hidden"; stopTicking(); saveState(); render(); }
-      } else {
-        var parsed = parseStart(rest);
-        if (parsed) startPoll(parsed.labels, parsed.duration);
-      }
+      else if (verb === "hide") { if (poll) { poll.status = "hidden"; stopTicking(); saveState(); render(); } }
       return;
     }
 

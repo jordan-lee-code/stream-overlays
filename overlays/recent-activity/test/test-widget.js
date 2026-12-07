@@ -91,7 +91,7 @@ const skip = async ms => { env.fake += ms; await wait(700); };
   follow("A"); chat("!activity clear", { nick: "Viewer" }); ok(rowEls().length === 1, "a viewer cannot change anything");
   chat("!activity clear", { mod: true }); ok(rowEls().length === 0, "a moderator can by default");
   await load({ whoCanManage: "broadcaster" }); follow("A"); chat("!activity clear", { mod: true }); ok(rowEls().length === 1, "or only the broadcaster, when set");
-  boss("!activity"); boss("!activity nonsense"); ok(rowEls().length === 1, "the bare command and unknown ones change nothing");
+  boss("!activity show"); boss("!activity nonsense"); ok(rowEls().length === 1, "the bare command and unknown ones change nothing");
   await load({ command: "!feed" }); follow("A"); boss("!activity clear"); boss("!feed clear"); ok(rowEls().length === 0, "the command word is a setting");
   await load(); follow("A"); sub({ amount: 1, name: "B" }); button("btnClear"); ok(rowEls().length === 0 && totals().indexOf("1 subs") !== -1, "the Clear button keeps the totals");
   button("btnReset"); ok(totals().indexOf("1 subs") === -1, "and Reset clears them too");

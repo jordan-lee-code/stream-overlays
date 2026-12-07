@@ -12,7 +12,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 - The album art, the title, the artist and, if you like, the album, with a small line above that says Now playing or Paused in your own words, or none at all, since it can be switched off. The title and the artist are large enough to read from across the room, and each has its own size setting.
 - A progress bar with the times, which keeps moving between reads, so it stays smooth. It needs a source that says how far through the track it is, which is every source except Last.fm.
 - A track that is paused can stay on the card with its own line, or count as nothing playing. When nothing is playing the card fades away, or says what you choose, such as "Nothing on right now".
-- Hide and show it from chat: `!nowplaying off` and `!nowplaying on`, for you and your moderators. It stays hidden if the overlay is refreshed.
+- Hide and show it from chat: `!nowplaying hide` and `!nowplaying show`, for you and your moderators. It stays hidden if the overlay is refreshed.
 - All twenty-three style presets, including the seven pride flags, which also stripe the progress bar.
 - Round or square album art, and sizes you can set.
 - The card keeps the size you gave it. Each of the title, the artist and the album is one line, so a long name never makes the card taller or wider, and one that does not fit scrolls along its line to the end, waits there, and goes again from the start, or, if you choose Smoothly back and forth, slides back the way it came. Every line that scrolls takes the same time for the whole trip, however long the name is, so a name only just too long drifts calmly instead of zipping back and forth, and the title and the artist finish together. The Scroll time setting is that time in seconds, 12 by default, and with Animate off a long name is cut short with dots instead.
@@ -128,9 +128,9 @@ The refresh token is a key, and the settings of a StreamElements widget can be r
 
 | Command | What it does |
 | --- | --- |
-| `!nowplaying off` (or `hide`) | Hides the card. It stays hidden, even after the overlay is refreshed. |
-| `!nowplaying on` (or `show`) | Shows it again. |
-| `!nowplaying refresh` (or `now`) | Reads what is playing straight away. |
+| `!nowplaying hide` | Hides the card. It stays hidden, even after the overlay is refreshed. |
+| `!nowplaying show` | Shows it again. |
+| `!nowplaying refresh` | Reads what is playing straight away. |
 
 You and your moderators can use it, or only you, with **Who can hide and show the card**, and the command word is a setting. The bare word does nothing, and viewers cannot use any of it. The same three things are buttons under Manual controls.
 

@@ -538,13 +538,13 @@
     if (low !== base && low.indexOf(base + " ") !== 0) return;
     var args = text.slice(base.length).replace(/^\s+|\s+$/g, "").split(/\s+/);
     var verb = (args.shift() || "").toLowerCase();
-    if (!verb) { popTitle(); return; }                     // anyone can ask to see it
-    if (!canManage(cfg, rolesOf(data))) return;
     var cat = (args[0] || "").toLowerCase();
+    if (verb === "show" && !cat) { popTitle(); return; }   // anyone can ask to see it
+    if (!verb || !canManage(cfg, rolesOf(data))) return;
     switch (verb) {
       case "reset": resetBoards(CATS.indexOf(cat) !== -1 ? cat : null); break;
       case "show": if (CATS.indexOf(cat) !== -1) pin(cat); break;
-      case "rotate": unpin(); break;
+      case "resume": unpin(); break;
       case "remove":
         var key = args.join(" ").toLowerCase();
         if (state.users[key]) { delete state.users[key]; save(); render(); }

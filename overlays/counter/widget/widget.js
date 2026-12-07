@@ -527,21 +527,21 @@
     var text = String(data.text || "").replace(/^\s+|\s+$/g, "");
     var base = cfg.command.toLowerCase(), low = text.toLowerCase();
     if (low !== base && low.indexOf(base + " ") !== 0) return;
-    var rest = text.slice(base.length).replace(/^\s+|\s+$/g, "");
-    if (!rest) { bump(); return; }                         // anyone can ask to see it
+    var m = /^(\S+)\s*(.*)$/.exec(text.slice(base.length).replace(/^\s+|\s+$/g, ""));
+    if (!m) return;                                         // the word on its own does nothing: an action always follows it
+    var verb = m[1].toLowerCase(), more = m[2].replace(/^\s+|\s+$/g, "");
+    if (verb === "show") { bump(); return; }                // anyone can ask to see it
     if (!canManage(cfg, rolesOf(data))) return;
-    var arg = rest.toLowerCase(), m;
-    if (arg === "lock") { state.locked = true; save(); render(); return; }
-    if (arg === "unlock") { state.locked = false; save(); render(); return; }
+    if (verb === "lock") { state.locked = true; save(); render(); return; }
+    if (verb === "unlock") { state.locked = false; save(); render(); return; }
     if (state.locked) return;
-    if (arg === "undo") { undo(); return; }
-    if (arg === "reset") { reset(); return; }
-    if (arg === "+") { change(state.count + cfg.step); return; }
-    if (arg === "-") { change(state.count - cfg.step); return; }
-    m = /^(?:set\s+|=\s*)(-?\d+)$/.exec(arg);
-    if (m) { change(parseInt(m[1], 10)); return; }
-    m = /^([+-]?)(\d+)$/.exec(arg);
-    if (m) change(state.count + (m[1] === "-" ? -1 : 1) * parseInt(m[2], 10));
+    if (verb === "undo") { undo(); return; }
+    if (verb === "reset") { reset(); return; }
+    var n = /^-?\d+$/.test(more) ? parseInt(more, 10) : NaN;
+    if (verb === "set") { if (!isNaN(n)) change(n); return; }
+    if (verb !== "add" && verb !== "subtract") return;
+    if (more && !(n >= 0)) return;
+    change(state.count + (verb === "add" ? 1 : -1) * (more ? n : cfg.step));
   }
   function handleButton(field) {
     switch (field) {

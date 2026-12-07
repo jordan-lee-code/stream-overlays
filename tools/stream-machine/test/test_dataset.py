@@ -80,9 +80,9 @@ class Counting(AppCase):
         self.data.configure({"bits": {"target": 1000, "step": 500}, "subs": {"target": 3, "step": 0}})
         self.cheer(1700)
         self.assertEqual(self.goals()["bits"], {"count": 1700, "target": 2000})
-        self.data.event("message", {"data": {"text": "!totals bits 20", "badges": [], "tags": {"mod": "0"}}})
+        self.data.event("message", {"data": {"text": "!totals set bits 20", "badges": [], "tags": {"mod": "0"}}})
         self.assertEqual(self.goals()["bits"]["count"], 1700, "not for a viewer")
-        for words in ("!totals bits 2,0", "!totals bitsgoal 90", "!totals subs 5"):
+        for words in ("!totals set bits 2,0", "!totals set bitsgoal 90", "!totals set subs 5"):
             self.data.event("message", {"data": {"text": words, "badges": [{"type": "moderator"}]}})
         self.assertEqual(self.goals(), {"bits": {"count": 20, "target": 90}, "subs": {"count": 5, "target": 3}})
         self.history.start()
@@ -154,9 +154,9 @@ class OnTheApp(AppCase):
 
         def say(text, kind="moderator"):
             self.app.hub.publish("message", {"data": {"text": text, "badges": [{"type": kind}] if kind else [], "tags": {}}})
-        say("!bar add 5 song queue", "")
+        say("!bar add song queue 5", "")
         self.assertEqual(self.app.instance(bar)["settings"], {})
-        say("!bar add 5 song queue")
+        say("!bar add song queue 5")
         self.assertEqual(self.app.instance(bar)["settings"]["slot5"], "queue")
         self.assertTrue(self.app.live.shows(bar, "queue"))
         say("!bar remove queue")
@@ -169,8 +169,8 @@ class OnTheApp(AppCase):
 
     def test_the_dock_can_command_one(self):
         bar = self.ask("/api/overlays", {"overlay": "live-bar"})[1]["id"]
-        self.app.command(bar, "!bar add 5 clock")
-        self.app.command(bar, "!totals bits 33")
+        self.app.command(bar, "!bar add clock 5")
+        self.app.command(bar, "!totals set bits 33")
         self.assertEqual((self.app.instance(bar)["settings"], self.app.dataset.snapshot()["goals"]["bits"]["count"]), ({"slot5": "clock"}, 33))
         with self.assertRaises(ValueError):
             self.app.command(bar, "!other thing")

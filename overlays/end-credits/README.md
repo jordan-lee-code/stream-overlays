@@ -1,6 +1,6 @@
 # End Credits Overlay
 
-A StreamElements custom widget that says thank you at the end of a stream, properly, by name. All through the stream it keeps the names of the people who followed, subscribed, gifted, cheered, tipped, raided and chatted, and when you type `!credits roll` it scrolls them all past as the credits of the show.
+A StreamElements custom widget that says thank you at the end of a stream, properly, by name. All through the stream it keeps the names of the people who followed, subscribed, gifted, cheered, tipped, raided and chatted, and when you type `!credits start` it scrolls them all past as the credits of the show.
 
 <p align="center"><img src="docs/default.png" alt="A soft black card with the title Thank you for watching in large capitals, and under it the heading Subscribers with a list of names in two columns" width="640"></p>
 
@@ -11,8 +11,8 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 - Names collected as you stream: followers, subscribers and resubscribers, gifters, cheerers, tippers, raiders and anyone who chats, each kept once however often they appear.
 - Gifters counted properly: a gift bomb counts once at its real size, for the person who gave it, and the follow-ups StreamElements sends for each recipient are ignored. A gifter shows with their count, as in Hazel x12, biggest first.
 - Special thanks of your own: names you always want in, such as the people who help you, ahead of everyone else.
-- Rolled when you ask: `!credits roll` from you or a moderator, or a button in the editor. The roll scrolls up from the bottom of the box, and when it has gone past the card goes back to waiting.
-- A sample to set it up by: `!credits sample` rolls made-up names and keeps nothing, so you can try the look before anyone has followed.
+- Rolled when you ask: `!credits start` from you or a moderator, or a button in the editor. The roll scrolls up from the bottom of the box, and when it has gone past the card goes back to waiting.
+- A sample to set it up by: `!credits test` rolls made-up names and keeps nothing, so you can try the look before anyone has followed.
 - Yours to shape: a heading for each list, which lists to include, columns of names, the title, a last line, the speed and the sizes.
 - Made for a full screen, and happy in any box: every size is a share of the box's width at 16 by 9, or of its height if the box is short for its width.
 - Saved: the names survive a refresh, and you decide when to start again, with `!credits reset` or by ticking a setting to start again once the credits have rolled through.
@@ -51,9 +51,9 @@ The command word is a setting. The bare `!credits` does nothing, and everything 
 
 | Command | What it does |
 | --- | --- |
-| `!credits roll` | Rolls the credits. Rolling again starts over. |
+| `!credits start` | Rolls the credits. Rolling again starts over. |
 | `!credits stop` | Ends the roll early, keeping every name. |
-| `!credits sample` | Rolls made-up names to show the look, keeping nothing. |
+| `!credits test` | Rolls made-up names to show the look, keeping nothing. |
 | `!credits reset` | Forgets every name, ready for the next stream. `clear` does the same. |
 
 ## What goes in the credits

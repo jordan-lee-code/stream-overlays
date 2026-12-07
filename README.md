@@ -58,6 +58,8 @@ These work alongside a separate service that you run yourself, so they take more
 | [Giveaway Wheel](overlays/giveaway-wheel) | A giveaway wheel backed by a service you run, which collects entries while the overlay is closed, checks who may enter and replies to anyone who can't. |
 | [Two Truths and a Lie](overlays/spot-the-lie) | Chat votes on the lie, and an [answer server you host](overlays/spot-the-lie/server/README.md) reveals it. Without the server, you can reveal it by hand. |
 
+Every chat command is written `!overlay action [what] [value]`. [COMMANDS.md](COMMANDS.md) lists them all, with what the old ones became.
+
 ## Using an overlay
 
 1. Open the overlay's folder and read its README.

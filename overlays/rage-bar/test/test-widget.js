@@ -594,24 +594,24 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[dread as it fills]");
   const fillTo = () => elements["rage-app"].style["--fill-to"];
   await load();
-  chat("!bar set 50", { mod: true });
+  chat("!rage set 50", { mod: true });
   ok(!has("is-close"), "halfway up, nothing is happening yet");
   ok(fillTo() === "#FFFFFF", "and the fill is the theme's own white (" + fillTo() + ")");
-  chat("!bar set 92", { mod: true });
+  chat("!rage set 92", { mod: true });
   ok(has("is-close") && !has("is-brink"), "inside the last ten it starts breathing");
   ok(/^rgb\(/.test(fillTo()), "and the fill has started warming (" + fillTo() + ")");
-  chat("!bar set 97", { mod: true });
+  chat("!rage set 97", { mod: true });
   ok(has("is-brink"), "and breathes faster at the very top");
-  chat("!bar set 50", { mod: true });
+  chat("!rage set 50", { mod: true });
   ok(!has("is-close") && fillTo() === "#FFFFFF", "coming back down puts it all away again (" + fillTo() + ")");
 
   await load({ dreadFrom: 0 });
-  chat("!bar set 99", { mod: true });
+  chat("!rage set 99", { mod: true });
   ok(!has("is-close") && fillTo() === "#FFFFFF", "and zero turns the whole thing off (" + fillTo() + ")");
 
   // A lock is not the moment to be staring at the bar.
   await load();
-  chat("!bar set 95", { mod: true });
+  chat("!rage set 95", { mod: true });
   redeem("Lock the Bar", 10000, "Sage");
   ok(has("is-locked"), "locked near the top");
 
@@ -672,7 +672,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(timerText() === "60s", "channel points chip in without adding time (" + timerText() + ")");
   bomb(2);
   ok(timerText() === "65s", "a gift bomb is one event, so it adds five seconds once and not once per recipient (" + timerText() + ")");
-  chat("!bar sub 1", { mod: true });
+  chat("!rage test subs 1", { mod: true });
   ok(timerText() === "70s", "and the mod test command behaves like a real sub (" + timerText() + ")");
   advance(70 * 1000);
   ok(has("is-reset"), "and the extra time really is on the clock, not just the label");
@@ -733,14 +733,14 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(readout() === "20 / 50 points", "with what chat had already chipped in still on the save bar (" + readout() + ")");
   ok(note() === "3 subs / 3,000 bits / £150.00 to save", "and still counted (" + note() + ")");
   ok(timerText() === "60s", "on a fresh clock, so they get their chance (" + timerText() + ")");
-  chat("!bar reset", { mod: true });
+  chat("!rage reset", { mod: true });
   ok(!has("is-pending") && readout() === "0 / 100", "and a mod can wave it away if it is stale (" + readout() + ")");
 
   // W. switched off between Getting Over It streams
   console.log("\n[!bar off and !bar on]");
   await load();
   sub({ tier: "1000", name: "GenerousViewer" });
-  chat("!bar off", { mod: true });
+  chat("!rage hide", { mod: true });
   ok(has("is-off") && note() === "switched off", "switching off says so under the bar (" + note() + ")");
   sub({ tier: "3000", name: "Rowan" });
   bomb(5);
@@ -752,7 +752,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(!has("is-reset") && readout() === "10 / 100", "even a gift big enough to end a run outright (" + readout() + ")");
   redeem("Lock the Bar", 10000, "Sage");
   ok(!has("is-locked"), "and chat cannot lock it either");
-  chat("!bar on", { mod: true });
+  chat("!rage show", { mod: true });
   ok(!has("is-off") && note() === "9 subs / 9,000 bits / £450.00 to go", "switching back on picks up where it was (" + note() + ")");
   sub({ tier: "1000", name: "GenerousViewer" });
   ok(readout() === "20 / 100", "and it counts again (" + readout() + ")");
@@ -763,12 +763,12 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   redeem("Lock the Bar", 10000, "Sage");
   advance(2 * 60 * 1000);
   ok(timerText() === "3:00", "three minutes left on a lock (" + timerText() + ")");
-  chat("!bar off", { mod: true });
+  chat("!rage hide", { mod: true });
   advance(3 * 24 * 60 * 60 * 1000);   // three days between streams
   ok(timerText() === "3:00", "three days later the lock has not moved (" + timerText() + ")");
   await reload();
   ok(has("is-off") && timerText() === "3:00", "not even across a browser source refresh (" + timerText() + ")");
-  chat("!bar on", { mod: true });
+  chat("!rage show", { mod: true });
   ok(has("is-locked") && timerText() === "3:00", "and switching on resumes it at three minutes (" + timerText() + ")");
   advance(3 * 60 * 1000 + 300);
   ok(!has("is-locked"), "then it runs out on schedule");
@@ -777,143 +777,143 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   button("btnFillBar");
   advance(20 * 1000);
   sub({ tier: "1000", name: "GenerousViewer" });
-  chat("!bar off", { mod: true });
+  chat("!rage hide", { mod: true });
   advance(60 * 60 * 1000);
   ok(has("is-pending") && timerText() === "45s", "a nope window survives an hour off, with the sub's five seconds (" + timerText() + ")");
   ok(note() === "switched off", "while saying it is off (" + note() + ")");
   sub({ tier: "1000", name: "Rowan" });
-  chat("!bar on", { mod: true });
+  chat("!rage show", { mod: true });
   ok(readout() === "10 / 50 points", "chipping in while off did not count, and the pot kept what it had (" + readout() + ")");
   ok(timerText() === "45s", "and the clock resumes from where it was, the sub sent while off adding no time (" + timerText() + ")");
 
   console.log("\n[switching off: the edges]");
   await load();
-  chat("!bar off", { nick: "Randomer" });
+  chat("!rage hide", { nick: "Randomer" });
   ok(!has("is-off"), "a viewer cannot switch it off");
-  chat("!bar off", { mod: true });
-  chat("!bar on", { nick: "Randomer" });
+  chat("!rage hide", { mod: true });
+  chat("!rage show", { nick: "Randomer" });
   ok(has("is-off"), "or back on");
-  chat("!bar set 40", { mod: true });
+  chat("!rage set 40", { mod: true });
   ok(readout() === "40 / 100" && has("is-off"), "mods can still correct it while it is off (" + readout() + ")");
-  chat("!bar reset", { mod: true });
+  chat("!rage reset", { mod: true });
   ok(readout() === "0 / 100" && has("is-off"), "and a reset clears it without switching it back on (" + readout() + ")");
   button("btnOn");
   ok(!has("is-off"), "the settings panel has an on button");
   button("btnOff");
   ok(has("is-off"), "and an off button");
-  chat("!bar off", { mod: true });
-  chat("!bar on", { mod: true });
-  chat("!bar on", { mod: true });
+  chat("!rage hide", { mod: true });
+  chat("!rage show", { mod: true });
+  chat("!rage show", { mod: true });
   ok(!has("is-off"), "saying it twice does nothing strange");
 
   await load({ hideWhenOff: true });
   ok(!elements["rage-app"].classList.contains("is-hidden"), "shown while on");
-  chat("!bar off", { mod: true });
+  chat("!rage hide", { mod: true });
   ok(elements["rage-app"].classList.contains("is-hidden"), "and hidden while off when that is what is wanted");
 
   // T. mod commands
   console.log("\n[chat commands]");
   await load();
-  chat("!bar +30", { mod: true });
+  chat("!rage add 30", { mod: true });
   ok(readout() === "30 / 100", "a mod can push the bar up (" + readout() + ")");
-  chat("!bar -10", { broadcaster: true });
+  chat("!rage subtract 10", { broadcaster: true });
   ok(readout() === "20 / 100", "and pull it back down (" + readout() + ")");
-  chat("!bar set 45", { mod: true });
+  chat("!rage set 45", { mod: true });
   ok(readout() === "45 / 100", "or set it outright (" + readout() + ")");
-  chat("!bar =7.5", { mod: true });
+  chat("!rage set 7.5", { mod: true });
   ok(readout() === "7 / 100", "decimals work, because a tier 2 sub is one and a half (" + readout() + ")");
-  chat("!bar -500", { mod: true });
+  chat("!rage subtract 500", { mod: true });
   ok(readout() === "0 / 100", "and it floors at nothing (" + readout() + ")");
 
   console.log("\n[!bar sub for testing]");
   await load();   // baseline: a tier 1 sub is 10 on a bar of 100
-  chat("!bar sub", { mod: true });
-  ok(readout() === "10 / 100", "!bar sub on its own is one sub (" + readout() + ")");
-  chat("!bar sub 3", { mod: true });
-  ok(readout() === "40 / 100", "!bar sub 3 is three (" + readout() + ")");
-  chat("!bar sub 2 t3", { mod: true });
+  chat("!rage test subs", { mod: true });
+  ok(readout() === "10 / 100", "!rage test subs on its own is one sub (" + readout() + ")");
+  chat("!rage test subs 3", { mod: true });
+  ok(readout() === "40 / 100", "!rage test subs 3 is three (" + readout() + ")");
+  chat("!rage test subs 2 t3", { mod: true });
   ok(readout() === "90 / 100", "and a tier can go on the end (" + readout() + ")");
-  chat("!bar sub 1 tier 2", { mod: true });
+  chat("!rage test subs 1 tier 2", { mod: true });
   ok(has("is-pending"), "written out in full too, and it fills the bar like the real thing");
-  chat("!bar sub 2", { mod: true });
+  chat("!rage test subs 2", { mod: true });
   ok(readout() === "20 / 50 points", "during the countdown it chips into the save (" + readout() + ")");
 
   await load({ lockBreakSubs: 50 });
   redeem("Lock the Bar", 10000, "Sage");
-  chat("!bar sub", { mod: true });
+  chat("!rage test subs", { mod: true });
   ok(has("is-locked") && note() === "4 subs / 4,000 bits / £200.00 to break", "against a lock it piles up without filling (" + note() + ")");
-  chat("!bar sub 4", { mod: true });
+  chat("!rage test subs 4", { mod: true });
   ok(!has("is-locked"), "and enough of them break it");
 
   await load();
-  chat("!bar sub 20", { mod: true });
+  chat("!rage test subs 20", { mod: true });
   ok(has("is-reset") && titleText() === "NO SAVING THIS ONE", "and a big enough one ends the run outright, like a real gift would");
 
   await load();
-  chat("!bar sub 5", { nick: "Randomer" });
+  chat("!rage test subs 5", { nick: "Randomer" });
   ok(readout() === "0 / 100", "a viewer cannot use it (" + readout() + ")");
-  chat("!bar sub lots", { mod: true });
-  chat("!bar sub 0", { mod: true });
-  chat("!bar sub 3 t9", { mod: true });
+  chat("!rage test subs lots", { mod: true });
+  chat("!rage test subs 0", { mod: true });
+  chat("!rage test subs 3 t9", { mod: true });
   ok(readout() === "0 / 100", "and nonsense does nothing, with no guessing (" + readout() + ")");
-  chat("!bar off", { mod: true });
-  chat("!bar sub 5", { mod: true });
+  chat("!rage hide", { mod: true });
+  chat("!rage test subs 5", { mod: true });
   ok(readout() === "0 / 100", "while switched off it is ignored, the same as real subs (" + readout() + ")");
 
   console.log("\n[!bar lock and its units]");
   await load();
-  chat("!bar lock 60", { mod: true });
+  chat("!rage lock 60", { mod: true });
   ok(timerText() === "1:00", "a bare 60 is a minute, not an hour (" + timerText() + ")");
   await load();
-  chat("!bar lock 90s", { mod: true });
+  chat("!rage lock 90s", { mod: true });
   ok(timerText() === "1:30", "90s is ninety seconds (" + timerText() + ")");
   await load();
-  chat("!bar lock 5m", { mod: true });
+  chat("!rage lock 5m", { mod: true });
   ok(timerText() === "5:00", "5m is five minutes (" + timerText() + ")");
   await load();
-  chat("!bar lock 1m30s", { mod: true });
+  chat("!rage lock 1m30s", { mod: true });
   ok(timerText() === "1:30", "and the parts add up (" + timerText() + ")");
   await load();
-  chat("!bar lock", { mod: true });
+  chat("!rage lock", { mod: true });
   ok(timerText() === "5:00", "no number falls back to the Field default (" + timerText() + ")");
   await load();
-  chat("!bar lock 1h", { mod: true });
+  chat("!rage lock 1h", { mod: true });
   ok(timerText() === "60:00", "a mod's lock ignores the caps chat plays by (" + timerText() + ")");
-  chat("!bar unlock", { mod: true });
+  chat("!rage unlock", { mod: true });
   ok(!has("is-locked"), "and unlock takes it straight off");
 
   console.log("\n[the rest of the commands]");
   await load();
-  chat("!bar fill", { mod: true });
-  ok(has("is-pending"), "!bar fill starts the clock");
-  chat("!bar nope", { mod: true });
-  ok(!has("is-pending") && readout() === "0 / 100", "!bar nope saves it outright (" + readout() + ")");
-  chat("!bar set 60", { mod: true });
-  chat("!bar lock 5m", { mod: true });
-  chat("!bar reset", { mod: true });
-  ok(!has("is-locked") && readout() === "0 / 100", "!bar reset clears everything, lock included (" + readout() + ")");
+  chat("!rage fill", { mod: true });
+  ok(has("is-pending"), "!rage fill starts the clock");
+  chat("!rage nope", { mod: true });
+  ok(!has("is-pending") && readout() === "0 / 100", "!rage nope saves it outright (" + readout() + ")");
+  chat("!rage set 60", { mod: true });
+  chat("!rage lock 5m", { mod: true });
+  chat("!rage reset", { mod: true });
+  ok(!has("is-locked") && readout() === "0 / 100", "!rage reset clears everything, lock included (" + readout() + ")");
 
   console.log("\n[command permissions]");
   await load();
-  chat("!bar set 40", { mod: true });
-  chat("!bar +10", { nick: "Randomer" });
+  chat("!rage set 40", { mod: true });
+  chat("!rage add 10", { nick: "Randomer" });
   ok(readout() === "40 / 100", "a viewer cannot move the bar (" + readout() + ")");
-  chat("!bar reset", { nick: "Randomer" });
+  chat("!rage reset", { nick: "Randomer" });
   ok(readout() === "40 / 100", "nor reset it (" + readout() + ")");
-  chat("!bar lock 5m", { nick: "Randomer" });
+  chat("!rage lock 5m", { nick: "Randomer" });
   ok(!has("is-locked"), "nor lock it");
-  chat("!bar", { nick: "Randomer" });
+  chat("!rage show", { nick: "Randomer" });
   ok(readout() === "40 / 100", "and a bare !bar just draws the eye to it (" + readout() + ")");
 
   await load({ whoCanManage: "broadcaster" });
-  chat("!bar set 40", { mod: true });
+  chat("!rage set 40", { mod: true });
   ok(readout() === "0 / 100", "in broadcaster-only mode a mod cannot either (" + readout() + ")");
-  chat("!bar set 40", { broadcaster: true });
+  chat("!rage set 40", { broadcaster: true });
   ok(readout() === "40 / 100", "but the broadcaster still can (" + readout() + ")");
 
   await load();
-  chat("!bar set 95", { mod: true });
-  chat("!bar +10", { mod: true });
+  chat("!rage set 95", { mod: true });
+  chat("!rage add 10", { mod: true });
   ok(has("is-pending") && readout() === "0 / 50 points", "pushing it past the top starts the clock like anything else (" + readout() + ")");
 
   /* A mod nudging the number mid-panic used to hand chat back a fresh sixty
@@ -926,12 +926,12 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   sub({ tier: "1000", name: "GenerousViewer" });
   sub({ tier: "1000", name: "Rowan" });
   ok(timerText() === "50s" && readout() === "20 / 50 points", "twenty seconds gone, two subs in, ten seconds added (" + timerText() + ", " + readout() + ")");
-  chat("!bar +1", { mod: true });
+  chat("!rage add 1", { mod: true });
   ok(timerText() === "50s", "a nudge does not hand back the clock (" + timerText() + ")");
   ok(readout() === "20 / 50 points", "nor bin what chat has already chipped in (" + readout() + ")");
   ok(has("is-pending"), "and the window is still running");
 
-  chat("!bar set 30", { mod: true });
+  chat("!rage set 30", { mod: true });
   ok(!has("is-pending"), "but dropping it below the top calls the whole thing off");
   ok(readout() === "30 / 100", "and leaves the bar where the mod put it (" + readout() + ")");
   ok(note() === "7 subs / 7,000 bits / £350.00 to go", "with the line back to counting down (" + note() + ")");
@@ -940,7 +940,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   button("btnFillBar");
   advance(61 * 1000);
   ok(has("is-reset"), "a reset banner is up");
-  chat("!bar set 20", { mod: true });
+  chat("!rage set 20", { mod: true });
   ok(!has("is-reset") && readout() === "20 / 100", "a mod can wave it away mid-banner (" + readout() + ")");
   sub({ tier: "1000", name: "GenerousViewer" });
   ok(readout() === "30 / 100", "and the bar takes contributions again straight away (" + readout() + ")");
@@ -1050,21 +1050,21 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // !bar sub with a minus is a manual correction.
   console.log("\n[!bar sub as a correction]");
   await load();
-  chat("!bar sub 3", { mod: true });
+  chat("!rage test subs 3", { mod: true });
   ok(readout() === "30 / 100", "three subs in (" + readout() + ")");
-  chat("!bar sub -1", { mod: true });
-  ok(readout() === "20 / 100", "!bar sub -1 takes one back off (" + readout() + ")");
-  chat("!bar sub -1", { nick: "viewer" });
+  chat("!rage test subs -1", { mod: true });
+  ok(readout() === "20 / 100", "!rage test subs -1 takes one back off (" + readout() + ")");
+  chat("!rage test subs -1", { nick: "viewer" });
   ok(readout() === "20 / 100", "and a viewer cannot do it (" + readout() + ")");
-  chat("!bar sub -1 t3", { mod: true });
+  chat("!rage test subs -1 t3", { mod: true });
   ok(readout() === "0 / 100", "a tier can be named, and it never goes below empty (" + readout() + ")");
-  chat("!bar sub -0", { mod: true });
-  chat("!bar sub -banana", { mod: true });
+  chat("!rage test subs -0", { mod: true });
+  chat("!rage test subs -banana", { mod: true });
   ok(readout() === "0 / 100", "nonsense is ignored");
-  chat("!bar sub 5", { mod: true });
-  chat("!bar sub -2", { mod: true });
+  chat("!rage test subs 5", { mod: true });
+  chat("!rage test subs -2", { mod: true });
   ok(readout() === "30 / 100", "and it takes the count you give it (" + readout() + ")");
-  chat("!bar sub -1 tier 2", { mod: true });
+  chat("!rage test subs -1 tier 2", { mod: true });
   ok(readout() === "15 / 100", "written out in full too (" + readout() + ")");
 
   await load();
@@ -1073,27 +1073,27 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   sub({ tier: "1000", name: "GenerousViewer" });
   sub({ tier: "1000", name: "Rowan" });
   ok(readout() === "20 / 50 points" && timerText() === "60s", "two subs in the save pot, each adding five seconds (" + readout() + ")");
-  chat("!bar sub -1", { mod: true });
+  chat("!rage test subs -1", { mod: true });
   ok(has("is-pending") && readout() === "10 / 50 points", "during the window it comes off the pot and the window carries on (" + readout() + ")");
   ok(timerText() === "60s", "with the clock untouched (" + timerText() + ")");
   advance(65 * 1000);
   ok(has("is-reset"), "the window runs out");
   sub({ tier: "1000", name: "Sage" });
   sub({ tier: "1000", name: "Sage" });
-  chat("!bar sub -1", { mod: true });
+  chat("!rage test subs -1", { mod: true });
   advance(10 * 1000);
   ok(readout() === "10 / 100", "during the banner it comes off what is banked for the next bar (" + readout() + ")");
 
   await load();
-  chat("!bar sub 4", { mod: true });
-  chat("!bar off", { mod: true });
-  chat("!bar sub -1", { mod: true });
-  chat("!bar on", { mod: true });
+  chat("!rage test subs 4", { mod: true });
+  chat("!rage hide", { mod: true });
+  chat("!rage test subs -1", { mod: true });
+  chat("!rage show", { mod: true });
   ok(readout() === "30 / 100", "a correction works while the bar is switched off (" + readout() + ")");
   await load();
-  chat("!bar sub 4", { mod: true });
+  chat("!rage test subs 4", { mod: true });
   advance(400);
-  chat("!bar sub -1", { mod: true });
+  chat("!rage test subs -1", { mod: true });
   advance(400);
   await reload();
   ok(readout() === "30 / 100", "and it survives a refresh (" + readout() + ")");
@@ -1101,45 +1101,45 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // !bar bits adds bits by hand.
   console.log("\n[!bar bits]");
   await load();
-  chat("!bar bits 500", { mod: true });
-  ok(readout() === "5 / 100", "!bar bits 500 is 500 bits, which is 5 points at this baseline (" + readout() + ")");
-  chat("!bar bits 1,000", { mod: true });
+  chat("!rage test bits 500", { mod: true });
+  ok(readout() === "5 / 100", "!rage test bits 500 is 500 bits, which is 5 points at this baseline (" + readout() + ")");
+  chat("!rage test bits 1,000", { mod: true });
   ok(readout() === "15 / 100", "a comma in the number is fine (" + readout() + ")");
-  chat("!bar bits 500", { nick: "viewer" });
+  chat("!rage test bits 500", { nick: "viewer" });
   ok(readout() === "15 / 100", "and a viewer cannot use it (" + readout() + ")");
-  chat("!bar bits -500", { mod: true });
+  chat("!rage test bits -500", { mod: true });
   ok(readout() === "10 / 100", "a minus takes them back off as a correction (" + readout() + ")");
-  chat("!bar bits -99999", { mod: true });
+  chat("!rage test bits -99999", { mod: true });
   ok(readout() === "0 / 100", "and it never goes below empty (" + readout() + ")");
-  chat("!bar bits", { mod: true });
-  chat("!bar bits banana", { mod: true });
-  chat("!bar bits 0", { mod: true });
-  chat("!bar bits 5.5", { mod: true });
+  chat("!rage test bits", { mod: true });
+  chat("!rage test bits banana", { mod: true });
+  chat("!rage test bits 0", { mod: true });
+  chat("!rage test bits 5.5", { mod: true });
   ok(readout() === "0 / 100", "nothing, nonsense, zero and decimals are all ignored");
-  chat("!bar bits 5000", { mod: true });
+  chat("!rage test bits 5000", { mod: true });
   ok(readout() === "50 / 100" && !has("is-pending"), "a bigger one is just a bigger cheer (" + readout() + ")");
-  chat("!bar bits 5000", { mod: true });
+  chat("!rage test bits 5000", { mod: true });
   ok(has("is-pending"), "and it can fill the bar and start the clock");
 
   await load();
   button("btnFillBar");
   advance(10 * 1000);
-  chat("!bar bits 500", { mod: true });
+  chat("!rage test bits 500", { mod: true });
   ok(readout() === "5 / 50 points" && timerText() === "55s", "in a save window it chips in and adds five seconds like a cheer (" + readout() + ", " + timerText() + ")");
-  chat("!bar bits -300", { mod: true });
+  chat("!rage test bits -300", { mod: true });
   ok(readout() === "2 / 50 points", "and a minus comes off the pot (" + readout() + ")");
 
   await load({ lockBreakSubs: 50 });
   redeem("Lock the Bar", 10000, "Sage");
-  chat("!bar bits 2000", { mod: true });
+  chat("!rage test bits 2000", { mod: true });
   ok(has("is-locked") && readout() === "0 / 100" && note() === "3 subs / 3,000 bits / £150.00 to break", "against a lock it counts towards breaking it (" + note() + ")");
 
   await load();
-  chat("!bar bits 1000", { mod: true });
-  chat("!bar off", { mod: true });
-  chat("!bar bits 1000", { mod: true });
-  chat("!bar bits -300", { mod: true });
-  chat("!bar on", { mod: true });
+  chat("!rage test bits 1000", { mod: true });
+  chat("!rage hide", { mod: true });
+  chat("!rage test bits 1000", { mod: true });
+  chat("!rage test bits -300", { mod: true });
+  chat("!rage show", { mod: true });
   ok(readout() === "7 / 100", "switched off, adding is ignored like a real cheer and a correction still works (" + readout() + ")");
 
   // Subs do not count towards a save in the first ten seconds after the bar fills.
@@ -1149,7 +1149,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   button("btnFillBar");
   sub({ tier: "1000", name: "GenerousViewer" });
   ok(has("is-pending") && readout() === "0 / 50 points" && timerText() === "60s", "a sub right after the bar fills does nothing at all (" + readout() + ", " + timerText() + ")");
-  chat("!bar sub 3", { mod: true });
+  chat("!rage test subs 3", { mod: true });
   ok(readout() === "0 / 50 points", "including a gift, so a bomb's overflow cannot save the run (" + readout() + ")");
   cheer({ amount: 1000, name: "Rowan" });
   ok(readout() === "10 / 50 points", "but a cheer counts straight away (" + readout() + ")");
@@ -1224,7 +1224,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   await load({ moneySavesRun: false });
   button("btnFillBar");
-  chat("!bar nope", { mod: true });
+  chat("!rage nope", { mod: true });
   ok(!has("is-pending"), "a mod can still save it by hand");
 
   await load({ moneySavesRun: false });
@@ -1334,9 +1334,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   await load({ pushBackAmount: 25 });
   sub({ tier: "1000", name: "GenerousViewer" });
-  chat("!bar off", { mod: true });
+  chat("!rage hide", { mod: true });
   redeem("Push Back the Bar", 10000, "Juniper");
-  chat("!bar on", { mod: true });
+  chat("!rage show", { mod: true });
   ok(readout() === "10 / 100", "and it does nothing while the bar is switched off (" + readout() + ")");
 
   await load({ pushBackAmount: 25 });
@@ -1535,20 +1535,20 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   await loadShipped();
   for (let i = 0; i < 3; i++) { button("btnFillBar"); advance(101 * 1000); }
   ok(readout() === "0 / 338", "three resets in, the fourth bar is 270 (" + readout() + ")");
-  chat("!bar reset 1", { nick: "viewer" });
+  chat("!rage set level 1", { nick: "viewer" });
   ok(readout() === "0 / 338", "a viewer cannot send the bar back to the start (" + readout() + ")");
-  chat("!bar reset 1", { mod: true });
-  ok(readout() === "0 / 100", "!bar reset 1 goes back to the first bar (" + readout() + ")");
-  chat("!bar reset 3", { mod: true });
-  ok(readout() === "0 / 225", "!bar reset 3 jumps to the third (" + readout() + ")");
+  chat("!rage set level 1", { mod: true });
+  ok(readout() === "0 / 100", "!rage reset 1 goes back to the first bar (" + readout() + ")");
+  chat("!rage set level 3", { mod: true });
+  ok(readout() === "0 / 225", "!rage reset 3 jumps to the third (" + readout() + ")");
   sub({ tier: "1000", name: "GenerousViewer" });
-  chat("!bar reset", { mod: true });
+  chat("!rage reset", { mod: true });
   ok(readout() === "0 / 225", "and a bare !bar reset still only clears the bar (" + readout() + ")");
-  chat("!bar reset 0", { mod: true });
+  chat("!rage set level 0", { mod: true });
   ok(readout() === "0 / 100", "zero is treated as the first bar (" + readout() + ")");
-  chat("!bar reset banana", { mod: true });
+  chat("!rage reset banana", { mod: true });
   ok(readout() === "0 / 100", "and something that is not a number just clears it (" + readout() + ")");
-  chat("!bar reset 3", { mod: true });
+  chat("!rage set level 3", { mod: true });
   advance(400);
   await reload();
   ok(readout() === "0 / 225", "the bar it was sent to survives a refresh (" + readout() + ")");
@@ -1558,8 +1558,8 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   button("btnFillBar");
   advance(101 * 1000);
   ok(readout() === "0 / 150", "the second bar is bigger (" + readout() + ")");
-  chat("!bar reset", { mod: true });
-  ok(readout() === "0 / 150", "!bar reset clears the bar but keeps the size it has grown to (" + readout() + ")");
+  chat("!rage reset", { mod: true });
+  ok(readout() === "0 / 150", "!rage reset clears the bar but keeps the size it has grown to (" + readout() + ")");
   button("btnReset");
   ok(readout() === "0 / 150", "and so does the Reset button (" + readout() + ")");
   button("btnRestartEscalation");
@@ -1766,17 +1766,17 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   // ---- one command word
   console.log("\n[one command word]");
-  await load({ command: "!rage" });
-  chat("!rage off", { mod: true });
+  await load({ command: "!meter" });
+  chat("!meter hide", { mod: true });
   ok(note() === "switched off", "the command word is a setting, and the verbs follow it (" + note() + ")");
-  chat("!bar on", { mod: true });
+  chat("!rage show", { mod: true });
   ok(note() === "switched off", "the old word is not the command once it is changed");
-  chat("!rage on", { mod: true });
+  chat("!meter show", { mod: true });
   ok(note() !== "switched off", "and the verb switches it back on (" + note() + ")");
   await load();
   chat("!baroff", { mod: true });
   ok(note() !== "switched off", "a separate word per action, like !baroff, is no longer a command (" + note() + ")");
-  chat("!bar off", { nick: "viewer" });
+  chat("!rage hide", { nick: "viewer" });
   ok(note() !== "switched off", "and a viewer typing a verb changes nothing");
 
   // ---- wording
@@ -1786,10 +1786,10 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   await load({ readoutBarText: "{n} of {total}" });
   ok(readout() === "0 of 100", "the readout template (" + readout() + ")");
   await load({ offNote: "napping" });
-  chat("!bar off", { mod: true });
+  chat("!rage hide", { mod: true });
   ok(note() === "napping", "the switched-off line (" + note() + ")");
   await load({ offNote: "" });
-  chat("!bar off", { mod: true });
+  chat("!rage hide", { mod: true });
   ok(note() === "", "a blank switched-off line stays blank (" + JSON.stringify(note()) + ")");
   await load({ secondsSuffix: "" });
   button("btnFillBar");

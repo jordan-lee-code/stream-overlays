@@ -572,25 +572,29 @@
     var text = String(data.text || "").replace(/^\s+|\s+$/g, "");
     var base = cfg.command.toLowerCase(), low = text.toLowerCase();
     if (low !== base && low.indexOf(base + " ") !== 0) return;
-    var rest = text.slice(base.length).replace(/^\s+|\s+$/g, "");
-    if (!canManage(cfg, rolesOf(data))) { if (!rest) popTitle(); return; }   // anyone can ask to see it, and only managers can change it
-    var meeting = /^meeting(\s|$)/i.test(rest);
-    if (meeting) rest = rest.slice(7).replace(/^\s+/, "");
-    var kind = { meeting: meeting };
-    var asked = { meeting: meeting, asked: true };   // a time typed in chat shows the clock, whatever the settings say
-    var usualMs = meeting ? 0 : cfg.startMs;   // a meeting rarely lasts as long as your usual break
-    if (!rest) { begin(usualMs, kind); return; }
-    var m = /^(\S+)\s*(.*)$/.exec(rest), first = m[1].toLowerCase(), more = m[2];
-    switch (first) {
-      case "start": if (more) begin(parseDuration(more), asked); else begin(usualMs, kind); return;
-      case "at": beginAt(more, asked); return;
-      case "add": shift(parseDuration(more), 1, asked); return;
-      case "custom": var message = customMessage(more); if (message && !meeting) begin(0, { message: message }); return;
-      case "less": shift(parseDuration(more), -1); return;
-      case "back": case "stop": case "clear": case "done": stop(); return;
+    var m = /^(\S+)\s*(.*)$/.exec(text.slice(base.length).replace(/^\s+|\s+$/g, ""));
+    if (!m) return;                                         // the word on its own does nothing: an action always follows it
+    var verb = m[1].toLowerCase(), more = m[2].replace(/^\s+|\s+$/g, "");
+    if (verb === "show") { popTitle(); return; }            // anyone can ask to see it, and only managers can change it
+    if (!canManage(cfg, rolesOf(data))) return;
+    if (verb === "stop") { stop(); return; }
+    if (verb === "add") {
+      var forMeeting = /^meeting\s+/i.test(more);            // !brb add meeting 5m starts a meeting if nothing is on
+      shift(parseDuration(more.replace(/^meeting\s+/i, "")), 1, { meeting: forMeeting, asked: true });
+      return;
     }
-    var dur = parseDuration(rest);
-    if (!isNaN(dur) && dur > 0) begin(dur, asked);
+    if (verb === "subtract") { shift(parseDuration(more), -1); return; }
+    if (verb !== "start") return;
+    var meeting = /^meeting(\s|$)/i.test(more);
+    if (meeting) more = more.slice(7).replace(/^\s+/, "");
+    var kind = { meeting: meeting };
+    var asked = { meeting: meeting, asked: true };          // a time typed in chat shows the clock, whatever the settings say
+    var usualMs = meeting ? 0 : cfg.startMs;                // a meeting rarely lasts as long as your usual break
+    if (!more) { begin(usualMs, kind); return; }
+    var part = /^(\S+)\s*(.*)$/.exec(more), first = part[1].toLowerCase();
+    if (first === "at") beginAt(part[2], asked);
+    else if (first === "custom") { var message = customMessage(part[2]); if (message && !meeting) begin(0, { message: message }); }
+    else { var dur = parseDuration(more); if (!isNaN(dur) && dur > 0) begin(dur, asked); }
   }
   function handleButton(field) {
     switch (field) {

@@ -8,7 +8,7 @@ It was built for rounds like Two Truths and a Lie, but it suits any quick vote. 
 
 ## Features
 
-- One line opens a poll: `!vote Pizza, Tacos, Sushi` puts the options on screen and starts the clock. Two to eight options.
+- One line opens a poll: `!poll start Pizza, Tacos, Sushi` puts the options on screen and starts the clock. Two to eight options.
 - Flexible votes: the option text, its number or its letter all count.
 - One person, one vote, with room to change your mind until the clock runs out.
 - Live or blind: show the bars filling as votes land, or hide the counts until the poll ends.
@@ -88,15 +88,15 @@ Every command word is configurable. The defaults are:
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `!vote Pizza, Tacos, Sushi` | broadcaster, mods | Opens a poll on those options. |
-| `!vote 60s Pizza, Tacos, Sushi` | broadcaster, mods | The same, with a 60 second clock for this poll only. |
-| `!vote end` | broadcaster, mods | Stops now and declares the result. |
-| `!vote extend 20` | broadcaster, mods | Adds seconds to a running poll. Bare, it adds 15. |
-| `!vote restart` | broadcaster, mods | Same options, votes wiped, full clock again. |
-| `!vote cancel` | broadcaster, mods | Bins the poll and declares nothing. |
-| `!vote undo` | broadcaster, mods | Rolls back the last thing that happened. |
-| `!vote results` | broadcaster, mods | Puts the last result back on screen. |
-| `!vote hide` | broadcaster, mods | Takes the card off screen now. |
+| `!poll start Pizza, Tacos, Sushi` | broadcaster, mods | Opens a poll on those options. |
+| `!poll start 60s Pizza, Tacos, Sushi` | broadcaster, mods | The same, with a 60 second clock for this poll only. |
+| `!poll end` | broadcaster, mods | Stops now and declares the result. |
+| `!poll add 20` | broadcaster, mods | Adds seconds to a running poll. Bare, it adds 15. |
+| `!poll restart` | broadcaster, mods | Same options, votes wiped, full clock again. |
+| `!poll cancel` | broadcaster, mods | Bins the poll and declares nothing. |
+| `!poll undo` | broadcaster, mods | Rolls back the last thing that happened. |
+| `!poll show results` | broadcaster, mods | Puts the last result back on screen. |
+| `!poll hide` | broadcaster, mods | Takes the card off screen now. |
 | `3`, `C` or `tacos` | anyone | Casts a vote. |
 
 Whether moderators can run polls, or only the broadcaster, is a setting.
@@ -105,7 +105,7 @@ Whether moderators can run polls, or only the broadcaster, is a setting.
 
 A message counts as a vote only if the **whole message** is one of the options, its number or its letter. So `2`, `#2`, `B`, `b` and the option text all land on the same option, while "I think it's B but who knows" counts as nothing. That strictness is deliberate: in a chat where people discuss the options while they vote, counting every mention would turn conversation into votes. A setting switches to matching an option anywhere in a message if you want it generous.
 
-In a letters-only poll such as `!vote A, B, C` the labels are ignored when matching and only position counts, so `!vote B, A, C` shows as A, B, C and a vote for `B` lands on the second row, the one chat can see. A poll like `!vote A, B, Z` keeps all its labels.
+In a letters-only poll such as `!poll start A, B, C` the labels are ignored when matching and only position counts, so `!poll start B, A, C` shows as A, B, C and a vote for `B` lands on the second row, the one chat can see. A poll like `!poll start A, B, Z` keeps all its labels.
 
 ## Taking a poll back
 
@@ -113,12 +113,12 @@ Polls go wrong in front of people: the poll opens while the rules are still bein
 
 | Command | What it does |
 | --- | --- |
-| `!vote restart` | Same options, votes wiped, full clock. For "hang on, nobody was ready". |
-| `!vote extend 20` | Adds time to a poll that is still running. |
-| `!vote cancel` | Bins the poll completely. |
-| `!vote undo` | Steps backwards through what just happened. |
+| `!poll restart` | Same options, votes wiped, full clock. For "hang on, nobody was ready". |
+| `!poll add 20` | Adds time to a poll that is still running. |
+| `!poll cancel` | Bins the poll completely. |
+| `!poll undo` | Steps backwards through what just happened. |
 
-Every step that changes or destroys a poll takes a snapshot first, so `!vote undo` can walk back through ending, cancelling or restarting a poll, and through a poll that was replaced because the next was opened too early. Press it repeatedly to climb back up the history, six deep.
+Every step that changes or destroys a poll takes a snapshot first, so `!poll undo` can walk back through ending, cancelling or restarting a poll, and through a poll that was replaced because the next was opened too early. Press it repeatedly to climb back up the history, six deep.
 
 Undoing a poll that was ended **early** gives back the time that was left on the clock. Undoing a poll that **ran out** reopens it on a short grace window instead (15 seconds by default), because restoring an expired clock would just end it again immediately.
 
@@ -158,7 +158,7 @@ A StreamElements widget can read chat but cannot write to it, so the widget neve
 For moderators, for example as `!votecommands`:
 
 ```
-Chat Voting - Mods start a poll: !vote Pizza, Kebab, Coleslaw (45s by default, or !vote 60s A, B, C for a different clock). Chat votes by typing the letter, the number, or the option itself. Running it: !vote end declares now | !vote extend 20 adds time | !vote restart same options fresh | !vote cancel bins it | !vote undo rolls back the last thing | !vote results re-shows | !vote hide clears it
+Chat Voting - Mods start a poll: !poll start Pizza, Kebab, Coleslaw (45s by default, or !poll start 60s A, B, C for a different clock). Chat votes by typing the letter, the number, or the option itself. Running it: !vote end declares now | !vote extend 20 adds time | !vote restart same options fresh | !vote cancel bins it | !vote undo rolls back the last thing | !vote results re-shows | !vote hide clears it
 ```
 
 For chatters, for example as `!votehelp`:

@@ -585,13 +585,16 @@
     var base = cfg.command.toLowerCase(), low = text.toLowerCase();
     if (low !== base && low.indexOf(base + " ") !== 0) return;
     var m = /^(\S+)\s*(.*)$/.exec(text.slice(base.length).replace(/^\s+|\s+$/g, ""));
-    if (!m) return;                                         // the bare word does nothing: there is nothing to show while the camera is live
+    if (!m) return;                                         // the word on its own does nothing: an action always follows it
+    var verb = m[1].toLowerCase(), more = m[2].replace(/^\s+|\s+$/g, "");
     if (!canManage(cfg, rolesOf(data))) return;
-    var verb = m[1].toLowerCase(), arg = m[2].replace(/^\s+|\s+$/g, "");
-    if (verb === "off") setMode("off");
-    else if (verb === "on" || verb === "live") setMode("live");
-    else if (verb === "brb" || verb === "away") setMode(verb, "", untilFrom(arg));
-    else if (verb === "cover") setMode("cover", arg.slice(0, MAX_TEXT));
+    if (verb === "hide") setMode("off");
+    else if (verb === "show") setMode("live");
+    else if (verb === "cover") {
+      var kind = /^(brb|away)(?:\s+(.*))?$/i.exec(more);
+      if (kind) setMode(kind[1].toLowerCase(), "", untilFrom((kind[2] || "").replace(/^\s+|\s+$/g, "")));
+      else setMode("cover", more.slice(0, MAX_TEXT));
+    }
   }
   function handleButton(field) {
     switch (field) {
@@ -718,7 +721,7 @@
     startRotation();
     // The cover stays up over the whole box until the saved state and the fonts are known, so a refresh cannot flash the
     // camera, and the window cannot move under it. If they never arrive it stops waiting, but stays covered: not knowing
-    // what the state was, it will not guess that it was safe to show the camera, and "!camera on" lifts it. With the
+    // what the state was, it will not guess that it was safe to show the camera, and "!camera show" lifts it. With the
     // hold switched off it uses where it starts.
     el.cover.classList.toggle("holding", cfg.hold);
     state = firstState();

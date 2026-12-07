@@ -102,19 +102,19 @@ Every command word is configurable. The defaults are:
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `!squats` | anyone | Gives the sticker a small pop. It is always on screen. |
-| `!squats -5` | broadcaster, mods | Takes 5 off. |
-| `!squats +5` or `!squats 5` | broadcaster, mods | Adds 5. |
-| `!squats set 30` or `!squats =30` | broadcaster, mods | Sets the count to an exact number. |
+| `!squats show` | anyone | Gives the sticker a small pop. It is always on screen. |
+| `!squats subtract 5` | broadcaster, mods | Takes 5 off. |
+| `!squats add 5` or `!squats add 5` | broadcaster, mods | Adds 5. |
+| `!squats set 30` or `!squats set 30` | broadcaster, mods | Sets the count to an exact number. |
 | `!squats reset` | broadcaster, mods | Puts the count back to zero. |
 | `!squats lock` | broadcaster, mods | Stops gifted subs adding to the count. |
 | `!squats unlock` | broadcaster, mods | Lets gifted subs count again. |
 
-Any whole number works after `!squats`. Whether moderators can adjust, lock and reset, or only the broadcaster, is a setting.
+Any whole number works after `add`, `subtract` or `set`. Whether moderators can adjust, lock and reset, or only the broadcaster, is a setting.
 
 ## Locking the count
 
-While locked, gifted subs add nothing and a small padlock appears on the sticker. Everything done by hand keeps working: `!squats -5` takes squats off as they are completed, `!squats set 20` corrects the number, and `!squats reset` clears it. `!squats unlock` lets the pile grow again. The lock is saved with the count, and the padlock can be hidden in the Look group while the lock still holds.
+While locked, gifted subs add nothing and a small padlock appears on the sticker. Everything done by hand keeps working: `!squats subtract 5` takes squats off as they are completed, `!squats set 20` corrects the number, and `!squats reset` clears it. `!squats unlock` lets the pile grow again. The lock is saved with the count, and the padlock can be hidden in the Look group while the lock still holds.
 
 ## Configuration
 
@@ -141,7 +141,7 @@ The full list, with defaults, is in [`widget/fields.json`](widget/fields.json). 
 
 ## Chat replies and reminders
 
-A StreamElements widget can read chat but cannot write to it, so `!squats` only shows a pop on the sticker, with no reply. If you would like chat to see the number, add a StreamElements **chatbot command** with the same name that reads it out.
+A StreamElements widget can read chat but cannot write to it, so `!squats show` only shows a pop on the sticker, with no reply. If you would like chat to see the number, add a StreamElements **chatbot command** with the same name that reads it out.
 
 A recurring reminder such as "It's time for 20 squats!" also comes from the chatbot, as a **Timer** under Chatbot, Timers, with an interval of 60 minutes. A Timer fires on an interval from when the bot is active, so it lands roughly every hour of stream, not on the clock hour.
 

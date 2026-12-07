@@ -1,8 +1,8 @@
 {
   "command": {
     "type": "text",
-    "label": "Command word. On its own it draws a winner, or add a number to draw several. Mods add a verb: open, close, clear, remove name, add names, mode, winner, reroll, skip, delete, lives reset, forfeit add/remove/clear. Anyone can use: ask question",
-    "value": "!spin",
+    "label": "Command word, followed by an action: spin (and a number to draw several), open, close, clear, add, remove, set mode, show winner, reroll, skip, delete, ask, add forfeit, remove forfeit, clear forfeits or reset lives",
+    "value": "!wheel",
     "group": "Commands"
   },
   "enterCommand": {

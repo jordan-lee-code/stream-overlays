@@ -4,7 +4,7 @@
  * A rounded, softly transparent black panel that lists the sub goals chat is
  * working towards ("5 subs unlocks karaoke") with a progress bar under each one.
  * Goals are added live by the streamer or a trusted mod with
- * `!incentive add 15 chat confessions`, and every sub that lands (new, resub or
+ * `!subgoals add incentive 15 chat confessions`, and every sub that lands (new, resub or
  * gifted) nudges all the bars forward at once. When a goal is reached it glows for
  * a few moments, then fades away and makes room for the next one.
  *
@@ -188,20 +188,8 @@
     cfg = {
       decor: readDecor(f),
       themePreset: str(f.themePreset, "glass"),
-      cmd: str(f.command, "!incentive").toLowerCase().trim(),
+      cmd: str(f.command, "!subgoals").toLowerCase().trim(),
       whoCanManage: str(f.whoCanManage, "mods"),
-      verbs: {
-        add: word(f.verbAdd, "add"),
-        remove: word(f.verbRemove, "remove"),
-        clear: word(f.verbClear, "clear"),
-        subs: word(f.verbSubs, "subs"),
-        bits: word(f.verbBits, "bits"),
-        tip: word(f.verbTip, "tip"),
-        reset: word(f.verbReset, "reset"),
-        start: word(f.verbStart, "start"),
-        stop: word(f.verbStop, "stop"),
-        list: word(f.verbList, "list")
-      },
 
       countNewSubs: bool(f.countNewSubs, true),
       countGifts: bool(f.countGifts, true),
@@ -827,7 +815,7 @@
     if (bits > 0) announce({ kind: "bits", amount: bits, who: String(event.name || event.username || ""), subs: subs });
   }
 
-  // The part shared by a real cheer and `!incentive bits`: the manual one skips the
+  // The part shared by a real cheer and `!subgoals add bits`: the manual one skips the
   // tracking check above, so bits from somewhere else can be added while stopped.
   function addBits(amount) {
     amount = Math.max(0, Math.round(amount));
@@ -1072,52 +1060,39 @@
 
   // Partial corrections from chat: "+5" / "-5" (or a bare "5") adjust relative to
   // the current count; "set 30" / "=30" put it to an exact number.
-  function applyAdjustment(rest) {
-    var m = String(rest).trim().match(/^(set\s+|=\s*)?([+-]?\d+)$/i);
-    if (!m) return;
-    var n = parseInt(m[2], 10);
-    if (isNaN(n)) return;
-    if (m[1]) setSubs(n, "set");
-    else setSubs(subs + n, "adjust");
-  }
 
   // ---------------------------------------------------------------------------
   // Event handling
   // ---------------------------------------------------------------------------
+  /* !word action what [how much]. What it acts on is always named, so that the Subathon, which answers to the same word for
+     its clock and its goals, can tell the two apart. */
   function handleMessage(data) {
     if (!data) return;
-    var text = String(data.text || "").trim();
-    if (!text) return;
-    var first = text.toLowerCase().split(/\s+/)[0];
-    if (first !== cfg.cmd) return;
-
-    var rest = text.replace(/^\S+\s*/, "").trim();
-    var verb = rest.toLowerCase().split(/\s+/)[0];
-    var arg = rest.replace(/^\S+\s*/, "").trim();
-
-    // Showing the panel is harmless, so anyone can ask for it.
-    var V = cfg.verbs;
-    if (!rest || verb === V.list) { pop(); return; }
+    var words = String(data.text || "").trim().split(/\s+/);
+    if (words[0].toLowerCase() !== cfg.cmd) return;
+    var verb = String(words[1] || "").toLowerCase(), what = String(words[2] || "").toLowerCase();
+    var arg = words.slice(3).join(" ");
+    if (verb === "show" && what === "incentives") { pop(); return; }      // anyone can ask to see it
     if (!canManage(rolesOf(data))) return;
-
-    if (verb === V.add) addIncentive(arg);
-    else if (verb === V.remove) {
-      var inc = findIncentive(arg);
-      if (inc) removeIncentive(inc);
-    }
-    else if (verb === V.clear) clearIncentives();
-    else if (verb === V.subs) applyAdjustment(arg);
-    else if (verb === V.reset) setSubs(0, "reset");
-    else if (verb === V.bits) {
-      var bm = /^\+?(\d+)$/.exec(arg);
-      if (bm) addBits(parseInt(bm[1], 10));
-    }
-    else if (verb === V.tip) {
+    var whole = /^\d+$/.test(arg) ? parseInt(arg, 10) : NaN;
+    if (what === "incentive") {
+      if (verb === "add") addIncentive(arg);
+      else if (verb === "remove") { var inc = findIncentive(arg); if (inc) removeIncentive(inc); }
+    } else if (what === "incentives") {
+      if (verb === "clear") clearIncentives();
+    } else if (what === "subs") {
+      if (verb === "add" && !isNaN(whole)) setSubs(subs + whole, "adjust");
+      else if (verb === "subtract" && !isNaN(whole)) setSubs(subs - whole, "adjust");
+      else if (verb === "set" && !isNaN(whole)) setSubs(whole, "set");
+      else if (verb === "reset") setSubs(0, "reset");
+      else if (verb === "start") setTracking(true);
+      else if (verb === "stop") setTracking(false);
+    } else if (what === "bits") {
+      if (verb === "add" && !isNaN(whole)) addBits(whole);
+    } else if (what === "tips") {
       var tm = /^[^\d]*(\d+(?:\.\d+)?)$/.exec(arg);
-      if (tm) addTips(Math.round(parseFloat(tm[1]) * 100));
+      if (verb === "add" && tm) addTips(Math.round(parseFloat(tm[1]) * 100));
     }
-    else if (verb === V.start) setTracking(true);
-    else if (verb === V.stop) setTracking(false);
   }
 
   function handleButton(field) {

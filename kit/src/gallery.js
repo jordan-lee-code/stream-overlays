@@ -3,7 +3,7 @@
  * the picture in each README. It needs Chromium (or Chrome) on the machine.
  *
  * What to draw comes from docs/gallery.json in the overlay's folder:
- *   { "width": 400, "height": 270, "fields": { "goal": 25 }, "script": "chat('!count +12');" }
+ *   { "width": 400, "height": 270, "fields": { "goal": 25 }, "script": "chat('!count add 12');" }
  * `fields` are settings to override. `script` runs shortly after the widget loads, with these
  * helpers: se(listener, event), chat(text, { nick, mod, broadcaster }), sub(event), cheer(bits, who),
  * tip(amount, who), gift(count) and button(field).

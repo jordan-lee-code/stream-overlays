@@ -387,7 +387,7 @@ const until = async (test, ms) => { for (let i = 0; i < (ms || 2000) / 25 && !te
   await load({ whoCanManage: "broadcaster" }); say("one", { nick: "alice" });
   chat("!chatfeed clear", { mod: true }); ok(rowEls().length === 1, "unless only the broadcaster is allowed");
   boss("!chatfeed clear"); ok(rowEls().length === 0, "who always can");
-  say("one", { nick: "alice" }); chat("!chatfeed", { nick: "viewer" });
+  say("one", { nick: "alice" }); chat("!chatfeed show", { nick: "viewer" });
   ok(E("cf-app").classList.contains("pop") && rowEls().length === 1, "the bare command only draws the eye to it");
   say("!chatfeed clear", { nick: "alice" }); ok(rowEls().length === 1, "the command is never shown as a message");
   chat("!chatfeedx clear", { mod: true }); say("two", { nick: "bram" }); ok(rowEls().length === 2, "whole words only: !chatfeedx is not the command");
@@ -398,7 +398,7 @@ const until = async (test, ms) => { for (let i = 0; i < (ms || 2000) / 25 && !te
   say("d", { nick: "alice" }); ok(names().join() === "Bram", "and keeps them off");
   ok(storeData.chatfeed_v1 && storeData.chatfeed_v1.hidden.join() === "alice", "it is saved");
   await env.reload(); say("e", { nick: "alice" }); ok(rowEls().length === 0, "so it survives a refresh");
-  boss("!chatfeed unhide alice"); say("f", { nick: "alice" }); ok(names().join() === "Alice", "unhide lets them back");
+  boss("!chatfeed show alice"); say("f", { nick: "alice" }); ok(names().join() === "Alice", "unhide lets them back");
   chat("!chatfeed hide bram", { nick: "viewer" }); say("g", { nick: "bram" }); ok(rowEls().length === 2, "a viewer cannot hide anyone");
   boss("!chatfeed hide bad name"); boss("!chatfeed hide"); boss("!chatfeed nonsense"); ok(rowEls().length === 2, "unreadable commands change nothing");
   storeData.chatfeed_v1 = { hidden: ["ok", 5, "Bad Name", null] }; await env.reload(); say("h", { nick: "ok" }); ok(rowEls().length === 0, "a damaged save keeps what is valid and drops the rest");

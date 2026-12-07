@@ -86,21 +86,27 @@ class Live:
         self.command(ident, found, values, words[1:])
 
     def command(self, ident, found, values, words):
+        """!bar, an action, then what it acts on and where."""
         verb = words[0].lower() if words else ""
-        if verb in ("hide", "on"):
-            self.hide(ident, verb == "hide")
+        rest = words[1:]
+        if verb == "hide":
+            self.hide(ident, True)
+        elif verb == "show" and not rest:
+            self.hide(ident, False)
         elif verb == "next":
             self.app.hub.tell({"t": "do", "verb": "next"}, instance=ident)
         elif verb == "show":
-            card = card_name("".join(words[1:]))
+            card = card_name("".join(rest))
             if card:
                 self.app.hub.tell({"t": "do", "verb": "show", "card": card}, instance=ident)
-        elif verb in ("add", "remove"):
-            number = int(words[1]) if len(words) > 1 and words[1].isdigit() else 0
-            if number > SLOTS or (verb == "add" and not number):
+        elif verb in ("add", "remove", "clear"):
+            numbered = bool(rest) and rest[-1].isdigit()
+            number = int(rest[-1]) if numbered else 0
+            named = rest[:-1] if numbered else rest
+            card = card_name("".join(named))
+            if number > SLOTS or (numbered and not number):
                 return
-            card = card_name("".join(words[2 if number else 1:]))
-            if not card and (verb == "add" or not number or len(words) > 2):
+            if (verb == "add" and not (card and number)) or (verb == "remove" and not card) or (verb == "clear" and (named or not number)):
                 return
             lists = slot_lists(values)
             for index, cards in enumerate(lists, 1):
@@ -110,10 +116,10 @@ class Live:
                     if card not in cards:
                         cards.append(card)
                 else:
-                    cards[:] = [c for c in cards if card and c != card]
+                    cards[:] = [c for c in cards if verb == "remove" and c != card]
             # Kept in the overlay's own settings, so the change can be seen and undone on its Cards board.
             self.app.change(ident, settings=dict(found.get("settings") or {}, **{f"slot{n}": ", ".join(cards) for n, cards in enumerate(lists, 1)}))
-        elif verb == "reset":
+        elif verb == "reset" and not rest:
             kept = {k: v for k, v in (found.get("settings") or {}).items() if not k.startswith("slot")}
             self.app.change(ident, settings=kept)
             self.hide(ident, False)

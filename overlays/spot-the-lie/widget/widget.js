@@ -327,7 +327,7 @@
   var praiseShown = "";                   // the list on screen, so drawing again does not restart its scroll
   var rounds = [];                        // who spotted each revealed lie, which is what the leaderboard adds up
   var ROUNDS_KEPT = 500;
-  var SERVER_COMMANDS = { "!lie": "step", "!lieprev": "prev", "!lienext": "next", "!liereset": "reset", "!lierefresh": "refresh" };
+  var SERVER_COMMANDS = { next: "step", back: "prev", skip: "next", reset: "reset", reload: "refresh" };   // chat action -> the server's word
 
   function cmd(v, dflt) {
     return str(v, dflt).toLowerCase().trim();
@@ -337,7 +337,7 @@
     f = f || {};
     cfg = {
       decor: readDecor(f),
-      cmd: cmd(f.command, "!vote"),
+      cmd: cmd(f.command, "!lie"),
       whoCanManage: str(f.whoCanManage, "mods"),
       duration: clamp(Math.round(num(f.duration, 45)), 5, 600),
       allowChangeVote: bool(f.allowChangeVote, true),
@@ -1675,37 +1675,37 @@
     var roles = rolesOf(data);
     var manage = canManage(roles);
     // Without a key these are left for a chatbot to handle.
-    if (cfg.serverKey && cfg.serverUrl && Object.prototype.hasOwnProperty.call(SERVER_COMMANDS, first)) {
-      if (manage && !rest) sendCommand(SERVER_COMMANDS[first], data.msgId);
+    var action = rest.toLowerCase();
+    if (first === cfg.cmd && cfg.serverKey && cfg.serverUrl && Object.prototype.hasOwnProperty.call(SERVER_COMMANDS, action)) {
+      if (manage) sendCommand(SERVER_COMMANDS[action], data.msgId);
       return;
     }
-    // Commands come first, so they are never counted as votes. A verb only counts when it is the whole line.
+    // Commands first, so a poll option that happens to look like a command word can never be voted for by accident. Every one
+    // is the command word, an action, and then what it acts on.
     if (first === cfg.cmd) {
       if (!manage) return;
-      var verb = rest.toLowerCase();
-      var ext = /^extend(?:\s+(\d+))?$/.exec(verb);
-      var rev = /^reveal\s+([a-h]|[1-8])$/.exec(verb);
-      if (rev) revealLie(rev[1], "", "");
-      else if (verb === "end") endPoll("manual");
-      else if (verb === "cancel") cancelPoll();
-      else if (verb === "restart") restartPoll();
-      else if (verb === "undo") undo();
-      else if (ext) extendPoll(ext[1] ? num(ext[1], 15) : 15);
-      else if (verb === "results") {
+      var parts = rest.split(/\s+/), verb = String(parts[0] || "").toLowerCase();
+      var more = rest.replace(/^\S+\s*/, "").trim(), what = more.toLowerCase();
+      if (verb === "start") {
+        var parsed = parseStart(more);
+        if (parsed) startPoll(parsed.labels, parsed.duration);
+      }
+      else if (verb === "add") { if (!what || /^\d+$/.test(what)) extendPoll(what ? num(what, 15) : 15); }
+      else if (verb === "reveal") { if (/^([a-h]|[1-8])$/.test(what)) revealLie(what, "", ""); }
+      else if (verb === "show" && what === "scores") showScores();
+      else if (verb === "clear" && what === "scores") clearScores();
+      else if (verb === "show" && what === "results") {
         if (poll && poll.result) {
           if (poll.status === "board") delete poll.praising;   // from the leaderboard, the reveal plays again
           poll.status = "ended"; render(); scheduleHide();
         }
-      } else if (verb === "scores") {
-        showScores();
-      } else if (verb === "scores clear") {
-        clearScores();
-      } else if (verb === "hide") {
-        if (poll) { poll.status = "hidden"; stopTicking(); saveState(); render(); }
-      } else {
-        var parsed = parseStart(rest);
-        if (parsed) startPoll(parsed.labels, parsed.duration);
       }
+      else if (what) return;
+      else if (verb === "end") endPoll("manual");
+      else if (verb === "cancel") cancelPoll();
+      else if (verb === "restart") restartPoll();
+      else if (verb === "undo") undo();
+      else if (verb === "hide") { if (poll) { poll.status = "hidden"; stopTicking(); saveState(); render(); } }
       return;
     }
 

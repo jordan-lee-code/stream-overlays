@@ -2,7 +2,7 @@
   "width": 440,
   "height": 170,
   "fields": {},
-  "script": "chat(\"!bar set 42\",{mod:true});",
+  "script": "chat(\"!rage set 42\",{mod:true});",
   "pictures": [
     {
       "file": "filling.png",
@@ -15,7 +15,7 @@
       "width": 460,
       "height": 190,
       "base": "scene",
-      "script": "chat(\"!bar lock 90\",{mod:true});"
+      "script": "chat(\"!rage lock 90\",{mod:true});"
     },
     {
       "file": "save-window.png",
@@ -24,7 +24,7 @@
       "fields": {
         "themePreset": "glass"
       },
-      "script": "chat(\"!bar fill\",{mod:true});"
+      "script": "chat(\"!rage fill\",{mod:true});"
     },
     {
       "file": "custom.png",

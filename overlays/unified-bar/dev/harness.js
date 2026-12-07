@@ -9,7 +9,7 @@
     "storeKey": "unifiedbar_v1",
     "timeMachine": true,
     "noChat": false,
-    "chatDefault": "!bar add 4 clock",
+    "chatDefault": "!bar add clock 4",
     "sections": [
       {
         "title": "Things that happen",

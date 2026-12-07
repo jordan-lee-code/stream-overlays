@@ -6,7 +6,7 @@
     "bannerSeconds": 1,
     "decayPerMinute": 0
   },
-  "script": "chat('!hype level 3');chat('!hype add 120');",
+  "script": "chat('!hype set level 3');chat('!hype add 120');",
   "pictures": [
     {
       "file": "default.png",
@@ -17,7 +17,7 @@
         "bannerSeconds": 1,
         "decayPerMinute": 0
       },
-      "script": "chat('!hype level 3');chat('!hype add 120');"
+      "script": "chat('!hype set level 3');chat('!hype add 120');"
     },
     {
       "file": "levelup.png",
@@ -28,7 +28,7 @@
         "bannerSeconds": 60,
         "decayPerMinute": 0
       },
-      "script": "chat('!hype level 2');chat('!hype add 60');chat('!hype add 150');"
+      "script": "chat('!hype set level 2');chat('!hype add 60');chat('!hype add 150');"
     },
     {
       "file": "custom.png",
@@ -50,7 +50,7 @@
         "borderColor": "#FF8FC7",
         "title": "Chat energy"
       },
-      "script": "chat('!hype level 3');chat('!hype add 120');"
+      "script": "chat('!hype set level 3');chat('!hype add 120');"
     },
     {
       "file": "decorations.png",

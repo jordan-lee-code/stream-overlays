@@ -1,7 +1,7 @@
 {
   "command": {
     "type": "text",
-    "label": "Command word. Anyone can type it alone to make the sticker pop. Mods can adjust it: !squats -5, !squats set 30, !squats reset, !squats lock, !squats unlock",
+    "label": "Command word, followed by an action: show, add, subtract, set, reset, lock or unlock",
     "value": "!squats",
     "group": "Commands"
   },

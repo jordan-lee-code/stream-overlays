@@ -170,12 +170,12 @@ class LiveVersions(AppCase):
         for who in ("ann", "bea", "cal"):
             say("1", who)
         self.assertEqual(kept(), [], "no poll is open")
-        say("!vote Pizza, Tacos", "ann")                           # a viewer cannot open one
+        say("!poll start Pizza, Tacos", "ann")                    # a viewer cannot open one
         say("pizza", "ann")
-        say("!vote 30s Pizza, Tacos", "me", boss=True)
+        say("!poll start 30s Pizza, Tacos", "me", boss=True)
         for text, who in (("tacos", "ann"), ("B", "bea"), ("#1", "cal"), ("i love pizza so much", "cal"), ("3", "cal"), ("hello there", "bea")):
             say(text, who)
-        self.assertEqual(kept(), ["!vote Pizza, Tacos", "!vote 30s Pizza, Tacos", "tacos", "B", "#1"])
+        self.assertEqual(kept(), ["!poll start Pizza, Tacos", "!poll start 30s Pizza, Tacos", "tacos", "B", "#1"])
         now = self.app.ballot.clock
         self.app.ballot.clock = lambda: now() + 200
         say("pizza", "bea")

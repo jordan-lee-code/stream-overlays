@@ -4,7 +4,7 @@
   "fields": {
     "animate": false
   },
-  "script": "chat('!reminder 1s clean room');chat('!reminder 12m call mum');",
+  "script": "chat('!reminder add 1s clean room');chat('!reminder add 12m call mum');",
   "pictures": [
     {
       "file": "default.png",
@@ -13,7 +13,7 @@
       "fields": {
         "animate": false
       },
-      "script": "chat('!reminder 1s clean room');"
+      "script": "chat('!reminder add 1s clean room');"
     },
     {
       "file": "several.png",
@@ -22,7 +22,7 @@
       "fields": {
         "animate": false
       },
-      "script": "chat('!reminder 1s clean room');chat('!reminder 1s drink some water');chat('!reminder 1s call mum');chat('!reminder 1s stretch');chat('!reminder 20m feed the cat');"
+      "script": "chat('!reminder add 1s clean room');chat('!reminder add 1s drink some water');chat('!reminder add 1s call mum');chat('!reminder add 1s stretch');chat('!reminder add 20m feed the cat');"
     },
     {
       "file": "custom.png",
@@ -41,7 +41,7 @@
         "borderColor": "#FF8FC7",
         "title": "Heads up"
       },
-      "script": "chat('!reminder 1s clean room');"
+      "script": "chat('!reminder add 1s clean room');"
     },
     {
       "file": "decorations.png",

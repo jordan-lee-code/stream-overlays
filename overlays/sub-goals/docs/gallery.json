@@ -5,7 +5,7 @@
     "unlockSeconds": 1,
     "animate": false
   },
-  "script": "chat(\"!incentive add 5 Karaoke stream\");chat(\"!incentive add 10 Play a game\");chat(\"!incentive add 15 Q and A\");chat(\"!incentive add 25 Art stream\");sub({bulkGifted:true,gifted:true,amount:12});",
+  "script": "chat(\"!subgoals add incentive 5 Karaoke stream\");chat(\"!subgoals add incentive 10 Play a game\");chat(\"!subgoals add incentive 15 Q and A\");chat(\"!subgoals add incentive 25 Art stream\");sub({bulkGifted:true,gifted:true,amount:12});",
   "pictures": [
     {
       "file": "screenshot.png",
@@ -17,7 +17,7 @@
       "file": "bits.png",
       "width": 620,
       "height": 600,
-      "script": "chat(\"!incentive add 5 Karaoke stream\");chat(\"!incentive add 10 Play a game\");chat(\"!incentive add 15 Q and A\");sub({bulkGifted:true,gifted:true,amount:6});cheer(150,\"Dev\");cheer(350,\"Alice\");",
+      "script": "chat(\"!subgoals add incentive 5 Karaoke stream\");chat(\"!subgoals add incentive 10 Play a game\");chat(\"!subgoals add incentive 15 Q and A\");sub({bulkGifted:true,gifted:true,amount:6});cheer(150,\"Dev\");cheer(350,\"Alice\");",
       "fields": {
         "unlockSeconds": 1,
         "animate": false
@@ -32,7 +32,7 @@
         "unlockSeconds": 1,
         "animate": false
       },
-      "script": "chat(\"!incentive add 5 Karaoke stream\");chat(\"!incentive add 10 Play a game\");chat(\"!incentive add 15 Q and A\");chat(\"!incentive add 25 Art stream\");chat(\"!incentive stop\");"
+      "script": "chat(\"!subgoals add incentive 5 Karaoke stream\");chat(\"!subgoals add incentive 10 Play a game\");chat(\"!subgoals add incentive 15 Q and A\");chat(\"!subgoals add incentive 25 Art stream\");chat(\"!subgoals stop\");"
     },
     {
       "file": "thank-you.png",
@@ -42,7 +42,7 @@
         "unlockSeconds": 1,
         "animate": false
       },
-      "script": "chat(\"!incentive add 5 Karaoke stream\");chat(\"!incentive add 10 Play a game\");chat(\"!incentive add 15 Q and A\");sub({bulkGifted:true,gifted:true,amount:15});"
+      "script": "chat(\"!subgoals add incentive 5 Karaoke stream\");chat(\"!subgoals add incentive 10 Play a game\");chat(\"!subgoals add incentive 15 Q and A\");sub({bulkGifted:true,gifted:true,amount:15});"
     },
     {
       "file": "custom-theme.png",
@@ -63,7 +63,7 @@
         "animate": false,
         "title": "Stream goals"
       },
-      "script": "chat(\"!incentive add 5 Karaoke stream\");chat(\"!incentive add 10 Play a game\");chat(\"!incentive add 15 Q and A\");chat(\"!incentive add 25 Art stream\");sub({bulkGifted:true,gifted:true,amount:8});"
+      "script": "chat(\"!subgoals add incentive 5 Karaoke stream\");chat(\"!subgoals add incentive 10 Play a game\");chat(\"!subgoals add incentive 15 Q and A\");chat(\"!subgoals add incentive 25 Art stream\");sub({bulkGifted:true,gifted:true,amount:8});"
     },
     {
       "file": "decorations.png",

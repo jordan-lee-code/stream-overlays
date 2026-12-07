@@ -742,22 +742,24 @@
     var d = (event && event.data) || {};
     var words = String(d.text || "").replace(/^\s+|\s+$/g, "").split(/\s+/);
     if (words[0].toLowerCase() !== cfg.command.toLowerCase() || !canManage(cfg, rolesOf(d))) return;
-    var verb = String(words[1] || "").toLowerCase(), slot = parseInt(words[2], 10), name, lists;
+    var verb = String(words[1] || "").toLowerCase(), slot, name, lists;
     if (verb === "hide") state.hidden = true;
-    else if (verb === "on") state.hidden = false;
+    else if (verb === "show" && !words[2]) state.hidden = false;
     else if (verb === "next") slots.forEach(function (s) { s.since = 0; });
     else if (verb === "reset") { state.slots = null; state.hidden = false; }
-    else if (verb === "add" && slot >= 1 && slot <= SLOTS) {
-      name = cardName(words.slice(3).join(""));
-      if (!name) return;
+    else if (verb === "add") {
+      slot = parseInt(words[words.length - 1], 10);                  // !bar add clock 2: what, then where
+      name = cardName(words.slice(2, -1).join(""));
+      if (!name || !(slot >= 1 && slot <= SLOTS)) return;
       lists = JSON.parse(JSON.stringify(wanted()));
       if (lists[slot - 1].indexOf(name) === -1) lists[slot - 1].push(name);
       state.slots = lists; state.from = JSON.stringify(cfg.slots); push(name);
-    } else if (verb === "remove") {
-      name = cardName(words.slice(isNaN(slot) ? 2 : 3).join(""));
-      if (!name && isNaN(slot)) return;
+    } else if (verb === "remove" || verb === "clear") {
+      var part = parseInt(words[words.length - 1], 10), where = !isNaN(part) && words.length > 2;
+      name = verb === "remove" ? cardName(words.slice(2, where ? -1 : words.length).join("")) : "";
+      if (verb === "remove" ? !name : !(where && words.length === 3)) return;
       lists = wanted().map(function (list, i) {
-        if (!isNaN(slot) && i !== slot - 1) return list.slice();
+        if (where && i !== part - 1) return list.slice();
         return name ? list.filter(function (n) { return n !== name; }) : [];
       });
       state.slots = lists; state.from = JSON.stringify(cfg.slots);

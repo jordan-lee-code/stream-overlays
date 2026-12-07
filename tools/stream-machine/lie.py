@@ -134,7 +134,7 @@ class Lie:
         state = self.where()
         row = self.find(state["current"])
         if not row:
-            return "That is everyone in the running order. !liereset starts again."
+            return "That is everyone in the running order. !lie reset starts again."
         if state["stage"] == 0:
             self.move(state, {"current": row["number"], "stage": 1, "shown": {"number": row["number"], "who": row["username"], "answers": answers_of(row)}},
                       {"number": row["number"], "part": "who"})

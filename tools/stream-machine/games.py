@@ -20,10 +20,10 @@ from twitch import TwitchError
 
 GAMES = {"wheel": {"overlay": "giveaway-wheel", "title": "Giveaway Wheel"},
          "lie": {"overlay": "spot-the-lie", "title": "Two Truths and a Lie"}}
-LIE_COMMANDS = {"!lie": "step", "!lieprev": "prev", "!lienext": "next", "!liereset": "reset", "!lierefresh": "refresh"}
+LIE_COMMANDS = {"!lie next": "step", "!lie back": "prev", "!lie skip": "next", "!lie reset": "reset", "!lie reload": "refresh"}
 # The wheel's rules as the Games page keeps them: name -> (kind, usual)
 WHEEL = {"who": (("anyone", "followers", "subscribers"), "followers"), "whoCanSpin": (("mods", "broadcaster"), "mods"),
-         "followedBy": ("day", ""), "command": ("word", "!spin"), "joinWords": ("words", "!enter, !join"),
+         "followedBy": ("day", ""), "command": ("word", "!giveaway"), "joinWords": ("words", "!enter, !join"),
          "confirm": (bool, True), "removeWinner": (bool, True), "subWeight": ((1, 100), 1), "vipWeight": ((1, 100), 1),
          "maxEntries": ((0, 100000), 0)}
 MISSED_AFTER_MS = 5000          # chat out of reach for this long is worth asking people to enter again
@@ -292,7 +292,7 @@ class Games:
             self.wheel.message(giveaway.chat_message(event))
         if not self.config("lie")["on"]:
             return
-        word = str((event.get("message") or {}).get("text", "")).strip().lower()
+        word = " ".join(str((event.get("message") or {}).get("text", "")).lower().split())
         staff = event.get("chatter_user_id") == event.get("broadcaster_user_id") or \
             any(str(b.get("set_id")) in ("moderator", "broadcaster") for b in event.get("badges") or [])
         if word in LIE_COMMANDS and staff:

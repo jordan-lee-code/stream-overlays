@@ -2,7 +2,7 @@
   "width": 300,
   "height": 200,
   "fields": {},
-  "script": "chat(\"!vote\");function vote(n,k,t){for(var i=0;i<n;i++)chat(t,{nick:k+i});} vote(5,\"a\",\"a\");vote(8,\"b\",\"b\");vote(3,\"c\",\"c\");",
+  "script": "chat(\"!lie start\");function vote(n,k,t){for(var i=0;i<n;i++)chat(t,{nick:k+i});} vote(5,\"a\",\"a\");vote(8,\"b\",\"b\");vote(3,\"c\",\"c\");",
   "pictures": [
     {
       "file": "poll-open.png",
@@ -15,7 +15,7 @@
       "width": 300,
       "height": 210,
       "base": "scene",
-      "script": "chat(\"!vote reveal c\");"
+      "script": "chat(\"!lie reveal c\");"
     },
     {
       "file": "custom.png",

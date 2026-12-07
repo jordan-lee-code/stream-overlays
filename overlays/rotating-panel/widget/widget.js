@@ -517,18 +517,17 @@
     var text = trim(data.text);
     var base = cfg.command.toLowerCase(), low = text.toLowerCase();
     if (low !== base && low.indexOf(base + " ") !== 0) return;
-    var rest = trim(text.slice(base.length));
-    if (!rest) { popTitle(); return; }                     // anyone can ask to see it
-    if (!canManage(cfg, rolesOf(data))) return;
-    var m = /^(\S+)\s*(.*)$/.exec(rest), first = m[1].toLowerCase(), more = m[2];
-    switch (first) {
+    var m = /^(\S+)\s*(.*)$/.exec(trim(text.slice(base.length)));
+    if (!m) return;                                         // the word on its own does nothing
+    var verb = m[1].toLowerCase(), more = m[2];
+    if (!canManage(cfg, rolesOf(data))) { if (verb === "show" && !more) popTitle(); return; }   // anyone can ask to see it
+    switch (verb) {
+      case "show": if (/^\d+$/.test(more)) go(parseInt(more, 10)); else if (!more) { hide(false); popTitle(); } return;
       case "next": step(1); return;
-      case "prev": case "back": step(-1); return;
+      case "back": step(-1); return;
       case "pause": pause(true); return;
-      case "resume": case "play": pause(false); return;
-      case "off": case "hide": hide(true); return;
-      case "on": case "show": hide(false); return;
-      case "go": if (/^\d+$/.test(more)) go(parseInt(more, 10)); return;
+      case "resume": pause(false); return;
+      case "hide": hide(true); return;
     }
   }
   function handleButton(field) {

@@ -662,9 +662,9 @@
     if (low !== base && low.indexOf(base + " ") !== 0) return;
     var args = text.slice(base.length).replace(/^\s+|\s+$/g, "").split(/\s+/);
     var verb = (args.shift() || "").toLowerCase();
-    if (!verb) { popTitle(); return; }                     // anyone can ask to see it
-    if (!canManage(cfg, rolesOf(data))) return;
     var kind = (args[0] || "").toLowerCase();
+    if (verb === "show" && !kind) { popTitle(); return; }  // anyone can ask to see it
+    if (!verb || !canManage(cfg, rolesOf(data))) return;
     if (KINDS.indexOf(kind) === -1) kind = "";
     var n = parseAmount(args.slice(1).join(" "), kind === "tips");
     switch (verb) {
@@ -673,11 +673,12 @@
       case "add":
         if (!kind || isNaN(n)) break;
         if (n > 0) count(kind, n, true);                       // adding fills and celebrates like a real event
-        else if (n < 0) setCount(kind, state.counts[kind] + n); // taking some off is a correction
         break;
       case "pause": state.paused = true; save(); render(); break;
       case "resume": state.paused = false; save(); render(); break;
-      case "snapshot": if (kind === "" && (args[0] || "").toLowerCase() === "hide") hideSnapshot(); else showSnapshot(); break;
+      case "subtract": if (kind && n > 0) setCount(kind, state.counts[kind] - n); break;
+      case "show": if ((args[0] || "").toLowerCase() === "snapshot") showSnapshot(); break;
+      case "hide": if ((args[0] || "").toLowerCase() === "snapshot") hideSnapshot(); break;
     }
   }
   // A snapshot is the settings and the saved counts as they are right now, as one line of text, so a problem seen on stream can be

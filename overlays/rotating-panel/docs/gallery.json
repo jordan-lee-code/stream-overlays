@@ -4,7 +4,7 @@
   "fields": {
     "animate": false
   },
-  "script": "chat('!panel go 2');",
+  "script": "chat('!panel show 2');",
   "pictures": [
     {
       "file": "default.png",
@@ -13,7 +13,7 @@
       "fields": {
         "animate": false
       },
-      "script": "chat('!panel go 2');"
+      "script": "chat('!panel show 2');"
     },
     {
       "file": "command.png",
@@ -22,7 +22,7 @@
       "fields": {
         "animate": false
       },
-      "script": "chat('!panel go 3');"
+      "script": "chat('!panel show 3');"
     },
     {
       "file": "custom.png",
@@ -41,7 +41,7 @@
         "title": "Say hello",
         "entry2": "Discord | come and hang out"
       },
-      "script": "chat('!panel go 2');"
+      "script": "chat('!panel show 2');"
     },
     {
       "file": "decorations.png",

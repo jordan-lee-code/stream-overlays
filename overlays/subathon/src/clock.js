@@ -459,36 +459,39 @@
     if (!canManage(roles)) return;
     var args = text.slice(base.length).replace(/^\s+|\s+$/g, "").split(/\s+/);
     var verb = (args.shift() || "").toLowerCase();
-    if (args.length === 1 && args[0] === "") args = [];
+    var what = String(args[0] || "").toLowerCase();
+    if (/^(incentive|incentives|subs|bits|tips)$/.test(what)) return;     // those are for the goals, which share the word
     var rest = args.join(" ");
     var ms;
     switch (verb) {
-      case "": showFeed(true); break;
+      case "show": showFeed(true); break;
       case "add": ms = parseDuration(rest); if (!isNaN(ms) && ms > 0) adjust(ms, "added by hand"); break;
-      case "subtract": case "remove":
-        ms = parseDuration(rest); if (!isNaN(ms) && ms > 0) adjust(-ms, "taken off by hand"); break;
+      case "subtract": ms = parseDuration(rest); if (!isNaN(ms) && ms > 0) adjust(-ms, "taken off by hand"); break;
       case "set":
+        if (what === "day") { var dn = parseDay(args[1] || ""); if (!isNaN(dn)) setDay(dn); break; }
+        if (what === "powerup") {
+          if (String(args[1] || "").toLowerCase() === "off") { stopPower(); break; }
+          var mult = num(args[1], NaN);
+          if (isNaN(mult)) mult = cfg.powerMult;
+          var dur = args[2] !== undefined ? parseDuration(args[2]) : NaN;
+          var ev = args[3] !== undefined ? parseInt(args[3], 10) : 0;
+          startPower(mult, isNaN(dur) ? 0 : dur, isNaN(ev) ? 0 : ev);
+          break;
+        }
         ms = parseDuration(rest);
         if (!isNaN(ms)) { settle(); state.remaining = ms; state.ended = ms <= 0; if (ms <= 0) state.running = false; save(); render(); }
         break;
       case "pause": pause(); break;
-      case "resume": case "start": resume(); break;
+      case "resume": resume(); break;
       case "lock": state.locked = true; save(); render(); break;
       case "unlock": state.locked = false; save(); render(); break;
       case "release": release(); break;
-      case "capreset": resetCap(); break;
-      case "reset": if (roles.broadcaster) applyStart(); break;
-      case "day": var dn = parseDay(args[0] || ""); if (!isNaN(dn)) setDay(dn); break;
+      case "reset":
+        if (what === "cap") resetCap();
+        else if (!what && roles.broadcaster) applyStart();
+        break;
       case "sleep": state.sleeping = true; save(); render(); break;
       case "wake": state.sleeping = false; save(); render(); break;
-      case "powerup": case "power":
-        if ((args[0] || "").toLowerCase() === "off" || (args[0] || "").toLowerCase() === "stop") { stopPower(); break; }
-        var mult = num(args[0], NaN);
-        if (isNaN(mult)) mult = cfg.powerMult;
-        var dur = args[1] !== undefined ? parseDuration(args[1]) : NaN;
-        var ev = args[2] !== undefined ? parseInt(args[2], 10) : 0;
-        startPower(mult, isNaN(dur) ? 0 : dur, isNaN(ev) ? 0 : ev);
-        break;
     }
   }
 

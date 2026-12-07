@@ -1,6 +1,6 @@
 # Reminder Overlay
 
-A StreamElements custom widget for the things you promised yourself you would do while streaming. Type `!reminder 15m clean room`, and it appears on screen with a countdown on the right. When the countdown runs out it changes to "due" and stays there, through a refresh and however long you ignore it, until you type `!reminder clear`.
+A StreamElements custom widget for the things you promised yourself you would do while streaming. Type `!reminder add 15m clean room`, and it appears on screen with a countdown on the right. When the countdown runs out it changes to "due" and stays there, through a refresh and however long you ignore it, until you type `!reminder clear`.
 
 <p align="center"><img src="docs/default.png" alt="A soft black rounded card with a reminder that is due, saying clean room with the word due on the right, above a second reminder counting down" width="380"></p>
 
@@ -9,7 +9,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 ## Features
 
 - Stays put in OBS: the panel is always as tall as the box you draw, with its list starting at the top so that its heading holds still, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
-- Set from chat: `!reminder 15m clean room`, with times like `90s`, `1h30m`, `1:30:00` or a bare number of minutes.
+- Set from chat: `!reminder add 15m clean room`, with times like `90s`, `1h30m`, `1:30:00` or a bare number of minutes.
 - Gone when idle: with nothing to show, the whole widget disappears and leaves its box empty, and it comes back when a reminder is due, or is waiting if you show those.
 - A countdown on every reminder: the words on the left and a timer on the right, which counts down while it waits and turns to "due" when it runs out.
 - Stays until cleared: a reminder that is due is never timed out. It survives a refresh, and one that came due while the overlay was closed shows as soon as it loads.
@@ -84,17 +84,17 @@ The widget reads Twitch chat and events through StreamElements, so it works as s
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!reminder` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!reminder show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
-| `!reminder 15m clean room` | Shows "clean room" in fifteen minutes. |
-| `!reminder 1h30m` | Shows the default text in an hour and a half. |
+| `!reminder add 15m clean room` | Shows "clean room" in fifteen minutes. |
+| `!reminder add 1h30m` | Shows the default text in an hour and a half. |
 | `!reminder clear` | Takes away the reminders that are showing. Ones still waiting are kept. |
 | `!reminder clear all` | Takes away everything, waiting ones too. |
 | `!reminder snooze 10m` | Hides the reminders that are showing, and brings them back in ten minutes. A bare `snooze` uses the default time. |
-| `!reminder cancel 2` | Cancels the second waiting reminder, soonest first. |
-| `!reminder cancel room` | Cancels the first waiting reminder with those words in it. |
+| `!reminder remove 2` | Cancels the second waiting reminder, soonest first. |
+| `!reminder remove room` | Cancels the first waiting reminder with those words in it. |
 
 **Writing the time.** The time is the first word after the command, with no spaces inside it: `90s`, `15m`, `1h30m`, `1d`, `1.5h`, `1:30:00` (hours, minutes, seconds), `5:00` (minutes and seconds), or a bare number, which is minutes. Everything after it is the reminder. A reminder can be set up to two days ahead.
 

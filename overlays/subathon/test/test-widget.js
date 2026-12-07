@@ -189,9 +189,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   tip(0); tip(-3); cheer(0); await settled();
   ok(clock() === "10:00:00", "empty tips and cheers add nothing");
   await load({ tmStart: "10:00:00" });
-  boss("!incentive stop"); sub({ amount: 1 }); cheer(500); tip(2); await settled();
+  boss("!subathon stop subs"); sub({ amount: 1 }); cheer(500); tip(2); await settled();
   ok(clock() === "10:02:00", "stopping the goals' tracking also stops sub and bits time, while tips still count (" + clock() + ")");
-  boss("!incentive start"); sub({ amount: 1 }); await settled();
+  boss("!subathon start subs"); sub({ amount: 1 }); await settled();
   ok(clock() === "10:07:00", "starting it again lets subs add time again (" + clock() + ")");
 
   console.log("\n[manual time and chat commands]");
@@ -211,7 +211,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(clock() === "09:00:00", "the Subtract button takes it off (" + clock() + ")");
   button("tmApply"); await settled();
   ok(clock() === "10:00:00", "Apply puts the clock back on the start time");
-  boss("!subathon"); await settled();
+  boss("!subathon show"); await settled();
   chat("!subathon add 1h", { nick: "RandomViewer" }); await settled();
   ok(clock() === "10:00:00", "a viewer cannot change the clock");
   chat("!subathon add 1h", { mod: true, nick: "Mod" }); await settled();
@@ -233,7 +233,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   console.log("\n[power-ups and sleep mode]");
   await load({ tmStart: "10:00:00" });
-  boss("!subathon powerup 2 30m"); await settled();
+  boss("!subathon set powerup 2 30m"); await settled();
   ok(/x2 power-up/.test(status()), "a power-up shows in the status (" + status() + ")");
   sub({ amount: 1, name: "Ida" }); await settled();
   ok(clock() === "10:10:00", "it doubles what comes in (" + clock() + ")");
@@ -243,14 +243,14 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   const afterExpiry = clock(); sub({ amount: 1, name: "Kit" }); await settled();
   const base = parseClock(afterExpiry); ok(parseClock(clock()) - base === 300, "after it ends a sub adds the plain 5 minutes again");
   await load({ tmStart: "10:00:00" });
-  boss("!subathon powerup 3 0 2"); await settled();
+  boss("!subathon set powerup 3 0 2"); await settled();
   ok(/x3 power-up 2 events/.test(status()), "a power-up can run for a number of events (" + status() + ")");
   sub({ amount: 1 }); sub({ amount: 1 }); sub({ amount: 1 }); await settled();
   ok(clock() === "10:35:00", "two events at x3 then one at x1: 15 + 15 + 5 minutes (" + clock() + ")");
   ok(!/power-up/.test(status()), "and it is gone afterwards");
   await load({ tmStart: "10:00:00" });
-  boss("!subathon powerup 2 1h"); boss("!subathon powerup off"); sub({ amount: 1 }); await settled();
-  ok(clock() === "10:05:00", "!subathon powerup off ends it");
+  boss("!subathon set powerup 2 1h"); boss("!subathon set powerup off"); sub({ amount: 1 }); await settled();
+  ok(clock() === "10:05:00", "!subathon set powerup off ends it");
   await load({ tmStart: "10:00:00", tmPowerMult: 4, tmPowerDuration: "10m" });
   button("tmPowerGo"); sub({ amount: 1 }); await settled();
   ok(clock() === "10:20:00", "the Start button uses the multiplier and length from the settings (" + clock() + ")");
@@ -261,7 +261,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(/sleep x0.5/.test(status()), "sleep mode shows in the status (" + status() + ")");
   sub({ amount: 1 }); await settled();
   ok(clock() === "10:02:30", "and halves what comes in (" + clock() + ")");
-  boss("!subathon powerup 2 1h"); sub({ amount: 1 }); await settled();
+  boss("!subathon set powerup 2 1h"); sub({ amount: 1 }); await settled();
   ok(clock() === "10:07:30", "sleep and a power-up multiply together, so x2 and x0.5 is a plain 5 minutes (" + clock() + ")");
   boss("!subathon wake"); await settled();
   ok(!/sleep/.test(status()), "!subathon wake ends sleep mode");
@@ -290,7 +290,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   sub({ amount: 1 }); await settled();
   ok(clock() === "15:00:00" && /banked 5:00/.test(status()), "but it uses up the allowance, so subs bank afterwards");
   await load({ tmStart: "10:00:00", tmCapEnabled: true, tmCap: "10:30:00" });
-  boss("!subathon set 8:00:00"); boss("!subathon capreset"); await settled();
+  boss("!subathon set 8:00:00"); boss("!subathon reset cap"); await settled();
   ok(/room 2:30:00/.test(status()), "capreset counts the cap from the clock as it is now (" + status() + ")");
   await load({ tmStart: "10:00:00", tmCapEnabled: true, tmCap: "garbage" });
   sub({ amount: 1 }); await settled();
@@ -393,20 +393,20 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(/^Day 1\b/.test(status()), "the day survives a refresh (" + status() + ")");
   fake = at(10, 12);
   await load({ tmStart: "200:00:00", tmShowDay: true });
-  boss("!subathon day 5"); ok(/^Day 5\b/.test(status()), "!subathon day 5 sets it (" + status() + ")");
+  boss("!subathon set day 5"); ok(/^Day 5\b/.test(status()), "!subathon set day 5 sets it (" + status() + ")");
   button("tmResume"); await advance(1000); ok(/^Day 5\b/.test(status()), "and the clock running does not immediately add one (" + status() + ")");
-  boss("!subathon day +1"); ok(/^Day 6\b/.test(status()), "!subathon day +1 (" + status() + ")");
-  boss("!subathon day -2"); ok(/^Day 4\b/.test(status()), "!subathon day -2 (" + status() + ")");
-  boss("!subathon day 0"); boss("!subathon day -50"); ok(/^Day 1\b/.test(status()) || /^Day 4\b/.test(status()), "it never goes below 1");
-  boss("!subathon day nonsense"); boss("!subathon day"); boss("!subathon day 2.5x"); ok(true, "(unreadable ones are ignored)");
-  await load({ tmStart: "200:00:00", tmShowDay: true }); boss("!subathon day 4"); button("tmDayNext"); ok(/^Day 5\b/.test(status()), "the Next day button");
+  boss("!subathon set day +1"); ok(/^Day 6\b/.test(status()), "!subathon set day +1 (" + status() + ")");
+  boss("!subathon set day -2"); ok(/^Day 4\b/.test(status()), "!subathon set day -2 (" + status() + ")");
+  boss("!subathon set day 0"); boss("!subathon set day -50"); ok(/^Day 1\b/.test(status()) || /^Day 4\b/.test(status()), "it never goes below 1");
+  boss("!subathon set day nonsense"); boss("!subathon set day"); boss("!subathon set day 2.5x"); ok(true, "(unreadable ones are ignored)");
+  await load({ tmStart: "200:00:00", tmShowDay: true }); boss("!subathon set day 4"); button("tmDayNext"); ok(/^Day 5\b/.test(status()), "the Next day button");
   button("tmDayPrev"); button("tmDayPrev"); ok(/^Day 3\b/.test(status()), "and the Previous day button");
-  chat("!subathon day 9", { nick: "Viewer" }); ok(/^Day 3\b/.test(status()), "a viewer cannot change it");
+  chat("!subathon set day 9", { nick: "Viewer" }); ok(/^Day 3\b/.test(status()), "a viewer cannot change it");
   button("tmApply"); await settled(); ok(/^Day 1\b/.test(status()), "Apply puts it back to Day 1");
   await load({ tmStart: "200:00:00", tmShowDay: true, tmDayMode: "elapsed" });
-  boss("!subathon day 4"); ok(/^Day 4\b/.test(status()), "the 24 hour mode can be set by hand too (" + status() + ")");
+  boss("!subathon set day 4"); ok(/^Day 4\b/.test(status()), "the 24 hour mode can be set by hand too (" + status() + ")");
   button("tmResume"); await advance(25 * 3600000); ok(/^Day 5\b/.test(status()), "and carries on from there (" + status() + ")");
-  boss("!subathon day -1"); ok(/^Day 4\b/.test(status()), "!subathon day -1 moves from the number on screen (" + status() + ")");
+  boss("!subathon set day -1"); ok(/^Day 4\b/.test(status()), "!subathon set day -1 moves from the number on screen (" + status() + ")");
   button("tmDayNext"); ok(/^Day 5\b/.test(status()), "so does the Next day button");
   await reload(); ok(/^Day 5\b/.test(status()), "the shift survives a refresh (" + status() + ")");
   button("tmApply"); await settled(); ok(/^Day 1\b/.test(status()), "and Apply clears it");
@@ -418,10 +418,10 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   await advance(17 * 3600000); ok(/^Day 2\b/.test(status()), "the next morning is Day 2 (" + status() + ")");
   button("tmPause"); await advance(5 * 24 * 3600000);
   ok(/^Day 7\b/.test(status()), "five days off later it is Day 7, because the date is what counts (" + status() + ")");
-  boss("!subathon day 3"); ok(/^Day 3\b/.test(status()), "!subathon day 3 sets it (" + status() + ")");
+  boss("!subathon set day 3"); ok(/^Day 3\b/.test(status()), "!subathon set day 3 sets it (" + status() + ")");
   await advance(2 * 24 * 3600000); ok(/^Day 5\b/.test(status()), "and it carries on counting dates from there (" + status() + ")");
-  boss("!subathon day +1"); ok(/^Day 6\b/.test(status()), "!subathon day +1 (" + status() + ")");
-  boss("!subathon day -50"); ok(/^Day 1\b/.test(status()), "never below 1 (" + status() + ")");
+  boss("!subathon set day +1"); ok(/^Day 6\b/.test(status()), "!subathon set day +1 (" + status() + ")");
+  boss("!subathon set day -50"); ok(/^Day 1\b/.test(status()), "never below 1 (" + status() + ")");
   fake = at(10, 12);
   await load({ tmStart: "200:00:00", tmShowDay: true, tmDayMode: "date", tmDayRollover: 0 });
   button("tmResume"); await advance(11 * 3600000 + 1800000); ok(/^Day 1\b/.test(status()), "the rollover hour applies here too (23:30 is Day 1) (" + status() + ")");
@@ -435,7 +435,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   fake = at(10, 12);
   await load({ tmStart: "200:00:00", tmShowDay: true, tmDayMode: "manual" });
   button("tmResume"); await advance(3 * 24 * 3600000); ok(/^Day 1\b/.test(status()), "in manual mode it never changes by itself (" + status() + ")");
-  boss("!subathon day 3"); ok(/^Day 3\b/.test(status()), "only when you change it");
+  boss("!subathon set day 3"); ok(/^Day 3\b/.test(status()), "only when you change it");
 
   await load({ tmStart: "10:00:00", tmShowOther: true });
   button("tmResume"); await advance(90000); button("tmPause");
@@ -456,7 +456,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   fake += 90000;
   await reload();
   ok(clock() === "10:03:00", "a browser source refresh while running keeps counting down through the gap (10:05:00 - 2 minutes) (" + clock() + ")");
-  button("tmPause"); boss("!subathon lock"); boss("!subathon powerup 2 1h"); fake += 5000;
+  button("tmPause"); boss("!subathon lock"); boss("!subathon set powerup 2 1h"); fake += 5000;
   await reload();
   ok(has("paused") && /locked/.test(status()) && /x2 power-up/.test(status()), "pause, lock and a power-up survive a refresh (" + status() + ")");
   await wait(450);
@@ -464,7 +464,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   console.log("\n[the goals module sits underneath, unchanged]");
   await load({ tmStart: "10:00:00" });
-  boss("!incentive add 5 karaoke"); sub({ amount: 1 }); await settled();
+  boss("!subathon add incentive 5 karaoke"); sub({ amount: 1 }); await settled();
   ok(E("incentive-total").textContent === "1 sub", "the goals still count the same sub that added time (" + E("incentive-total").textContent + ")");
   const moduleJs = fs.readFileSync(ROOT + "/../sub-goals/widget/widget.js", "utf8").trim();
   ok(src.indexOf(moduleJs) !== -1, "widget.js contains the module byte for byte");
@@ -543,7 +543,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   audioLog.length = 0; sub({ amount: 1 }); await settled();
   ok(audioLog.length === 0, "the mute switch silences everything");
   await load({ tmStart: "10:00:00", tmSoundPower: "data:audio/wav;base64,CCCC" });
-  audioLog.length = 0; boss("!subathon powerup 2 10m"); ok(audioLog.length === 1, "starting a power-up plays its sound");
+  audioLog.length = 0; boss("!subathon set powerup 2 10m"); ok(audioLog.length === 1, "starting a power-up plays its sound");
 
   console.log("\n[decorations]");
   {

@@ -127,7 +127,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[starting a poll]");
   load(); await wait(5);
   ok(!shown(), "nothing on screen until a poll opens");
-  chat("!vote Fact A, Fact B, The lie", boss); await wait(5);
+  chat("!lie start Fact A, Fact B, The lie", boss); await wait(5);
   ok(shown(), "the card appears when a poll opens");
   ok(labels().join("|") === "Fact A|Fact B|The lie", "options parsed in order (" + labels().join("|") + ")");
   ok(timer() === 45, "default 45 second clock (" + timer() + ")");
@@ -136,20 +136,20 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // B. permissions
   console.log("\n[permissions]");
   load(); await wait(5);
-  chat("!vote One, Two", { nick: "Randomer" }); await wait(5);
+  chat("!lie start One, Two", { nick: "Randomer" }); await wait(5);
   ok(!shown(), "a viewer cannot open a poll");
-  chat("!vote One, Two", { mod: true }); await wait(5);
+  chat("!lie start One, Two", { mod: true }); await wait(5);
   ok(shown(), "a mod can open a poll");
   load({ whoCanManage: "broadcaster" }); await wait(5);
-  chat("!vote One, Two", { mod: true }); await wait(5);
+  chat("!lie start One, Two", { mod: true }); await wait(5);
   ok(!shown(), "a mod cannot open one in broadcaster-only mode");
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!lie start One, Two", boss); await wait(5);
   ok(shown(), "the broadcaster still can");
 
   // C. how a vote is recognised
   console.log("\n[casting votes]");
   load(); await wait(5);
-  chat("!vote Fact A, Fact B, The lie", boss); await wait(5);
+  chat("!lie start Fact A, Fact B, The lie", boss); await wait(5);
   chat("2", { nick: "ann" });
   ok(votes().join(",") === "0,1,0", "a bare number votes (" + votes().join(",") + ")");
   chat("C", { nick: "ben" });
@@ -165,39 +165,39 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // D. one person, one vote
   console.log("\n[one person, one vote]");
   load(); await wait(5);
-  chat("!vote A thing, B thing", boss); await wait(5);
+  chat("!lie start A thing, B thing", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("1", { nick: "ann" }); chat("1", { nick: "ann" });
   ok(votes().join(",") === "1,0", "the same person voting three times counts once (" + votes().join(",") + ")");
   chat("2", { nick: "ann" });
   ok(votes().join(",") === "0,1", "changing your mind moves the vote across");
   load({ allowChangeVote: false }); await wait(5);
-  chat("!vote A thing, B thing", boss); await wait(5);
+  chat("!lie start A thing, B thing", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("2", { nick: "ann" });
   ok(votes().join(",") === "1,0", "with changes off, the first answer stands");
 
   // E. inline duration
   console.log("\n[inline duration]");
   load(); await wait(5);
-  chat("!vote 60s Fact A, Fact B, The lie", boss); await wait(5);
+  chat("!lie start 60s Fact A, Fact B, The lie", boss); await wait(5);
   ok(timer() === 60, "a leading 60s overrides the 45 second default (" + timer() + ")");
   ok(labels()[0] === "Fact A", "the duration token is not treated as an option");
 
   // F. parsing edges
   console.log("\n[parsing edges]");
   load(); await wait(5);
-  chat("!vote OnlyOne", boss); await wait(5);
+  chat("!lie start OnlyOne", boss); await wait(5);
   ok(!shown(), "one option is not a poll");
-  chat("!vote  Same , same ,  Other ", boss); await wait(5);
+  chat("!lie start Same , same ,  Other ", boss); await wait(5);
   ok(labels().join("|") === "Same|Other", "duplicates collapse and whitespace is tidied (" + labels().join("|") + ")");
-  chat("!vote one,two,three,four,five,six,seven,eight,nine,ten", boss); await wait(5);
+  chat("!lie start one,two,three,four,five,six,seven,eight,nine,ten", boss); await wait(5);
   ok(labels().length === 8, "options are capped at 8 (" + labels().length + ")");
 
   // G. declaring a winner
   console.log("\n[declaring a winner]");
   load(); await wait(5);
-  chat("!vote Fact A, Fact B, The lie", boss); await wait(5);
+  chat("!lie start Fact A, Fact B, The lie", boss); await wait(5);
   chat("3", { nick: "ann" }); chat("3", { nick: "ben" }); chat("1", { nick: "cat" });
-  chat("!vote end", boss); await wait(5);
+  chat("!lie end", boss); await wait(5);
   ok(winners() === 1, "one winner is highlighted (" + winners() + ")");
   ok(html().indexOf('data-votes="2"') > -1, "the winning option kept its two votes");
   ok(eyebrow() === "Chat says", "the result tag reads Chat says (" + eyebrow() + ")");
@@ -206,53 +206,53 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // H. ties and empty polls
   console.log("\n[ties and empty polls]");
   load(); await wait(5);
-  chat("!vote Fact A, Fact B", boss); await wait(5);
+  chat("!lie start Fact A, Fact B", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("2", { nick: "ben" });
-  chat("!vote end", boss); await wait(5);
+  chat("!lie end", boss); await wait(5);
   ok(winners() === 2, "a tie highlights both options (" + winners() + ")");
   ok(eyebrow() === "It's a tie", "the tie tag shows (" + eyebrow() + ")");
   load({ tieBreak: "random" }); await wait(5);
-  chat("!vote Fact A, Fact B", boss); await wait(5);
+  chat("!lie start Fact A, Fact B", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("2", { nick: "ben" });
-  chat("!vote end", boss); await wait(5);
+  chat("!lie end", boss); await wait(5);
   ok(winners() === 1, "random tiebreak picks exactly one (" + winners() + ")");
   load(); await wait(5);
-  chat("!vote Fact A, Fact B", boss); await wait(5);
-  chat("!vote end", boss); await wait(5);
+  chat("!lie start Fact A, Fact B", boss); await wait(5);
+  chat("!lie end", boss); await wait(5);
   ok(winners() === 0 && eyebrow() === "Nobody voted", "an empty poll declares nobody, not a false winner");
 
   // H2. one command word: options start a poll, a lone verb runs it
   console.log("\n[one command word]");
   load(); await wait(5);
-  chat("!vote End of year, Tacos", boss); await wait(5);
+  chat("!lie start End of year, Tacos", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat", "a first option that begins with a verb word still starts a poll (" + elements["vote-hint"].textContent + ")");
-  chat("1", { nick: "ann" }); chat("!vote end", boss); await wait(5);
+  chat("1", { nick: "ann" }); chat("!lie end", boss); await wait(5);
   ok(winners() === 1 && eyebrow() === "Chat says", "while a line that is only the verb ends it (" + eyebrow() + ")");
   load(); await wait(5);
-  chat("!vote Cancel the stream, Keep going", boss); await wait(5);
+  chat("!lie start Cancel the stream, Keep going", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat", "so a poll about cancelling is not a cancel");
-  chat("!vote cancel", { nick: "viewer" }); await wait(5);
+  chat("!lie cancel", { nick: "viewer" }); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat", "and a viewer typing the verb changes nothing");
-  chat("!vote extend 20", boss); chat("!vote extend", boss); await wait(5);
+  chat("!lie add 20", boss); chat("!lie add", boss); await wait(5);
   ok(true, "extend takes a number, or none (15 seconds)");
   load({ command: "!poll" }); await wait(5);
-  chat("!poll One, Two", boss); chat("!vote Three, Four", boss); await wait(5);
+  chat("!poll One, Two", boss); chat("!lie start Three, Four", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat", "the command word is a setting");
 
   // I. cancel: chat was not ready, bin it entirely
   console.log("\n[cancel]");
   load(); await wait(5);
-  chat("!vote Fact A, Fact B", boss); await wait(5);
+  chat("!lie start Fact A, Fact B", boss); await wait(5);
   chat("1", { nick: "ann" });
-  chat("!vote cancel", boss); await wait(5);
+  chat("!lie cancel", boss); await wait(5);
   ok(!shown(), "cancelling takes the card off screen with nothing declared");
 
   // J. restart: same options, clean slate
   console.log("\n[restart]");
   load(); await wait(5);
-  chat("!vote 60s Fact A, Fact B, The lie", boss); await wait(5);
+  chat("!lie start 60s Fact A, Fact B, The lie", boss); await wait(5);
   chat("1", { nick: "ann" }); chat("2", { nick: "ben" });
-  chat("!vote restart", boss); await wait(5);
+  chat("!lie restart", boss); await wait(5);
   ok(shown(), "the card stays up after a restart");
   ok(votes().join(",") === "0,0,0", "restart wipes the votes (" + votes().join(",") + ")");
   ok(labels().join("|") === "Fact A|Fact B|The lie", "restart keeps the same options");
@@ -263,20 +263,20 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // K. extend
   console.log("\n[extend]");
   load(); await wait(5);
-  chat("!vote Fact A, Fact B", boss); await wait(5);
-  chat("!vote extend 20", boss); await wait(5);
+  chat("!lie start Fact A, Fact B", boss); await wait(5);
+  chat("!lie add 20", boss); await wait(5);
   ok(timer() === 65, "20 seconds are added to the clock (" + timer() + ")");
-  chat("!vote extend", boss); await wait(5);
+  chat("!lie add", boss); await wait(5);
   ok(timer() === 80, "a bare extend adds the default 15 (" + timer() + ")");
 
   // L. undo, the actual rollback
   console.log("\n[undo]");
   load(); await wait(5);
-  chat("!vote Fact A, Fact B, The lie", boss); await wait(5);
+  chat("!lie start Fact A, Fact B, The lie", boss); await wait(5);
   chat("3", { nick: "ann" }); chat("3", { nick: "ben" });
-  chat("!vote end", boss); await wait(5);
+  chat("!lie end", boss); await wait(5);
   ok(winners() === 1, "poll ended and declared");
-  chat("!vote undo", boss); await wait(5);
+  chat("!lie undo", boss); await wait(5);
   ok(winners() === 0, "undo takes the result back off");
   ok(votes().join(",") === "0,0,2", "undo keeps the votes that were cast (" + votes().join(",") + ")");
   ok(timer() > 40 && timer() <= 45, "undoing an early end gives back the time that was left (" + timer() + ")");
@@ -285,49 +285,49 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   console.log("\n[undo a cancel]");
   load(); await wait(5);
-  chat("!vote Fact A, Fact B", boss); await wait(5);
+  chat("!lie start Fact A, Fact B", boss); await wait(5);
   chat("1", { nick: "ann" });
-  chat("!vote cancel", boss); await wait(5);
+  chat("!lie cancel", boss); await wait(5);
   ok(!shown(), "cancelled");
-  chat("!vote undo", boss); await wait(5);
+  chat("!lie undo", boss); await wait(5);
   ok(shown() && votes().join(",") === "1,0", "undo brings a cancelled poll back with its votes");
 
   console.log("\n[undo a replaced poll]");
   load(); await wait(5);
-  chat("!vote First A, First B", boss); await wait(5);
+  chat("!lie start First A, First B", boss); await wait(5);
   chat("1", { nick: "ann" });
-  chat("!vote Second A, Second B", boss); await wait(5);
+  chat("!lie start Second A, Second B", boss); await wait(5);
   ok(labels()[0] === "Second A", "a new poll replaces the old one");
-  chat("!vote undo", boss); await wait(5);
+  chat("!lie undo", boss); await wait(5);
   ok(labels()[0] === "First A" && votes().join(",") === "1,0", "undo restores the poll that was replaced");
 
   // M. blind polls
   console.log("\n[blind polls]");
   load({ liveResults: false }); await wait(5);
-  chat("!vote Fact A, Fact B", boss); await wait(5);
+  chat("!lie start Fact A, Fact B", boss); await wait(5);
   chat("1", { nick: "ann" });
   ok(elements["vote-card"].classList.contains("blind"), "a blind poll hides its counts while running");
   ok(html().indexOf("50%") === -1, "no percentages leak into the row while blind");
   ok(total().indexOf("1 vote in") === 0, "the total still shows that votes are landing (" + total() + ")");
-  chat("!vote end", boss); await wait(5);
+  chat("!lie end", boss); await wait(5);
   ok(!elements["vote-card"].classList.contains("blind"), "the counts open up when it ends");
   ok(votes().join(",") === "1,0", "the votes were being counted all along");
 
   // N. hide and re-show
   console.log("\n[hide and re-show]");
   load(); await wait(5);
-  chat("!vote Fact A, Fact B", boss); await wait(5);
+  chat("!lie start Fact A, Fact B", boss); await wait(5);
   chat("1", { nick: "ann" });
-  chat("!vote end", boss); await wait(5);
-  chat("!vote hide", boss); await wait(5);
+  chat("!lie end", boss); await wait(5);
+  chat("!lie hide", boss); await wait(5);
   ok(!shown(), "hide takes the card away");
-  chat("!vote results", boss); await wait(5);
+  chat("!lie show results", boss); await wait(5);
   ok(shown() && winners() === 1, "the result can be put back up");
 
   // O. a browser-source refresh mid-poll
   console.log("\n[surviving a refresh]");
   load(); await wait(5);
-  chat("!vote 60s Fact A, Fact B, The lie", boss); await wait(5);
+  chat("!lie start 60s Fact A, Fact B, The lie", boss); await wait(5);
   chat("3", { nick: "ann" }); chat("3", { nick: "ben" });
   await wait(350);
   elements["vote-options"].innerHTML = "";
@@ -341,13 +341,13 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // P. the clock running out on its own
   console.log("\n[the clock running out]");
   load(); await wait(5);
-  chat("!vote 5s Fact A, Fact B", boss); await wait(5);
+  chat("!lie start 5s Fact A, Fact B", boss); await wait(5);
   chat("1", { nick: "ann" });
   ok(winners() === 0, "still running at the start");
   await wait(5400);
   ok(winners() === 1, "the poll declared itself when the clock ran out");
   ok(eyebrow() === "Chat says", "and tagged the result");
-  chat("!vote undo", boss); await wait(5);
+  chat("!lie undo", boss); await wait(5);
   ok(winners() === 0 && timer() > 0 && timer() <= 15,
     "undoing a poll that ran out reopens it on the grace window (" + timer() + ")");
   ok(votes().join(",") === "1,0", "with the votes it already had (" + votes().join(",") + ")");
@@ -355,18 +355,18 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // Q. option text is escaped, because it comes from chat
   console.log("\n[escaping]");
   load(); await wait(5);
-  chat('!vote <img src=x onerror=alert(1)>, Safe option', boss); await wait(5);
+  chat('!lie start <img src=x onerror=alert(1)>, Safe option', boss); await wait(5);
   ok(html().indexOf("<img") === -1, "html in an option is escaped, not rendered");
   ok(html().indexOf("&lt;img") > -1, "and shows as text instead");
 
   // R. contains mode
   console.log("\n[contains mode]");
   load({ matchMode: "contains" }); await wait(5);
-  chat("!vote pineapple, mushroom", boss); await wait(5);
+  chat("!lie start pineapple, mushroom", boss); await wait(5);
   chat("definitely pineapple for me", { nick: "ann" });
   ok(votes().join(",") === "1,0", "in contains mode the option can sit in a sentence (" + votes().join(",") + ")");
   load(); await wait(5);
-  chat("!vote pineapple, mushroom", boss); await wait(5);
+  chat("!lie start pineapple, mushroom", boss); await wait(5);
   chat("definitely pineapple for me", { nick: "ann" });
   ok(votes().join(",") === "0,0", "in exact mode the same sentence is not a vote");
 
@@ -392,10 +392,10 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load({ themePreset: "custom", cAccent: "#123456" }); await wait(5);
   ok(elements["vote-app"].style["--accent"] === "#123456", "custom uses the colour picker");
   load(); await wait(5);
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!lie start One, Two", boss); await wait(5);
   ok(html().indexOf("--seg:#FFFFFF") > -1 && html().indexOf("--seg:#D9D9D9") > -1, "by default the options are shades of white and grey");
   load({ themePreset: "cosycabin" }); await wait(5);
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!lie start One, Two", boss); await wait(5);
   ok(html().indexOf("--seg:#CB9265") > -1, "each option gets its own colour from a coloured preset's palette");
 
   console.log("\n[scale]");
@@ -413,7 +413,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   delete storeData[KEY];
   lastFD = fieldData();
   window.dispatchEvent(new CustomEvent("onWidgetLoad", { detail: { fieldData: lastFD } }));
-  chat("!vote Fact A, Fact B, The lie", boss);   // no await: the store read is still in flight
+  chat("!lie start Fact A, Fact B, The lie", boss);   // no await: the store read is still in flight
   ok(shown(), "the poll opens straight away");
   await wait(30);
   ok(shown(), "and survives the store answering with nothing");
@@ -425,18 +425,18 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[letters-only polls]");
   const keysOnly = () => elements["vote-card"].classList.contains("keys-only");
   load(); await wait(5);
-  chat("!vote A, B, C, D", boss); await wait(5);
-  ok(keysOnly(), "!vote A, B, C, D is recognised as letters only");
+  chat("!lie start A, B, C, D", boss); await wait(5);
+  ok(keysOnly(), "!lie start A, B, C, D is recognised as letters only");
   ok(labels().length === 0, "no labels are rendered (" + labels().length + ")");
   ok(html().indexOf(">A<") > -1, "the keyword chips are still there to vote with");
   ok(html().indexOf("vote-bar") > -1, "and the bars still show the split");
   chat("1", { nick: "ann" }); chat("d", { nick: "ben" });
   ok(votes().join(",") === "1,0,0,1", "voting still works by number and letter (" + votes().join(",") + ")");
 
-  chat("!vote 1, 2, 3", boss); await wait(5);
-  ok(keysOnly() && labels().length === 0, "!vote 1, 2, 3 is treated the same way");
+  chat("!lie start 1, 2, 3", boss); await wait(5);
+  ok(keysOnly() && labels().length === 0, "!lie start 1, 2, 3 is treated the same way");
 
-  chat("!vote B, A, C", boss); await wait(5);
+  chat("!lie start B, A, C", boss); await wait(5);
   ok(keysOnly() && labels().length === 0, "letters typed out of order still show as A, B, C");
   chat("B", { nick: "ann" });
   ok(votes().join(",") === "0,1,0",
@@ -444,41 +444,41 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   chat("2", { nick: "ben" });
   ok(votes().join(",") === "0,2,0", "the number agrees with the letter");
 
-  chat("!vote 3, 1, 2", boss); await wait(5);
+  chat("!lie start 3, 1, 2", boss); await wait(5);
   ok(keysOnly() && labels().length === 0, "numbers out of order too");
 
-  chat("!vote A, B, Z", boss); await wait(5);
+  chat("!lie start A, B, Z", boss); await wait(5);
   ok(!keysOnly() && labels().join("|") === "A|B|Z",
     "a letter outside the set keeps every label, so Z does not vanish behind a chip reading C");
 
-  chat("!vote Fact A, Fact B", boss); await wait(5);
+  chat("!lie start Fact A, Fact B", boss); await wait(5);
   ok(!keysOnly() && labels().length === 2, "an ordinary poll is unaffected");
   chat("fact b", { nick: "cat" });
   ok(votes().join(",") === "0,1", "and still matches on its label text (" + votes().join(",") + ")");
 
   console.log("\n[blank wording stays blank]");
   load({ hintSuffix: "", blindSuffix: "", liveResults: false }); await wait(5);
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!lie start One, Two", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B", "a blank hint ending leaves none, with no stray space (" + JSON.stringify(elements["vote-hint"].textContent) + ")");
   chat("1", { nick: "ann" });
   ok(total() === "1 vote", "and a blank 'in' after the total leaves just the total (" + total() + ")");
 
   console.log("\n[the hint stays short]");
   load(); await wait(5);
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!lie start One, Two", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A or B in chat",
     "two options (" + elements["vote-hint"].textContent + ")");
-  chat("!vote One, Two, Three", boss); await wait(5);
+  chat("!lie start One, Two, Three", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A, B or C in chat",
     "three options (" + elements["vote-hint"].textContent + ")");
-  chat("!vote One, Two, Three, Four, Five, Six", boss); await wait(5);
+  chat("!lie start One, Two, Three, Four, Five, Six", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "type A to F in chat",
     "six options collapse to a range (" + elements["vote-hint"].textContent + ")");
 
   // V. a big chat: every distinct voter counted exactly once
   console.log("\n[a rush of two thousand]");
   load({ duration: 600 }); await wait(5);
-  chat("!vote 600s Fact A, Fact B, The lie", boss); await wait(5);
+  chat("!lie start 600s Fact A, Fact B, The lie", boss); await wait(5);
   const expected = [0, 0, 0];
   // Counted in this test's own processor time, so a machine busy with other things does not make the widget look slow.
   const began = process.cpuUsage();
@@ -509,16 +509,16 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // ---- wording
   console.log("\n[wording]");
   load({ voteWord: "ballot", votesWord: "ballots", blindSuffix: " cast", hintVerb: "say", hintOr: "or maybe", hintSuffix: "below", hintTo: "through", timerSuffix: "s" }); await wait(5);
-  chat("!vote A, B, C", boss); await wait(5);
+  chat("!lie start A, B, C", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "say A, B or maybe C below", "hint line wording (" + elements["vote-hint"].textContent + ")");
   ok(total() === "0 ballots", "plural vote word (" + total() + ")");
   chat("A", { nick: "ann" });
   ok(total() === "1 ballot", "singular vote word (" + total() + ")");
   ok(/s$/.test(elements["vote-timer"].textContent), "timer suffix (" + elements["vote-timer"].textContent + ")");
-  chat("!vote 1, 2, 3, 4, 5", boss); await wait(5);
+  chat("!lie start 1, 2, 3, 4, 5", boss); await wait(5);
   ok(elements["vote-hint"].textContent === "say 1 through 5 below" || elements["vote-hint"].textContent === "say A through E below", "range wording (" + elements["vote-hint"].textContent + ")");
   load({ liveResults: false, blindSuffix: " cast" }); await wait(5);
-  chat("!vote One, Two", boss); await wait(5); chat("1", { nick: "a" });
+  chat("!lie start One, Two", boss); await wait(5); chat("1", { nick: "a" });
   ok(total() === "1 vote cast", "blind total suffix (" + total() + ")");
 
   // ---- look settings
@@ -554,7 +554,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(V["--c-eyebrow-bg"] === "#050505" && V["--c-eyebrow"] === "#060606" && V["--c-key"] === "#070707" && V["--c-label"] === "#080808", "Custom result label, chip and option colours");
   ok(V["--c-row"] === "rgba(0, 0, 0, 0.3)" && V["--c-track"] === "rgba(255, 255, 255, 0.4)", "Custom row and track tints (" + V["--c-row"] + ")");
   ok(V["--c-count"] === "#090909" && V["--c-win-bg"] === "#0A0A0A" && V["--c-win"] === "#0B0B0B" && V["--c-foot"] === "#0C0C0C", "Custom count, winner and footer colours");
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!lie start One, Two", boss); await wait(5);
   ok(html().indexOf("--seg:#AA0000") > -1 && html().indexOf("--seg:#00AA00") > -1, "Custom option colours");
   load({ themePreset: "cosycabin", colorBorder: "#010101", colorKey: "#070707" }); await wait(5);
   ok(V["--c-border"] === "#7C6142" && V["--c-key"] !== "#070707", "a preset ignores the custom colours");
@@ -581,10 +581,10 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // ---- urgent seconds
   console.log("\n[urgent seconds]");
   load({ urgentSeconds: 30 }); await wait(5);
-  chat("!vote 20s One, Two", boss); await wait(5);
+  chat("!lie start 20s One, Two", boss); await wait(5);
   ok(elements["vote-timer"]._cls.has("urgent"), "the timer pulses from the chosen number of seconds out (" + elements["vote-timer"].textContent + ")");
   load({ urgentSeconds: 0 }); await wait(5);
-  chat("!vote 20s One, Two", boss); await wait(5);
+  chat("!lie start 20s One, Two", boss); await wait(5);
   ok(!elements["vote-timer"]._cls.has("urgent"), "and not at all when set to 0");
 
   // ---- sounds
@@ -593,28 +593,28 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   const clearLog = () => { audioLog.length = 0; };
   const withSounds = (o) => Object.assign({ openSound: "data:open", voteSound: "data:vote", tickSound: "data:tick", resultSound: "data:result" }, o || {});
   load(); await wait(5); clearLog();
-  chat("!vote One, Two", boss); chat("1", { nick: "a" }); chat("!vote end", boss);
+  chat("!lie start One, Two", boss); chat("1", { nick: "a" }); chat("!lie end", boss);
   ok(played().length === 0, "no sound plays when none are chosen");
   load(withSounds()); await wait(5); clearLog();
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!lie start One, Two", boss); await wait(5);
   ok(played().join() === "open", "opening a poll plays the open sound (" + played() + ")");
   clearLog(); chat("1", { nick: "a" });
   ok(played().join() === "vote", "a counted vote plays the vote sound (" + played() + ")");
   clearLog(); chat("1", { nick: "a" }); chat("banana", { nick: "b" });
   ok(played().length === 0, "a repeated vote or a non-vote is silent (" + played() + ")");
-  clearLog(); chat("!vote end", boss);
+  clearLog(); chat("!lie end", boss);
   ok(played().join() === "result", "ending plays the result sound (" + played() + ")");
   load(withSounds({ urgentSeconds: 60 })); await wait(5); clearLog();
-  chat("!vote One, Two", boss); await wait(5);
+  chat("!lie start One, Two", boss); await wait(5);
   ok(played().indexOf("tick") !== -1, "the last seconds tick (" + played() + ")");
   const ticks = played().filter(x => x === "tick").length;
   chat("1", { nick: "a" }); chat("2", { nick: "b" });
   ok(played().filter(x => x === "tick").length === ticks, "once a second at most, not once per render");
   load(withSounds({ voteSoundVolume: 25 })); await wait(5); clearLog();
-  chat("!vote One, Two", boss); chat("1", { nick: "a" });
+  chat("!lie start One, Two", boss); chat("1", { nick: "a" });
   ok(audioLog.filter(a => a.src === "data:vote")[0].volume === 0.25, "each sound has its own volume");
   load(withSounds({ mute: true })); await wait(5); clearLog();
-  chat("!vote One, Two", boss); chat("1", { nick: "a" }); chat("!vote end", boss);
+  chat("!lie start One, Two", boss); chat("1", { nick: "a" }); chat("!lie end", boss);
   ok(played().length === 0, "unticking Play sounds mutes everything");
   load(withSounds()); await wait(5); clearLog();
   button("btnSoundOpen"); button("btnSoundVote"); button("btnSoundTick"); button("btnSoundResult");
@@ -657,7 +657,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // The mock has no layout, so the card and the box are given sizes by hand: a layout 300 by 200 pixels at its starting
   // text size, in a box with 900 by 400 to spare.
   const sized = () => { const c = elements["vote-card"], a = elements["vote-app"]; c.offsetWidth = 300; c.offsetHeight = 200; c.scrollHeight = 0; c.clientHeight = 0; a.clientWidth = 900; a.clientHeight = 400; };
-  const fitFor = async (settings, prepare) => { (prepare || sized)(); load(settings); await wait(5); (prepare || sized)(); chat("!vote Pizza, Tacos, Sushi", { broadcaster: true }); await wait(5); return parseFloat(elements["vote-card"].style["--fit"]); };
+  const fitFor = async (settings, prepare) => { (prepare || sized)(); load(settings); await wait(5); (prepare || sized)(); chat("!lie start Pizza, Tacos, Sushi", { broadcaster: true }); await wait(5); return parseFloat(elements["vote-card"].style["--fit"]); };
   const full = await fitFor({});
   ok(full > 1.9 && full <= 2, "the text is scaled up to suit the box (" + full + ")");
   const half = await fitFor({ scale: 50 });
@@ -736,27 +736,27 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   const heading = () => elements["vote-title"].textContent;
   const lit = () => (html().match(/class="vote-option win" [^>]*data-index="(\d)"/) || [])[1];
   load(); await wait(5);
-  chat("!vote", boss); await wait(5);
-  ok(shown() && html().indexOf("vote-label") === -1 && votes().length === 3, "!vote on its own opens A, B and C");
-  chat("!vote 20s", boss); await wait(5);
+  chat("!lie start", boss); await wait(5);
+  ok(shown() && html().indexOf("vote-label") === -1 && votes().length === 3, "!lie start on its own opens A, B and C");
+  chat("!lie start 20s", boss); await wait(5);
   ok(votes().length === 3 && timer() === 20, "with a length on its own too");
   chat("a", { nick: "ann" }); chat("a", { nick: "ben" }); chat("b", { nick: "cat" });
-  chat("!vote reveal b", { nick: "Randomer" });
+  chat("!lie reveal b", { nick: "Randomer" });
   ok(winners() === 0, "a viewer cannot reveal");
-  chat("!vote reveal b", boss); await wait(5);
+  chat("!lie reveal b", boss); await wait(5);
   ok(eyebrow() === "The lie was B" && winners() === 1 && lit() === "1", "revealing ends the poll and lights the lie, not the favourite");
   ok(total() === "1 / 3 spotted it", "and says how many spotted it (" + total() + ")");
   chat("c", { nick: "dee" });
   ok(total() === "1 / 3 spotted it", "no votes count after the reveal");
-  chat("!vote reveal A", boss);
+  chat("!lie reveal A", boss);
   ok(eyebrow() === "The lie was B", "a poll is only revealed once");
-  chat("!vote undo", boss); await wait(5);
+  chat("!lie undo", boss); await wait(5);
   ok(eyebrow() === "" && winners() === 0 && votes().join() === "2,1,0", "undo takes a mistaken reveal back");
   load(); await wait(5);
-  chat("!vote", boss); await wait(5);
-  chat("!vote reveal 8", boss);
+  chat("!lie start", boss); await wait(5);
+  chat("!lie reveal 8", boss);
   ok(winners() === 0 && eyebrow() === "", "a letter the poll does not have reveals nothing");
-  chat("!vote cancel", boss); chat("!vote reveal A", boss);
+  chat("!lie cancel", boss); chat("!lie reveal A", boss);
   ok(!shown(), "nor does a cancelled poll come back");
 
   console.log("\n[following the answer server]");
@@ -766,12 +766,12 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   served = { rev: 4, number: 9, who: "Earlier", letter: "A", lie: "an old lie" };
   load({ serverUrl: " https://lie.example.com/state/ ", resultSeconds: 5, praise: false, leaderboard: false }); await wait(5);
   ok(asked.length === 1 && asked[0] === "https://lie.example.com/state", "it asks /state, however the address was typed (" + asked[0] + ")");
-  chat("!vote", boss); await wait(2100);
+  chat("!lie start", boss); await wait(2100);
   ok(winners() === 0 && heading() === "Which one is the lie?", "what had been revealed before it loaded is not replayed");
   chat("a", { nick: "ann" }); chat("c", { nick: "ben" });
   served = { rev: 5, number: 1, who: "Alex", letter: "", lie: "" }; await wait(2100);
   ok(heading() === "#1 was Alex" && winners() === 0 && timer() > 0, "the name goes in the heading and voting carries on");
-  chat("!vote end", boss); await wait(6000);
+  chat("!lie end", boss); await wait(6000);
   ok(!shown(), "the result leaves the screen as usual");
   served = { rev: 6, number: 1, who: "Alex", letter: "C", lie: "I <b>swam</b> with sharks" }; await wait(2100);
   ok(shown() && eyebrow() === "The lie was C" && lit() === "2", "the lie brings the card back and lights it");
@@ -779,14 +779,14 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(total() === "1 / 2 spotted it", "counting who spotted it (" + total() + ")");
   await wait(10000);
   ok(!shown(), "asking again does not bring back a reveal already shown");
-  chat("!vote", boss); await wait(5);
+  chat("!lie start", boss); await wait(5);
   ok(heading() === "Which one is the lie?" && lieText() === "", "the next poll starts clean");
-  chat("!vote cancel", boss);
+  chat("!lie cancel", boss);
   served = { rev: 7, number: 2, who: "Sam", letter: "", lie: "" }; await wait(2100);
-  chat("!vote", boss); await wait(5);
+  chat("!lie start", boss); await wait(5);
   ok(heading() === "#2 was Sam", "a name heard before the poll opens is waiting for it");
   served = { rev: 8, number: 0, who: "", letter: "", lie: "" }; await wait(2100);
-  chat("!vote", boss); await wait(5);
+  chat("!lie start", boss); await wait(5);
   ok(heading() === "Which one is the lie?" && winners() === 0, "a reset reveals nothing and forgets the name");
   served = null; await wait(6000);
   ok(shown() && timer() > 0, "a server that is down leaves the poll running");
@@ -795,7 +795,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[the server going back and skipping]");
   const say = async (st) => { served = Object.assign({ number: 0, who: "", letter: "", lie: "", back: false, undone: null }, st); await wait(2100); };
   load({ serverUrl: "https://lie.example.com", resultSeconds: 0 }); await say({ rev: 20 });
-  chat("!vote", boss); chat("a", { nick: "ann" });
+  chat("!lie start", boss); chat("a", { nick: "ann" });
   await say({ rev: 21, number: 3, who: "Kit" });
   await say({ rev: 22, number: 3, who: "Kit", letter: "A", lie: "too soon" });
   ok(eyebrow() === "The lie was A", "a stray press reveals the lie");
@@ -807,16 +807,16 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(eyebrow() === "The lie was A" && lieText() === "now it is time", "and it can be revealed again");
   await say({ rev: 25, back: true, undone: { number: 3, part: "who" } });
   ok(lieText() === "" && heading() === "Which one is the lie?", "two steps back at once takes off both");
-  chat("!vote", boss);
+  chat("!lie start", boss);
   await say({ rev: 26, number: 4, who: "Robin" });
   await say({ rev: 27, number: 3, who: "Kit", letter: "A", lie: "old one", back: true, undone: { number: 4, part: "who" } });
   ok(heading() === "Which one is the lie?" && winners() === 0 && timer() > 0, "undoing a name does not reveal the person before on the new card");
   await say({ rev: 28, number: 4, who: "Robin" });
   await say({ rev: 29 });
   ok(heading() === "Which one is the lie?", "a skip takes the skipped name off");
-  chat("!vote", boss);
+  chat("!lie start", boss);
   ok(heading() === "Which one is the lie?", "and off the next card");
-  chat("!vote reveal B", boss);
+  chat("!lie reveal B", boss);
   await say({ rev: 30, back: true, undone: { number: 4, part: "lie" } });
   ok(eyebrow() === "The lie was B", "a reveal typed by hand is left alone");
 
@@ -857,7 +857,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(shown() && heading() === "Alex's Answers" && votes().join() === "0,0,0", "going back to someone's answers puts them up again");
     await say({ rev: 9, number: 0, who: "", letter: "", lie: "", answers: [] });
 
-    chat("!vote", boss); await wait(5);
+    chat("!lie start", boss); await wait(5);
     chat("a", { nick: "ann" });
     await say({ rev: 10, number: 2, who: "Sam", letter: "", lie: "", answers: A });
     ok(heading() === "Sam's Answers" && votes().join() === "1,0,0" && labels().length === 3, "a vote already opened with !vote gets the answers and keeps its votes");
@@ -911,9 +911,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     const listed = () => lines().join(", ");
     const round = async (settings) => {
       served = null; load(Object.assign({ leaderboard: false }, settings)); await wait(5);
-      chat("!vote", boss); await wait(5);
+      chat("!lie start", boss); await wait(5);
       chat("b", { nick: "UserX" }); chat("a", { nick: "Wrong" }); chat("b", { nick: "UserY" }); chat("c", { nick: "Changed" }); chat("b", { nick: "Changed" }); chat("b", { nick: "UserZ" }); chat("b", { nick: "Left" }); chat("a", { nick: "Left" });
-      chat("!vote reveal b", boss); await wait(5);
+      chat("!lie reveal b", boss); await wait(5);
     };
     await round();
     ok(shown() && !praising() && /The lie was/.test(eyebrow()), "the lie shows on its own first");
@@ -927,21 +927,21 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(praising(), "for ten seconds");
     await wait(800);
     ok(!shown(), "and then the card leaves");
-    chat("!vote", boss); await wait(5);
+    chat("!lie start", boss); await wait(5);
     ok(shown() && !praising() && elements["vote-praise"].hidden, "the next round starts clean");
 
     await round(); await wait(6000);
-    chat("!vote undo", boss); await wait(5);
+    chat("!lie undo", boss); await wait(5);
     ok(shown() && !praising() && winners() === 0, "undoing the reveal takes the names away too");
     await round(); await wait(6000);
-    chat("!vote Fresh, Poll", boss); await wait(20000);
+    chat("!lie start Fresh, Poll", boss); await wait(20000);
     ok(shown() && !praising(), "a new vote during the names is not interrupted by them");
     await round(); await wait(6000); reload(); await wait(5);
     ok(praising() && listed().indexOf("UserZ") !== -1, "a refresh during the names shows them again");
     await wait(10500);
     ok(!shown(), "and the card still leaves");
 
-    served = null; load({ leaderboard: false }); await wait(5); chat("!vote", boss); await wait(5); chat("a", { nick: "Wrong" }); chat("!vote reveal b", boss); await wait(5500);
+    served = null; load({ leaderboard: false }); await wait(5); chat("!lie start", boss); await wait(5); chat("a", { nick: "Wrong" }); chat("!lie reveal b", boss); await wait(5500);
     ok(shown() && !praising(), "if nobody spotted it there is no Well Done");
     await wait(5000);
     ok(!shown(), "and the card leaves after ten seconds");
@@ -956,9 +956,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     const roll = () => elements["vote-praise-names"].style;
     await round(); await wait(5200);
     ok(roll()["--praise-for"] === "9.6s", "a few names take the whole time, less a moment (" + roll()["--praise-for"] + ")");
-    served = null; load({ leaderboard: false }); await wait(5); chat("!vote", boss); await wait(5);
+    served = null; load({ leaderboard: false }); await wait(5); chat("!lie start", boss); await wait(5);
     for (let i = 0; i < 100; i++) chat("a", { nick: "w" + i });
-    chat("!vote reveal a", boss); await wait(5200);
+    chat("!lie reveal a", boss); await wait(5200);
     ok(roll()["--praise-for"] === "9.6s", "and so do a hundred, which simply roll faster");
     await wait(9500);
     ok(praising(), "a long list does not keep the card any longer");
@@ -967,7 +967,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     await round({ praiseSeconds: 20 }); await wait(5200);
     ok(roll()["--praise-for"] === "19.6s", "a longer time means a slower roll");
     await wait(6000);
-    elements["vote-praise-window"].clientHeight = 300; button("btnExtend"); chat("!vote results", boss); await wait(5);
+    elements["vote-praise-window"].clientHeight = 300; button("btnExtend"); chat("!lie show results", boss); await wait(5);
     const resumed = parseFloat(roll()["--praise-from-time"]);
     ok(resumed < -5.9 && resumed > -7, "drawn again part way through, the roll carries on and does not start over (" + roll()["--praise-from-time"] + ")");
     elements["vote-praise-window"].clientHeight = 0;
@@ -976,9 +976,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
     await round({ resultSeconds: 0 }); await wait(60000);
     ok(praising() && elements["vote-praise-names"].classList.contains("again"), "with the result set to stay, the names stay and roll round again");
-    served = null; load({}); await wait(5); chat("!vote", boss); await wait(5);
+    served = null; load({}); await wait(5); chat("!lie start", boss); await wait(5);
     for (let i = 0; i < 130; i++) chat("a", { nick: "v" + i });
-    chat("!vote reveal a", boss); await wait(5200);
+    chat("!lie reveal a", boss); await wait(5200);
     ok(lines().length === 101 && lines()[99] === "v99" && lines()[100] === "and 30 more", "a very long list is cut short and counted");
 
     const A = ["one", "two", "three"];
@@ -999,9 +999,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     const board = () => shown() && !elements["vote-board"].hidden && elements["vote-card"].classList.contains("ranking");
     const table = () => elements["vote-board-list"].children.map(r => r.children.map(c => c.textContent).join(" ")).join(" | ");
     const play = async (right, wrong) => {
-      chat("!vote", boss); await wait(5);
+      chat("!lie start", boss); await wait(5);
       right.forEach(n => chat("b", { nick: n })); (wrong || []).forEach(n => chat("a", { nick: n }));
-      chat("!vote reveal b", boss); await wait(5);
+      chat("!lie reveal b", boss); await wait(5);
     };
     const toBoard = async () => { await wait(5200); await wait(10200); };
     served = null; load({}); await wait(5);
@@ -1016,9 +1016,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(board(), "where it stays until the next round");
     chat("c", { nick: "Dee" });
     ok(table() === "1. Ann 1 | 1. Ben 1", "chat does not change it");
-    chat("!vote", boss); await wait(5);
+    chat("!lie start", boss); await wait(5);
     ok(shown() && !board() && elements["vote-board"].hidden, "the next round takes its place");
-    chat("!vote cancel", boss);
+    chat("!lie cancel", boss);
     await play(["Ben", "Cat"]); await toBoard();
     ok(table() === "1. Ben 2 | 2. Ann 1 | 2. Cat 1", "points add up across rounds (" + table() + ")");
     await play([], ["Ann"]); await wait(5200);
@@ -1028,26 +1028,26 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     await play(["Ann", "Dee", "Eve", "Fay", "Gus"]); await toBoard();
     ok(elements["vote-board-list"].children.length === 5 && table().indexOf("1. Ben 2 | 1. Ann 2") === 0, "it lists the top five, whoever got there first ahead (" + table() + ")");
 
-    chat("!vote undo", boss); await wait(5);
+    chat("!lie undo", boss); await wait(5);
     ok(!board(), "undo steps back to the card before the leaderboard");
     load({}); await wait(5);
-    await play(["Ann"]); await toBoard(); chat("!vote undo", boss); await wait(5);
-    chat("!vote undo", boss); await wait(5);
+    await play(["Ann"]); await toBoard(); chat("!lie undo", boss); await wait(5);
+    chat("!lie undo", boss); await wait(5);
     await play(["Zed"]); await toBoard();
     ok(table() === "1. Zed 1", "a reveal that is undone takes its points with it (" + table() + ")");
-    chat("!vote scores clear", { nick: "Randomer" });
+    chat("!lie clear scores", { nick: "Randomer" });
     ok(board(), "a viewer cannot clear it");
-    chat("!vote scores clear", boss);
-    ok(!shown(), "!vote scores clear starts it again and takes it off");
-    chat("!vote scores", boss);
+    chat("!lie clear scores", boss);
+    ok(!shown(), "!lie start scores clear starts it again and takes it off");
+    chat("!lie show scores", boss);
     ok(!shown(), "and with no points there is nothing to show");
 
-    await play(["Ann"]); await toBoard(); chat("!vote hide", boss);
-    ok(!shown(), "!vote hide takes it off the screen");
-    chat("!vote scores", boss);
-    ok(board() && table() === "1. Ann 1", "!vote scores brings it back");
-    chat("!vote results", boss);
-    ok(!board() && /The lie was/.test(eyebrow()), "!vote results replays the reveal");
+    await play(["Ann"]); await toBoard(); chat("!lie hide", boss);
+    ok(!shown(), "!lie start hide takes it off the screen");
+    chat("!lie show scores", boss);
+    ok(board() && table() === "1. Ann 1", "!lie start scores brings it back");
+    chat("!lie show results", boss);
+    ok(!board() && /The lie was/.test(eyebrow()), "!lie start results replays the reveal");
     await toBoard();
     await wait(1000); reload(); await wait(5);
     ok(board() && table() === "1. Ann 1", "it survives a refresh");
@@ -1070,7 +1070,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     await say(asked1); chat("c", { nick: "Ann" }); await say(told1); await wait(16000);
     ok(board() && table() === "1. Ann 1", "a reveal from the server scores too");
     await say(Object.assign({ back: true, undone: { number: 1, part: "lie" } }, asked1));
-    ok(shown() && !board() && eyebrow() === "Spot the lie..", "!lieprev from the leaderboard goes back to the answers");
+    ok(shown() && !board() && eyebrow() === "Spot the lie..", "!lie back");
     await say(told1); await wait(16000);
     ok(board() && table() === "1. Ann 1", "and revealing again does not count it twice (" + table() + ")");
     await say({});
@@ -1082,7 +1082,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     await say(Object.assign({ number: 3, who: "Kit", answers: A }));
     await say({ number: 2, who: "Sam", letter: "C", lie: "three", answers: A, back: true, undone: { number: 3, part: "who" } });
     await say({ number: 2, who: "Sam", answers: A, back: true, undone: { number: 2, part: "lie" } });
-    chat("!vote scores clear", boss);
+    chat("!lie clear scores", boss);
     served = null;
   }
 
@@ -1091,31 +1091,31 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     const has = (id, name) => elements[id].classList.contains(name);
     const onPage = () => elements["vote-card"].hidden === false;
     served = null; load({ praise: false, leaderboard: false, resultSeconds: 5 }); await wait(5);
-    chat("!vote", boss); await wait(5); chat("!vote cancel", boss);
+    chat("!lie start", boss); await wait(5); chat("!lie cancel", boss);
     ok(onPage() && has("vote-card", "leaving"), "a card that is taken down fades before it goes");
     await wait(300); ok(onPage(), "staying on the page while it does");
     await wait(200); ok(!onPage() && !has("vote-card", "leaving"), "and then it is gone");
-    chat("!vote", boss); await wait(5); chat("!vote cancel", boss); await wait(100); chat("!vote", boss);
+    chat("!lie start", boss); await wait(5); chat("!lie cancel", boss); await wait(100); chat("!lie start", boss);
     await wait(1000);
     ok(shown(), "a new vote during the fade keeps the card, and the old fade does not take it away");
-    chat("a", { nick: "ann" }); chat("!vote reveal a", boss); await wait(5400);
+    chat("a", { nick: "ann" }); chat("!lie reveal a", boss); await wait(5400);
     ok(has("vote-card", "leaving"), "after a result it fades away by itself");
 
-    load({}); await wait(5); chat("!vote", boss); await wait(5); chat("b", { nick: "Ann" }); chat("!vote reveal b", boss);
+    load({}); await wait(5); chat("!lie start", boss); await wait(5); chat("b", { nick: "Ann" }); chat("!lie reveal b", boss);
     await wait(4400); ok(!has("vote-card", "changing"), "the reveal holds");
     await wait(300); ok(has("vote-card", "changing") && elements["vote-praise"].hidden !== false, "then fades out just before Well Done");
     await wait(400); ok(!has("vote-card", "changing") && !elements["vote-praise"].hidden, "which takes its place on time");
     await wait(9600); ok(has("vote-card", "changing") && !has("vote-card", "leaving"), "its words fade before the leaderboard, while the card stays");
     await wait(500); ok(!has("vote-card", "changing") && !elements["vote-board"].hidden && shown(), "and the leaderboard arrives");
-    chat("!vote", boss); await wait(5); chat("b", { nick: "Ann" }); chat("!vote reveal b", boss); await wait(4800);
-    chat("!vote Fresh, Poll", boss); await wait(5);
+    chat("!lie start", boss); await wait(5); chat("b", { nick: "Ann" }); chat("!lie reveal b", boss); await wait(4800);
+    chat("!lie start Fresh, Poll", boss); await wait(5);
     ok(!has("vote-card", "changing"), "a new vote in the middle of a fade is shown in full");
 
-    load({ animate: false, praise: false, leaderboard: false }); await wait(5); chat("!vote", boss); await wait(5); chat("!vote cancel", boss);
+    load({ animate: false, praise: false, leaderboard: false }); await wait(5); chat("!lie start", boss); await wait(5); chat("!lie cancel", boss);
     ok(!onPage(), "with Animate off the card goes at once");
-    load({ enterSeconds: 0, praise: false, leaderboard: false }); await wait(5); chat("!vote", boss); await wait(5); chat("!vote cancel", boss);
+    load({ enterSeconds: 0, praise: false, leaderboard: false }); await wait(5); chat("!lie start", boss); await wait(5); chat("!lie cancel", boss);
     ok(!onPage(), "as it does with the fade set to nothing");
-    load({ enterSeconds: 1, praise: false, leaderboard: false }); await wait(5); chat("!vote", boss); await wait(5); chat("!vote cancel", boss);
+    load({ enterSeconds: 1, praise: false, leaderboard: false }); await wait(5); chat("!lie start", boss); await wait(5); chat("!lie cancel", boss);
     await wait(900); const during = onPage(); await wait(200);
     ok(during && !onPage(), "and the length of a fade is the setting");
   }
@@ -1128,40 +1128,40 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   sent.length = 0; reply = "#1 was Alex."; served = quietState;
   load({ serverUrl: server.serverUrl }); await wait(5);
-  chat("!lie", boss); chat("!liereset", boss); await wait(5);
+  chat("!lie next", boss); chat("!lie reset", boss); await wait(5);
   ok(sent.length === 0, "with no key the commands are left to a chatbot");
   load({ serverKey: server.serverKey }); await wait(5);
-  chat("!lie", boss); await wait(5);
+  chat("!lie next", boss); await wait(5);
   ok(sent.length === 0, "and with a key but no address nothing is sent");
 
   load(server); await wait(5);
-  chat("!lie", { nick: "Randomer" }); await wait(5);
+  chat("!lie next", { nick: "Randomer" }); await wait(5);
   ok(sent.length === 0, "a viewer cannot run them");
   chat("!lie please", boss); chat("!lieful", boss); chat("!lie 2", boss); await wait(5);
   ok(sent.length === 0, "nor does a line that only starts like one");
   load(Object.assign({ whoCanManage: "broadcaster" }, server)); await wait(5);
-  chat("!lie", mod()); await wait(5);
+  chat("!lie next", mod()); await wait(5);
   ok(sent.length === 0, "in broadcaster-only mode a moderator cannot either");
 
   served = quietState; load(server); await wait(5);
-  chat("!vote", boss); await wait(5);
+  chat("!lie start", boss); await wait(5);
   chat("a", { nick: "ann" }); chat("c", { nick: "ben" });
   after = { rev: 2, number: 1, who: "Alex", letter: "", lie: "" };
-  chat("!LIE", mod({ id: "abc 1" })); await wait(5);
+  chat("!LIE Next", mod({ id: "abc 1" })); await wait(5);
   ok(sent.length === 1 && sent[0] === "https://lie.example.com/?q=step&key=a-key%26with%3Dodd%2Bchars&id=abc%201", "a moderator's !lie is sent with the key and the message id (" + sent[0].replace(/key=[^&]+/, "key=...") + ")");
   ok(heading() === "#1 was Alex" && note() === "", "the name is on the card at once, with no extra message");
   ok(votes().join() === "1,0,1", "and the command is not counted as a vote");
   reply = "#1 - the lie was C: sharks"; after = { rev: 3, number: 1, who: "Alex", letter: "C", lie: "sharks" };
-  chat("!lie", boss); await wait(5);
+  chat("!lie next", boss); await wait(5);
   ok(eyebrow() === "The lie was C" && lieText() === "sharks" && note() === "", "the second !lie reveals the lie at once");
   ok(sent[1].indexOf("&id=") === -1, "a message with no id is sent without one");
 
   reply = "Went back one. Next !lie says #1's lie."; after = { rev: 4, number: 1, who: "Alex", letter: "", lie: "", back: true, undone: { number: 1, part: "lie" } };
-  chat("!lieprev", boss); await wait(5);
-  ok(sent[2].indexOf("?q=prev&") !== -1 && lieText() === "" && !/The lie was/.test(eyebrow()) && note() === reply, "!lieprev takes the lie off and says what happened");
+  chat("!lie back", boss); await wait(5);
+  ok(sent[2].indexOf("?q=prev&") !== -1 && lieText() === "" && !/The lie was/.test(eyebrow()) && note() === reply, "!lie back");
   await wait(8600);
   ok(note() === "", "the message goes after a few seconds");
-  const others = [["!lienext", "next"], ["!liereset", "reset"], ["!lierefresh", "refresh"]];
+  const others = [["!lie skip", "next"], ["!lie reset", "reset"], ["!lie reload", "refresh"]];
   after = null;
   for (const [command, q] of others) {
     reply = "Done " + q + ".";
@@ -1169,41 +1169,41 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(sent[sent.length - 1].indexOf("?q=" + q + "&") !== -1 && note() === reply, command + " is sent, and its reply is shown");
   }
 
-  chat("!vote cancel", boss);
+  chat("!lie cancel", boss);
   served = { rev: 10, number: 0, who: "", letter: "", lie: "" }; await wait(30100);
   reply = "#2 was Sam."; after = { rev: 11, number: 2, who: "Sam", letter: "", lie: "" };
-  chat("!lie", boss); await wait(5);
+  chat("!lie next", boss); await wait(5);
   ok(!shown() && note() === "#2 was Sam.", "with no poll on screen, !lie still shows what it read out");
-  chat("!vote", boss); await wait(5);
+  chat("!lie start", boss); await wait(5);
   ok(heading() === "#2 was Sam", "and the name is waiting for the next poll");
-  reply = "That is everyone in the running order. !liereset starts again."; after = null;
-  chat("!lie", boss); await wait(5);
+  reply = "That is everyone in the running order. !lie reset starts again."; after = null;
+  chat("!lie next", boss); await wait(5);
   ok(note() === reply, "the end of the running order is said on screen");
 
   reply = "Sorry, that link is missing its key.";
-  chat("!lie", boss); await wait(5);
+  chat("!lie next", boss); await wait(5);
   ok(/refused the key/.test(note()), "a wrong key says to check the setting");
   reply = "<!doctype html><p>another site</p>";
-  chat("!lie", boss); await wait(5);
+  chat("!lie next", boss); await wait(5);
   ok(/did not reply like the answer server/.test(note()), "a web page is not shown as a reply");
   reply = "x".repeat(900);
-  chat("!lienext", boss); await wait(5);
+  chat("!lie skip", boss); await wait(5);
   ok(note().length === 200, "a long reply is cut short");
   const count = sent.length;
   reply = null;
-  chat("!lie", boss); await wait(20000);
+  chat("!lie next", boss); await wait(20000);
   ok(sent.length === count + 1, "a command with no answer is never sent again by itself");
   reply = null;
-  chat("!lie", boss); await wait(5);
+  chat("!lie next", boss); await wait(5);
   ok(/Check the card/.test(note()) && note().indexOf("a-key") === -1, "and it says to check the card, without the key");
   status = 502; reply = "Bad gateway";
-  chat("!liereset", boss); await wait(5);
+  chat("!lie reset", boss); await wait(5);
   ok(/Check the card/.test(note()), "so does an error from the tunnel");
   status = 200;
   const logged = [], realLog = console.log;
   load(Object.assign({ debug: true }, server)); await wait(5);
   reply = null; console.log = (...a) => logged.push(a.join(" "));
-  chat("!lie", boss); await wait(5);
+  chat("!lie next", boss); await wait(5);
   console.log = realLog;
   ok(logged.join(" ").indexOf("a-key") === -1, "the key is never logged, even with troubleshooting on");
   reload(); await wait(5);

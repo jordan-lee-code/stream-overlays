@@ -4,7 +4,7 @@ A StreamElements custom widget that shows the goals chat is working towards, suc
 
 ![The overlay showing two reached goals, one in progress and one waiting](docs/screenshot.png)
 
-Goals are added live from chat with `!incentive add 15 chat confessions`. The widget is plain JavaScript with no dependencies and nothing to install, and almost everything about how it looks and what it says can be changed from the StreamElements settings.
+Goals are added live from chat with `!subgoals add incentive 15 chat confessions`. The widget is plain JavaScript with no dependencies and nothing to install, and almost everything about how it looks and what it says can be changed from the StreamElements settings.
 
 ## Features
 
@@ -28,7 +28,7 @@ The overlay sits over your scene with a see-through panel. These are all taken f
 
 <p><img src="docs/bits.png" alt="The bits strip at the bottom of the panel showing +350 bits counting up towards the next sub, with a full bar" width="440"></p>
 
-**Tracking paused.** `!incentive stop` ignores new subs and bits, so goals can be set up before going live. A note appears beside the count.
+**Tracking paused.** `!subgoals stop subs` ignores new subs and bits, so goals can be set up before going live. A note appears beside the count.
 
 <p><img src="docs/paused.png" alt="The overlay with tracking paused, showing 0 subs (paused) and four goals" width="440"></p>
 
@@ -92,23 +92,23 @@ If you prefer to import, run `npm run build` to generate `dist/incentives.overla
 
 ## Chat commands
 
-The command word is `!incentive` by default. The broadcaster and moderators can use everything except showing the panel, and the broadcaster alone can be chosen in the settings. Every word below can be renamed in the settings.
+The command word is `!subgoals show incentives` by default. The broadcaster and moderators can use everything except showing the panel, and the broadcaster alone can be chosen in the settings. Every word below can be renamed in the settings.
 
 | Command | What it does |
 | --- | --- |
-| `!incentive add 15 chat confessions` | Adds a goal: the number of subs needed, then its name. |
-| `!incentive remove 2` | Removes the second goal in the order shown. |
-| `!incentive remove karaoke` | Removes the nearest goal whose name contains that text. |
-| `!incentive clear` | Removes every goal. |
-| `!incentive subs +3` | Adjusts the sub count. Also `-3`, `set 12` and `=12`. |
-| `!incentive bits +500` | Adds bits from somewhere else. They use your bits rate and play the bits animation. |
-| `!incentive reset` | Sets the count back to zero and re-opens every goal, ready for a new stream. |
-| `!incentive tip 5` | Adds a tip from somewhere else (`12.50` or `$12.50`). It uses your tip rate and plays the strip. |
-| `!incentive stop` | Pauses tracking. New subs and bits are ignored until you start it again. |
-| `!incentive start` | Resumes tracking. |
-| `!incentive` or `!incentive list` | Shows the panel. Anyone can use this. |
+| `!subgoals add incentive 15 chat confessions` | Adds a goal: the number of subs needed, then its name. |
+| `!subgoals remove incentive 2` | Removes the second goal in the order shown. |
+| `!subgoals remove incentive karaoke` | Removes the nearest goal whose name contains that text. |
+| `!subgoals clear incentives` | Removes every goal. |
+| `!subgoals add subs 3` | Adjusts the sub count. Also `-3`, `set 12` and `=12`. |
+| `!subgoals add bits 500` | Adds bits from somewhere else. They use your bits rate and play the bits animation. |
+| `!subgoals reset subs` | Sets the count back to zero and re-opens every goal, ready for a new stream. |
+| `!subgoals add tips 5` | Adds a tip from somewhere else (`12.50` or `$12.50`). It uses your tip rate and plays the strip. |
+| `!subgoals stop subs` | Pauses tracking. New subs and bits are ignored until you start it again. |
+| `!subgoals start subs` | Resumes tracking. |
+| `!subgoals show incentives` or `!subgoals show incentives` | Shows the panel. Anyone can use this. |
 
-A widget can read chat but cannot write to it, so `!incentive list` only shows the panel. A StreamElements chatbot command can reply in chat if you would like the goals read out.
+A widget can read chat but cannot write to it, so `!subgoals show incentives` only shows the panel. A StreamElements chatbot command can reply in chat if you would like the goals read out.
 
 ## How counting works
 
@@ -159,7 +159,7 @@ The full list, with defaults, is in [`widget/fields.json`](widget/fields.json).
 
 Each of the three sounds has an upload box in the Sounds group, so there is nothing to host yourself. Leave a box empty for no sound.
 
-A gift bomb plays the sub sound once, not once per recipient, and a bomb that reaches several goals plays the goal sound once. When a sub or cheer is what reaches a goal, only the goal sound plays, unless you untick that option. Manual `!incentive subs` corrections are silent.
+A gift bomb plays the sub sound once, not once per recipient, and a bomb that reaches several goals plays the goal sound once. When a sub or cheer is what reaches a goal, only the goal sound plays, unless you untick that option. Manual `!subgoals subs` corrections are silent.
 
 A browser may refuse to play sound until someone has interacted with the page, which can happen in an editor preview. An OBS browser source plays sounds without that.
 
@@ -185,7 +185,7 @@ window.addEventListener("subgoals:counted", function (e) {
 | `who` | The gifter or subscriber, or the person who cheered or tipped. |
 | `subs` | The running sub total after this event. |
 
-Nothing is announced while tracking is stopped, for subs or bits the settings do not count, or for manual corrections such as `!incentive subs +5`. The [Subathon Overlay](../subathon) is built this way: it embeds this widget unchanged and adds time to its clock from these announcements.
+Nothing is announced while tracking is stopped, for subs or bits the settings do not count, or for manual corrections such as `!subgoals add subs 5`. The [Subathon Overlay](../subathon) is built this way: it embeds this widget unchanged and adds time to its clock from these announcements.
 
 ## Using it with Mix It Up
 

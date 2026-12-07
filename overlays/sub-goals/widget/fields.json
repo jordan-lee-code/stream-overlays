@@ -2,7 +2,7 @@
   "command": {
     "type": "text",
     "label": "Command word. Anyone can type it alone, or with list, to show the panel. Mods use it with the words below.",
-    "value": "!incentive",
+    "value": "!subgoals",
     "group": "Commands"
   },
   "whoCanManage": {
@@ -13,66 +13,6 @@
       "broadcaster": "Broadcaster only",
       "mods": "Broadcaster + moderators"
     },
-    "group": "Commands"
-  },
-  "verbAdd": {
-    "type": "text",
-    "label": "Word to add a goal (!incentive add 15 chat confessions)",
-    "value": "add",
-    "group": "Commands"
-  },
-  "verbRemove": {
-    "type": "text",
-    "label": "Word to remove a goal, by number or part of its name",
-    "value": "remove",
-    "group": "Commands"
-  },
-  "verbClear": {
-    "type": "text",
-    "label": "Word to remove every goal",
-    "value": "clear",
-    "group": "Commands"
-  },
-  "verbSubs": {
-    "type": "text",
-    "label": "Word to adjust the sub count (+3, -2, set 12)",
-    "value": "subs",
-    "group": "Commands"
-  },
-  "verbBits": {
-    "type": "text",
-    "label": "Word to add bits from somewhere else (+500)",
-    "value": "bits",
-    "group": "Commands"
-  },
-  "verbTip": {
-    "type": "text",
-    "label": "Word to add a tip from somewhere else (5 or 12.50)",
-    "value": "tip",
-    "group": "Commands"
-  },
-  "verbReset": {
-    "type": "text",
-    "label": "Word to zero the count and re-open every goal",
-    "value": "reset",
-    "group": "Commands"
-  },
-  "verbStart": {
-    "type": "text",
-    "label": "Word to start tracking subs and bits",
-    "value": "start",
-    "group": "Commands"
-  },
-  "verbStop": {
-    "type": "text",
-    "label": "Word to stop tracking subs and bits",
-    "value": "stop",
-    "group": "Commands"
-  },
-  "verbList": {
-    "type": "text",
-    "label": "Word to show the panel",
-    "value": "list",
     "group": "Commands"
   },
   "countNewSubs": {

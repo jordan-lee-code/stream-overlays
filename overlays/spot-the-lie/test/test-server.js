@@ -117,6 +117,17 @@ function start(extra) {
   ok(JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8")).history.length === 100, "the history does not grow for ever");
   await run("reset");
 
+  console.log("\n[the words chat types, passed on by a chatbot]");
+  const say = async (word) => (await get("/?say=" + word + "&key=" + KEY)).text;
+  await say("reset");
+  const whoIs = await say("next");
+  ok(/^#1 was /.test(whoIs), "!lie next steps the round on (" + whoIs + ")");
+  ok(/^Went back one/.test(await say("back")), "!lie back goes back");
+  ok(/^Skipped /.test(await say("skip")), "!lie skip skips without reading anything out");
+  const still = (await state()).rev;
+  for (const word of ["", "nonsense", "step", "constructor"]) ok(/^Try !lie next/.test(await say(word)) && (await state()).rev === still, JSON.stringify(word) + " moves nothing");
+  await say("reset");
+
   console.log("\n[one chat message, heard twice]");
   const press = async (q, id) => (await get("/?q=" + q + "&key=" + KEY + "&id=" + id)).text;
   const twice = await Promise.all([press("step", "msg-1"), press("step", "msg-1")]);

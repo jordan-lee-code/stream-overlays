@@ -520,17 +520,18 @@
     var text = trim(data.text);
     var base = cfg.command.toLowerCase(), low = text.toLowerCase();
     if (low !== base && low.indexOf(base + " ") !== 0) return;
-    var rest = trim(text.slice(base.length));
-    if (!rest) { popTitle(); return; }                     // anyone can ask to see it
+    var m = /^(\S+)\s*(.*)$/.exec(trim(text.slice(base.length)));
+    if (!m) return;                                         // the word on its own does nothing
+    var first = m[1].toLowerCase(), more = m[2];
+    if (first === "show") { popTitle(); return; }          // anyone can ask to see it
     if (cfg.mode !== "tasks" || !canManage(cfg, rolesOf(data))) return;
-    var m = /^(\S+)\s*(.*)$/.exec(rest), first = m[1].toLowerCase(), more = m[2];
     switch (first) {
       case "add": addTask(more); return;
-      case "done": case "tick": setDone(more, true); return;
-      case "undo": case "untick": setDone(more, false); return;
-      case "remove": case "rm": case "delete": removeTask(more); return;
+      case "done": setDone(more, true); return;
+      case "undo": setDone(more, false); return;
+      case "remove": removeTask(more); return;
       case "edit": editTask(more); return;
-      case "clear": if (more.toLowerCase() === "all") clearAll(); else clearDone(); return;
+      case "clear": if (more.toLowerCase() === "all") clearAll(); else if (!more) clearDone(); return;
     }
   }
   function handleButton(field) {

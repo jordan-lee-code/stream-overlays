@@ -92,9 +92,9 @@
       "hint": "Sent as the broadcaster.",
       "buttons": [
         {
-          "label": "!leaderboard",
+          "label": "!leaderboard show",
           "kind": "chat",
-          "text": "!leaderboard"
+          "text": "!leaderboard show"
         },
         {
           "label": "!leaderboard show gifts",
@@ -112,9 +112,9 @@
           "text": "!leaderboard show tips"
         },
         {
-          "label": "!leaderboard rotate",
+          "label": "!leaderboard resume",
           "kind": "chat",
-          "text": "!leaderboard rotate"
+          "text": "!leaderboard resume"
         },
         {
           "label": "!leaderboard reset",

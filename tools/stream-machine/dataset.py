@@ -291,12 +291,14 @@ class Dataset:
         badges = {str(b.get("type")) for b in data.get("badges") or [] if isinstance(b, dict)}
         if not badges & {"broadcaster", "moderator"} and str((data.get("tags") or {}).get("mod")) != "1":
             return
-        what = words[1].lower()
-        if what == "reset":
+        action = words[1].lower()
+        if action == "reset" and len(words) == 2:
             return self.reset()
-        key = {"bits": "bits", "subs": "subs", "bitsgoal": "bitsTarget", "subsgoal": "subsTarget"}.get(what)
-        if key and len(words) > 2 and words[2].replace(",", "").isdigit():
-            self.correct({key: words[2].replace(",", "")})
+        if action != "set" or len(words) != 4:
+            return
+        key = {"bits": "bits", "subs": "subs", "bitsgoal": "bitsTarget", "subsgoal": "subsTarget"}.get(words[2].lower())
+        if key and words[3].replace(",", "").isdigit():
+            self.correct({key: words[3].replace(",", "")})
 
     # ---- how things stand ----------------------------------------------------------------------------------------
 

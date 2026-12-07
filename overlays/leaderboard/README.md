@@ -93,7 +93,7 @@ Names are matched ignoring case. Anonymous gifters and cheerers are left out unl
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!leaderboard` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!leaderboard show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
@@ -102,7 +102,7 @@ The command word is a setting. Viewers can type the bare `!leaderboard` to make 
 | `!leaderboard reset` | Clears every board. |
 | `!leaderboard reset bits` | Clears one board. |
 | `!leaderboard show tips` | Pins one board, so it stops rotating. |
-| `!leaderboard rotate` | Starts rotating again. |
+| `!leaderboard resume` | Starts rotating again. |
 
 ## Rotating
 
@@ -179,7 +179,7 @@ The widget uses the StreamElements events `onWidgetLoad` and `onEventReceived` w
 
 Totals are kept until you reset them, so a board covers every stream since then. Use `!leaderboard reset` at the start of a subathon or a month if you want a fresh one.
 
-A StreamElements widget can read chat but cannot write to it, so `!leaderboard` makes the title pop instead of replying.
+A StreamElements widget can read chat but cannot write to it, so `!leaderboard show` makes the title pop instead of replying.
 
 The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 

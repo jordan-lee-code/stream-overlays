@@ -24,7 +24,7 @@
   },
   "step": {
     "type": "number",
-    "label": "Amount for a bare !count + or !count -",
+    "label": "Amount for !count add or !count subtract with no number",
     "value": 1,
     "min": 1,
     "max": 1000,

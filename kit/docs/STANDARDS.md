@@ -76,7 +76,7 @@ StreamElements sends an empty string for a field the streamer has cleared. A wor
 
 ## Commands
 
-- One base word with verbs after it: `!reminder 15m clean room`, `!hype add 50`, `!leaderboard reset bits`.
+- Every command is `!overlay action [what] [value]`: one word of the overlay's own, an action word, then what it acts on and how much, as in `!reminder add 15m clean room`, `!hype add 50` and `!leaderboard reset bits`. The word on its own does nothing. `COMMANDS.md` lists them all.
 - The bare base word is safe for anyone and does something harmless, such as making the title pop. Everything else needs `whoCanManage`.
 - The base word matches whole words only, so `!sax` is not `!sa`.
 - Anything unreadable changes nothing and says nothing.

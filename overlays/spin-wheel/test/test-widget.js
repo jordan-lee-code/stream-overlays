@@ -151,35 +151,35 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // B. permissions
   console.log("\n[permissions]");
   elements["winner-name"].textContent = "\u2014";
-  chat("!spin", { nick: "Nobody" });
+  chat("!wheel spin", { nick: "Nobody" });
   await wait(20);
   ok(winnerName() === "\u2014", "non-mod !spin ignored");
 
   // C. spin + removeWinner
   console.log("\n[spin + removeWinner]");
-  chat("!spin", { broadcaster: true });
+  chat("!wheel spin", { broadcaster: true });
   await wait(40); ok(winnerName() && winnerName() !== "\u2014", "winner revealed: " + winnerName());
   await wait(850); ok(entryCount() === "2 entries", "winner removed after reveal (" + entryCount() + ")");
 
   // D. mod controls
   console.log("\n[mod controls]");
-  chat("!spin close", { mod: true }); ok(hasCls("state-closed"), "mod closed entries");
+  chat("!wheel close", { mod: true }); ok(hasCls("state-closed"), "mod closed entries");
   chat("!enter", { nick: "Dave" }); ok(entryCount() === "2 entries", "entries ignored while closed");
-  chat("!spin open", { mod: true }); chat("!enter", { nick: "Dave" }); ok(entryCount() === "3 entries", "entry after reopen");
-  chat("!spin remove Dave", { mod: true }); ok(entryCount() === "2 entries", "mod removed one");
-  chat("!spin clear", { mod: true }); ok(entryCount() === "0 entries", "mod cleared");
+  chat("!wheel open", { mod: true }); chat("!enter", { nick: "Dave" }); ok(entryCount() === "3 entries", "entry after reopen");
+  chat("!wheel remove Dave", { mod: true }); ok(entryCount() === "2 entries", "mod removed one");
+  chat("!wheel clear", { mod: true }); ok(entryCount() === "0 entries", "mod cleared");
 
   // E. mod adds entrants
   console.log("\n[mod adds entrants]");
-  chat("!spin add Alice, Bob, Carol", { mod: true }); ok(entryCount() === "3 entries", "mod added three (" + entryCount() + ")");
-  chat("!spin add Alice", { mod: true }); ok(entryCount() === "3 entries", "duplicate manual add ignored");
+  chat("!wheel add Alice, Bob, Carol", { mod: true }); ok(entryCount() === "3 entries", "mod added three (" + entryCount() + ")");
+  chat("!wheel add Alice", { mod: true }); ok(entryCount() === "3 entries", "duplicate manual add ignored");
 
   // F. forfeits mode add + spin + cross-off (default)
   console.log("\n[forfeits: add, spin, cross-off]");
   load({ defaultMode: "forfeits" }); await wait(5);
-  chat("!spin forfeit add Alpha, Beta, Gamma", { broadcaster: true });
+  chat("!wheel add forfeit Alpha, Beta, Gamma", { broadcaster: true });
   ok(entryCount() === "3 forfeits" && hasCls("mode-forfeits"), "three forfeits added (" + entryCount() + ")");
-  chat("!spin", { broadcaster: true });
+  chat("!wheel spin", { broadcaster: true });
   await wait(40); ok(["Alpha", "Beta", "Gamma"].indexOf(winnerName()) >= 0, "forfeit drawn: " + winnerName());
   await wait(850); ok(entryCount() === "2 forfeits", "landed forfeit crossed off by default (" + entryCount() + ")");
 
@@ -223,77 +223,77 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // K. multi-winner draw
   console.log("\n[multi-winner draw]");
   load(); await wait(5);
-  chat("!spin add GenerousViewer, Marigold, Sunny, Pebble, Clover", { broadcaster: true });
-  chat("!spin 3", { broadcaster: true });
+  chat("!wheel add GenerousViewer, Marigold, Sunny, Pebble, Clover", { broadcaster: true });
+  chat("!wheel spin 3", { broadcaster: true });
   await wait(40); ok(winnerName() && winnerName() !== "\u2014", "draw 1: " + winnerName());
   await wait(2700); ok(entryCount() === "2 entries", "three distinct winners removed (" + entryCount() + ")");
 
   // L. recent-winner cooldown
   console.log("\n[winner cooldown]");
   load({ removeWinner: false, winnerCooldown: 1 }); await wait(5);
-  chat("!spin add Ruby, Opal", { broadcaster: true });
-  chat("!spin", { broadcaster: true }); await wait(40); const first = winnerName(); await wait(850);
-  chat("!spin", { broadcaster: true }); await wait(40); const second = winnerName(); await wait(850);
+  chat("!wheel add Ruby, Opal", { broadcaster: true });
+  chat("!wheel spin", { broadcaster: true }); await wait(40); const first = winnerName(); await wait(850);
+  chat("!wheel spin", { broadcaster: true }); await wait(40); const second = winnerName(); await wait(850);
   ok(first && second && first !== second, "cooldown forced a different winner (" + first + " then " + second + ")");
 
   // M. reroll
   console.log("\n[reroll]");
   load(); await wait(5);
-  chat("!spin add Ash, Birch, Cedar", { broadcaster: true });
-  chat("!spin", { broadcaster: true }); await wait(40); await wait(850);
+  chat("!wheel add Ash, Birch, Cedar", { broadcaster: true });
+  chat("!wheel spin", { broadcaster: true }); await wait(40); await wait(850);
   ok(entryCount() === "2 entries", "one winner removed before reroll");
-  chat("!spin reroll", { broadcaster: true });
+  chat("!wheel reroll", { broadcaster: true });
   await wait(40); ok(winnerName() && winnerName() !== "\u2014", "reroll drew again: " + winnerName());
   await wait(850); ok(entryCount() === "2 entries", "reroll restored then removed (" + entryCount() + ")");
 
   // N. lastwinner re-show
   console.log("\n[last winner re-show]");
   load(); await wait(5);
-  chat("!spin add Fern, Gorse", { broadcaster: true });
-  chat("!spin", { broadcaster: true }); await wait(40); const champ = winnerName(); await wait(850);
+  chat("!wheel add Fern, Gorse", { broadcaster: true });
+  chat("!wheel spin", { broadcaster: true }); await wait(40); const champ = winnerName(); await wait(850);
   elements["winner-name"].textContent = "\u2014";
-  chat("!spin winner", { mod: true });
+  chat("!wheel show winner", { mod: true });
   ok(winnerName() === champ, "last winner re-shown: " + winnerName());
   await wait(850);
 
   // O. entry countdown auto-close
   console.log("\n[entry countdown]");
   load({ entrySeconds: 1 }); await wait(5);
-  chat("!spin close", { mod: true }); chat("!spin open", { mod: true });
+  chat("!wheel close", { mod: true }); chat("!wheel open", { mod: true });
   ok(hasCls("state-open"), "opened with a 1s timer");
   await wait(1300); ok(hasCls("state-closed"), "auto-closed after the countdown");
 
   // P. Truth or...
   console.log("\n[truth or...]");
   load({ lifelineCount: 1 }); await wait(5);
-  chat("!spin mode questions", { broadcaster: true });
-  chat("!spin ask What is your biggest fear?", { nick: "GenerousViewer" });
-  chat("!spin ask Best concert ever?", { nick: "Marigold" });
-  chat("!spin ask Weirdest food combo?", { nick: "Sunny" });
+  chat("!wheel set mode questions", { broadcaster: true });
+  chat("!wheel ask What is your biggest fear?", { nick: "GenerousViewer" });
+  chat("!wheel ask Best concert ever?", { nick: "Marigold" });
+  chat("!wheel ask Weirdest food combo?", { nick: "Sunny" });
   ok(entryCount() === "3 questions" && hasCls("mode-questions"), "three questions (" + entryCount() + ")");
-  chat("!spin", { broadcaster: true });
+  chat("!wheel spin", { broadcaster: true });
   await wait(40);
   const q1 = winnerName();
   ok(q1 && q1.length > 3, "question revealed: " + q1.slice(0, 24));
   ok(elements["winner-overlay"].hidden === false, "question card stays up");
   ok(elements["lifelines"].hidden === false && elements["lifelines"].textContent.indexOf("♥") >= 0, "lifelines shown");
-  chat("!spin skip", { broadcaster: true });
+  chat("!wheel skip", { broadcaster: true });
   await wait(40); ok(entryCount() === "2 questions", "vetoed question removed (" + entryCount() + ")");
   ok(winnerName() !== q1, "fresh question after veto");
-  chat("!spin skip", { broadcaster: true }); await wait(10);
+  chat("!wheel skip", { broadcaster: true }); await wait(10);
   ok(elements["winner-sub"].textContent.toLowerCase().indexOf("no more skips") >= 0, "veto refused at 0 lifelines");
   ok(entryCount() === "2 questions", "refused veto removed nothing");
-  chat("!spin delete", { mod: true }); await wait(40); ok(entryCount() === "1 question", "mod strike removed one free (" + entryCount() + ")");
-  chat("!spin lives reset", { mod: true }); ok(elements["lifelines"].textContent === "Lifelines ♥", "lifelines reset");
-  chat("!spin mode giveaway", { broadcaster: true });
+  chat("!wheel delete", { mod: true }); await wait(40); ok(entryCount() === "1 question", "mod strike removed one free (" + entryCount() + ")");
+  chat("!wheel reset lives", { mod: true }); ok(elements["lifelines"].textContent === "Lifelines ♥", "lifelines reset");
+  chat("!wheel set mode giveaway", { broadcaster: true });
   const before = entryCount();
-  chat("!spin ask ignored now", { nick: "Late" });
-  ok(entryCount() === before, "!spin ask ignored outside questions mode");
+  chat("!wheel ask ignored now", { nick: "Late" });
+  ok(entryCount() === before, "!wheel ask ignored outside questions mode");
 
   // Q. questions persistence
   console.log("\n[questions persistence]");
   load({ defaultMode: "questions" }); await wait(5);
-  chat("!spin ask a remembered question?", { nick: "Echo" });
+  chat("!wheel ask a remembered question?", { nick: "Echo" });
   await wait(450);
   elements["entry-count"].textContent = "";
   reload(); await wait(10);
@@ -316,15 +316,15 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[dynamic forfeits]");
   load({ defaultMode: "forfeits" }); await wait(5);
   ok(entryCount() === "0 forfeits", "forfeits start blank (" + entryCount() + ")");
-  chat("!spin forfeit add Karaoke, Pyjama party", { mod: true }); ok(entryCount() === "2 forfeits", "added two (" + entryCount() + ")");
-  chat("!spin forfeit add Karaoke", { mod: true }); ok(entryCount() === "2 forfeits", "duplicate ignored");
-  chat("!spin forfeit remove Karaoke", { mod: true }); ok(entryCount() === "1 forfeit", "removed one (" + entryCount() + ")");
-  chat("!spin forfeit clear", { mod: true }); ok(entryCount() === "0 forfeits", "cleared");
+  chat("!wheel add forfeit Karaoke, Pyjama party", { mod: true }); ok(entryCount() === "2 forfeits", "added two (" + entryCount() + ")");
+  chat("!wheel add forfeit Karaoke", { mod: true }); ok(entryCount() === "2 forfeits", "duplicate ignored");
+  chat("!wheel remove forfeit Karaoke", { mod: true }); ok(entryCount() === "1 forfeit", "removed one (" + entryCount() + ")");
+  chat("!wheel clear forfeits", { mod: true }); ok(entryCount() === "0 forfeits", "cleared");
 
   // T. forfeit auto-spin on cumulative bits (cross-off off, so pool stable)
   console.log("\n[forfeit auto-spin: cumulative bits]");
   load({ defaultMode: "forfeits", enableAutoSpin: true, triggerType: "bits", threshold: 100, triggerCount: "cumulative", forfeitCrossOff: false }); await wait(5);
-  chat("!spin forfeit add Alpha, Beta, Gamma", { broadcaster: true });
+  chat("!wheel add forfeit Alpha, Beta, Gamma", { broadcaster: true });
   elements["winner-name"].textContent = "\u2014";
   event("cheer-latest", 50); await wait(20); ok(winnerName() === "\u2014", "50 bits below threshold, no spin");
   event("cheer-latest", 60); await wait(40); ok(["Alpha", "Beta", "Gamma"].indexOf(winnerName()) >= 0, "bits threshold spun a forfeit: " + winnerName());
@@ -333,7 +333,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // U. forfeit auto-spin on each donation
   console.log("\n[forfeit auto-spin: each donation]");
   load({ defaultMode: "forfeits", enableAutoSpin: true, triggerType: "tips", threshold: 5, triggerCount: "each" }); await wait(5);
-  chat("!spin forfeit add Alpha, Beta, Gamma", { broadcaster: true });
+  chat("!wheel add forfeit Alpha, Beta, Gamma", { broadcaster: true });
   elements["winner-name"].textContent = "\u2014";
   event("tip-latest", 3); await wait(20); ok(winnerName() === "\u2014", "donation below threshold, no spin");
   event("tip-latest", 5); await wait(40); ok(winnerName() !== "\u2014", "qualifying donation spun: " + winnerName());
@@ -353,8 +353,8 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // W. forfeit cross-off off keeps the forfeit
   console.log("\n[forfeit cross-off off]");
   load({ defaultMode: "forfeits", forfeitCrossOff: false }); await wait(5);
-  chat("!spin forfeit add A, B, C, D", { broadcaster: true });
-  chat("!spin", { broadcaster: true });
+  chat("!wheel add forfeit A, B, C, D", { broadcaster: true });
+  chat("!wheel spin", { broadcaster: true });
   await wait(40); await wait(850);
   ok(entryCount() === "4 forfeits", "forfeit kept when cross-off off (" + entryCount() + ")");
 
@@ -381,37 +381,37 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // Toasts come one at a time from a queue, so wait for this one to reach the screen.
   for (let i = 0; i < 60 && !/ is in!$/.test(elements["entry-toast"].textContent); i++) await wait(100);
   ok(/ is in!$/.test(elements["entry-toast"].textContent), "joined toast wording (" + elements["entry-toast"].textContent + ")");
-  chat("!spin close", { mod: true });
+  chat("!wheel close", { mod: true });
   ok(elements["open-badge"].textContent === "Shut", "closed badge");
-  chat("!spin clear", { mod: true });
+  chat("!wheel clear", { mod: true });
   ok(elements["idle-message"].textContent === "Say hello", "idle message (" + elements["idle-message"].textContent + ")");
   load({ defaultMode: "forfeits", modeForfeitsLabel: "Dares", forfeitWord: "dare", forfeitsWord: "dares", idleForfeitsText: "Nothing yet. {cmd}!" }); await wait(5);
   ok(elements["mode-badge"].textContent === "Dares" && entryCount() === "0 dares", "forfeit badge and noun (" + entryCount() + ")");
-  ok(elements["idle-message"].textContent === "Nothing yet. !spin forfeit add!", "forfeit idle text fills in the command (" + elements["idle-message"].textContent + ")");
-  chat("!spin forfeit add Solo", { broadcaster: true });
+  ok(elements["idle-message"].textContent === "Nothing yet. !wheel add forfeit!", "forfeit idle text fills in the command (" + elements["idle-message"].textContent + ")");
+  chat("!wheel add forfeit Solo", { broadcaster: true });
   ok(entryCount() === "1 dare", "singular forfeit noun (" + entryCount() + ")");
   load({ defaultMode: "questions", modeQuestionsLabel: "Ask me", questionWord: "ask", questionsWord: "asks", idleQuestionsText: "Send {cmd} now", lifelinesLabel: "Skips", heartFull: "X", heartEmpty: "o", lifelineCount: 3 }); await wait(5);
   ok(elements["mode-badge"].textContent === "Ask me" && entryCount() === "0 asks", "question badge and noun");
-  ok(elements["idle-message"].textContent === "Send !spin ask now", "question idle text (" + elements["idle-message"].textContent + ")");
+  ok(elements["idle-message"].textContent === "Send !wheel ask now", "question idle text (" + elements["idle-message"].textContent + ")");
   ok(elements["lifelines"].textContent === "Skips XXX", "lifelines label and symbols (" + elements["lifelines"].textContent + ")");
   load({ winnerLabel: "Champion", winnerOfLabel: "No. {n} of {total}" }); await wait(5);
   chat("!enter", { nick: "Alice" }); chat("!enter", { nick: "Bob" });
-  chat("!spin", { broadcaster: true }); await wait(40);
+  chat("!wheel spin", { broadcaster: true }); await wait(40);
   ok(elements["winner-eyebrow"].textContent === "Champion", "winner label (" + elements["winner-eyebrow"].textContent + ")");
   await wait(900);
   load({ winnerOfLabel: "No. {n} of {total}", spinDuration: 100 }); await wait(5);
   chat("!enter", { nick: "Alice" }); chat("!enter", { nick: "Bob" }); chat("!enter", { nick: "Cara" });
-  chat("!spin 2", { broadcaster: true }); await wait(40);
+  chat("!wheel spin 2", { broadcaster: true }); await wait(40);
   ok(/^No\. 1 of 2$/.test(elements["winner-eyebrow"].textContent), "several winners wording (" + elements["winner-eyebrow"].textContent + ")");
   await wait(1500);
   load({ goalSubLabel: "Subs to go", enableAutoSpin: true, triggerType: "sub" }); await wait(5);
   ok(/^Subs to go: /.test(elements["goal-text"].textContent), "goal bar label (" + elements["goal-text"].textContent + ")");
   load({ timerPrefix: "Closing in ", timerSuffix: " secs", entrySeconds: 30 }); await wait(5);
-  chat("!spin open", { mod: true });
+  chat("!wheel open", { mod: true });
   ok(/^Closing in \d+ secs$/.test(elements["entry-timer"].textContent), "entry countdown wording (" + elements["entry-timer"].textContent + ")");
 
   load({ timerPrefix: "", timerSuffix: "", entrySeconds: 30 }); await wait(5);
-  chat("!spin open", { mod: true });
+  chat("!wheel open", { mod: true });
   ok(/^\d+$/.test(elements["entry-timer"].textContent), "blank countdown words leave just the number (" + elements["entry-timer"].textContent + ")");
   load({ idleMessage: "" }); await wait(5);
   ok(elements["idle-message"].textContent === "", "a blank idle message stays blank instead of bringing the default back (" + JSON.stringify(elements["idle-message"].textContent) + ")");
@@ -501,7 +501,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   const clearLog = () => { audioLog.length = 0; };
   const withSounds = (o) => Object.assign({ enterSound: "data:enter", tickSound: "data:tick", winSound: "data:win" }, o || {});
   load(); await wait(5); clearLog();
-  chat("!enter", { nick: "Alice" }); chat("!enter", { nick: "Bob" }); chat("!spin", { broadcaster: true }); await wait(60);
+  chat("!enter", { nick: "Alice" }); chat("!enter", { nick: "Bob" }); chat("!wheel spin", { broadcaster: true }); await wait(60);
   ok(played().length === 0, "no sound plays when none are chosen");
   await wait(900);
   load(withSounds()); await wait(5); clearLog();
@@ -510,7 +510,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   clearLog(); chat("!enter", { nick: "Alice" });
   ok(played().length === 0, "a repeat join is silent (" + played() + ")");
   chat("!enter", { nick: "Bob" }); clearLog();
-  chat("!spin", { broadcaster: true }); await wait(60);
+  chat("!wheel spin", { broadcaster: true }); await wait(60);
   ok(played().indexOf("win") !== -1, "the winner plays the winner sound (" + played().join() + ")");
   await wait(900);
   load(withSounds({ enterSoundVolume: 25 })); await wait(5); clearLog();
@@ -619,20 +619,20 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(entryCount() === "3 entries", "!enter and !join both join, in any case and with words after them (" + entryCount() + ")");
     chat("!enter", { nick: "Ada" }); chat("!join", { nick: "Ada" });
     ok(entryCount() === "3 entries", "using both words still gives one entry");
-    chat("!entered", { nick: "Dee" }); chat("hello !enter", { nick: "Eve" }); chat("!spin", { nick: "Fay" }); chat("!spin 3", { nick: "Gil" });
+    chat("!entered", { nick: "Dee" }); chat("hello !enter", { nick: "Eve" }); chat("!wheel spin", { nick: "Fay" }); chat("!wheel spin 3", { nick: "Gil" });
     ok(entryCount() === "3 entries", "a longer word, a join word mid-sentence and a viewer's !spin add nobody");
-    ok(!(await draw("!spin", { nick: "Fay" })), "and a viewer's !spin draws nothing");
-    ok(!(await draw("!spin go")) && !(await draw("!spin please")), "!spin go and !spin with other words draw nothing");
+    ok(!(await draw("!wheel spin", { nick: "Fay" })), "and a viewer's !spin draws nothing");
+    ok(!(await draw("!wheel go")) && !(await draw("!wheel please")), "!wheel go and !spin with other words draw nothing");
     chat("!enter", { nick: "Streamer", broadcaster: true });
     ok(entryCount() === "4 entries", "the broadcaster joins with !enter, and it draws nothing");
-    ok(await draw("!spin", { mod: true }), "a moderator's !spin draws");
+    ok(await draw("!wheel spin", { mod: true }), "a moderator's !spin draws");
     ok(entryCount() === "3 entries", "one winner drawn");
-    chat("!spin 2", { broadcaster: true }); await wait(20000);
-    ok(entryCount() === "1 entry", "!spin 2 draws two (" + entryCount() + ")");
+    chat("!wheel spin 2", { broadcaster: true }); await wait(20000);
+    ok(entryCount() === "1 entry", "!wheel 2 draws two (" + entryCount() + ")");
 
     await settle({ whoCanSpin: "broadcaster" });
     chat("!enter", { nick: "Ada" });
-    ok(!(await draw("!spin", { mod: true })) && (await draw("!spin")), "where only the broadcaster may spin, a moderator's !spin does nothing");
+    ok(!(await draw("!wheel spin", { mod: true })) && (await draw("!wheel spin")), "where only the broadcaster may spin, a moderator's !spin does nothing");
 
     await settle({ enterCommand: " !Raffle,!me " });
     chat("!raffle", { nick: "Ada" }); chat("!me", { nick: "Bea" }); chat("!enter", { nick: "Cy" });
@@ -644,16 +644,16 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     await settle({ defaultMode: "questions", lifelineCount: 2 });
     chat("!enter", { nick: "Ada" });
     ok(entryCount() === "0 questions", "a join word does nothing outside giveaway mode");
-    ["one?", "two?", "three?"].forEach((q, i) => chat("!spin ask question " + q, { nick: "Q" + i }));
-    chat("!spin", { broadcaster: true }); await wait(40);
+    ["one?", "two?", "three?"].forEach((q, i) => chat("!wheel ask question " + q, { nick: "Q" + i }));
+    chat("!wheel spin", { broadcaster: true }); await wait(40);
     const lives = () => elements["lifelines"].textContent;
     const full = lives();
-    chat("!spin skip", { broadcaster: true }); await wait(5000);
-    ok(lives() !== full, "!spin skip spends a lifeline");
-    chat("!spin lives", { broadcaster: true });
-    ok(lives() !== full, "!spin lives on its own changes nothing");
-    chat("!spin lives reset", { broadcaster: true });
-    ok(lives() === full, "!spin lives reset restores them");
+    chat("!wheel skip", { broadcaster: true }); await wait(5000);
+    ok(lives() !== full, "!wheel skip spends a lifeline");
+    chat("!wheel lives", { broadcaster: true });
+    ok(lives() !== full, "!wheel lives on its own changes nothing");
+    chat("!wheel reset lives", { broadcaster: true });
+    ok(lives() === full, "!wheel lives reset restores them");
   }
 
   console.log("\n[long names on the wheel]");
@@ -739,7 +739,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     delete since.stranger;
     await enter("vip", { vip: true }); await enter("modperson", { mod: true });
     ok(entryCount() === "4 entries", "a VIP or moderator who does not follow or subscribe stays out");
-    chat("!spin add byhand", { broadcaster: true }); await wait(5);
+    chat("!wheel add byhand", { broadcaster: true }); await wait(5);
     ok(entryCount() === "5 entries", "a name added by hand needs no check");
 
     await loadWithFollows({ followedBy: "2026-11-29", decapiToken: "t" });
@@ -777,13 +777,13 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     await loadWithFollows({ followersOnly: true, decapiToken: "t" });
     await enter("early"); await enter("early");
     ok(lookups.length === 1, "one lookup at a time for each name");
-    chat("!spin close", { broadcaster: true }); lookups[0].answer(since.early); await wait(5);
+    chat("!wheel close", { broadcaster: true }); lookups[0].answer(since.early); await wait(5);
     ok(entryCount() === "1 entry", "someone who typed while entries were open still gets in if the answer arrives after they close");
-    for (const [command, why] of [["!spin clear", "clearing the wheel"], ["!spin remove lastminute", "removing the name"], ["!spin mode forfeits", "changing mode"]]) {
+    for (const [command, why] of [["!wheel clear", "clearing the wheel"], ["!wheel remove lastminute", "removing the name"], ["!wheel set mode forfeits", "changing mode"]]) {
       await loadWithFollows({ followersOnly: true, decapiToken: "t" });
       await enter("lastminute"); chat(command, { broadcaster: true }); await wait(5);
       lookups[0].answer(since.lastminute); await wait(5);
-      chat("!spin mode giveaway", { broadcaster: true }); await wait(5);
+      chat("!wheel set mode giveaway", { broadcaster: true }); await wait(5);
       ok(entryCount() === "0 entries", why + " while a lookup is out means it adds nobody");
     }
 
@@ -817,7 +817,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     ok(entryCount() === "0 entries" && warned(), "when every try fails, they stay out and the overlay says so");
 
     await loadWithFollows({ followersOnly: true, decapiToken: "t" });
-    await enter("early"); chat("!spin clear", { broadcaster: true }); await wait(30000);
+    await enter("early"); chat("!wheel clear", { broadcaster: true }); await wait(30000);
     ok(lookups.length === 1, "clearing the wheel stops it asking again");
 
     {
@@ -833,50 +833,50 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
       await start();
       ok(pill.hidden, "with nothing being checked, there is no checking pill");
-      boss("!spin add Ann, Ben");
+      boss("!wheel add Ann, Ben");
       await enter("early"); await enter("lastminute"); await enter("early");
       ok(!pill.hidden && pill.textContent === "Checking 2", "the pill counts the people waiting, each once (" + pill.textContent + ")");
-      boss("!spin"); button("btnSpin"); boss("!spin 2"); await wait(100);
+      boss("!wheel spin"); button("btnSpin"); boss("!wheel spin 2"); await wait(100);
       ok(won() === "none", "while anyone is waiting, neither the command nor the button spins");
       await wait(8000);
       ok(toasts.indexOf("Can't spin yet, still checking 2") !== -1, "and the overlay says why");
       answer("early", since.early); await wait(10);
-      boss("!spin"); await wait(100);
+      boss("!wheel spin"); await wait(100);
       ok(pill.textContent === "Checking 1" && won() === "none", "one answer is not enough while another is still out");
       answer("lastminute", "lastminute does not follow thestreamer"); await wait(2000);
       ok(pill.hidden && won() === "none", "once every check has an answer the pill goes, and the refused spin does not start by itself");
-      boss("!spin"); await wait(40);
+      boss("!wheel spin"); await wait(40);
       ok(won() !== "none", "and then it spins");
 
       await start();
-      boss("!spin add Ann");
+      boss("!wheel add Ann");
       await enter("early"); answer("early", "Something broke"); await wait(10);
-      boss("!spin"); await wait(40);
+      boss("!wheel spin"); await wait(40);
       ok(pill.hidden && won() === "Ann", "a check that fails is finished too, so it cannot hold the wheel for good");
 
-      for (const [command, why] of [["!spin remove early", "removing the name"], ["!spin clear", "clearing the wheel"]]) {
+      for (const [command, why] of [["!wheel remove early", "removing the name"], ["!wheel clear", "clearing the wheel"]]) {
         await start();
-        await enter("early"); boss(command); boss("!spin add Ann"); boss("!spin"); await wait(40);
+        await enter("early"); boss(command); boss("!wheel add Ann"); boss("!wheel spin"); await wait(40);
         ok(pill.hidden && won() === "Ann", why + " stops the wait");
       }
 
       await start();
-      boss("!spin add Ann"); await enter("early");
-      boss("!spin mode forfeits"); boss("!spin forfeit add Solo"); boss("!spin"); await wait(40);
+      boss("!wheel add Ann"); await enter("early");
+      boss("!wheel set mode forfeits"); boss("!wheel add forfeit Solo"); boss("!wheel spin"); await wait(40);
       ok(pill.hidden && won() === "Solo", "forfeits do not wait for giveaway checks");
-      await wait(900); boss("!spin mode giveaway");
+      await wait(900); boss("!wheel set mode giveaway");
       ok(!pill.hidden, "and the giveaway is still waiting on the way back");
 
       await start({ winnerDisplayDuration: 3000 });
-      boss("!spin add Ann");
-      boss("!spin"); await wait(40); const shown = won();
-      boss("!spin add Ben"); await wait(3100); elements["winner-name"].textContent = "none";
-      boss("!spin add Cat"); await enter("early"); boss("!spin reroll"); await wait(100);
+      boss("!wheel add Ann");
+      boss("!wheel spin"); await wait(40); const shown = won();
+      boss("!wheel add Ben"); await wait(3100); elements["winner-name"].textContent = "none";
+      boss("!wheel add Cat"); await enter("early"); boss("!wheel reroll"); await wait(100);
       ok(shown === "Ann" && won() === "none" && entryCount() === "2 entries", "a re-roll waits too, and leaves the wheel as it was (" + entryCount() + ")");
 
       await start({ winnerDisplayDuration: 3000 });
-      boss("!spin add Ann, Ben");
-      boss("!spin 2"); await wait(100);
+      boss("!wheel add Ann, Ben");
+      boss("!wheel spin 2"); await wait(100);
       await enter("early"); elements["winner-name"].textContent = "none"; await wait(6000);
       ok(won() === "none", "someone joining part way through several draws holds the next one");
       answer("early", since.early); await wait(100);
@@ -885,12 +885,12 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
       ok(entryCount() === "1 entry", "and the draws finish (" + entryCount() + ")");
 
       await start({ enableAutoSpin: true, triggerType: "sub" });
-      boss("!spin add Ann"); await enter("early");
+      boss("!wheel add Ann"); await enter("early");
       event("subscriber-latest", 1); await wait(100);
       ok(won() === "none", "a goal spin waits as well");
       answer("early", "early does not follow thestreamer"); await wait(100);
       ok(won() === "Ann", "and runs by itself when the checks are done, so it is not lost");
-      chat("!spin clear", { broadcaster: true });
+      chat("!wheel clear", { broadcaster: true });
     }
 
     await wait(61000);
@@ -901,7 +901,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     for (let s = 0; s < 55; s++) { await wait(1000); most = Math.max(most, lookups.length); }
     ok(most === 90, "asking again counts towards the 90 a minute, so slow answers never take it past DecAPI's limit (" + most + ")");
 
-    chat("!spin clear", { broadcaster: true });
+    chat("!wheel clear", { broadcaster: true });
     decapi = () => "1000";
     await wait(61000);
     await loadWithFollows({ followersOnly: true, decapiToken: "t" });

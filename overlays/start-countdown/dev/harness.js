@@ -14,19 +14,19 @@
         "hint": "Sent as the broadcaster.",
         "buttons": [
           {
-            "label": "!countdown 10m",
+            "label": "!countdown start 10m",
             "kind": "chat",
-            "text": "!countdown 10m"
+            "text": "!countdown start 10m"
           },
           {
-            "label": "!countdown 90s",
+            "label": "!countdown start 90s",
             "kind": "chat",
-            "text": "!countdown 90s"
+            "text": "!countdown start 90s"
           },
           {
-            "label": "!countdown at 20:30",
+            "label": "!countdown start at 20:30",
             "kind": "chat",
-            "text": "!countdown at 20:30"
+            "text": "!countdown start at 20:30"
           },
           {
             "label": "!countdown start",
@@ -39,14 +39,14 @@
             "text": "!countdown add 5m"
           },
           {
-            "label": "!countdown less 1m",
+            "label": "!countdown subtract 1m",
             "kind": "chat",
-            "text": "!countdown less 1m"
+            "text": "!countdown subtract 1m"
           },
           {
-            "label": "!countdown live",
+            "label": "!countdown end",
             "kind": "chat",
-            "text": "!countdown live"
+            "text": "!countdown end"
           },
           {
             "label": "!countdown stop",
@@ -54,14 +54,14 @@
             "text": "!countdown stop"
           },
           {
-            "label": "!countdown",
+            "label": "!countdown show",
             "kind": "chat",
-            "text": "!countdown"
+            "text": "!countdown show"
           }
         ]
       }
     ],
-    "chatDefault": "!countdown 10m"
+    "chatDefault": "!countdown start 10m"
   };
   var PREFIX = "se_" + CFG.store + "_";
   var offsetMs = 0;

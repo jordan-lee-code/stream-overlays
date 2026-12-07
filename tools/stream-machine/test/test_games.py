@@ -99,24 +99,24 @@ def evening(seed, length=90):
     """A random evening of a giveaway: people asking to join, and the streamer and a moderator doing everything they can."""
     pick = random.Random(seed)
     crowd = 70 if seed % 5 == 0 else 14
-    steps = [["chat", STREAMER, "!spin open", {"broadcaster": True}]]
+    steps = [["chat", STREAMER, "!giveaway open", {"broadcaster": True}]]
     for _ in range(length):
         roll = pick.random()
         if roll < 0.40:
             who = person(pick.randint(1, crowd))
             roles = {"subscriber": pick.random() < 0.2, "vip": pick.random() < 0.1}
-            steps.append(["chat", who, pick.choice(["!enter", "!join", "!enter please", "hello", "!spin"]), roles])
+            steps.append(["chat", who, pick.choice(["!enter", "!join", "!enter please", "hello", "!giveaway spin"]), roles])
         elif roll < 0.58:
             steps.append(["advance", pick.choice([1, 100, 1500, 2100, 6000, 16000, 31000, 125000, 700000])])
         else:
             names = [f"user{pick.randint(1, crowd + 6)}" for _ in range(pick.randint(1, 3))]
             one = names[0]
-            command = pick.choice(["!spin", "!spin", "!spin 3", "!spin reroll", "!spin winner", "!spin open", "!spin close", "!spin entries",
-                                   "!spin lock", "!spin unlock", "!spin clear", "!spin wipe", "!spin wipe now", "!spin follows",
-                                   "!spin follows 20261101", "!spin follows off", "!spin follows soon", "!spin who", "!spin who subscribers",
-                                   "!spin who followers", "!spin who anyone", "!spin who cats", f"!spin remove @{one}", f"!spin ban {' '.join('@' + n for n in names)}",
-                                   f"!spin unban {one}", f"!spin add {one}, Some One", "!spin ban Some One", "!spin ban streamer", "!spin add",
-                                   "!enter " + " ".join("@" + n for n in names), f"!enter @nobody @{one}", "!spin nonsense"])
+            command = pick.choice(["!giveaway spin", "!giveaway spin", "!giveaway spin 3", "!giveaway reroll", "!giveaway show winner", "!giveaway open", "!giveaway close", "!giveaway show entries",
+                                   "!giveaway lock", "!giveaway unlock", "!giveaway clear", "!giveaway wipe", "!giveaway wipe now", "!giveaway show follows",
+                                   "!giveaway set follows 20261101", "!giveaway set follows off", "!giveaway set follows soon", "!giveaway show who", "!giveaway set who subscribers",
+                                   "!giveaway set who followers", "!giveaway set who anyone", "!giveaway set who cats", f"!giveaway remove @{one}", f"!giveaway ban {' '.join('@' + n for n in names)}",
+                                   f"!giveaway unban {one}", f"!giveaway add {one}, Some One", "!giveaway ban Some One", "!giveaway ban streamer", "!giveaway add",
+                                   "!enter " + " ".join("@" + n for n in names), f"!enter @nobody @{one}", "!giveaway nonsense"])
             boss = pick.random() < 0.6
             steps.append(["chat", STREAMER if boss else MOD, command, {"broadcaster": boss, "moderator": not boss}])
         if pick.random() < 0.3:
@@ -154,14 +154,14 @@ class TheWheel(helpers.Case):
         world = World(self.folder(), {"who": "anyone"})
         world.play(evening(3, 5)[:1])
         world.chat(person(1), "!enter", {})
-        world.chat(STREAMER, "!spin", {"broadcaster": True})
+        world.chat(STREAMER, "!giveaway spin", {"broadcaster": True})
         world.advance(20000)
         self.assertTrue(any("Congratulations @user1" in said for said in world.said), world.said)
 
     def test_no_answer_from_twitch_is_not_a_no_and_the_list_survives_being_closed(self):
         folder = self.folder()
         world = World(folder)
-        world.chat(STREAMER, "!spin open", {"broadcaster": True})
+        world.chat(STREAMER, "!giveaway open", {"broadcaster": True})
         world.twitch.error = OSError("down")
         world.chat(person(1), "!enter", {})
         self.assertEqual(world.wheel.state()["checking"], 1)
@@ -172,7 +172,7 @@ class TheWheel(helpers.Case):
 
     def test_rules_changed_on_the_page_apply_to_those_already_on_it(self):
         world = World(self.folder(), {"who": "anyone"})
-        world.chat(STREAMER, "!spin open", {"broadcaster": True})
+        world.chat(STREAMER, "!giveaway open", {"broadcaster": True})
         world.chat(person(4), "!enter", {})
         world.chat(person(1), "!enter", {})
         world.wheel.configure({"who": "followers"})
@@ -181,9 +181,9 @@ class TheWheel(helpers.Case):
 
     def test_a_chat_message_is_read_as_twitch_sends_it(self):
         found = wheel.chat_message({"message_id": "1", "chatter_user_id": "5", "chatter_user_login": "Ann", "chatter_user_name": "Ann",
-                                    "broadcaster_user_id": "9", "color": "#aabbcc", "message": {"text": "!spin\U000e0000 "},
+                                    "broadcaster_user_id": "9", "color": "#aabbcc", "message": {"text": "!giveaway spin \U000e0000 "},
                                     "badges": [{"set_id": "founder"}, {"set_id": "lead_moderator"}]})
-        self.assertEqual((found["text"], found["login"], found["sub"], found["mod"], found["broadcaster"]), ("!spin", "ann", True, True, False))
+        self.assertEqual((found["text"], found["login"], found["sub"], found["mod"], found["broadcaster"]), ("!giveaway spin", "ann", True, True, False))
 
 
 class InTheApp(AppCase):
@@ -208,11 +208,11 @@ class InTheApp(AppCase):
     def test_the_wheel_runs_from_chat_to_the_overlay(self):
         self.assertEqual(self.ask("/api/games/wheel/on", {"on": True})[0], 400, "switched on without a sign-in")
         self.sign_in()
-        self.say("!spin open", ident="a")
+        self.say("!giveaway open", ident="a")
         self.assertFalse(self.ask("/games/wheel/state")[1]["open"], "it listened while off")
         self.ask("/api/games/wheel", {"who": "anyone"})
         self.assertEqual(self.ask("/api/games/wheel/on", {"on": True})[0], 200)
-        self.say("!spin open", ident="b")
+        self.say("!giveaway open", ident="b")
         self.say("!enter", who="3", ident="c")
         state = self.ask("/games/wheel/state")[1]
         self.assertEqual((state["open"], [e["name"] for e in state["entries"]]), (True, ["Ann"]))
@@ -229,9 +229,9 @@ class InTheApp(AppCase):
         self.assertEqual(self.ask(f"/games/lie/?q=step&key={key}&id=m1")[1], b"#1 was Ann.")
         said = []
         self.app.games.say = said.append
-        self.say("!lie", ident="m1")
+        self.say("!lie next", ident="m1")
         self.assertEqual(said, ["#1 was Ann."], "the same message ran twice")
-        self.say("!lie", who="3", ident="m2")
+        self.say("!lie next", who="3", ident="m2")
         self.assertEqual(len(said), 1, "a viewer ran it")
         self.assertEqual(self.ask("/games/lie/state")[1]["answers"], ["I fly", "I swim", "I run"])
         for parts in (["api", "games"], ["api", "games", "order"], ["games", "lie"]):

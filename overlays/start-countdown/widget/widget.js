@@ -557,20 +557,23 @@
     var text = String(data.text || "").replace(/^\s+|\s+$/g, "");
     var base = cfg.command.toLowerCase(), low = text.toLowerCase();
     if (low !== base && low.indexOf(base + " ") !== 0) return;
-    var rest = text.slice(base.length).replace(/^\s+|\s+$/g, "");
-    if (!rest) { popTitle(); return; }                     // anyone can ask to see it
+    var m = /^(\S+)\s*(.*)$/.exec(text.slice(base.length).replace(/^\s+|\s+$/g, ""));
+    if (!m) return;                                         // the word on its own does nothing: an action always follows it
+    var verb = m[1].toLowerCase(), more = m[2].replace(/^\s+|\s+$/g, "");
+    if (verb === "show") { popTitle(); return; }            // anyone can ask to see it
     if (!canManage(cfg, rolesOf(data))) return;
-    var m = /^(\S+)\s*(.*)$/.exec(rest), first = m[1].toLowerCase(), more = m[2];
-    switch (first) {
-      case "start": if (more) begin(parseDuration(more)); else begin(cfg.startMs); return;
-      case "at": beginAt(more); return;
+    switch (verb) {
+      case "start":
+        var at = /^at\s+(.+)$/i.exec(more);
+        if (at) beginAt(at[1]);
+        else if (!more) begin(cfg.startMs);
+        else { var dur = parseDuration(more); if (!isNaN(dur)) begin(dur); }
+        return;
       case "add": shift(parseDuration(more), 1); return;
-      case "less": shift(parseDuration(more), -1); return;
-      case "live": case "now": goLive(); return;
-      case "stop": case "clear": stop(); return;
+      case "subtract": shift(parseDuration(more), -1); return;
+      case "end": goLive(); return;
+      case "stop": stop(); return;
     }
-    var dur = parseDuration(rest);
-    if (!isNaN(dur)) begin(dur);
   }
   function handleButton(field) {
     switch (field) {

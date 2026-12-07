@@ -44,7 +44,7 @@
       fix.appendChild(row([el("span", { text: "Subs so far" }), subs, el("span", { text: "towards" }), subsNow, button("Set subs", function () {
         var sent = { subs: whole(subs) }; if (whole(subsNow) !== s.goals.subs.target) sent.subsTarget = whole(subsNow); send({ correct: sent }, "Subs put right.");
       })]));
-      fix.appendChild(soft("Chat can do the same, for you and your moderators: !totals bits 2000, !totals subs 12, !totals bitsgoal 8000, !totals subsgoal 20, !totals reset."));
+      fix.appendChild(soft("Chat can do the same, for you and your moderators: !totals set bits 2000, !totals set subs 12, !totals set bitsgoal 8000, !totals set subsgoal 20, !totals reset."));
       fix.appendChild(row([button("Start this stream's counts again", function () { if (window.confirm("Put every count for this stream back to nothing?")) send({ reset: true }, "Started again."); }, "danger")]));
       var bt = number(g.bits.target, "Bits goal"), bs = number(g.bits.step, "Added to the bits goal when reached"), st = number(g.subs.target, "Sub goal"), ss = number(g.subs.step, "Added to the sub goal when reached");
       var follow = el("input", { type: "checkbox", checked: g.follow });

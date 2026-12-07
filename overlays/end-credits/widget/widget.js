@@ -596,13 +596,12 @@
     var base = cfg.command.toLowerCase(), low = text.toLowerCase();
     if (low !== base && low.indexOf(base + " ") !== 0) return;
     var rest = trim(text.slice(base.length));
-    if (!rest) return;                                      // the bare command does nothing, for anyone
-    if (!canManage(cfg, rolesOf(data))) return;
+    if (!rest || !canManage(cfg, rolesOf(data))) return;    // the word on its own does nothing, for anyone
     switch (rest.split(/\s+/)[0].toLowerCase()) {
-      case "roll": roll(false); return;
-      case "sample": roll(true); return;
+      case "start": roll(false); return;
+      case "test": roll(true); return;
       case "stop": finish(false); return;
-      case "reset": case "clear": reset(); return;
+      case "reset": reset(); return;
     }
   }
   function handleButton(field) {

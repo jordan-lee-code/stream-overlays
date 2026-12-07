@@ -177,7 +177,7 @@ const HOUR = 3600000;
   sub({ amount: 1 }); cheer(100);
   boss("!goals reset"); ok(count("subs") === "0 / 50" && count("bits") === "0 / 5,000", "!goals reset starts every goal again");
   boss("!goals set subs 30"); ok(count("subs") === "30 / 50", "!goals set subs 30 (" + count("subs") + ")");
-  boss("!goals add bits 1250"); boss("!goals add bits -250"); ok(count("bits") === "1,000 / 5,000", "!goals add bits 1250, and a negative takes some off (" + count("bits") + ")");
+  boss("!goals add bits 1250"); boss("!goals subtract bits 250"); ok(count("bits") === "1,000 / 5,000", "!goals add bits 1250, and a negative takes some off (" + count("bits") + ")");
   await load({ soundProgress: "AA", soundReached: "BB", targetBits: 1000, raiseBits: 0 });
   audioLog.length = 0; boss("!goals add bits 400");
   ok(count("bits") === "400 / 1,000" && fill("bits") === "40%" && E("sg-row-bits").classList.contains("bump") && audioLog.length === 1 && /AA/.test(audioLog[0].src), "adding bits from chat pops the row and plays the progress sound, as a real cheer does");
@@ -214,12 +214,12 @@ const HOUR = 3600000;
   const realLog = console.log; console.log = () => {};   // a snapshot is also written to the console, which would fill the test output
   await load({ targetSubs: 40 }); boss("!goals set subs 12");
   ok(E("sg-snap").hidden, "the snapshot is hidden until it is asked for");
-  chat("!goals snapshot", { nick: "Viewer" }); ok(E("sg-snap").hidden, "a viewer cannot ask for it");
-  boss("!goals snapshot");
+  chat("!goals show snapshot", { nick: "Viewer" }); ok(E("sg-snap").hidden, "a viewer cannot ask for it");
+  boss("!goals show snapshot");
   const snap = JSON.parse(E("sg-snap").value);
   ok(!E("sg-snap").hidden && snap.overlay === "stream-goals" && snap.version === 1, "the command shows it on the widget");
   ok(snap.fields.targetSubs === 40 && snap.state.counts.subs === 12 && snap.takenAt > 0, "with the settings, the saved counts and the time (" + snap.fields.targetSubs + ", " + snap.state.counts.subs + ")");
-  boss("!goals snapshot hide"); ok(E("sg-snap").hidden, "and hide takes it away");
+  boss("!goals hide snapshot"); ok(E("sg-snap").hidden, "and hide takes it away");
   button("btnSnapshot"); ok(!E("sg-snap").hidden && JSON.parse(E("sg-snap").value).state.counts.subs === 12, "the button shows it too");
   button("btnSnapshot"); sub({ amount: 1 }); ok(count("subs") === "13 / 40", "asking for a snapshot changes no counts");
   console.log = realLog;
@@ -301,7 +301,7 @@ const HOUR = 3600000;
   boss("!goals set tips 20"); ok(count("tips") === "\u00a320 / \u00a350", "set puts a count right (" + count("tips") + ")");
   // Each is added to the running count, which starts at 20.
   for (const form of [["$5", "\u00a325"], ["5,50", "\u00a330.50"], ["+3", "\u00a333.50"], ["  7  ", "\u00a340.50"], ["\u00a31.5", "\u00a342"], ["-4", "\u00a338"], ["\u20ac2", "\u00a340"]]) {
-    boss("!goals add tips " + form[0]); ok(count("tips").indexOf(form[1] + " /") === 0, "a tip amount can be written as " + JSON.stringify(form[0]) + " (" + count("tips") + ")");
+    boss(form[0].charAt(0) === "-" ? "!goals subtract tips " + form[0].slice(1) : "!goals add tips " + form[0]); ok(count("tips").indexOf(form[1] + " /") === 0, "a tip amount can be written as " + JSON.stringify(form[0]) + " (" + count("tips") + ")");
   }
   await load({ showTips: true, currency: "kr", currencyAfter: true }); boss("!goals set tips 5"); boss("!goals add tips 2 kr"); boss("!goals add tips 3KR");
   ok(count("tips") === "10\u00a0kr / 50\u00a0kr", "the symbol set for tips can follow an amount, in any case (" + count("tips") + ")");

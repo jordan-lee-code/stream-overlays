@@ -17,7 +17,7 @@
   },
   "defaultText": {
     "type": "text",
-    "label": "Text for a reminder set with no words (!reminder 15m)",
+    "label": "Text for a reminder set with no words (!reminder add 15m)",
     "value": "Time's up",
     "group": "Reminders"
   },

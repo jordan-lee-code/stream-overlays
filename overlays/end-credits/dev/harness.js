@@ -105,14 +105,14 @@
         "hint": "Sent as the broadcaster.",
         "buttons": [
           {
-            "label": "!credits roll",
+            "label": "!credits start",
             "kind": "chat",
-            "text": "!credits roll"
+            "text": "!credits start"
           },
           {
-            "label": "!credits sample",
+            "label": "!credits test",
             "kind": "chat",
-            "text": "!credits sample"
+            "text": "!credits test"
           },
           {
             "label": "!credits stop",
@@ -127,7 +127,7 @@
         ]
       }
     ],
-    "chatDefault": "!credits roll"
+    "chatDefault": "!credits start"
   };
   var PREFIX = "se_" + CFG.store + "_";
   var offsetMs = 0;

@@ -1,8 +1,8 @@
 {
   "command": {
     "type": "text",
-    "label": "Command word. Anyone can type it alone to make the bar pop. Mods can adjust it (!bar +5, !bar set 42) or give it a verb: lock, unlock, nope, fill, sub, bits, on, off, reset",
-    "value": "!bar",
+    "label": "Command word, followed by an action: show, hide, add, subtract, set, set level, fill, nope, lock, unlock, reset, test subs or test bits",
+    "value": "!rage",
     "group": "Commands"
   },
   "whoCanManage": {

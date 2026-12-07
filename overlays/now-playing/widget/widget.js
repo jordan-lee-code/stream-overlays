@@ -764,9 +764,9 @@
     if (low !== base && low.indexOf(base + " ") !== 0) return;
     var verb = trim(text.slice(base.length)).split(/\s+/)[0].toLowerCase();
     if (!verb || !canManage(cfg, rolesOf(data))) return;           // the bare word does nothing, and viewers cannot use it
-    if (verb === "off" || verb === "hide") setHidden(true);
-    else if (verb === "on" || verb === "show") setHidden(false);
-    else if (verb === "refresh" || verb === "now") pollNow();
+    if (verb === "hide") setHidden(true);
+    else if (verb === "show") setHidden(false);
+    else if (verb === "refresh") pollNow();
   }
   function handleButton(field) {
     switch (field) {

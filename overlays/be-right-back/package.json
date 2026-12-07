@@ -1,7 +1,7 @@
 {
   "name": "be-right-back-overlay",
   "version": "1.0.0",
-  "description": "A StreamElements custom widget: a full-screen be right back screen you set from chat with !brb 5m, with a clock that counts down to your return, or up the time you have been away, a bar and rotating lines.",
+  "description": "A StreamElements custom widget: a full-screen be right back screen you set from chat with !brb start 5m, with a clock that counts down to your return, or up the time you have been away, a bar and rotating lines.",
   "category": "start-end",
   "private": true,
   "license": "MIT",

@@ -85,7 +85,7 @@ window.dispatchEvent(new CustomEvent("onWidgetLoad",{detail:{fieldData:${JSON.st
 function chat(t){window.dispatchEvent(new CustomEvent("onEventReceived",{detail:{listener:"message",
   event:{data:{text:t,nick:"streamer",displayName:"Streamer",badges:[{type:"broadcaster"}],tags:{}}}}}));}
 setTimeout(function(){
-  chat(${JSON.stringify("!vote 600s " + scenario.options)});
+  chat(${JSON.stringify("!poll start 600s " + scenario.options)});
   ${scenario.votes ? `for(var v=0;v<${scenario.votes};v++){
     window.dispatchEvent(new CustomEvent("onEventReceived",{detail:{listener:"message",
       event:{data:{text:String(${scenario.allOnOne ? "1" : "(v%" + (scenario.optionCount || 4) + ")+1"}),nick:"v"+v,displayName:"v"+v,badges:[],tags:{}}}}}));

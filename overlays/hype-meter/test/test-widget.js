@@ -34,7 +34,7 @@ const pipsOn = () => E("hy-pips").children.filter(p => p.className.indexOf("on")
   msg("hello again", "a"); ok(pts() === "1 / 100", "but not twice inside the cooldown");
   msg("hi", "b"); ok(pts() === "2 / 100", "another person earns straight away");
   await skip(11000); msg("back", "a"); ok(pts() === "3 / 100", "and the first person can earn again after it (" + pts() + ")");
-  msg("!lurk", "c"); msg("!hype", "c"); ok(pts() === "3 / 100", "commands earn nothing by default");
+  msg("!lurk", "c"); msg("!hype show", "c"); ok(pts() === "3 / 100", "commands earn nothing by default");
   await load({ ignoreCommands: false }); msg("!lurk", "c"); ok(pts() === "1 / 100", "unless that is turned off");
   await load({ ignoreNames: "Nightbot, Moobot" }); msg("hi", "nightbot"); msg("hi", "moobot"); msg("hi", "real"); ok(pts() === "1 / 100", "listed chatters earn nothing, ignoring case (" + pts() + ")");
   await load({ userCooldown: 0 }); msg("a", "x"); msg("b", "x"); msg("c", "x"); ok(pts() === "3 / 100", "a cooldown of zero lets everything through");
@@ -90,11 +90,11 @@ const pipsOn = () => E("hy-pips").children.filter(p => p.className.indexOf("on")
 
   section("chat commands");
   await load();
-  boss("!hype level 3"); ok(level() === "Hyped" && pts() === "0 / 225", "!hype level 3 jumps to a level (" + level() + ")");
-  boss("!hype level 99"); ok(level() === "Legendary", "up to the top at most");
-  boss("!hype level 0"); ok(level() === "Warming up", "and down to the first at least");
+  boss("!hype set level 3"); ok(level() === "Hyped" && pts() === "0 / 225", "!hype set level 3 jumps to a level (" + level() + ")");
+  boss("!hype set level 99"); ok(level() === "Legendary", "up to the top at most");
+  boss("!hype set level 0"); ok(level() === "Warming up", "and down to the first at least");
   boss("!hype add 30"); boss("!hype reset"); ok(level() === "Warming up" && pts() === "0 / 100", "!hype reset starts again");
-  boss("!hype add"); boss("!hype add x"); boss("!hype add -5"); boss("!hype nonsense"); boss("!hype level"); ok(pts() === "0 / 100", "unreadable commands change nothing");
+  boss("!hype add"); boss("!hype add x"); boss("!hype add -5"); boss("!hype nonsense"); boss("!hype set level"); ok(pts() === "0 / 100", "unreadable commands change nothing");
   chat("!hype add 50", { nick: "Viewer" }); ok(pts() === "0 / 100", "a viewer cannot change it");
   chat("!hype add 50", { mod: true }); ok(pts() === "50 / 100", "a moderator can by default");
   await load({ whoCanManage: "broadcaster" }); chat("!hype add 50", { mod: true }); ok(pts() === "0 / 100", "or only the broadcaster, when set");
@@ -131,7 +131,7 @@ const pipsOn = () => E("hy-pips").children.filter(p => p.className.indexOf("on")
   section("sounds");
   await load({ soundLevel: "data:audio/wav;base64,AA", soundLevelVol: 40, soundMax: "data:audio/wav;base64,BB", soundDrop: "data:audio/wav;base64,CC", levels: 2 });
   audioLog.length = 0; boss("!hype add 100"); ok(audioLog.length === 1 && /BB/.test(audioLog[0].src), "reaching the top plays the top sound");
-  audioLog.length = 0; boss("!hype level 1"); ok(audioLog.length === 1 && /CC/.test(audioLog[0].src), "losing a level plays the drop sound");
+  audioLog.length = 0; boss("!hype set level 1"); ok(audioLog.length === 1 && /CC/.test(audioLog[0].src), "losing a level plays the drop sound");
   await load({ soundLevel: "data:audio/wav;base64,AA", soundLevelVol: 40 }); audioLog.length = 0; boss("!hype add 100");
   ok(audioLog.length === 1 && /AA/.test(audioLog[0].src) && Math.abs(audioLog[0].volume - 0.4) < 1e-9, "a level plays its sound at its volume");
   audioLog.length = 0; button("test_soundLevel"); ok(audioLog.length === 1, "the Test buttons play");

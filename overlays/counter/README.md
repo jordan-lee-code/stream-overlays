@@ -1,6 +1,6 @@
 # Chat Counter Overlay
 
-A StreamElements custom widget: a counter that chat commands change, for deaths, wins, fails or anything else worth counting. The streamer or a moderator types `!count +1`, and the number pops.
+A StreamElements custom widget: a counter that chat commands change, for deaths, wins, fails or anything else worth counting. The streamer or a moderator types `!count add 1`, and the number pops.
 
 <p align="center"><img src="docs/default.png" alt="A soft black rounded card with the title Deaths and the number 12" width="340"></p>
 
@@ -9,7 +9,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 ## Features
 
 - Stays put in OBS: the panel is always as tall as the box you draw, with its content in the middle, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
-- Chat commands: `!count +1`, `-1`, `+5`, `set 50`, `reset`, `undo`, `lock` and `unlock`, for the broadcaster or moderators.
+- Chat commands: `!count add 1`, `-1`, `+5`, `set 50`, `reset`, `undo`, `lock` and `unlock`, for the broadcaster or moderators.
 - Undo: the last 20 changes can be taken back, so a mistyped number is easy to fix.
 - A goal and a bar: optionally count towards a number, with a bar under it and a message when it is reached.
 - Milestones: a message and a sound every 10, 25 or whatever you choose.
@@ -84,14 +84,14 @@ The widget reads Twitch chat and events through StreamElements, so it works as s
 
 ## Chat commands
 
-The command word is a setting. The defaults are below. Viewers can type the bare `!count` to make the number pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. The defaults are below. Viewers can type `!count show` to make the number pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
-| `!count +1` or `!count 1` | Adds one. Any whole number works. |
-| `!count -3` | Takes three off. |
-| `!count +` and `!count -` | Add or take off one step (1 by default, a setting). |
-| `!count set 50` or `!count =50` | Sets an exact number. |
+| `!count add 1` or `!count add 1` | Adds one. Any whole number works. |
+| `!count subtract 3` | Takes three off. |
+| `!count add` and `!count subtract` | Add or take off one step (1 by default, a setting). |
+| `!count set 50` or `!count set 50` | Sets an exact number. |
 | `!count undo` | Reverses the last change, up to 20 of them. |
 | `!count reset` | Back to the starting value, and clears the undo history. |
 | `!count lock` and `!count unlock` | Stops every change, from chat and from the buttons, until unlocked. |
@@ -172,7 +172,7 @@ docs/     screenshots used in this README
 
 The widget uses the StreamElements events `onWidgetLoad` and `onEventReceived` with `message` and `widget-button`, and `SE_API.store`.
 
-A StreamElements widget can read chat but cannot write to it, so `!count` makes the number pop instead of replying. If you would like chat to see the number, add a StreamElements chatbot command with the same name that reads it out.
+A StreamElements widget can read chat but cannot write to it, so `!count show` makes the number pop instead of replying. If you would like chat to see the number, add a StreamElements chatbot command with the same name that reads it out.
 
 The number is saved per widget, so two counters need two widgets, each with its own command word.
 

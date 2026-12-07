@@ -22,7 +22,7 @@
     { "label": "Player comes back", "kind": "player", "action": "online" }
   ] }],
   "spotifyLink": { "href": "spotify-token.html", "label": "Set up Spotify", "hint": "Opens a small window with four steps, and fills in the Spotify settings here when you finish. Only if you want Spotify as the source. It takes a Spotify developer app, which needs Spotify Premium, and Last.fm is much quicker to set up. Read the Spotify part of the README first." },
-  "chatDefault": "!nowplaying off",
+  "chatDefault": "!nowplaying hide",
   "demo": { "lastfmUser": "demo", "lastfmKey": "demo", "spotifyClientId": "demo", "spotifyRefreshToken": "demo" }
 };
   var PREFIX = "se_" + CFG.store + "_";

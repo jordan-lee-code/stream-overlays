@@ -14,7 +14,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 - A card that keeps its size: every entry sits in the same space, so the panel is as tall as its tallest entry and never jumps as they take turns.
 - A way to arrive: fade, slide in, or straight away, with a dot for each entry and a bar that fills while one stays.
 - Steered from chat: `!panel next`, `prev`, `go 3`, `pause`, `resume`, `off` and `on`, for the moment you want to dwell on one, or hide the panel.
-- Gone when you want: `!panel off` hides the whole widget and leaves its box empty, and it stays off through a refresh.
+- Gone when you want: `!panel hide` hides the whole widget and leaves its box empty, and it stays off through a refresh.
 - Moderator control: the streamer, and by default moderators, can steer it. Viewers cannot.
 - Customisable: around 45 settings cover the entries, timing, sizes, shape, outline, colours, fonts and animation.
 - Tests and a dev harness: a local harness with a time machine and an automated test script.
@@ -55,17 +55,17 @@ A blank entry is skipped. Entries take turns in the order you wrote them, or shu
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!panel` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!panel show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
 | `!panel next` | Moves on now, and the entry's time starts again. |
-| `!panel prev` | Goes back one. |
-| `!panel go 3` | Jumps to the third entry as you wrote it. |
+| `!panel back` | Goes back one. |
+| `!panel show 3` | Jumps to the third entry as you wrote it. |
 | `!panel pause` | Holds on the entry showing, for as long as you like, even through a refresh. |
 | `!panel resume` | Lets it carry on. |
-| `!panel off` | Hides the whole panel. |
-| `!panel on` | Brings it back. |
+| `!panel hide` | Hides the whole panel. |
+| `!panel show` | Brings it back. |
 
 **Decorations.** Snowflakes behind the words, here in the Soft white preset.
 

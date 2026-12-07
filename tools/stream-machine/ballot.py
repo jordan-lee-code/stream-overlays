@@ -72,22 +72,19 @@ class Ballot:
         for ident, found in self.polls().items():
             if words[0].lower() != found["command"] or not ("broadcaster" in badges or (found["mods"] and mod)):
                 continue
-            rest = " ".join(words[1:])
-            verb = rest.lower()
-            extend = re.fullmatch(r"extend(?:\s+(\d+))?", verb)
+            action = words[1].lower() if len(words) > 1 else ""
+            rest = " ".join(words[2:])
             held = self.open.get(ident)
-            if verb in ("end", "cancel", "results", "hide"):
-                continue                           # left to run out, in case it is taken back
-            if extend:
-                if held:
-                    held["until"] += min(LONGEST, int(extend.group(1) or 15))
-            elif verb in ("restart", "undo"):
+            if action == "add":
+                if held and (not rest or rest.isdigit()):
+                    held["until"] += min(LONGEST, int(rest or 15))
+            elif action in ("restart", "undo"):
                 if held:
                     held["until"] = now + held["duration"] + AFTER
-            else:
+            elif action == "start":                # end, cancel and hide are left to run out, in case they are taken back
                 made = start(rest, found["duration"])
-                if not made and found.get("lie") and re.fullmatch(r"(\d{1,3}s)?", verb):
-                    made = (list(LETTERS[:3]), start(verb + " a, b", found["duration"])[1])     # three statements read aloud
+                if not made and found.get("lie") and re.fullmatch(r"(\d{1,3}s)?", rest.lower()):
+                    made = (list(LETTERS[:3]), start(rest + " a, b", found["duration"])[1])     # three statements read aloud
                 if made:
                     self.begin(ident, made[0], made[1], found["anywhere"], now)
 

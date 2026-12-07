@@ -47,7 +47,7 @@ The widget reads Twitch chat through StreamElements, so it works as soon as it i
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!task` to make the title pop, and everything else needs the broadcaster or, by default, a moderator. The commands work in the task list mode, and do nothing in the schedule.
+The command word is a setting. Viewers can type `!task show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator. The commands work in the task list mode, and do nothing in the schedule.
 
 | Command | What it does |
 | --- | --- |

@@ -6,7 +6,7 @@
  * every whole block of subs (5 by default) it adds a block of squats (5 by
  * default), rounding down, so a 16-sub gift adds 15 and a 27-sub gift adds 25.
  * The streamer (or a trusted mod) can nudge the count from chat for partial corrections
- * with !squats +5 / !squats -5, or wipe it back to zero with !squatsreset. When
+ * with !squats add 5 / !squats subtract 5, or wipe it back to zero with !squats reset. When
  * the squats are being worked off on stream, !squatslock stops new gifts adding
  * to the pile while manual corrections keep working, and !squatsunlock opens it
  * back up again.
@@ -523,36 +523,24 @@
 
   // Partial corrections from chat: "+5" / "-5" (or a bare "5") adjust relative to
   // the current count; "set 30" / "=30" put it to an exact number.
-  function applyAdjustment(rest) {
-    var m = String(rest).trim().match(/^(set\s+|=\s*)?([+-]?\d+)$/i);
-    if (!m) return;
-    var n = parseInt(m[2], 10);
-    if (isNaN(n)) return;
-    if (m[1]) setSquats(n, "set");
-    else setSquats(squats + n, "adjust");
-  }
 
   // ---------------------------------------------------------------------------
   // Event handling
   // ---------------------------------------------------------------------------
   function handleMessage(data) {
     if (!data) return;
-    var text = String(data.text || "").trim();
-    if (!text) return;
-    var first = text.toLowerCase().split(/\s+/)[0];
-    var rest = text.replace(/^\S+\s*/, "").trim();
-    var roles = rolesOf(data);
-
-    if (first !== cfg.cmd) return;
-    if (!rest) { pop(); return; }             // a plain !squats just draws the eye to it
-    if (!canManage(roles)) return;
-    // One command word with verbs after it: !squats reset, !squats lock, !squats unlock, or an adjustment.
-    switch (rest.toLowerCase()) {
-      case "reset": setSquats(0, "reset"); break;
-      case "lock": setLocked(true); break;
-      case "unlock": setLocked(false); break;
-      default: applyAdjustment(rest);
-    }
+    var words = String(data.text || "").trim().split(/\s+/);
+    if (words[0].toLowerCase() !== cfg.cmd) return;
+    var verb = String(words[1] || "").toLowerCase(), n = /^\d+$/.test(words[2] || "") ? parseInt(words[2], 10) : NaN;
+    if (verb === "show") { pop(); return; }             // anyone can draw the eye to it
+    if (!canManage(rolesOf(data))) return;
+    if (verb === "reset") setSquats(0, "reset");
+    else if (verb === "lock") setLocked(true);
+    else if (verb === "unlock") setLocked(false);
+    else if (isNaN(n)) return;
+    else if (verb === "add") setSquats(squats + n, "adjust");
+    else if (verb === "subtract") setSquats(squats - n, "adjust");
+    else if (verb === "set") setSquats(n, "set");
   }
 
   function handleButton(field) {

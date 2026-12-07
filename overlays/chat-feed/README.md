@@ -128,13 +128,13 @@ People choose their pronouns on the pronoun service itself, so someone who has n
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!chatfeed` to make the panel pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!chatfeed show` to make the panel pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
 | `!chatfeed clear` | Empties the screen. |
 | `!chatfeed hide NoisyBot` | Removes that person's messages from the screen and keeps them off it. This is remembered when the browser source refreshes. |
-| `!chatfeed unhide NoisyBot` | Lets them back. |
+| `!chatfeed show NoisyBot` | Lets them back. |
 
 ## Configuration
 
@@ -209,7 +209,7 @@ The widget uses the StreamElements events `onWidgetLoad` and `onEventReceived` w
 
 The pronoun record and the picture lookup were checked against the live services. The shape of a message, its badges and emotes, and the events for deleted messages match the sample message and chat widget that StreamElements publishes, but the widget has not been run on a live stream. I do not know which non-Twitch emotes StreamElements includes in a message, whether an animated Twitch emote arrives with an animated picture, or whether StreamElements passes Twitch's newer `gifs` tag along with the rest of a message's tags. The widget reads it from the message's `tags` (or from a `gifs` list on the message, if StreamElements adds one), so a GIF appears only if it is there, and otherwise you see the placeholder text. Tick **debug** in Troubleshooting for your first stream to log each event, and please open an issue if something differs.
 
-It shows messages as they arrive while it is running and does not read earlier chat, so a freshly added widget starts empty. It is not a chat box for typing in, and a widget cannot write to chat, so `!chatfeed` makes the panel pop instead of replying.
+It shows messages as they arrive while it is running and does not read earlier chat, so a freshly added widget starts empty. It is not a chat box for typing in, and a widget cannot write to chat, so `!chatfeed show` makes the panel pop instead of replying.
 
 Picture and pronoun lookups depend on two services that are not part of this project. If one changes or goes away, the widget carries on without it.
 

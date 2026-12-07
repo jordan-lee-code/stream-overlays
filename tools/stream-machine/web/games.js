@@ -86,8 +86,8 @@
       var imported = soft("");
       function run(what) { api("games/lie/command", { what: what }).then(function (r) { said.textContent = r.said; }).catch(ui.failed); }
       return card("Two Truths and a Lie", state("lie", found).concat([
-        soft("In chat, you and your moderators use !lie, !lieprev, !lienext, !liereset and !lierefresh."),
-        row([button("!lie", function () { run("step"); }), button("Back", function () { run("prev"); }), button("Skip", function () { run("next"); }), button("To the top", function () { if (window.confirm("Start the running order again?")) run("reset"); })]), said,
+        soft("In chat, you and your moderators use !lie next, !lie back, !lie skip, !lie reset and !lie reload."),
+        row([button("!lie next", function () { run("step"); }), button("Back", function () { run("prev"); }), button("Skip", function () { run("next"); }), button("To the top", function () { if (window.confirm("Start the running order again?")) run("reset"); })]), said,
         el("h3", { text: "Import from a CSV file" }),
         soft("The first row needs these column names: Twitch Username, Truth 1, Truth 2, Lie. Other columns are ignored. People keep the order they are in, and where each lie sits among A, B and C is shuffled, evenly, never the same letter three times running and never A, B, C straight through."),
         row([button("Import a CSV file", function () { file.click(); }, "primary"), button("Download an empty one", function () { ui.save("two-truths-and-a-lie.csv", new Blob(["Twitch Username,Truth 1,Truth 2,Lie\r\n"], { type: "text/csv" })); }), file]), imported,

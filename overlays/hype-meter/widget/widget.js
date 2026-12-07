@@ -559,12 +559,13 @@
   function onTip(event) { gain(cfg.pTip * Math.max(0, num(event && event.amount, 0))); }
 
   function handleCommand(data, rest) {
-    if (!rest) { popTitle(); return; }                      // anyone can ask to see it
-    if (!canManage(cfg, rolesOf(data))) return;
-    var args = rest.split(/\s+/), verb = args.shift().toLowerCase(), n = parseFloat(args[0]);
+    var args = rest ? rest.split(/\s+/) : [], verb = String(args.shift() || "").toLowerCase();
+    if (verb === "show") { popTitle(); return; }            // anyone can ask to see it
+    if (!verb || !canManage(cfg, rolesOf(data))) return;
+    var n = parseFloat(args[0]);
     switch (verb) {
       case "add": if (!isNaN(n) && n > 0) gain(n); break;
-      case "level": if (!isNaN(n)) setLevel(n); break;
+      case "set": n = parseFloat(args[1]); if (String(args[0]).toLowerCase() === "level" && !isNaN(n)) setLevel(n); break;
       case "reset": reset(); break;
       case "pause": state.paused = true; save(); render(); break;
       case "resume": state.paused = false; state.lastGain = now(); save(); render(); break;

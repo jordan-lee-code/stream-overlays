@@ -37,11 +37,11 @@ While live, you and your moderators can change it from chat:
 
 | Command | What it does |
 | --- | --- |
-| `!bar add 2 clock` | Drops a card into part 2 |
-| `!bar remove clock` | Takes a card out of every part. `!bar remove 2 clock` takes it from one, and `!bar remove 2` empties it |
+| `!bar add clock 2` | Drops a card into part 2 |
+| `!bar remove clock` | Takes a card out of every part. `!bar remove clock 2` takes it from one, and `!bar clear 2` empties it |
 | `!bar show topbits` | Brings a card to the front for a moment |
 | `!bar next` | Moves every part on |
-| `!bar hide`, `!bar on` | Hides the bar, and brings it back |
+| `!bar hide`, `!bar show` | Hides the bar, and brings it back |
 | `!bar reset` | Goes back to the cards in the settings |
 | `!bar set bits 2000`, `!bar set bitsgoal 8000` | Corrects a count or a goal. `subs` and `subsgoal` work the same way |
 

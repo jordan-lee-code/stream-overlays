@@ -123,42 +123,42 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[chat adjustments]");
   load(); await wait(5);
   gift({ bulkGifted: true, amount: 20 });          // 20 squats
-  chat("!squats -5", { mod: true });
+  chat("!squats subtract 5", { mod: true });
   ok(count() === "15", "mod !squats -5 subtracts (" + count() + ")");
-  chat("!squats +2", { broadcaster: true });
+  chat("!squats add 2", { broadcaster: true });
   ok(count() === "17", "broadcaster !squats +2 adds (" + count() + ")");
-  chat("!squats 3", { mod: true });
+  chat("!squats add 3", { mod: true });
   ok(count() === "20", "bare !squats 3 adds relative (" + count() + ")");
   chat("!squats set 8", { mod: true });
   ok(count() === "8", "!squats set 8 sets an exact value (" + count() + ")");
-  chat("!squats =40", { broadcaster: true });
+  chat("!squats set 40", { broadcaster: true });
   ok(count() === "40", "!squats =40 also sets exactly (" + count() + ")");
 
   // E. the count can never fall below zero
   console.log("\n[zero floor]");
   load(); await wait(5);
   gift({ bulkGifted: true, amount: 5 });           // 5
-  chat("!squats -100", { mod: true });
+  chat("!squats subtract 100", { mod: true });
   ok(count() === "0", "subtracting past zero floors at zero (" + count() + ")");
 
   // F. permissions: a plain viewer cannot move the count
   console.log("\n[permissions]");
   load(); await wait(5);
   gift({ bulkGifted: true, amount: 10 });          // 10
-  chat("!squats -5", { nick: "Randomer" });
+  chat("!squats subtract 5", { nick: "Randomer" });
   ok(count() === "10", "a viewer's adjust is ignored (" + count() + ")");
   chat("!squats reset", { nick: "Randomer" });
   ok(count() === "10", "a viewer's reset is ignored (" + count() + ")");
-  chat("!squats", { nick: "Randomer" });
+  chat("!squats show", { nick: "Randomer" });
   ok(count() === "10", "a plain !squats does not change the count (" + count() + ")");
 
   // G. broadcaster-only mode keeps mods out
   console.log("\n[broadcaster-only mode]");
   load({ whoCanManage: "broadcaster" }); await wait(5);
   gift({ bulkGifted: true, amount: 10 });          // 10
-  chat("!squats -5", { mod: true });
+  chat("!squats subtract 5", { mod: true });
   ok(count() === "10", "a mod cannot adjust in broadcaster-only mode (" + count() + ")");
-  chat("!squats -5", { broadcaster: true });
+  chat("!squats subtract 5", { broadcaster: true });
   ok(count() === "5", "the broadcaster still can (" + count() + ")");
 
   // H. reset
@@ -176,9 +176,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(elements["squat-lock"].hidden === false, "the padlock shows while locked");
   gift({ bulkGifted: true, amount: 20 });
   ok(count() === "20", "a gift bomb adds nothing while locked (" + count() + ")");
-  chat("!squats -5", { mod: true });
+  chat("!squats subtract 5", { mod: true });
   ok(count() === "15", "manual deductions still work while locked (" + count() + ")");
-  chat("!squats +5", { broadcaster: true });
+  chat("!squats add 5", { broadcaster: true });
   ok(count() === "20", "so do manual additions (" + count() + ")");
   chat("!squats reset", { mod: true });
   ok(count() === "0", "and the reset (" + count() + ")");
@@ -274,7 +274,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load({ maxCount: 12 }); await wait(5);
   gift({ bulkGifted: true, amount: 50 });
   ok(count() === "12", "the count stops at the highest allowed (" + count() + ")");
-  chat("!squats +50", { mod: true });
+  chat("!squats add 50", { mod: true });
   ok(count() === "12", "including by hand (" + count() + ")");
 
   // O. the floating text
@@ -282,7 +282,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load({ floatPlus: "plus ", floatSuffix: " squats", floatSeconds: 0.3 }); await wait(5);
   gift({ bulkGifted: true, amount: 5 });
   ok(elements["squat-float"].textContent === "plus 5 squats", "prefix and suffix are configurable (" + elements["squat-float"].textContent + ")");
-  chat("!squats -2", { mod: true });
+  chat("!squats subtract 2", { mod: true });
   ok(elements["squat-float"].textContent === "-2 squats", "and a subtraction shows its minus (" + elements["squat-float"].textContent + ")");
   await wait(400);
   ok(elements["squat-float"].hidden === true, "it leaves after the chosen time");
@@ -354,7 +354,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(played().length === 0, "and a gift while locked is silent (" + played() + ")");
   clearLog(); chat("!squats unlock", { mod: true });
   ok(played().join() === "unlock", "unlocking plays the unlock sound (" + played() + ")");
-  clearLog(); chat("!squats +5", { mod: true });
+  clearLog(); chat("!squats add 5", { mod: true });
   ok(played().length === 0, "manual changes are silent (" + played() + ")");
   load(withSounds({ giftSoundVolume: 25 })); await wait(5); clearLog(); gift({ bulkGifted: true, amount: 5 });
   ok(audioLog[0].volume === 0.25, "each sound has its own volume (" + audioLog[0].volume + ")");
