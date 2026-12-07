@@ -33,6 +33,9 @@ function findChromium() {
 
 // Runs in the page: how far the visible content goes past the stage, at the bottom and the right.
 const MEASURE = `setTimeout(function () {
+  // A wheel turns on a square canvas whose corners are empty, so it is measured standing upright, not part way round.
+  var wheel = document.getElementById("wheel-canvas");
+  if (wheel) { if (wheel.getAnimations) wheel.getAnimations().forEach(function (a) { a.cancel(); }); wheel.style.transform = "none"; }
   var st = document.getElementById("stage"), sr = st.getBoundingClientRect(), root = st.firstElementChild, bottom = 0, right = 0;
   function visible(e) {
     var r = e.getBoundingClientRect(), L = r.left, T = r.top, R = r.right, B = r.bottom;
