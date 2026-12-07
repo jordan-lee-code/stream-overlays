@@ -27,7 +27,6 @@ CATEGORIES = (
     ("Talk Shows & Podcasts", "{name} was last having a good old natter. Go and listen in: " + LINK),
     ("Special Events", "{name} was last hosting something special. Go and see: " + LINK),
 )
-BEFORE = "Go and show {name} some love at " + LINK        # the one message there was before, replaced by the ones above
 MOST = 60
 # What the shoutout builder offers to fill itself in.
 PARTS = (("name", "Their name"), ("login", "Their name as it is in their address"), ("lastcategory", "The category they were last in, from their newest clip if Twitch shows none"),
@@ -48,10 +47,7 @@ def plain(name):
 
 def kept(saved):
     """The saved shoutout words, with anything never set filled in."""
-    out = dict(defaults(), **{k: v for k, v in (saved or {}).items() if k in ("message", "noGame", "categories")})
-    if out["message"] == BEFORE:
-        out["message"] = GAME
-    return out
+    return dict(defaults(), **{k: v for k, v in (saved or {}).items() if k in ("message", "noGame", "categories")})
 
 
 def tidy(given):

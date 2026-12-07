@@ -93,7 +93,7 @@ class Rewards(helpers.Case):
             def tell(self, message, instance=None):
                 told.append((instance, message))
         found = actions.Actions(kept.settings, Hub(), link, said.append, later=lambda s, work: later.append((s, work)))
-        found.save([{"reward": "Party", "sound": "/media/x.mp3", "words": "{user} says {input}", "message": "thanks {user}",
+        found.save([{"reward": "Party", "sound": "/assets/Sounds/x.mp3", "words": "{user} says {input}", "message": "thanks {user}",
                      "scene": "Confetti", "back": True, "seconds": 4}])
         found.redeemed({"reward": {"title": "party"}, "user_name": "Vee", "user_input": "woo"}, background=False)
         self.assertEqual((told[0][0], told[0][1]["words"], said, pretend.scene), ("stage", "Vee says woo", ["thanks Vee"], "Confetti"))
@@ -140,7 +140,7 @@ class Backups(helpers.Case):
     def test_everything_but_sign_ins_goes_in_and_comes_back_at_the_next_start(self):
         old, new = self.folder(), self.folder()
         for name, body in (("settings.json", '{"overlays": 1}'), ("logins.json", "SECRET"), ("songs/spotify-login.json", "SECRET"),
-                           ("media/a-1.mp3", "noise"), ("songs/blacklist.json", "[]")):
+                           ("assets/Sounds/a-1.mp3", "noise"), ("songs/blacklist.json", "[]")):
             (old / name).parent.mkdir(parents=True, exist_ok=True)
             (old / name).write_text(body)
         packed = backup.make(old)
@@ -150,13 +150,13 @@ class Backups(helpers.Case):
         self.assertEqual(backup.stage(new, packed), 3)
         self.assertIn("2", (new / "settings.json").read_text(), "changed while running")
         self.assertTrue(backup.take_up(new))
-        self.assertEqual(((new / "settings.json").read_text(), (new / "logins.json").read_text(), (new / "media/a-1.mp3").read_text()),
+        self.assertEqual(((new / "settings.json").read_text(), (new / "logins.json").read_text(), (new / "assets/Sounds/a-1.mp3").read_text()),
                          ('{"overlays": 1}', "mine", "noise"))
         self.assertIn("2", (new / "before-restore/settings.json").read_text())
         self.assertFalse(backup.take_up(new))
 
     def test_a_backup_holding_anything_else_is_not_used(self):
-        for extra in ("logins.json", "../x.json", "media/x.exe"):
+        for extra in ("logins.json", "../x.json", "assets/Sounds/x.exe"):
             packed = io.BytesIO()
             with zipfile.ZipFile(packed, "w") as archive:
                 for name in (backup.MARK, "settings.json", extra):

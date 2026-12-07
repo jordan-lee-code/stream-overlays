@@ -63,17 +63,6 @@ def shows(walk):
     return bool(walk["sound"] or walk["picture"] or walk["words"] or walk["layer"] or walk["effect"] != "none")
 
 
-def carried(found):
-    """Settings from when each tier had a walk-on and a list of its own. Everybody named keeps one walk-on, their Tier 3 one
-    where they had two. The ones that belonged to a tier rather than a person are left behind."""
-    tiers, people = found.get("tiers") or {}, {}
-    for t in ("2", "3"):
-        for person in (tiers.get(t) or {}).get("people", []):
-            people[person.get("login")] = person
-    return {"on": found.get("on") is True, "liveOnly": found.get("liveOnly"), "tier2": (tiers.get("2") or {}).get("on") is True,
-            "people": list(people.values())}
-
-
 class WalkOns:
     def __init__(self, settings, hub, account, history, announce, layer_exists, clock=time.time):
         self.settings, self.hub, self.account, self.history = settings, hub, account, history
@@ -88,8 +77,6 @@ class WalkOns:
 
     def config(self):
         found = self.settings.get("walkons", {})
-        if "tiers" in found:                                 # as it was kept when each tier had its own
-            found = carried(found)
         return {"on": found.get("on") is True, "liveOnly": found.get("liveOnly") is not False, "tier2": found.get("tier2") is True,
                 "people": [{**USUAL, "on": True, **p} for p in found.get("people", [])]}
 

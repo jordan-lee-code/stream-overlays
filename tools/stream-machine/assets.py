@@ -24,13 +24,11 @@ Pictures    pictures to use anywhere
 Videos      video clips to use anywhere
 Walk-ons    a folder for each person with a walk-on, named after them
 Rewards     what channel point rewards play and show
-Bit alerts  the videos that play for amounts of bits
+Bit alerts  a folder for each amount of bits, such as 101, holding what plays for it
 Overlays    a folder for each overlay you have given a file of its own
 
 Drop files into any of these yourself and they can be picked in the app straight away.
 """
-# The note as it read before the folder had a place for bit alerts, so that one left as it was can be brought up to date.
-EARLIER = (WORDS.replace("Bit alerts  the videos that play for amounts of bits\n", ""),)
 NEAR = {"bitalerts": "Bit alerts", "rewards": "Rewards", "sounds": "Sounds"}
 MOST = 3000                    # files listed
 DEEP = 4                       # folders within folders looked into
@@ -71,13 +69,8 @@ class Assets:
             return False
         for name in TOP:
             (root / name).mkdir(parents=True, exist_ok=True)
-        note = root / NOTE
-        try:
-            written = note.read_text(encoding="utf-8") if note.exists() else None
-        except (OSError, UnicodeError):
-            written = ""
-        if written is None or written in EARLIER:           # one you have written in is left alone
-            note.write_text(WORDS, encoding="utf-8")
+        if not (root / NOTE).exists():
+            (root / NOTE).write_text(WORDS, encoding="utf-8")
         return True
 
     def folder(self, purpose, suffix, names=lambda ident: ident):
@@ -92,7 +85,7 @@ class Assets:
         elif what in ("sounds", "rewards"):
             parts = (what.title(),)
         elif what == "bitalerts":
-            parts = ("Bit alerts",)
+            parts = ("Bit alerts", str(int(which))) if which.isascii() and which.isdigit() and 0 < int(which) <= 1000000 else ("Bit alerts",)
         else:
             parts = ("Sounds" if suffix in SOUND else "Pictures" if suffix in PICTURE else "Videos",)
         if not self.prepare():
@@ -158,13 +151,9 @@ class Assets:
         """What can be picked, with what is in the folder for this purpose first."""
         wanted = KINDS.get(kind, EVERY)
         what, _, which = str(purpose).partition(":")
-        near = ("Walk-ons/" + which.lower().lstrip("@")) if what == "walkons" and which else NEAR.get(what, "")
+        near = ("Walk-ons/" + which.lower().lstrip("@")) if what == "walkons" and which else (f"Bit alerts/{which}" if what == "bitalerts" and which else NEAR.get(what, ""))
         out = [{"url": self.url(self.root() / path), "name": path.name, "folder": "/".join(path.parts[:-1])}
                for path in self.files() if path.suffix.lower() in wanted]
-        earlier = self.data / "media"                               # what was added before there was a folder to choose
-        if earlier.is_dir():
-            out += [{"url": f"/media/{p.name}", "name": p.name, "folder": "Added before"}
-                    for p in sorted(earlier.iterdir()) if p.suffix.lower() in wanted and p.is_file()]
         return sorted(out, key=lambda f: (not near or f["folder"].lower() != near.lower(), f["folder"].lower(), f["name"].lower()))
 
     def choose(self, text, bring=True):

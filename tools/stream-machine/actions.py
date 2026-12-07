@@ -6,7 +6,7 @@ import threading
 from assets import URL
 from chatbot import fill
 
-MEDIA = re.compile(r"^(https://|/media/[A-Za-z0-9_-]+\.[a-z0-9]+$|" + URL + "$)")
+MEDIA = re.compile(r"^(https://|" + URL + "$)")
 
 
 def tidy(sent):

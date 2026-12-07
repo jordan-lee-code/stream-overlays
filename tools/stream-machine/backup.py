@@ -17,7 +17,6 @@ MARK = "stream-machine-backup.json"
 FILES = ("settings.json", "overlay-memory.json", "events.json", "history.json", "points.json", "tally.json", "hypetrain.json", "dataset.json", "ledger.jsonl", "songs/config.json",
          "songs/blacklist.json", "songs/request-state.json",
          "services/lie/running-order.json", "services/lie/state.json", "services/wheel/wheel-state.json")
-MEDIA = re.compile(r"^media/[A-Za-z0-9_-]+\.(mp3|wav|ogg|m4a|webm|mp4|png|jpg|jpeg|gif|webp)$")
 LARGEST = 100 * 1024 * 1024
 MOST = 2000
 
@@ -61,9 +60,8 @@ def make(folder, videos=True):
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(MARK, json.dumps({"made": round(time.time())}))
-        names = list(FILES) + sorted(f"media/{p.name}" for p in (folder / "media").glob("*"))
-        for name in names:
-            if (folder / name).is_file() and (name in FILES or MEDIA.match(name)) and (videos or not name.endswith(VIDEO)):
+        for name in FILES:
+            if (folder / name).is_file():
                 if name == "settings.json":
                     archive.writestr(name, without_keys((folder / name).read_bytes()))
                 else:
@@ -100,7 +98,7 @@ def stage(folder, data):
     if MARK not in names or sizes > LARGEST or len(names) > MOST:
         raise ValueError("That is not a Stream Machine backup, or it is too large.")
     wanted = [n for n in names if n != MARK]
-    if any(n not in FILES and not MEDIA.match(n) and not asset(n) for n in wanted) or "settings.json" not in wanted:
+    if any(n not in FILES and not asset(n) for n in wanted) or "settings.json" not in wanted:
         raise ValueError("That backup holds something it should not, so none of it was used.")
     contents = {}
     for name in wanted:
@@ -141,7 +139,7 @@ def take_up(folder):
         data = json.loads((waiting / "settings.json").read_text(encoding="utf-8-sig"))
         if isinstance(data, dict) and data.pop("assets", None):
             (waiting / "settings.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    for name in list(FILES) + [f"media/{p.name}" for p in (waiting / "media").glob("*")]:
+    for name in FILES:
         if not (waiting / name).is_file():
             continue
         if (folder / name).is_file():

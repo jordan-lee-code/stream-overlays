@@ -225,11 +225,6 @@ class Handler(BaseHTTPRequestHandler):
             if not picture:
                 raise KeyError(rest[0])
             return self.answer(200, picture.read_bytes(), "image/png")
-        if head == "media" and len(rest) == 1 and re.match(r"^[A-Za-z0-9_-]+\.[a-z0-9]+$", rest[0]):
-            kind = MEDIA.get(Path(rest[0]).suffix)
-            if kind and (app.data.media / rest[0]).is_file():
-                return self.media((app.data.media / rest[0]).read_bytes(), kind)
-            raise KeyError(rest[0])
         if head == "assets" and rest:
             path = app.assets.find(rest)
             if not path:
@@ -381,8 +376,6 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.totals())
         if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "again":
             return self.json(app.start_again(rest[1]))
-        if len(rest) == 3 and rest[0] == "overlays" and rest[2] == "live":
-            return self.json(app.make_live(rest[1]))
         if rest == ["canvases"]:
             return self.json({"id": app.canvases.add(sent.get("name", ""), sent.get("width", 1920), sent.get("height", 1080))})
         if len(rest) == 2 and rest[0] == "canvases":

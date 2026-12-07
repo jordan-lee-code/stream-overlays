@@ -104,21 +104,6 @@ class LiveVersions(AppCase):
         row = self.app.tally.people["bo"]
         self.assertEqual((row["bits"], row["now"]["bits"]), (30, 30), "once all along, and in this stream")
 
-    def test_any_overlay_with_a_live_version_can_be_turned_in_place(self):
-        ident = self.add("stream-goals")
-        self.ask(f"/api/overlays/{ident}", {"settings": {"themePreset": "midnight", "resetMode": "load", "targetSubs": 9}})
-        listed = next(o for o in self.ask("/api/state")[1]["overlays"] if o["id"] == ident)
-        self.assertEqual(listed["liveForm"], "live-stream-goals")
-        self.assertEqual(self.ask(f"/api/overlays/{ident}/live", {})[0], 200)
-        made = self.app.instance(ident)
-        self.assertEqual((made["overlay"], made["settings"]), ("live-stream-goals", {"themePreset": "midnight"}))
-        self.assertEqual(self.app.live_field_data(made)["resetMode"], "manual")
-        self.assertEqual(self.app.live_field_data(made)["targetSubs"], 9, "its goals became the shared ones, none having been set")
-        page = self.ask(f"/o/{ident}")[1]
-        self.assertIn(b"/web/replay.js", page)
-        self.assertNotIn(b"/web/shim.js", page)
-        self.assertIn(b"/web/shim.js", self.ask(f"/o/{ident}?preview=1")[1])
-
     def test_live_stream_goals_takes_its_goals_from_this_stream(self):
         ident = self.add("live-stream-goals")
         before = self.app.instance(ident)["rev"]

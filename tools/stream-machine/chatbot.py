@@ -169,23 +169,9 @@ class ChatBot:
         self.clash = lambda words: None    # refuses a word something else already answers to
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
-        if had and not self.settings.get("chatbot_styled"):
-            self.style()
-        self.settings.set("chatbot_styled", True)
         if had < readymade.VERSION:
             self.stock(newer_than=had)
             self.settings.set("chatbot_stocked", readymade.VERSION)
-
-    def style(self):
-        """Once, for commands stocked before they could choose how to answer: those still as they came are given the way
-        that suits them. Anything changed is left saying what it says, the way it did."""
-        config = self.settings.get("chatbot", {})
-        usual = {(r["name"], r["reply"]): r["how"] for r in readymade.COMMANDS}
-        for row in config.get("commands", []):
-            if "how" not in row:
-                row["how"] = usual.get((row.get("name"), row.get("reply")), "say")
-        if config:
-            self.settings.set("chatbot", config)
 
     def stock(self, newer_than=0):
         """Add the ready-made commands that are not there. One you already have by the same word is left as yours, and
@@ -204,7 +190,6 @@ class ChatBot:
         saved = found["shoutout"] or {}
         found["shoutout"] = dict(DEFAULTS["shoutout"], **saved)
         found["shoutout"].update(shoutouts.kept(saved))
-        found["shoutout"]["people"] = [row if isinstance(row, dict) else {"login": row, "message": ""} for row in found["shoutout"]["people"]]
         return found
 
     def save(self, sent):

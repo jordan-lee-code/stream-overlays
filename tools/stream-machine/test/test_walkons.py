@@ -38,7 +38,7 @@ class Walking(AppCase):
     def save(self, **more):
         sent = {"on": True, "tier2": True, "people": [
             {"login": "@Ann", "on": True, "words": "Tier {tier}: {user}!", "message": "Welcome {user}"},
-            {"login": "bea", "on": True, "sound": "/media/bea-1.mp3", "start": 12.5, "seconds": 6, "message": "{user} is here, Tier {tier}"},
+            {"login": "bea", "on": True, "sound": "/assets/Sounds/bea-1.mp3", "start": 12.5, "seconds": 6, "message": "{user} is here, Tier {tier}"},
             {"login": "cal", "on": False, "words": "never"}]}
         sent.update(more)
         status, found = self.ask("/api/walkons", sent)
@@ -87,7 +87,7 @@ class Walking(AppCase):
         self.subs["20"] = "3000"
         self.walk.found.clear()
         self.walk.chat(chat("20", "bea", badges=()))                       # upgraded, whatever the badge says
-        self.assertEqual([m["sound"] for _, m in self.told], ["/media/bea-1.mp3"])
+        self.assertEqual([m["sound"] for _, m in self.told], ["/assets/Sounds/bea-1.mp3"])
         self.assertEqual(self.said, ["Bea is here, Tier 3"])
         self.ask("/api/walkons/again", {})
         self.save()
@@ -142,25 +142,14 @@ class Walking(AppCase):
         self.assertEqual(self.ask("/api/walkons/test", {"login": "nobody"})[0], 400)
         self.assertTrue(modaccess.allows(modaccess.POST, ["api", "walkons", "test"]))
 
-    def test_settings_from_when_each_tier_had_its_own_are_carried_over(self):
-        self.app.data.settings.set("walkons", {"on": True, "tiers": {
-            "2": {"on": True, "words": "generic", "people": [{"login": "bea", "words": "two"}, {"login": "dee", "words": "dee"}]},
-            "3": {"on": True, "people": [{"login": "bea", "words": "three"}]}}})
-        found = self.walk.config()
-        self.assertEqual((found["tier2"], [(p["login"], p["words"]) for p in found["people"]]), (True, [("bea", "three"), ("dee", "dee")]))
-        self.walk.turn(False)
-        self.assertNotIn("tiers", self.app.data.settings.get("walkons"))
-
-
 class Media(AppCase):
     def test_a_player_can_ask_for_a_track_from_partway(self):
-        self.app.data.media.mkdir(parents=True, exist_ok=True)
-        (self.app.data.media / "song.mp3").write_bytes(bytes(range(100)))
+        self.app.assets.add("song.mp3", bytes(range(100)), "sounds")
 
         def get(rng):
             connection = http.client.HTTPConnection("127.0.0.1", self.app.port, timeout=5)
             self.addCleanup(connection.close)
-            connection.request("GET", "/media/song.mp3", headers={"Range": rng} if rng else {})
+            connection.request("GET", "/assets/Sounds/song.mp3", headers={"Range": rng} if rng else {})
             answer = connection.getresponse()
             return answer.status, answer.getheader("Content-Range"), answer.read()
         self.assertEqual(get("")[0], 200)

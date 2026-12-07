@@ -17,16 +17,15 @@ class Folder(AppCase):
     def send(self, name, body=b"data", purpose=""):
         return self.ask(f"/api/media?name={name}&for={purpose}", body, headers=SEND)
 
-    def test_bit_alerts_have_a_folder_of_their_own_listed_first_and_the_note_is_brought_up_to_date(self):
+    def test_bit_alerts_have_a_folder_of_their_own_listed_first(self):
         kept = self.app.assets
         kept.prepare()
         note = kept.root() / assets.NOTE
-        note.write_text(assets.EARLIER[0], encoding="utf-8")
         kept.add("hello.mp3", b"x", "sounds")
-        url = kept.add("101.mp4", b"y", "bitalerts")
-        self.assertEqual(url, "/assets/Bit%20alerts/101.mp4")
+        url = kept.add("clip.mp4", b"y", "bitalerts:101")
+        self.assertEqual(url, "/assets/Bit%20alerts/101/clip.mp4")
         self.assertIn("Bit alerts", note.read_text(encoding="utf-8"))
-        self.assertEqual(kept.listing("any", "bitalerts")[0]["folder"], "Bit alerts")
+        self.assertEqual(kept.listing("any", "bitalerts:101")[0]["folder"], "Bit alerts/101")
         opened = []
         usual, stream_machine.subprocess.Popen = stream_machine.subprocess.Popen, lambda line, **_: opened.append(line[-1])
         self.addCleanup(setattr, stream_machine.subprocess, "Popen", usual)

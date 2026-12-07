@@ -629,11 +629,8 @@
       api("overlays/" + id + "/" + path, {}).then(function () { leaving = null; window.removeEventListener("message", onReady); return load().then(function () { go("overlay", id); }); }).catch(failed);
     }
     if (here.replay) view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
-      el("p", { style: "margin:0", text: "This is a live version: it is drawn from Stream Machine's central record, so it is complete from the moment its source loads, and closing OBS loses nothing. How long it counts is under Counting in its settings." }),
+      el("p", { style: "margin:0", text: "Stream Machine counts for this one from its own record, so it is complete from the moment its source loads, and closing OBS loses nothing. How long it counts is under Counting in its settings." }),
       el("div", { "class": "row" }, [button("Start this one's count again", function () { turned("again", "Start " + d.instance.name + " again from nothing?"); }), button("This stream", function () { go("totals"); })])]));
-    if (here.liveForm) view.appendChild(el("div", { "class": "card", style: "margin-bottom:14px" }, [
-      el("p", { style: "margin:0", text: "There is a live version of this, drawn from Stream Machine's central record, so it agrees with your other live overlays. It keeps this one's name, address, settings and look." }),
-      el("div", { "class": "row" }, [button("Make this one live", function () { turned("live", "Make " + d.instance.name + " live? Its counts so far are left behind, and it cannot be turned back."); })])]));
 
     // Bits can be counted from a goal set on Twitch. It is the app's own choice, and takes effect at once.
     var listed = state.overlays.filter(function (o) { return o.id === id; })[0];

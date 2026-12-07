@@ -15,23 +15,28 @@
     view.appendChild(el("h2", { text: "Bit alerts" }));
     view.appendChild(soft("Give an amount of bits a video or picture of its own. When somebody cheers that amount, it fills the Bit Alerts overlay with their name and message. An amount with nothing set shows nothing."));
     view.appendChild(card("On your stream", [sourceHost]));
-    view.appendChild(card("Amounts", [soft("Your videos are kept in the Bit alerts folder of your files. Add, rename or remove them there, then choose them with My files."),
+    view.appendChild(card("Amounts", [soft("Each amount's video lives in a folder named after it, such as Bit alerts/101. Add a file here, or drop one into that folder and press Save. A file chosen from anywhere else is copied in."),
       ui.state().remote ? null : el("div", { "class": "row" }, [button("Open the folder", function () { api("assets/open", { "for": "bitalerts" }).then(function () { ui.toast("Opened in your file manager."); }).catch(ui.failed); })]),
       listHost]));
 
     function add(a, before) {
       var one = { amount: el("input", { type: "number", value: a.amount || "", min: 1, max: 1000000, "aria-label": "Bits", placeholder: "Bits", style: "width:110px" }),
         more: el("select", { "aria-label": "Exactly, or that many and up" }, [["", "bits exactly"], ["more", "bits or more"]].map(function (o) { return el("option", { value: o[0], text: o[1], selected: (a.more ? "more" : "") === o[0] }); })),
-        media: text(a.media, "Video or picture", { "class": "grow" }), title: text(a.title, "Heading (optional)", { style: "width:220px", maxlength: "80" }),
+        media: text(a.media, "Video or picture (empty to use what is in the amount's folder)", { "class": "grow" }), title: text(a.title, "Heading (optional)", { style: "width:220px", maxlength: "80" }),
         volume: el("input", { type: "range", min: 0, max: 100, value: a.volume === undefined ? 80 : a.volume, "aria-label": "Volume" }) };
-      var file = el("input", { type: "file", accept: ".mp4,.webm,.png,.jpg,.jpeg,.gif,.webp", style: "display:none", onchange: function () { if (file.files[0]) ui.upload(file.files[0], one.media, function () {}, "bitalerts"); } });
+      // Everything for an amount lives in a folder named after it, so the amount is needed first.
+      function home() { var n = parseInt(one.amount.value, 10); return n > 0 ? "bitalerts:" + n : "bitalerts"; }
+      function amountFirst() { if (parseInt(one.amount.value, 10) > 0) return true; ui.toast("Type the number of bits first.", true); one.amount.focus(); return false; }
+      var file = el("input", { type: "file", accept: ".mp4,.webm,.png,.jpg,.jpeg,.gif,.webp", style: "display:none", onchange: function () { if (file.files[0]) ui.upload(file.files[0], one.media, function () {}, home); file.value = ""; } });
       one.node = el("div", { "class": "card", style: "margin-top:8px" }, [
         row([one.amount, one.more, one.title, el("span", { text: "volume" }), one.volume,
           button("Try it", function () {
             api("bitalerts/test", { amount: parseInt(one.amount.value, 10) }).then(function (r) { ui.toast(r.sent ? "Sent. Save first if you have just changed it." : "The Bit Alerts source is not open, so there is nowhere to show it.", !r.sent); }).catch(ui.failed);
           }),
           button("Remove", function () { rows.splice(rows.indexOf(one), 1); one.node.remove(); }, "danger")]),
-        row([one.media, button("Add a file", function () { file.click(); }), ui.mine("picture", one.media, function () {}, "bitalerts"), file])]);
+        row([one.media, button("Add a file", function () { if (amountFirst()) file.click(); }), ui.mine("picture", one.media, function () {}, home),
+          ui.state().remote ? null : button("Open its folder", function () { if (amountFirst()) api("assets/open", { "for": home() }).then(function () { ui.toast("Opened in your file manager."); }).catch(ui.failed); }), file]),
+        a.missing ? bad("There is nothing in the Bit alerts/" + a.amount + " folder, so this amount shows nothing.") : null]);
       rows.push(one);
       listHost.insertBefore(one.node, before || listHost.lastChild);
     }

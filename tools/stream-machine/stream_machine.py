@@ -255,7 +255,7 @@ class App:
     def forced(self, overlay, values):
         """What a live version's settings must be, whatever was kept: it is the app that says when a count starts again."""
         if overlay == "bit-alerts":                           # what plays for which amount is set on the Bit alerts page
-            values["rules"] = self.data.settings.get("bitalerts", [])
+            values["rules"] = bitalerts.current(self.data.settings.get("bitalerts", []), self.assets)
         made = self.library.replayed(overlay)
         if made:
             values.update(made.get("force") or {})
@@ -759,10 +759,12 @@ class App:
         """What the Bit alerts page shows."""
         found = [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]
         counts = self.hub.open_counts()
-        return {"alerts": self.data.settings.get("bitalerts", []), "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0)} for i in found]}
+        saved = self.data.settings.get("bitalerts", [])
+        now = {(r["amount"], r["more"]): r["media"] for r in bitalerts.current(saved, self.assets)}
+        return {"alerts": [dict(r, media=now.get((r["amount"], r["more"]), r["media"]), missing=(r["amount"], r["more"]) not in now) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0)} for i in found]}
 
     def save_bit_alerts(self, sent):
-        self.data.settings.set("bitalerts", bitalerts.tidy(sent))
+        self.data.settings.set("bitalerts", bitalerts.settle(bitalerts.tidy(sent), self.assets))
         self.reload(lambda overlay: overlay == "bit-alerts")
 
     def try_bit_alert(self, amount, message=""):
@@ -932,35 +934,6 @@ class App:
             if every[ident]["rev"] != instance["rev"]:
                 self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)   # open ones load again
             return {"id": ident, "name": every[ident]["name"], "settings": every[ident]["settings"]}
-
-    def make_live(self, ident):
-        """Turns an overlay into its live version. It keeps its name, its address, its settings and its look, so nothing in
-        OBS needs touching. A Unified Bar's goals are taken as the usual ones if none have been set for the dataset yet."""
-        with self.lock:
-            instance = self.instance(ident)
-            made = self.live_form(instance["overlay"])
-            if not made:
-                raise ValueError("There is no live version of that overlay.")
-            carried = {"unified-bar": ("{}Target", "{}Step", str.lower), "stream-goals": ("target{}", "raise{}", str.title)}.get(instance["overlay"])
-            if carried and not self.dataset.configured():
-                target, step, spelt = carried
-                values = self.field_data(instance)
-                self.dataset.configure({what: {"target": values.get(target.format(spelt(what))), "step": values.get(step.format(spelt(what)))} for what in ("bits", "subs")})
-            every = self.instances()
-            every[ident].update(overlay=made, settings=library.changed_only(self.library.fields(made), instance.get("settings") or {}),
-                                rev=secrets.token_hex(4), since=self.dataset.stream["since"],
-                                follow=bool(instance.get("follow")) and made in FOLLOWS)
-            self._keep(every)
-            self.hub.forget(ident)
-            self.live.sent.pop(ident, None)
-            if every[ident]["follow"] and instance["overlay"] == "stream-goals":
-                self.dataset.configure({"follow": True})          # it was counting from Twitch's goal, so the shared goal does
-            self.goals.tell()
-            self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
-            self.hypetrain.changed(again=True)
-            self.feeds.soon()
-            self.live.push()
-            return {"id": ident}
 
     def live_form(self, overlay):
         """The live version of an overlay, or None."""
@@ -1169,7 +1142,7 @@ class App:
             if self.library.has(found.get("overlay")):
                 overlays.append({"id": ident, "name": found["name"], "overlay": found["overlay"],
                                  "base": self.library.base(found["overlay"]), "replay": bool(self.library.replayed(found["overlay"])),
-                                 "liveForm": self.live_form(found["overlay"]),
+                                 
                                  "url": self.url(ident), "open": counts.get(ident, 0),
                                  "followable": found["overlay"] in FOLLOWS, "follow": bool(found.get("follow")),
                                  "down": (found.get("settings") or {}).get("direction") == "down",

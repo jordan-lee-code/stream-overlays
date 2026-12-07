@@ -47,13 +47,7 @@ class Answering(helpers.Case):
     def test_the_streamer_is_replied_to_rather_than_whispered(self):
         self.assertEqual(self.sent("whisper", ident="1")[0][0], "chat/messages")
 
-    def test_the_ready_made_ones_suit_their_question_and_changed_ones_are_left(self):
+    def test_the_ready_made_ones_suit_their_question(self):
         found = {r["name"]: r["how"] for r in readymade.COMMANDS}
         self.assertEqual((found["!uptime"], found["!followage"], found["!discord"], found["!hug"], found["!died"]),
                          ("reply", "reply", "reply", "say", "say"))
-        settings = self.data().settings
-        usual = next(r for r in readymade.COMMANDS if r["name"] == "!uptime")["reply"]
-        settings.set("chatbot_stocked", readymade.VERSION)
-        settings.set("chatbot", {"commands": [{"name": "!uptime", "reply": usual}, {"name": "!game", "reply": "My own words"}]})
-        chatbot.ChatBot(self.account, settings, lambda: True)
-        self.assertEqual([r["how"] for r in settings.get("chatbot")["commands"]], ["reply", "say"])

@@ -7,7 +7,7 @@ import re
 import threading
 import time
 
-MEDIA = re.compile(r"^(https://|/media/[A-Za-z0-9_-]+\.(mp3|wav|ogg|m4a|webm)$|/assets/(?:[A-Za-z0-9_.~%-]+/){0,4}[A-Za-z0-9_.~%-]+\.(?i:mp3|wav|ogg|m4a|webm)$)")
+MEDIA = re.compile(r"^(https://|/assets/(?:[A-Za-z0-9_.~%-]+/){0,4}[A-Za-z0-9_.~%-]+\.(?i:mp3|wav|ogg|m4a|webm)$)")
 DEFAULTS = {"on": True, "volume": 100, "gap": 5}
 LONGEST = 30                      # seconds any one sound may run
 

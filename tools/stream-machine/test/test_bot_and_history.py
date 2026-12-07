@@ -298,13 +298,6 @@ class Bot(helpers.Case):
         self.assertIn("Stardew Valley", found["said"])
         self.assertEqual((self.account.announced(), self.account.said(), len(self.bot.outbox)), ([], [], 0))
 
-    def test_the_one_message_from_before_gives_way_but_your_own_stays(self):
-        self.bot.settings.set("chatbot", {"commands": [], "shoutout": {"raid": True, "message": "Go and show {name} some love at https://twitch.tv/{login}"}})
-        self.assertIn("{game}", self.bot.config()["shoutout"]["message"])
-        self.assertTrue(self.bot.config()["shoutout"]["categories"])
-        self.bot.settings.set("chatbot", {"shoutout": {"message": "mine"}})
-        self.assertEqual(self.bot.config()["shoutout"]["message"], "mine")
-
     def test_without_twitchs_shoutout_the_announcement_is_made_on_its_own(self):
         usual = self.account.helix
 

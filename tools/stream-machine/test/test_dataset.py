@@ -175,16 +175,6 @@ class OnTheApp(AppCase):
         with self.assertRaises(ValueError):
             self.app.command(bar, "!other thing")
 
-    def test_a_unified_bar_can_be_made_live_in_place(self):
-        bar = self.ask("/api/overlays", {"overlay": "unified-bar"})[1]["id"]
-        self.ask(f"/api/overlays/{bar}", {"settings": {"slot4": "clock", "themePreset": "midnight", "bitsTarget": 900, "direction": "down"}})
-        before = self.app.url(bar)
-        self.assertEqual(self.ask(f"/api/overlays/{bar}/live", {})[0], 200)
-        made = self.app.instance(bar)
-        self.assertEqual((made["overlay"], made["settings"], self.app.url(bar)), ("live-bar", {"direction": "down", "slot4": "clock", "themePreset": "midnight"}, before))
-        self.assertEqual(self.app.dataset.config()["bits"]["target"], 900)
-        self.assertEqual(self.ask(f"/api/overlays/{bar}/live", {})[0], 400)
-
     def test_goals_are_set_on_one_page_and_a_preview_counts_nothing(self):
         status, found = self.ask("/api/totals", {"goals": {"bits": {"target": 200, "step": 0}}, "correct": {"subs": 4}})
         self.assertEqual((status, found["goals"]["bits"]["target"], found["data"]["goals"]["subs"]["count"]), (200, 200, 4))

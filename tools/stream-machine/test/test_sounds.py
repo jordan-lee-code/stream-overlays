@@ -23,13 +23,13 @@ class Sounds(AppCase):
         self.app.sounds.clock = self.app.chatbot.clock = lambda: self.now[0]
 
     def add(self, name="honk", **more):
-        return self.ask("/api/sounds/command", dict({"name": name, "sound": "/media/honk-1.mp3", "volume": 50, "cooldown": 0}, **more))
+        return self.ask("/api/sounds/command", dict({"name": name, "sound": "/assets/Sounds/honk-1.mp3", "volume": 50, "cooldown": 0}, **more))
 
     def test_a_command_plays_its_sound_on_the_stage(self):
         status, page = self.add()
         self.assertEqual((status, [s["name"] for s in page["sounds"]]), (200, ["!honk"]))
         self.app.chatbot.chat(said("!honk"))
-        self.assertEqual(self.told, [("stage", {"t": "sound", "sound": "/media/honk-1.mp3", "volume": 50, "max": 30})])
+        self.assertEqual(self.told, [("stage", {"t": "sound", "sound": "/assets/Sounds/honk-1.mp3", "volume": 50, "max": 30})])
         self.app.chatbot.chat(said("!honk", ident="6"))
         self.assertEqual(len(self.told), 1, "not again within the gap between sounds")
         self.app.chatbot.chat(said("!honk", ("moderator",)))
@@ -53,7 +53,7 @@ class Sounds(AppCase):
         self.ask("/api/chatbot", {"commands": [{"name": "!hi", "reply": "Hello"}]})
         self.add("!hi")
         row = self.app.chatbot.config()["commands"][0]
-        self.assertEqual((row["reply"], row["sound"]), ("Hello", "/media/honk-1.mp3"))
+        self.assertEqual((row["reply"], row["sound"]), ("Hello", "/assets/Sounds/honk-1.mp3"))
         self.add("!hi", remove=True)
         self.assertNotIn("sound", self.app.chatbot.config()["commands"][0])
         self.add()
