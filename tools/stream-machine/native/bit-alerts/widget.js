@@ -51,7 +51,7 @@
     var app = el("bit-app"), font = words(f.fontFamily) || "Baloo 2";
     app.style.setProperty("--scale", String(num(f.scale, 100) / 100));
     app.style.setProperty("--frame-colour", words(f.borderColor) || "#bf94ff");
-    el("bit-words").className = cfg.place;
+    el("bit-words").className = cfg.place + " shade-" + (/^(box|full|none)$/.test(f.shade) ? f.shade : "line");
     app.style.setProperty("--text", words(f.cText) || "#fff");
     app.style.setProperty("--accent", words(f.cAccent) || "#bf94ff");
     app.style.setProperty("--panel", words(f.colorPanel) || "#12101a");
@@ -81,12 +81,12 @@
     var file = words(rule.media);
     var isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(file);
     el("bit-card").classList.toggle("plain", !cfg.blur || !isVideo);
-    el("bit-title").textContent = words(rule.title); el("bit-title").hidden = !rule.title;
+    el("bit-heading").textContent = words(rule.title); el("bit-title").hidden = !rule.title;
     el("bit-words").hidden = !rule.title && !cfg.who && !(cfg.message && one.message);
     el("bit-who").hidden = !cfg.who;
     el("bit-name").textContent = one.name;
     el("bit-amount").textContent = one.amount.toLocaleString() + " " + cfg.word;
-    el("bit-message").textContent = cfg.message ? one.message : "";
+    el("bit-said").textContent = cfg.message ? one.message : ""; el("bit-message").hidden = !el("bit-said").textContent;
     stage.textContent = "";
     var media = document.createElement(isVideo ? "video" : "img");
     shape = 0;

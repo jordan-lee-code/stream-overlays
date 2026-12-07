@@ -97,7 +97,10 @@
         var size = el("input", { type: "range", min: 50, max: 250, step: 5, value: o.scale, "aria-label": "Size of the words" }), shown = el("span", { text: o.scale + "%" });
         size.addEventListener("input", function () { shown.textContent = size.value + "%"; });
         size.addEventListener("change", function () { keep({ scale: parseInt(size.value, 10) }, "Text size is " + size.value + "%."); });
+        var shade = el("select", { "aria-label": "Shade behind the words" }, [["line", "Only as wide as each line"], ["box", "One box round them"], ["full", "Across the whole video"], ["none", "No shade"]].map(function (x) { return el("option", { value: x[0], text: x[1], selected: x[0] === o.shade }); }));
+        shade.addEventListener("change", function () { keep({ shade: shade.value }, "Shade changed."); });
         sourceHost.appendChild(row([el("span", { text: "Words over the video" }), place, el("span", { text: "size" }), size, shown]));
+        sourceHost.appendChild(row([el("span", { text: "Shade behind them" }), shade]));
         sourceHost.appendChild(soft(o.open ? "Open." : "Not open. Add it in OBS as a browser source over the area you want it in: the frame fits each video inside that area. Tick Control audio via OBS to hear it."));
       });
       listHost.textContent = ""; rows = [];

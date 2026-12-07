@@ -3,6 +3,7 @@
   "showWho": {"type": "checkbox", "label": "Show who cheered and how many bits", "value": true, "group": "What shows"},
   "bitsWord": {"type": "text", "label": "Word after the amount", "value": "bits", "group": "What shows"},
   "textPlace": {"type": "dropdown", "label": "Where the words sit over the video", "value": "bottom", "options": {"top": "Top", "middle": "Middle", "bottom": "Bottom"}, "group": "What shows"},
+  "shade": {"type": "dropdown", "label": "Shade behind the words", "value": "line", "options": {"line": "Each line, only as wide as its text", "box": "One box round all the words", "full": "A band across the whole video", "none": "None"}, "group": "What shows"},
   "shape": {"type": "dropdown", "label": "Shape of the frame", "value": "video", "options": {"video": "Fits the video, as large as the source allows", "source": "Fills the source, with a blurred copy of the video behind"}, "group": "Frame"},
   "borderWidth": {"type": "number", "label": "Frame thickness, in pixels (0 for none)", "value": 6, "min": 0, "max": 40, "step": 1, "group": "Frame"},
   "borderColor": {"type": "colorpicker", "label": "Frame colour", "value": "#BF94FF", "group": "Frame"},

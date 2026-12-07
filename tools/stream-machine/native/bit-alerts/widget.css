@@ -10,17 +10,26 @@
 #bit-stage, #bit-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 #bit-stage > * { object-fit: contain; }
 
-/* The words sit over the video, at the top, the middle or the bottom, on a shade only as big as they are. */
-#bit-words { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: calc(100% - 6cqmin); padding: 1.6cqmin 3cqmin;
-  border-radius: 2.8cqmin; background: rgba(0, 0, 0, .66); text-align: center; text-shadow: 0 .06em .2em rgba(0, 0, 0, .85); overflow-wrap: anywhere; }
+/* The words sit over the video, at the top, the middle or the bottom. What shades them is a choice: each line to its own
+   width, one box round them all, a band across the video, or nothing. */
+#bit-words { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; max-width: calc(100% - 6cqmin); text-align: center;
+  text-shadow: 0 .06em .2em rgba(0, 0, 0, .85); overflow-wrap: anywhere; }
 #bit-words[hidden] { display: none; }
 #bit-words.bottom { bottom: 3cqmin; }
 #bit-words.top { top: 3cqmin; }
 #bit-words.middle { top: 50%; transform: translateY(-50%); }
-#bit-title { margin-bottom: .1em; font-size: calc(6.5cqmin * var(--scale, 1)); font-weight: 800; }
+
+.bit-line { -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: .1em .45em; border-radius: .35em; }
+#bit-words.shade-line .bit-line { background: rgba(0, 0, 0, .66); }
+#bit-words.shade-box { padding: 1.6cqmin 3cqmin; border-radius: 2.8cqmin; background: rgba(0, 0, 0, .66); }
+#bit-words.shade-full { width: auto; max-width: none; padding: 1.6cqmin 3cqmin; background: rgba(0, 0, 0, .66); }
+#bit-words.shade-full.bottom { bottom: 0; }
+#bit-words.shade-full.top { top: 0; }
+
+#bit-title { font-size: calc(6.5cqmin * var(--scale, 1)); font-weight: 800; line-height: 1.55; }
 #bit-title[hidden] { display: none; }
-#bit-who { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: .4em; font-size: calc(6cqmin * var(--scale, 1)); font-weight: 800; }
+#bit-who { font-size: calc(6cqmin * var(--scale, 1)); font-weight: 800; line-height: 1.55; }
 #bit-who[hidden] { display: none; }
-#bit-amount { color: var(--accent, #bf94ff); }
-#bit-message { margin-top: .2em; font-size: calc(4.8cqmin * var(--scale, 1)); line-height: 1.25; max-height: 3.8em; overflow: hidden; }
-#bit-message:empty { display: none; }
+#bit-amount { margin-left: .2em; color: var(--accent, #bf94ff); }
+#bit-message { font-size: calc(4.8cqmin * var(--scale, 1)); line-height: 1.65; max-height: 4.95em; overflow: hidden; }
+#bit-message[hidden] { display: none; }
