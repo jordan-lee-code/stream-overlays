@@ -59,6 +59,7 @@ import themes           # noqa: E402
 import speech           # noqa: E402
 import naturalvoice     # noqa: E402
 import pronouns         # noqa: E402
+import appearance       # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
@@ -778,6 +779,13 @@ class App:
     def sound_page(self):
         return {"settings": self.sounds.config(), "sounds": self.sounds.board(), "url": self.stage_url(),
                 "open": self.hub.open_counts().get("stage", 0), "access": list(chatbot.ACCESS)}
+
+    def colours(self):
+        """The app's own colours, and the ready made pairs."""
+        chosen = self.data.settings.get("appearance", {})
+        _, primary, accent = appearance.THEMES[0]
+        return {"primary": chosen.get("primary", primary), "accent": chosen.get("accent", accent),
+                "themes": [{"name": n, "primary": p, "accent": a} for n, p, a in appearance.THEMES]}
 
     def bit_sources(self):
         return [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]

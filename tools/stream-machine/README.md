@@ -197,6 +197,10 @@ Points are only kept when the thing can happen: with the stage closed, song requ
 
 A command word belongs to one thing. Saving a chat bot command, a redeem, an overlay's command word, the wheel's words or a song command that something else already answers to is refused, saying what has it. Adding a second copy of an overlay gives it a word of its own, such as `!count2`. Words that already clashed before this keep working and are pointed out under **Your commands**.
 
+## Stream Machine's colours
+
+At the top of **Themes**, choose how the app itself looks: Violet as it comes, Rose, Ocean, Forest, Ember, Candy, Slate, or two colours of your own. The primary colours buttons and highlights and tints the backgrounds, and the accent colours outlines, icons and links. Shades are adjusted so text can still be read. It applies to the dashboard, the OBS dock and the moderators' page, and leaves your overlays alone.
+
 ## Text to speech
 
 **Text to speech** in the sidebar is one place for everything that speaks: alerts, bit alerts and point redeems that read a message out. Voices are made on this computer, so nothing a viewer typed is sent anywhere, and they play through your browser sources, which is how OBS hears them.

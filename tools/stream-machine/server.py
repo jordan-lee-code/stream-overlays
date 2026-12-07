@@ -26,6 +26,7 @@ import redeems
 import beat
 import dataset
 import speech
+import appearance
 import library
 import modaccess
 import window
@@ -205,6 +206,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, code.encode(), "text/javascript; charset=utf-8")
         if head == "web" and rest == ["presets.js"]:
             return self.answer(200, app.library.presets_code().encode(), "text/javascript; charset=utf-8")
+        if head == "web" and rest == ["appearance.css"]:
+            return self.answer(200, appearance.css(app.data.settings.get("appearance", {})).encode(), "text/css; charset=utf-8")
         if head == "web" and rest == ["look.js"]:
             return self.answer(200, app.library.look_code().encode(), "text/javascript; charset=utf-8")
         if head == "web" and len(rest) == 1:
@@ -272,6 +275,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.assets.status())
             if rest == ["folders"]:
                 return self.json(assets.folders(query.get("path", [""])[0]))
+            if rest == ["appearance"]:
+                return self.json(app.colours())
             if rest == ["themes"]:
                 return self.json({"themes": app.themes.all(), "default": app.themes.default()})
             simple = {"control": app.control, "shoutouts": app.chatbot.shoutout_status, "commands": lambda: commands.active(app), "chatbot": app.chatbot.status, "history": app.history.summary,
@@ -419,6 +424,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(rest) == 2 and rest[0] == "store":
             app.remember(rest[1], sent.get("value"), sent.get("from"))
             return self.json({})
+        if rest == ["appearance"]:
+            app.data.settings.set("appearance", appearance.clean(sent))
+            return self.json(app.colours())
         if rest == ["themes"]:
             return self.json({"name": app.themes.add(sent.get("name"), sent.get("text", ""))})
         if rest == ["themes", "default"]:

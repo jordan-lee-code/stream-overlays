@@ -17,8 +17,8 @@ header #settings { margin-left: auto; }
 #found li { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
 #found li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #found li small { color: var(--soft); white-space: nowrap; max-width: 55%; overflow: hidden; text-overflow: ellipsis; }
-#found li[aria-selected="true"] { background: var(--btn); color: #fff; }
-#found li[aria-selected="true"] small { color: #fff; }
+#found li[aria-selected="true"] { background: var(--btn); color: var(--on-btn, #fff); }
+#found li[aria-selected="true"] small { color: var(--on-btn, #fff); }
 #view .pointed { outline: 3px solid var(--warn); outline-offset: 3px; border-radius: 6px; }
 #layout { flex: 1; display: flex; min-height: 0; }
 nav { scrollbar-width: thin; width: 230px; flex: 0 0 230px; border-right: 1px solid var(--rule); padding: 12px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
@@ -36,7 +36,7 @@ nav li button.fold { width: 30px; padding: 6px 0; justify-content: center; }
 .placed { position: absolute; outline: calc(1px * var(--k)) dashed var(--soft); touch-action: none; cursor: move; }
 .placed.chosen { outline: calc(2px * var(--k)) solid var(--accent); }
 .stage .placed iframe { pointer-events: none; }
-.placed .tag { position: absolute; left: 0; top: 0; background: var(--btn); color: #fff; font-size: calc(11px * var(--k)); padding: 0 calc(5px * var(--k)); pointer-events: none; white-space: nowrap; }
+.placed .tag { position: absolute; left: 0; top: 0; background: var(--btn); color: var(--on-btn, #fff); font-size: calc(11px * var(--k)); padding: 0 calc(5px * var(--k)); pointer-events: none; white-space: nowrap; }
 .stage .placed iframe { transform-origin: 0 0; }
 .placed .grip { position: absolute; width: calc(11px * var(--k)); height: calc(11px * var(--k)); background: var(--accent); display: none; }
 .placed.chosen .grip, .placed:hover .grip, .placed .grip.se { display: block; }
@@ -54,11 +54,11 @@ main { flex: 1; overflow: auto; padding: 18px; min-width: 0; }
 button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--rule); border-radius: 9px; padding: 6px 12px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: default; }
-button.primary { background: var(--btn); border-color: var(--btn); color: #fff; font-weight: 700; }
+button.primary { background: var(--btn); border-color: var(--btn); color: var(--on-btn, #fff); font-weight: 700; }
 button.quiet { background: none; }
 .card.default { border-color: var(--good); }
 button[hidden] { display: none !important; }
-button[aria-pressed="true"] { border-color: var(--accent); background: var(--btn); color: #fff; }
+button[aria-pressed="true"] { border-color: var(--accent); background: var(--btn); color: var(--on-btn, #fff); }
 header button.pill { margin-left: 0; font-size: 12px; padding: 2px 12px; border-radius: 999px; }
 [hidden] { display: none !important; }
 button.danger:hover { border-color: var(--bad); }
@@ -88,16 +88,16 @@ summary { cursor: pointer; font-weight: 700; }
 .field .control { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .field .control > input[type=text], .field .control > input[type=number], .field .control > select, .field .control > textarea { flex: 1; width: 100%; }
 .preview { position: sticky; top: 0; max-height: calc(100vh - 90px); overflow: auto; }
-.stage { overflow: hidden; border: 1px dashed var(--rule); border-radius: 12px; padding: 12px; background-color: #2b2638; background-image: linear-gradient(45deg, #342e44 25%, transparent 25%, transparent 75%, #342e44 75%), linear-gradient(45deg, #342e44 25%, transparent 25%, transparent 75%, #342e44 75%); background-size: 26px 26px; background-position: 0 0, 13px 13px; }
+.stage { overflow: hidden; border: 1px dashed var(--rule); border-radius: 12px; padding: 12px; background-color: var(--check1, #2b2638); background-image: linear-gradient(45deg, var(--check2, #342e44) 25%, transparent 25%, transparent 75%, var(--check2, #342e44) 75%), linear-gradient(45deg, var(--check2, #342e44) 25%, transparent 25%, transparent 75%, var(--check2, #342e44) 75%); background-size: 26px 26px; background-position: 0 0, 13px 13px; }
 .holder { margin: 0 auto; overflow: hidden; }
 .stage iframe { border: 0; display: block; transform-origin: 0 0; color-scheme: normal; }
 .tests button { padding: 4px 10px; font-size: 13px; }
 table { border-collapse: collapse; width: 100%; }
 td, th { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .code { font: 700 28px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.12em; }
-a { color: #c0abff; }
+a { color: var(--link, #c0abff); }
 code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--field); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
-#toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--btn); color: #fff; border-radius: 10px; padding: 9px 16px; max-width: 90vw; }
+#toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--btn); color: var(--on-btn, #fff); border-radius: 10px; padding: 9px 16px; max-width: 90vw; }
 #toast:empty { display: none; }
 #toast.bad { background: #8d2f39; }
 @media (max-width: 1100px) { .editor { grid-template-columns: 1fr; } .preview { position: static; order: -1; } }
@@ -141,11 +141,11 @@ nav > #new-canvas::before { content: none; }
 button.big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 108px; padding: 14px; border-radius: 16px; text-align: center; background: var(--card); width: 100%; }
 button.big .icon { font-size: 28px; line-height: 1.1; color: var(--accent); }
 button.big strong { font-size: 15px; }
-button.big[aria-pressed="true"] .soft, button.big[aria-pressed="true"] .icon { color: #fff; }
+button.big[aria-pressed="true"] .soft, button.big[aria-pressed="true"] .icon { color: var(--on-btn, #fff); }
 .sound .row { justify-content: center; }
 .todo { padding: 7px 0; border-top: 1px solid var(--rule); }
 /* The overlays that can be added, each with a picture. */
-.cards .card img { width: 100%; height: 96px; object-fit: contain; border-radius: 8px; background: #2b2638; margin-bottom: 6px; }
+.cards .card img { width: 100%; height: 96px; object-fit: contain; border-radius: 8px; background: var(--check1, #2b2638); margin-bottom: 6px; }
 /* the list of your files, over the page */
 .shade { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0, 0, 0, 0.6); }
 .picker { width: min(720px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 8px; }

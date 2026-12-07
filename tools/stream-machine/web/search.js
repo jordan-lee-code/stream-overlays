@@ -29,7 +29,7 @@
     { view: "rewards", title: "Rewards", words: "channel points redemption sound picture video scene", parts: [] },
     { view: "streams", title: "Streams", words: "history report analytics averages spreadsheet", parts: [["Each stream", "past totals"]] },
     { view: "obs", title: "OBS", words: "websocket browser source scene", streamer: true, parts: [] },
-    { view: "themes", title: "Themes", words: "look colours font design profile default", parts: [["Paste one", "import design json"]] },
+    { view: "themes", title: "Themes", words: "look colours font design profile default colours colors primary accent appearance dark", parts: [["Paste one", "import design json"]] },
     { view: "connections", title: "Connections", words: "sign in accounts", streamer: true, parts: [["Twitch", "sign in login client id secret"], ["Ko-fi", "tips donations webhook"], ["StreamElements tips", "jwt token"], ["Streamlabs tips", "socket token"], ["Bits from extensions", "extension bits"], ["A tunnel for Ko-fi", "cloudflared"], ["Blerp", "bits sounds"], ["Tangia", "bits"]] },
     { view: "activity", title: "Activity", words: "recent events log alerts", parts: [] }
   ];

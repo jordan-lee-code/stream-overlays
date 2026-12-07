@@ -356,6 +356,8 @@
 
   function themesView() {
     view.appendChild(el("h2", { text: "Themes" }));
+    if (!state.remote) view.appendChild(window.StreamAppearance(ui));
+    view.appendChild(el("h3", { text: "Overlay themes" }));
     view.appendChild(el("p", { "class": "soft", text: "A theme is a look: the style preset, font, colours, shape, frame and decorations. Load the profile or design.json files saved from the overlays' dev pages. Wording, goals and commands are left as they are." }));
     view.appendChild(el("p", { "class": "soft", text: "The default theme goes on every overlay you add from then on. The ones you already have keep their look until you put it on them." }));
     var host = el("div"), name = el("input", { type: "text", "aria-label": "Name for the pasted theme", placeholder: "Name" });
