@@ -1,0 +1,65 @@
+{
+  "width": 480,
+  "height": 270,
+  "fields": {
+    "themePreset": "midnight",
+    "animate": false
+  },
+  "script": "",
+  "pictures": [
+    {
+      "file": "default.png",
+      "width": 480,
+      "height": 270,
+      "base": "scene",
+      "fields": {
+        "themePreset": "midnight",
+        "animate": false
+      }
+    }
+  ],
+  "variants": [
+    {
+      "label": "gradient",
+      "fields": {
+        "style": "gradient",
+        "animate": false
+      }
+    },
+    {
+      "label": "glow",
+      "fields": {
+        "style": "glow",
+        "animate": false
+      }
+    },
+    {
+      "label": "bubbles",
+      "fields": {
+        "style": "bubbles",
+        "animate": false
+      }
+    },
+    {
+      "label": "stripes",
+      "fields": {
+        "style": "stripes",
+        "animate": false
+      }
+    },
+    {
+      "label": "grid",
+      "fields": {
+        "style": "grid",
+        "animate": false
+      }
+    },
+    {
+      "label": "plain",
+      "fields": {
+        "style": "plain",
+        "animate": false
+      }
+    }
+  ]
+}

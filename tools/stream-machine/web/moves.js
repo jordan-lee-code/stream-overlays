@@ -53,6 +53,7 @@
       setup.appendChild(line("Your camera", camera));
       setup.appendChild(line("What fills the space", media, [el("span", { "class": "soft", text: "A browser, video or capture source in the same scene" })]));
       var side = choose("Side for the game", ["left", "right"], config.side), corner = choose("Corner", d.corners, config.corner), fill = tick("Trim each picture to fill its space, so there are no black bars", config.fill);
+      setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
       var seconds = el("input", { type: "number", min: 3, max: 600, value: config.seconds, "aria-label": "Seconds", style: "width:80px" });
       setup.appendChild(line("In split screen, game goes", side));
       setup.appendChild(line("Small picture goes", corner));
