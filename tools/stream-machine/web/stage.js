@@ -10,16 +10,23 @@
 
   function moving(url) { return /\.(mp4|webm)(\?|#|$)/i.test(url || ""); }
   function loud(one) { return Math.max(0, Math.min(1, one.volume / 100)); }
+  // Everything is brought to the same loudness before it starts, and then plays at the volume set for it.
+  function level(element, url) { return window.StreamLevel ? window.StreamLevel.apply(element, url) : Promise.resolve(); }
 
   // A snippet of a track: from where it was asked to start, eased in and out so it never begins or ends with a click.
   function track(one) {
     var audio = new Audio(), timers = [];
     audio.preload = "auto";
     if (one.start) audio.addEventListener("loadedmetadata", function () { try { audio.currentTime = one.start; } catch (e) { /* too short a track plays from the top */ } }, { once: true });
+    var stopped = false;
     audio.src = one.sound;
     audio.volume = one.fade ? 0 : loud(one);
-    var playing = audio.play();
-    if (playing) playing.catch(function () {});
+    level(audio, one.sound).then(function () {
+      if (stopped) return;
+      var playing = audio.play();
+      if (playing) playing.catch(function () {});
+      if (one.fade) ramp(0, loud(one), 0.25);
+    });
     function ramp(from, to, seconds) {
       var began = Date.now(), step = window.setInterval(function () {
         var part = Math.min(1, (Date.now() - began) / (seconds * 1000));
@@ -29,10 +36,9 @@
       timers.push(step);
     }
     if (one.fade) {
-      ramp(0, loud(one), 0.25);
       timers.push(window.setTimeout(function () { ramp(audio.volume, 0, FADE); }, Math.max(0, (one.seconds - FADE) * 1000)));
     }
-    return { stop: function () { timers.forEach(function (t) { window.clearInterval(t); window.clearTimeout(t); }); audio.pause(); audio.removeAttribute("src"); } };
+    return { stop: function () { stopped = true; timers.forEach(function (t) { window.clearInterval(t); window.clearTimeout(t); }); audio.pause(); audio.removeAttribute("src"); } };
   }
 
   function speck(style, frames, ms, text) {
@@ -77,7 +83,11 @@
       video.muted = !!(one.walk && one.sound);                       // a walk-on with a track of its own plays that, not the clip's sound
       video.loop = !!one.walk;
       video.src = one.picture; video.volume = loud(one);
-      var v = video.play(); if (v) v.catch(function () {});
+      var showing = one.picture;
+      level(video, one.picture).then(function () {
+        if (video.getAttribute("src") !== showing) return;
+        var v = video.play(); if (v) v.catch(function () {});
+      });
     }
     if (one.layer) { layer.src = (one.layer.indexOf("canvas-") === 0 ? "/c/" : "/o/") + encodeURIComponent(one.layer) + "?preview=1&own=1"; layer.hidden = false; }
     words.hidden = !one.words; words.textContent = one.words || "";
@@ -104,7 +114,10 @@
       playing[url] = { audio: audio, timer: window.setTimeout(function () { hush(url); }, Math.max(1, one.max || 30) * 1000) };
       audio.addEventListener("ended", function () { hush(url); });
       audio.addEventListener("error", function () { hush(url); });
-      var started = audio.play(); if (started) started.catch(function () { hush(url); });
+      level(audio, url).then(function () {
+        if (!playing[url] || playing[url].audio !== audio) return;
+        var started = audio.play(); if (started) started.catch(function () { hush(url); });
+      });
     } catch (e) { /* a sound that will not play stops nothing */ }
   }
   var current = null;

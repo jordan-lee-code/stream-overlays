@@ -19,7 +19,11 @@ class BitAlerts(AppCase):
         self.put("wave.webm", 101, b"a wave")
         self.put("party.mp4", 101, b"a party")
         (self.app.assets.root() / "Bit alerts" / "101" / "notes.txt").write_text("not a video")
-        self.assertIn("Bit%20alerts/101/party.mp4", self.ask(f"/o/{ident}")[1].decode())
+        page = self.ask(f"/o/{ident}")[1].decode()
+        self.assertIn("Bit%20alerts/101/party.mp4", page)
+        self.assertIn("/web/level.js", page)
+        self.assertIn(b"/web/level.js", self.ask("/stage")[1])
+        self.assertEqual(self.ask("/web/level.js")[0], 200)
 
     def test_a_cheer_is_given_one_at_random_never_the_same_twice_running(self):
         self.ask("/api/bitalerts", {"alerts": [{"amount": 101, "title": "Offer"}, {"amount": 7}, {"amount": 100, "more": True}]})

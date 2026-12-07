@@ -13,6 +13,23 @@ from test_app import AppCase
 SEND = {"Content-Type": "application/octet-stream"}
 
 
+class Links(AppCase):
+    def test_media_is_a_file_here_never_a_link(self):
+        ident = self.ask("/api/overlays", {"overlay": "alert-box"})[1]["id"]
+        fields = self.app.library.fields("alert-box")
+        sound = next(k for k, f in fields.items() if f.get("type") == "sound-input")
+        here = self.app.assets.add("ding.mp3", b"x", "sounds")
+        for link in ("https://example.com/a.mp3", "http://example.com/a.mp3", "//example.com/a.mp3"):
+            status, said = self.ask(f"/api/overlays/{ident}", {"settings": {sound: link}})
+            self.assertEqual(status, 400, link)
+            self.assertIn("not a web address", str(said))
+        self.assertEqual(self.ask(f"/api/overlays/{ident}", {"settings": {sound: here}})[0], 200)
+        found = self.ask(f"/api/overlays/{ident}/import", {"text": '{"%s": "https://cdn.example.com/s.mp3", "themePreset": "midnight"}' % sound})[1]
+        self.assertEqual((found["settings"], found["skipped"]), ({"themePreset": "midnight"}, 1))
+        status, said = self.ask("/api/sounds/command", {"name": "!boo", "sound": "https://example.com/boo.mp3", "volume": 50, "cooldown": 0})
+        self.assertEqual(status, 400, said)
+
+
 class Folder(AppCase):
     def send(self, name, body=b"data", purpose=""):
         return self.ask(f"/api/media?name={name}&for={purpose}", body, headers=SEND)

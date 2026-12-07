@@ -201,6 +201,15 @@ def fit(field, value):
     return str(value)[:20000]
 
 
+MEDIA_FIELDS = ("sound-input", "image-input", "video-input")
+
+
+def linked(field, value):
+    """Whether a sound, picture or video setting points somewhere on the web. Such a link can go away, so the app keeps
+    only files on this computer."""
+    return bool(field) and field.get("type") in MEDIA_FIELDS and str(value or "").strip().lower().startswith(("http:", "https:", "//"))
+
+
 def read_import(text, fields):
     """Settings pasted from StreamElements: the widget's Data tab, a whole fields.json, or a design file from the
     overlays' pages. Returns (settings for this overlay, how many were not used)."""
@@ -217,7 +226,7 @@ def read_import(text, fields):
         if isinstance(value, dict) and "value" in value:
             value = value["value"]
         field = fields.get(key)
-        if isinstance(field, dict) and field.get("type") != "button" and fit(field, value) is not None:
+        if isinstance(field, dict) and field.get("type") != "button" and fit(field, value) is not None and not linked(field, value):
             found[key] = fit(field, value)
         elif not (isinstance(field, dict) and field.get("type") == "button"):
             skipped += 1

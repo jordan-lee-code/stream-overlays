@@ -7,16 +7,16 @@ import re
 import threading
 import time
 
-MEDIA = re.compile(r"^(https://|/assets/(?:[A-Za-z0-9_.~%-]+/){0,4}[A-Za-z0-9_.~%-]+\.(?i:mp3|wav|ogg|m4a|webm)$)")
+MEDIA = re.compile(r"^(/assets/(?:[A-Za-z0-9_.~%-]+/){0,4}[A-Za-z0-9_.~%-]+\.(?i:mp3|wav|ogg|m4a|webm)$)")
 DEFAULTS = {"on": True, "volume": 100, "gap": 5}
 LONGEST = 30                      # seconds any one sound may run
 
 
 def source(value):
-    """A command's sound as it will be kept: a file added here, or an https address."""
+    """A command's sound as it will be kept: a file in your files folder."""
     value = str(value or "").strip()[:500]
     if value and not MEDIA.match(value):
-        raise ValueError("A sound is a file you added (mp3, wav, ogg, m4a or webm), or an https address.")
+        raise ValueError("A sound is a file from your computer (mp3, wav, ogg, m4a or webm), not a web address.")
     return value
 
 

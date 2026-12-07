@@ -61,7 +61,7 @@ def tidy(sent):
         for key in ("sound", "picture"):
             value = str(given.get(key, "")).strip()[:500]
             if value and not MEDIA.match(value):
-                raise ValueError(f"{command}: a {key} is a file you added, or an https address.")
+                raise ValueError(f"{command}: a {key} is a file from your computer, not a web address.")
             row[key] = value
         row.update(on=given.get("on") is True, back=given.get("back") is not False, aloud=given.get("aloud") is True,
                    skip=given.get("skip") is True, ask=given.get("ask") is True,

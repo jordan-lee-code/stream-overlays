@@ -769,7 +769,9 @@ class App:
         found = [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]
         counts = self.hub.open_counts()
         saved = self.data.settings.get("bitalerts", [])
-        return {"recent": self.bits.recent(), "alerts": [dict(r, files=[name for name, _ in bitalerts.inside(self.assets, r["amount"])]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0)} for i in found]}
+        places = {i: self.field_data(self.instance(i)).get("textPlace", "bottom") for i in found}
+        return {"recent": self.bits.recent(), "alerts": [dict(r, files=[name for name, _ in bitalerts.inside(self.assets, r["amount"])]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0), "textPlace": places[i],
+                              "settings": self.instances()[i].get("settings") or {}} for i in found]}
 
     def save_bit_alerts(self, sent):
         rows = bitalerts.tidy(sent)
@@ -950,6 +952,10 @@ class App:
                 before = commandwords.of_overlay(self, ident, instance)
                 after = commandwords.of_overlay(self, ident, dict(instance, settings=settings))
                 commandwords.check(self, after - before, "overlay:" + ident)
+                fields = self.library.fields(instance["overlay"])
+                for key, value in settings.items():
+                    if library.linked(fields.get(key), value):
+                        raise ValueError(f"{fields[key].get('label', key)}: choose a file from your computer, not a web address.")
                 every[ident]["settings"] = library.changed_only(self.library.fields(instance["overlay"]), settings)
                 every[ident]["rev"] = secrets.token_hex(4)
             self._keep(every)

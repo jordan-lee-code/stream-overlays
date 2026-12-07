@@ -1,18 +1,26 @@
-/* Everything is measured from the box the browser source gives, so the video and the words scale with it. */
-#bit-app { position: fixed; inset: 0; container-type: size; font-family: var(--font, "Baloo 2", "Segoe UI", sans-serif); color: var(--text, #fff); transition: opacity .35s ease; }
+/* The frame is sized by the script to the shape of what is playing, as large as the browser source allows, and everything
+   inside is measured from the frame, so the words scale with the video. */
+#bit-app { position: fixed; inset: 0; font-family: var(--font, "Baloo 2", "Segoe UI", sans-serif); color: var(--text, #fff); transition: opacity .35s ease; }
 #bit-app[hidden] { display: none; }
 #bit-app.leaving { opacity: 0; }
-#bit-card { position: absolute; inset: 0; overflow: hidden; border-radius: calc(var(--radius, 24) * 100cqw / 420); background: var(--panel, #12101a); }
+#bit-card { position: absolute; left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; container-type: size;
+  border: var(--frame, 0px) solid var(--frame-colour, #bf94ff); border-radius: var(--round, 0px); background: var(--panel, #12101a); }
 #bit-back { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: cover; filter: blur(4cqmin) brightness(.6); }
 #bit-card.plain #bit-back { display: none; }
 #bit-stage, #bit-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 #bit-stage > * { object-fit: contain; }
-#bit-title { position: absolute; left: 0; right: 0; top: 0; padding: 2cqmin 4cqmin 5cqmin; font-size: calc(6.5cqmin * var(--scale, 1)); font-weight: 800; text-align: center;
-  background: linear-gradient(rgba(0, 0, 0, .72), transparent); text-shadow: 0 .06em .2em rgba(0, 0, 0, .8); overflow-wrap: anywhere; }
+
+/* The words sit over the video, at the top, the middle or the bottom, on a shade that keeps them readable. */
+#bit-words { position: absolute; left: 0; right: 0; padding: 3cqmin 4cqmin; text-align: center; text-shadow: 0 .06em .2em rgba(0, 0, 0, .85); overflow-wrap: anywhere; }
+#bit-words[hidden] { display: none; }
+#bit-words.bottom { bottom: 0; padding-top: 8cqmin; background: linear-gradient(transparent, rgba(0, 0, 0, .82) 55%); }
+#bit-words.top { top: 0; padding-bottom: 8cqmin; background: linear-gradient(rgba(0, 0, 0, .82) 45%, transparent); }
+#bit-words.middle { top: 50%; transform: translateY(-50%); padding-top: 7cqmin; padding-bottom: 7cqmin;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .72) 25%, rgba(0, 0, 0, .72) 75%, transparent); }
+#bit-title { margin-bottom: .1em; font-size: calc(6.5cqmin * var(--scale, 1)); font-weight: 800; }
 #bit-title[hidden] { display: none; }
-#bit-words { position: absolute; left: 0; right: 0; bottom: 0; padding: 8cqmin 4cqmin 3cqmin; text-align: center; background: linear-gradient(transparent, rgba(0, 0, 0, .82) 55%);
-  text-shadow: 0 .06em .2em rgba(0, 0, 0, .8); }
 #bit-who { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: .4em; font-size: calc(6cqmin * var(--scale, 1)); font-weight: 800; }
+#bit-who[hidden] { display: none; }
 #bit-amount { color: var(--accent, #bf94ff); }
-#bit-message { margin-top: .2em; font-size: calc(4.8cqmin * var(--scale, 1)); line-height: 1.25; max-height: 3.8em; overflow: hidden; overflow-wrap: anywhere; }
+#bit-message { margin-top: .2em; font-size: calc(4.8cqmin * var(--scale, 1)); line-height: 1.25; max-height: 3.8em; overflow: hidden; }
 #bit-message:empty { display: none; }

@@ -171,9 +171,11 @@ Add the **Bit Alerts** overlay, then set up amounts on the **Bit alerts** page. 
 
 Each amount has a folder named after it, `Bit alerts/101`. Everything in it can play: a cheer of that amount picks one at random, never the same one twice running while there is another. There is nothing to select. Add files from the page, several at once if you like, or drop them into the folder, which **Open its folder** shows. A file added while you are live counts from the next cheer, and an amount with an empty folder shows nothing.
 
-The video fills the browser source without being cropped, with a blurred copy behind where there is room to spare, and shows who cheered, how many bits and what they wrote. Pictures and GIFs work too. Cheers play one at a time. Add the source in OBS at the size you want the video and tick **Control audio via OBS** to hear it. If you also run the Alert Box, a cheer sets off both.
+Make the browser source the area you want alerts in: each video is framed at its own shape, as large as fits there, and never cropped. The heading, who cheered and their message sit over it at the **top**, **middle** or **bottom**, chosen on the page. The overlay's settings also have the frame's thickness, colour and roundness, or can fill the whole source with a blurred copy behind. Pictures and GIFs work too. Cheers play one at a time. Add the source in OBS at the size you want the video and tick **Control audio via OBS** to hear it. If you also run the Alert Box, a cheer sets off both.
 
 **Firing and replaying.** **Play it** fires an amount's alert as if somebody had cheered, with a name and message of your own if you like. **Recent cheers** lists the last thirty that played something, and **Play again** shows one exactly as it was, same video and all. Both are on the page and in the OBS dock, and neither counts towards anything.
+
+**Loudness is evened out.** Each video is listened through once and turned up or down to the same level before it plays, never so far that its loudest moment distorts, so a quiet clip and a loud one sound alike. The volume you set still applies on top. The same is done for everything the stage plays: walk-ons, reward and redeem sounds and videos, and chat command sounds. Web addresses play as they are, and sounds built into other overlays, such as the Alert Box, are not changed.
 
 ## Loyalty points
 
@@ -285,6 +287,8 @@ The [Unified Bar](../../overlays/unified-bar) has a **Cards** board above its se
 The bar's card under **Add an overlay** offers it two ways: across, or down as a column for the side of the screen, which goes into OBS at about 480 by 600. The bar is the app's own, drawn from **This stream**.
 
 ## Files
+
+**Only files on your computer are used, never web links,** because a link can go away without warning. That covers walk-ons, rewards, redeems, command sounds, bit alerts and overlay sound and picture settings. Settings brought from StreamElements leave their media links out: add the files themselves.
 
 One folder holds your sounds, pictures and videos, and it is where the app looks whenever a file is wanted. Choose where it is on the **Files** page, which is also a step of the setup guide. Until you do, it sits inside the app's own data.
 

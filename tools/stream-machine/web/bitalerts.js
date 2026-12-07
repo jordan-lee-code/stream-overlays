@@ -88,7 +88,12 @@
         var url = text(o.url, "Browser source address", { "class": "grow", readonly: "readonly" });
         sourceHost.appendChild(row([url, button("Copy", function () { url.select(); if (navigator.clipboard) navigator.clipboard.writeText(o.url).then(function () { ui.toast("Copied."); }).catch(ui.failed); }),
           button("Its settings", function () { ui.go("overlay", o.id); })]));
-        sourceHost.appendChild(soft(o.open ? "Open." : "Not open. Add it in OBS as a browser source at the size you want the video, such as 800 by 700, and tick Control audio via OBS to hear it."));
+        var place = el("select", { "aria-label": "Where the words sit over the video" }, [["top", "Top"], ["middle", "Middle"], ["bottom", "Bottom"]].map(function (x) { return el("option", { value: x[0], text: x[1], selected: x[0] === o.textPlace }); }));
+        place.addEventListener("change", function () {
+          api("overlays/" + o.id, { settings: Object.assign({}, o.settings, { textPlace: place.value }) }).then(function () { o.settings.textPlace = place.value; ui.toast("The words are now at the " + place.value + "."); }).catch(ui.failed);
+        });
+        sourceHost.appendChild(row([el("span", { text: "Words over the video" }), place]));
+        sourceHost.appendChild(soft(o.open ? "Open." : "Not open. Add it in OBS as a browser source over the area you want it in: the frame fits each video inside that area. Tick Control audio via OBS to hear it."));
       });
       listHost.textContent = ""; rows = [];
       listHost.appendChild(row([button("Add an amount", function () { add({ volume: 80 }); }), button("Save bit alerts", save, "primary")]));

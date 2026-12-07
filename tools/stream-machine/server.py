@@ -89,6 +89,7 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
             + ("<script src=\"/web/pretend.js\"></script>\n" if preview and not live else "") +
             ("<script src=\"/web/look.js\"></script>\n<script src=\"/web/native.js\"></script>\n" if live else
              "<script src=\"/web/replay.js\"></script>\n" if replay and not preview else "<script src=\"/web/shim.js\"></script>\n")
+            + ("<script src=\"/web/level.js\"></script>\n" if made and made.get("own") else "")
             + ("<script src=\"/web/beat.js\"></script>\n" if music else "")
             + ("<script src=\"/web/spotify.js\"></script>\n" if through else "") +
             f"<script src=\"/overlay/{name}/widget.js\"></script>\n</body>\n</html>\n")

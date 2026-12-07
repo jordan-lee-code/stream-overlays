@@ -6,7 +6,7 @@ import threading
 from assets import URL
 from chatbot import fill
 
-MEDIA = re.compile(r"^(https://|" + URL + "$)")
+MEDIA = re.compile(r"^" + URL + "$")          # a file in your files folder: a link elsewhere can go away
 
 
 def tidy(sent):
@@ -23,7 +23,7 @@ def tidy(sent):
         for key in ("sound", "picture"):
             value = str(row.get(key, "")).strip()[:500]
             if value and not MEDIA.match(value):
-                raise ValueError(f"{reward}: a {key} is a file you added, or an https address.")
+                raise ValueError(f"{reward}: a {key} is a file from your computer, not a web address.")
             rule[key] = value
         for key, low, high, usual in (("volume", 0, 100, 70), ("seconds", 1, 120, 8)):
             value = row.get(key)

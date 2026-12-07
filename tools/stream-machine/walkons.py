@@ -34,7 +34,7 @@ def entrance(row, layer_exists, who):
     for key in ("sound", "picture"):
         value = str(row.get(key, "")).strip()[:500]
         if value and not MEDIA.match(value):
-            raise ValueError(f"{who}: the {key} is a file you added, or an https address.")
+            raise ValueError(f"{who}: the {key} is a file from your computer, not a web address.")
         kept[key] = value
     for key, low, high, label in (("seconds", 1, 60, "how long it lasts"), ("volume", 0, 100, "the volume"), ("size", 10, 100, "the size")):
         value = row.get(key, USUAL[key])

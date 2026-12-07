@@ -8,7 +8,7 @@
   var MOST_WAITING = 20;
   // Cheer words are how the bits are written in a message, not something to read.
   var CHEERMOTE = /(^|\s)(cheer|biblethump|cheerwhal|corgo|uni|showlove|party|seemsgood|pride|kappa|frankerz|heyguys|dansgame|elegiggle|trihard|kreygasm|4head|swiftrage|notlikethis|failfish|vohiyo|pjsalt|mrdestructoid|bday|ripcheer|shamrock|bitboss|streamlabs|muxy|holidaycheer|goal|anon)\d+(?=\s|$)/gi;
-  var cfg = {}, rules = [], waiting = [], busy = false, timer = null, preview = false;
+  var cfg = {}, rules = [], waiting = [], busy = false, timer = null, preview = false, shape = 0;      // width over height of what is playing
 
   function el(id) { return document.getElementById(id); }
   function num(v, fallback) { var n = parseFloat(v); return isNaN(n) ? fallback : n; }
@@ -21,15 +21,37 @@
     return ready.length ? { media: ready[0].videos[0], title: ready[0].title, volume: ready[0].volume } : null;
   }
 
+  // The frame takes the shape of what is playing, as large as fits in the browser source, in the middle of it. Thickness and
+  // roundness are for a frame 420 wide, and grow with it, as in the other overlays.
+  function fit() {
+    var card = el("bit-card"), wide = window.innerWidth, high = window.innerHeight;
+    if (!wide || !high) return;
+    var w = wide, h = high;
+    if (cfg.fits && shape > 0) { if (wide / high > shape) w = high * shape; else h = wide / shape; }
+    var thick = cfg.thick * w / 420;
+    if (cfg.fits && shape > 0 && thick > 0) {                          // the frame goes round the video, not over it
+      var room = 2 * thick, iw = Math.min(wide - room, (high - room) * shape);
+      w = iw + room; h = iw / shape + room;
+    }
+    card.style.width = w + "px"; card.style.height = h + "px";
+    card.style.left = (wide - w) / 2 + "px"; card.style.top = (high - h) / 2 + "px";
+    card.style.setProperty("--frame", thick + "px");
+    card.style.setProperty("--round", (cfg.round * w / 420) + "px");
+  }
+
   function load(detail) {
     var f = detail.fieldData || {};
     rules = f.rules || [];
     preview = !!(window.__streamMachine && window.__streamMachine.preview);
-    cfg = { message: f.showMessage !== false, who: f.showWho !== false, word: words(f.bitsWord) || "bits", blur: f.blurSides !== false,
+    if (window.StreamLevel) window.StreamLevel.ready(rules.reduce(function (all, r) { return all.concat(r.videos || []); }, []).filter(function (v) { return /\.(mp4|webm|mov)(\?|$)/i.test(v); }));
+    var fits = f.shape !== "source", place = f.textPlace === "top" || f.textPlace === "middle" ? f.textPlace : "bottom";
+    cfg = { message: f.showMessage !== false, who: f.showWho !== false, word: words(f.bitsWord) || "bits", fits: fits, blur: !fits, place: place,
+      thick: Math.max(0, num(f.borderWidth, 6)), round: Math.max(0, num(f.radius, 12)),
       longest: num(f.longest, 60), picture: num(f.pictureSeconds, 8), volume: num(f.volume, 80) };
     var app = el("bit-app"), font = words(f.fontFamily) || "Baloo 2";
     app.style.setProperty("--scale", String(num(f.scale, 100) / 100));
-    app.style.setProperty("--radius", String(num(f.radius, 12)));
+    app.style.setProperty("--frame-colour", words(f.borderColor) || "#bf94ff");
+    el("bit-words").className = cfg.place;
     app.style.setProperty("--text", words(f.cText) || "#fff");
     app.style.setProperty("--accent", words(f.cAccent) || "#bf94ff");
     app.style.setProperty("--panel", words(f.colorPanel) || "#12101a");
@@ -60,14 +82,23 @@
     var isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(file);
     el("bit-card").classList.toggle("plain", !cfg.blur || !isVideo);
     el("bit-title").textContent = words(rule.title); el("bit-title").hidden = !rule.title;
-    el("bit-words").hidden = !cfg.who && !(cfg.message && one.message);
+    el("bit-words").hidden = !rule.title && !cfg.who && !(cfg.message && one.message);
     el("bit-who").hidden = !cfg.who;
     el("bit-name").textContent = one.name;
     el("bit-amount").textContent = one.amount.toLocaleString() + " " + cfg.word;
     el("bit-message").textContent = cfg.message ? one.message : "";
     stage.textContent = "";
     var media = document.createElement(isVideo ? "video" : "img");
-    app.hidden = false;
+    shape = 0;
+    // The card is not shown until the shape is known, so it never jumps from one size to another.
+    function shaped() {
+      if (media.parentNode !== stage) return;
+      var w = media.videoWidth || media.naturalWidth, h = media.videoHeight || media.naturalHeight;
+      shape = w && h ? w / h : 0;
+      app.hidden = false;
+      fit();
+    }
+    media.addEventListener(isVideo ? "loadedmetadata" : "load", shaped);
     if (isVideo) {
       media.playsInline = true;
       media.volume = Math.max(0, Math.min(1, (rule.volume === undefined ? cfg.volume : rule.volume) / 100));
@@ -84,9 +115,13 @@
     }
     stage.appendChild(media);
     if (isVideo) {
-      var playing = media.play();
-      // A browser that will not start sound by itself still shows the video.
-      if (playing) playing.catch(function () { media.muted = true; var again = media.play(); if (again) again.catch(done); });
+      var even = window.StreamLevel ? window.StreamLevel.apply(media, file) : Promise.resolve();
+      even.then(function () {
+        if (media.parentNode !== stage) return;
+        var playing = media.play();
+        // A browser that will not start sound by itself still shows the video.
+        if (playing) playing.catch(function () { media.muted = true; var again = media.play(); if (again) again.catch(done); });
+      });
     }
   }
 
@@ -98,6 +133,7 @@
     next();
   }
 
+  window.addEventListener("resize", fit);
   window.addEventListener("onWidgetLoad", function (e) { load(e.detail || {}); });
   window.addEventListener("onEventReceived", function (e) {
     var detail = e.detail || {};

@@ -39,7 +39,7 @@
 
     function drawAdding() {
       adding.textContent = "";
-      var url = el("input", { type: "text", "class": "grow", placeholder: "Choose a file, or paste an https address", "aria-label": "The sound" });
+      var url = el("input", { type: "text", "class": "grow", placeholder: "Choose a file", "aria-label": "The sound" });
       var name = el("input", { type: "text", placeholder: "!command", "aria-label": "The command that plays it", style: "width:170px" });
       var access = who("everyone"), wait = el("input", { type: "number", min: "0", max: "3600", value: "30", "aria-label": "Seconds between uses", style: "width:90px" });
       var loud = el("input", { type: "range", min: "0", max: "100", value: "70", "aria-label": "How loud" });
