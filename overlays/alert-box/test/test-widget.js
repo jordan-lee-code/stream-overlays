@@ -69,6 +69,17 @@ const next = () => wait(1150);
   await L({ imageFollow: "https://example.com/a.webm?x=1" }); fire("follower-latest", { name: "v" }); ok(!E("ab-video").hidden, "a usual picture can be a video too");
 
   section("read aloud, where the app makes the sound");
+  let made;
+  env.net(() => new Promise(done => { made = done; }));
+  await L(); audioLog.length = 0; fire("cheer-latest", { name: "Slow", amount: 5, message: "hi", speech: "/speech/slow" }); fire("follower-latest", { name: "Next" });
+  await wait(5000); ok(!shown() && audioLog.length === 0, "the alert waits for its voice, and so does the one behind it");
+  made({}); await wait(100); ok(shown() && head() === "Slow cheered 5 bits!", "and shows once it is made (" + head() + ")");
+  await L({ duration: 30 }); fire("cheer-latest", { name: "Slow", amount: 5, speech: "/speech/slow" }); fire("follower-latest", { name: "Next" });
+  await wait(100); boss("!alert skip"); await wait(100); ok(head() === "Next followed!", "one skipped while it waits never shows (" + head() + ")");
+  made({}); await wait(100); ok(head() === "Next followed!", "even when its voice turns up later");
+  env.net(() => { throw new Error("offline"); });
+  await L(); audioLog.length = 0; fire("cheer-latest", { name: "A", amount: 5, speech: "/speech/gone" }); await wait(700); ok(shown() && audioLog.length === 0, "a voice that cannot be made does not lose the alert");
+  env.net(() => ({}));
   await L(); audioLog.length = 0; fire("cheer-latest", { name: "A", amount: 5, message: "hi", speech: "/speech/abc" }); await wait(700); ok(audioLog.length === 1, "the message is read (" + audioLog.length + ")");
   await L({ readAloud: false }); audioLog.length = 0; fire("cheer-latest", { name: "A", amount: 5, speech: "/speech/abc" }); await wait(700); ok(audioLog.length === 0, "unless switched off");
   await L({ mute: true }); audioLog.length = 0; fire("tip-latest", { name: "A", amount: 5, speech: "/speech/abc" }); await wait(700); ok(audioLog.length === 0, "or muted");

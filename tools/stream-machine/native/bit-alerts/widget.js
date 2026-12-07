@@ -9,7 +9,7 @@
   // Cheer words are how the bits are written in a message, not something to read.
   var CHEERMOTE = /(^|\s)(cheer|biblethump|cheerwhal|corgo|uni|showlove|party|seemsgood|pride|kappa|frankerz|heyguys|dansgame|elegiggle|trihard|kreygasm|4head|swiftrage|notlikethis|failfish|vohiyo|pjsalt|mrdestructoid|bday|ripcheer|shamrock|bitboss|streamlabs|muxy|holidaycheer|goal|anon)\d+(?=\s|$)/gi;
   var cfg = {}, rules = [], waiting = [], busy = false, timer = null, preview = false, shape = 0;      // width over height of what is playing
-  var held = false, playing = null, voice = null;
+  var held = false, playing = null, voice = null, turn = 0;
 
   function el(id) { return document.getElementById(id); }
   function num(v, fallback) { var n = parseFloat(v); return isNaN(n) ? fallback : n; }
@@ -82,6 +82,7 @@
   function done() {
     var app = el("bit-app");
     if (!busy) return;
+    turn += 1;
     window.clearTimeout(timer);
     if (voice) { voice.pause(); voice = null; }
     playing = null;
@@ -99,8 +100,27 @@
   function next() {
     if (busy || !waiting.length || (held && !waiting[0].now)) return;
     busy = true;
-    var one = waiting.shift(), rule = one.alert;
-    playing = rule;
+    var one = waiting.shift(), mine = ++turn;
+    playing = one.alert;
+    if (!one.alert.speech) return present(one);
+    whenSpoken(one.alert.speech, function (arrived) {
+      if (turn !== mine) return;                              // skipped while it was being made
+      if (!arrived) playing = Object.assign({}, playing, { speech: "" });
+      present(one);
+    });
+  }
+
+  // A voice takes a few seconds to make, so it is asked for first and nothing is shown until it has arrived. If it never
+  // does, the alert goes ahead without it after a minute rather than holding up everything behind it.
+  function whenSpoken(url, then) {
+    if (typeof fetch !== "function") return then(true);
+    var told = false, limit = setTimeout(function () { tell(false); }, 60000);
+    function tell(arrived) { if (told) return; told = true; clearTimeout(limit); then(arrived); }
+    fetch(url).then(function (answer) { tell(answer.ok); }, function () { tell(false); });     // answered only once it is made
+  }
+
+  function present(one) {
+    var rule = one.alert;
     var app = el("bit-app"), stage = el("bit-stage"), back = el("bit-back");
     var file = words(rule.media);
     var isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(file);

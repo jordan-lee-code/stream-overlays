@@ -566,8 +566,22 @@
       while (state.history.length > KEEP) state.history.shift();
       save();
     }
-    show(current);
-    timer = setTimeout(timeUp, cfg.durationMs);
+    var picked = current;
+    var begin = function () { show(picked); timer = setTimeout(timeUp, cfg.durationMs); };
+    if (!spoken(picked)) return begin();
+    whenSpoken(picked.speech, function (arrived) {
+      if (current !== picked) return;                         // skipped or cleared while it was being made
+      if (!arrived) picked.speech = "";
+      begin();
+    });
+  }
+  // A voice takes a few seconds to make, so it is asked for first and nothing is shown until it has arrived. If it never
+  // does, the alert goes ahead without it after a minute rather than holding up everything behind it.
+  function whenSpoken(url, then) {
+    if (typeof fetch !== "function") return then(true);
+    var told = false, limit = setTimeout(function () { tell(false); }, 60000);
+    function tell(arrived) { if (told) return; told = true; clearTimeout(limit); then(arrived); }
+    fetch(url).then(function (answer) { tell(answer.ok); }, function () { tell(false); });     // answered only once it is made
   }
   // An alert whose message is still being read out stays until it has been, for half a minute at the very most.
   function timeUp() {
@@ -697,9 +711,13 @@
     if (playing && typeof playing.catch === "function") playing.catch(function () {});
   }
   // A message read aloud, when whatever runs the overlay has made it into sound, as Stream Machine can.
+  function spoken(alert) {
+    var url = String(alert.speech || "");
+    return !!url && cfg.readAloud && !cfg.mute && !alert.replay && typeof Audio !== "undefined" && usable(url.replace(/^\/speech\//, "/media/"));
+  }
   function readOut(alert, afterMs) {
     var url = String(alert.speech || "");
-    if (!url || !cfg.readAloud || cfg.mute || alert.replay || typeof Audio === "undefined" || !usable(url.replace(/^\/speech\//, "/media/"))) return;
+    if (!spoken(alert)) return;
     var voice;
     try { voice = new Audio(url); voice.volume = clamp(cfg.speechVol / 100, 0, 1); } catch (e) { return; }
     reading = voice;

@@ -38,7 +38,8 @@
     if (one.fade) {
       timers.push(window.setTimeout(function () { ramp(audio.volume, 0, FADE); }, Math.max(0, (one.seconds - FADE) * 1000)));
     }
-    return { stop: function () { stopped = true; timers.forEach(function (t) { window.clearInterval(t); window.clearTimeout(t); }); audio.pause(); audio.removeAttribute("src"); } };
+    return { done: function () { return stopped || audio.ended || !!audio.error; },
+      stop: function () { stopped = true; timers.forEach(function (t) { window.clearInterval(t); window.clearTimeout(t); }); audio.pause(); audio.removeAttribute("src"); } };
   }
 
   function speck(style, frames, ms, text) {
@@ -70,10 +71,31 @@
     return { stop: function () { window.clearTimeout(timer); effects.textContent = ""; } };
   }
 
+  function spoken(url) { return String(url || "").indexOf("/speech/") === 0; }
+  // A voice takes a few seconds to make, so it is asked for first and nothing is shown until it has arrived. If it never
+  // does, the alert goes ahead without it after a minute rather than holding up everything behind it.
+  function whenSpoken(url, then) {
+    if (typeof fetch !== "function") return then(true);
+    var told = false, limit = setTimeout(function () { tell(false); }, 60000);
+    function tell(arrived) { if (told) return; told = true; clearTimeout(limit); then(arrived); }
+    fetch(url).then(function (answer) { tell(answer.ok); }, function () { tell(false); });     // answered only once it is made
+  }
+
+  var hushed = 0;                                            // counts the times everything was stopped
   function next() {
     if (busy || !waiting.length) return;
     busy = true;
-    var one = waiting.shift(), sound = null, extra = null, clip = moving(one.picture);
+    var one = waiting.shift(), before = hushed;
+    if (!spoken(one.sound)) return present(one);
+    whenSpoken(one.sound, function (arrived) {
+      if (hushed !== before) { busy = false; next(); return; }
+      if (!arrived) one.sound = "";
+      present(one);
+    });
+  }
+
+  function present(one) {
+    var sound = null, extra = null, clip = moving(one.picture);
     // A reward's picture sits in the middle as it always has. A walk-on's goes where it was put, at the size asked.
     document.body.setAttribute("data-place", one.walk ? one.place : "reward");
     document.body.style.setProperty("--size", one.walk ? String(one.size) : "");
@@ -93,13 +115,21 @@
     words.hidden = !one.words; words.textContent = one.words || "";
     if (one.sound) { try { sound = track(one); current = sound; } catch (e) { /* a sound that will not play stops nothing */ } }
     if (one.effect && one.effect !== "none") extra = effect(one.effect, one.seconds || 8);
-    window.setTimeout(function () {
+    function finish() {
       if (sound) sound.stop();
       if (extra) extra.stop();
       picture.hidden = true; picture.removeAttribute("src"); words.hidden = true;
       video.pause(); video.hidden = true; video.removeAttribute("src");
       layer.hidden = true; layer.removeAttribute("src");
       window.setTimeout(function () { busy = false; next(); }, 300);
+    }
+    // A message being read is never cut off part way: it stays until the voice is done, for half a minute more at most.
+    window.setTimeout(function () {
+      if (!sound || !spoken(one.sound) || sound.done()) return finish();
+      var waited = 0, check = window.setInterval(function () {
+        waited += 200;
+        if (sound.done() || waited >= 30000) { window.clearInterval(check); finish(); }
+      }, 200);
     }, Math.max(1, one.seconds || 8) * 1000);
   }
   // A command's sound, or a button's: played at once, over whatever else is going on, so it never waits its turn behind a
@@ -121,7 +151,7 @@
     } catch (e) { /* a sound that will not play stops nothing */ }
   }
   var current = null;
-  function quiet() { Object.keys(playing).forEach(hush); waiting.length = 0; if (current) current.stop(); }
+  function quiet() { hushed += 1; Object.keys(playing).forEach(hush); waiting.length = 0; if (current) current.stop(); }
 
   function connect() {
     var socket = new WebSocket("ws://" + window.location.host + "/ws?overlay=stage");
