@@ -1,4 +1,16 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "dial": "Dial gauge",
+      "tower": "Strength tower",
+      "kettle": "Kettle coming to the boil"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word, followed by an action: show, hide, add, subtract, set, set level, fill, nope, lock, unlock, reset, test subs or test bits",

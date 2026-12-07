@@ -10,3 +10,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 #vq-list li { counter-increment: vq; }
 #vq-list li::before { content: counter(vq) ". "; opacity: .6; }
 #vq-more, #vq-how { font-size: .75em; opacity: .75; margin-top: .4em; }
+#vq-app.has-view #vq-playing, #vq-app.has-view #vq-next-label, #vq-app.has-view #vq-list { display: none; }

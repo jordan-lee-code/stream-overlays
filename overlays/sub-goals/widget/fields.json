@@ -1,4 +1,17 @@
 {
+  "goalView": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "ring": "Rings",
+      "column": "Upright bars",
+      "jar": "Jars of coins",
+      "rocket": "Rockets to the moon"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word. Anyone can type it alone, or with list, to show the panel. Mods use it with the words below.",

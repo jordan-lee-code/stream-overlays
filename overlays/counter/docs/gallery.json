@@ -67,5 +67,19 @@
         "decorationPlacement": "edges"
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "tally",
+      "fields": {
+        "view": "tally"
+      }
+    },
+    {
+      "label": "flip",
+      "fields": {
+        "view": "flip"
+      }
+    }
   ]
 }

@@ -6,6 +6,16 @@ A StreamElements custom widget: a counter that chat commands change, for deaths,
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Add one widget per thing you want to count, and give each its own command word.
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Tally marks | Marks in fives, up to a hundred |
+| Flip cards | Cards that flip as the number changes |
+
 ## Features
 
 - Stays put in OBS: the panel is always as tall as the box you draw, with its content in the middle, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.

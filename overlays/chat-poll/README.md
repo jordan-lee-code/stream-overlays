@@ -6,6 +6,18 @@ A StreamElements custom widget for quick chat polls. A moderator types one line,
 
 It was built for rounds like Two Truths and a Lie, but it suits any quick vote. It is one self-contained widget in plain JavaScript, with no dependencies and nothing to install.
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Columns | A column for each option |
+| Donut | A ring split by share, with a key |
+| Horse race | A horse for each option, running toward the finish |
+| Tug of war (two options) | Two figures on a rope; with three or more options it becomes the horse race |
+
 ## Features
 
 - One line opens a poll: `!poll start Pizza, Tacos, Sushi` puts the options on screen and starts the clock. Two to eight options.

@@ -237,3 +237,7 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.ct-app.has-view .ct-value { display: none; }
+.ct-app .ov svg { max-height: 44vh; }

@@ -36,5 +36,13 @@
       },
       "script": "var n=Date.now()/1000;se('hype-train',{phase:'cooldown',until:n+3420,kickoff:{},best:{level:7},settings:{cooldown:60}});"
     }
+  ],
+  "variants": [
+    {
+      "label": "train",
+      "fields": {
+        "view": "train"
+      }
+    }
   ]
 }

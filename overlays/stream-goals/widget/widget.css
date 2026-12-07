@@ -215,3 +215,6 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.sg-app.has-view .sg-row { display: none; }

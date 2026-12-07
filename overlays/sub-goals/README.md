@@ -6,6 +6,18 @@ A StreamElements custom widget that shows the goals chat is working towards, suc
 
 Goals are added live from chat with `!subgoals add incentive 15 chat confessions`. The widget is plain JavaScript with no dependencies and nothing to install, and almost everything about how it looks and what it says can be changed from the StreamElements settings.
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Rings | A ring that closes as each goal fills |
+| Upright bars | A bar for each goal, filling upward |
+| Jars of coins | A jar for each goal |
+| Rockets to the moon | A rocket that climbs as the goal fills |
+
 ## Features
 
 - Live goals: add, remove and clear goals from chat, with several shown at once.

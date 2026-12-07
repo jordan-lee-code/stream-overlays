@@ -206,3 +206,7 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.ht-app.has-view .ht-bar, .ht-app.has-view .ht-line { display: none; }
+.ht-app .ov svg { max-height: 40vh; }

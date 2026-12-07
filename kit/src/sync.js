@@ -127,7 +127,12 @@ function sync(dir, opts) {
       if (themeEnd !== -1) w = w.slice(0, themeEnd + B.end.length) + "\n" + decor + w.slice(themeEnd + B.end.length);
       else if (listen !== -1) w = w.slice(0, listen) + decor + "\n" + w.slice(listen);
     }
-    if (w !== original) write(jsRel, w, "the shared primitives, theme and decorations");
+    // The other ways to show it: only replaced where an overlay already has them.
+    const views = read(path.join(__dirname, "..", "shared", "views.js"));
+    const V = { start: "  // ---- other ways to show it, shared by every overlay in this set ----", end: "  // ---- end of the views ----\n" };
+    const vAt = w.indexOf(V.start), vEnd = w.indexOf(V.end, vAt);
+    if (vAt !== -1 && vEnd !== -1) w = w.slice(0, vAt) + views + w.slice(vEnd + V.end.length);
+    if (w !== original) write(jsRel, w, "the shared primitives, theme, decorations and views");
   }
 
   // 3c. the decorations' stylesheet, a block kept identical in every overlay

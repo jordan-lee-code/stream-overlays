@@ -6,6 +6,16 @@ A StreamElements custom widget that keeps leaderboards for your top gifters, che
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Totals are kept per person across streams until you reset them.
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Podium for the top three | First, second and third on steps |
+| Race lanes | Names that slide past one another as they overtake |
+
 ## Features
 
 - Stays put in OBS: the panel is always as tall as the box you draw, with its list starting at the top so that its heading holds still, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.

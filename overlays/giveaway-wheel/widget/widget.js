@@ -346,7 +346,7 @@
       showEntryToast: bool(f.showEntryToast, true),
       useChatColors: bool(f.useChatColors, false),
       idleSpin: bool(f.idleSpin, true),
-      layout: /^(slots|reel|strip|board|cards)$/.test(String(f.layout || "")) ? String(f.layout) : "wheel",
+      layout: /^(slots|reel|strip|board|cards|plinko|marbles)$/.test(String(f.layout || "")) ? String(f.layout) : "wheel",
       wheelShape: str(f.wheelShape, "semicircle"),
       wheelPadding: clamp(num(f.wheelPadding, 0), 0, 200),
       themePreset: str(f.themePreset, "glass"),
@@ -1171,6 +1171,13 @@
     ".wl-window.wl-strip .wl-cell{height:100%;border:0}.wl-mark{position:absolute;left:50%;top:0;bottom:0;width:.22em;margin-left:-.11em;background:#fff;box-shadow:0 0 .8em #000;pointer-events:none}" +
     ".wl-board{display:grid;gap:.3em;padding:.4em;box-sizing:border-box;align-content:center;overflow:hidden;max-height:100%}.wl-board .wl-cell{min-height:2.2em;border-radius:.5em;opacity:.45;transition:transform .08s ease}" +
     ".wl-board .wl-cell.on{opacity:1;transform:scale(1.08);box-shadow:0 0 0 .16em #fff,0 0 1em var(--wl-edge)}" +
+    ".wl-plinko{height:96%}.wl-peg{position:absolute;width:.5em;height:.5em;margin:-.25em;border-radius:50%;background:#fff;opacity:.55}" +
+    ".wl-ball{position:absolute;width:1.5em;height:1.5em;margin:-.2em 0 0 -.75em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--wl-edge) 70%);box-shadow:0 .1em .4em rgba(0,0,0,.6);z-index:2}" +
+    ".wl-cell.wl-slot{position:absolute;bottom:0;height:24%;padding:.2em 0;border-left:.1em solid rgba(0,0,0,.35);writing-mode:vertical-rl;opacity:.7}.wl-cell.wl-slot span{max-height:100%;text-overflow:ellipsis}" +
+    ".wl-cell.wl-slot.on{opacity:1;box-shadow:inset 0 0 0 .2em #fff}" +
+    ".wl-race{padding:.3em 0}.wl-lane{position:relative;height:2.2em;border-bottom:.08em dashed rgba(255,255,255,.3)}.wl-name{position:absolute;left:.5em;right:2em;top:0;line-height:2.2em;font-size:.8em;color:#fff;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 0 .3em #000}" +
+    ".wl-marble{position:absolute;left:0;top:.3em;width:1.6em;height:1.6em;border-radius:50%;box-shadow:inset -.25em -.25em .4em rgba(0,0,0,.45),inset .2em .2em .3em rgba(255,255,255,.6)}.wl-marble.on{box-shadow:0 0 0 .18em #fff,0 0 1em var(--wl-edge)}" +
+    ".wl-finish{position:absolute;top:0;bottom:0;right:5%;width:.5em;background:repeating-linear-gradient(#fff 0 .5em,#111 .5em 1em);opacity:.8}" +
     ".wl-cards{position:relative;width:96%;height:96%}.wl-card{position:absolute;transition:left .28s ease,top .28s ease,transform .45s ease;transform-style:preserve-3d}" +
     ".wl-face{position:absolute;inset:0;border-radius:.6em;border:.18em solid var(--wl-edge);backface-visibility:hidden;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0 .2em;overflow:hidden}" +
     ".wl-back{background:var(--wl-bg);font-size:2em;color:var(--wl-edge)}.wl-front{transform:rotateY(180deg);color:#fff;text-shadow:0 .08em .2em rgba(0,0,0,.55);overflow-wrap:anywhere;text-align:center}" +
@@ -1352,6 +1359,94 @@
       }, done);
     }
 
+    // ---- plinko: a ball drops through the pegs into the winner's slot ----------------------------------------------------
+    function pegs(segments, winner) {
+      host.textContent = "";
+      size();
+      var count = Math.max(2, Math.min(9, segments.length)), at = Math.floor(Math.random() * count), slots = [], others = [], i;
+      for (i = 0; i < segments.length; i++) if (i !== winner) others.push(segments[i]);
+      others.sort(function () { return Math.random() - 0.5; });
+      for (i = 0; i < count; i++) slots.push(winner !== null && i === at ? segments[winner] : others.length ? others[i % others.length] : segments[0]);
+      var box = node("wl-box wl-plinko"), rows = 8;
+      for (var r = 0; r < rows; r++) for (i = 0; i <= count - (r % 2 ? 0 : 1); i++) {
+        var peg = node("wl-peg");
+        peg.style.left = (i + (r % 2 ? 0 : 0.5)) * 100 / count + "%";
+        peg.style.top = 8 + r * 8 + "%";
+        box.appendChild(peg);
+      }
+      var cells = slots.map(function (seg, n) {
+        var made = cell(seg);
+        made.className = "wl-cell wl-slot";
+        made.style.left = n * 100 / count + "%";
+        made.style.width = 100 / count + "%";
+        box.appendChild(made);
+        return made;
+      });
+      var ball = node("wl-ball");
+      ball.style.left = "50%"; ball.style.top = "2%";
+      box.appendChild(ball);
+      host.appendChild(box);
+      return { ball: ball, cells: cells, at: at, count: count, rows: rows };
+    }
+    function spinPlinko(segments, winner, ms, onTick, done) {
+      var made = pegs(segments, winner), half = 50 / made.count, target = (made.at + 0.5) * 100 / made.count;
+      // Half a slot left or right at each row, always leaving enough rows to still reach the winner.
+      var path = [50], x = 50;
+      for (var r = 0; r < made.rows; r++) {
+        var left = made.rows - r - 1, step = Math.random() < 0.5 ? -half : half;
+        if (Math.abs(target - (x + step)) > left * half + 0.01) step = target > x ? half : -half;
+        x = Math.max(half, Math.min(100 - half, x + step));
+        path.push(x);
+      }
+      path.push(target);
+      var last = -1;
+      run(ms, function (p) {
+        var along = p * (path.length - 1), leg = Math.min(path.length - 2, Math.floor(along)), part = along - leg;
+        if (leg !== last) { last = leg; onTick(); }
+        made.ball.style.left = path[leg] + (path[leg + 1] - path[leg]) * part + "%";
+        var high = function (i) { return i === 0 ? 2 : i >= path.length - 1 ? 72 : 4 + (i - 1) * 8; };
+        made.ball.style.top = high(leg) + (high(leg + 1) - high(leg)) * part * part - Math.sin(Math.PI * part) * 2.5 + "%";
+        if (p >= 1) made.cells[made.at].classList.add("on");
+      }, done);
+    }
+
+    // ---- the marble race: the winner's marble is first over the line ----------------------------------------------------
+    function track(segments, winner) {
+      host.textContent = "";
+      size();
+      var count = Math.max(2, Math.min(8, segments.length)), others = [], i;
+      for (i = 0; i < segments.length; i++) if (i !== winner) others.push(segments[i]);
+      others.sort(function () { return Math.random() - 0.5; });
+      var runners = others.slice(0, count - (winner === null ? 0 : 1)), at = 0;
+      if (winner !== null) { at = Math.floor(Math.random() * (runners.length + 1)); runners.splice(at, 0, segments[winner]); }
+      var box = node("wl-box wl-race"), marbles = runners.map(function (seg) {
+        var lane = node("wl-lane"), name = node("wl-name", seg.label), marble = node("wl-marble");
+        paint(marble, seg.color);
+        lane.appendChild(name); lane.appendChild(marble);
+        box.appendChild(lane);
+        return marble;
+      });
+      box.appendChild(node("wl-finish"));
+      host.appendChild(box);
+      return { marbles: marbles, at: at };
+    }
+    function spinMarbles(segments, winner, ms, onTick, done) {
+      var made = track(segments, winner), last = -1;
+      var runs = made.marbles.map(function (m, i) { return { end: i === made.at ? 1 : 0.7 + Math.random() * 0.24, wave: 2 + Math.random() * 3, phase: Math.random() * 6 }; });
+      run(ms, function (p) {
+        var beat = Math.floor(ease(p) * 20);
+        if (beat !== last) { last = beat; onTick(); }
+        made.marbles.forEach(function (marble, i) {
+          var r = runs[i], along = Math.max(0, Math.min(r.end, ease(p) * r.end + Math.sin(p * r.wave * 3 + r.phase) * 0.09 * (1 - p) * p * 3));
+          // Nobody else may cross before the winner does.
+          if (i !== made.at) along = Math.min(along, 0.95);
+          marble.style.left = along * 91 + "%";
+          marble.style.transform = "rotate(" + along * 900 + "deg)";
+        });
+        if (p >= 1) made.marbles[made.at].classList.add("on");
+      }, done);
+    }
+
     return {
       colours: function (back, edge, how) { host.style.setProperty("--wl-bg", back); host.style.setProperty("--wl-edge", edge); ink = how; },
       // What shows while nothing is being drawn.
@@ -1361,12 +1456,14 @@
         if (!segments.length) { host.textContent = ""; return; }
         if (kind === "board") board(segments, null);
         else if (kind === "cards") deal(segments, null);
+        else if (kind === "plinko") pegs(segments, null);
+        else if (kind === "marbles") track(segments, null);
         else build(segments, null).forEach(function (reel) { place(reel, reel.at); });
       },
       spin: function (segments, winner, ms, onTick, done) {
         stop();
         spinning = true;
-        (kind === "board" ? spinBoard : kind === "cards" ? spinCards : spinReels)(segments.slice(), winner, ms, onTick, done);
+        ({ board: spinBoard, cards: spinCards, plinko: spinPlinko, marbles: spinMarbles }[kind] || spinReels)(segments.slice(), winner, ms, onTick, done);
       },
       stop: stop
     };

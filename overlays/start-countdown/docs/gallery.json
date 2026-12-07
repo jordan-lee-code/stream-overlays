@@ -76,5 +76,25 @@
       }
     }
   ],
-  "setup": "var __t=(function(){var d=new Date();d.setHours(19,55,28,0);return d.getTime();})();Date.now=function(){return __t;};"
+  "setup": "var __t=(function(){var d=new Date();d.setHours(19,55,28,0);return d.getTime();})();Date.now=function(){return __t;};",
+  "variants": [
+    {
+      "label": "flip",
+      "fields": {
+        "clockView": "flip"
+      }
+    },
+    {
+      "label": "hourglass",
+      "fields": {
+        "clockView": "hourglass"
+      }
+    },
+    {
+      "label": "candle",
+      "fields": {
+        "clockView": "candle"
+      }
+    }
+  ]
 }

@@ -251,3 +251,7 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.sc-app.has-view .sc-clock, .sc-app.has-view .sc-bar { display: none; }
+.sc-app .ov svg { max-height: 46cqh; }

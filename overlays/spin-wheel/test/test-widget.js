@@ -919,7 +919,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   }
 
   // Every layout draws the same pick the wheel would, and gets there.
-  for (const kind of ["slots", "reel", "strip", "board", "cards", "wheel"]) {
+  for (const kind of ["slots", "reel", "strip", "board", "cards", "plinko", "marbles", "wheel"]) {
     load({ layout: kind, spinDuration: 60, winnerDisplayDuration: 5000 }); await wait(10);
     chat("!enter", { nick: "solo" }); await wait(10);
     elements["winner-overlay"].hidden = true;

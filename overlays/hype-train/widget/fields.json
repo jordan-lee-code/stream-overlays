@@ -1,4 +1,14 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "train": "A train with carriages"
+    }
+  },
   "showBuilding": {
     "type": "checkbox",
     "label": "Show it while people are building towards a train",

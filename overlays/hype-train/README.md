@@ -6,6 +6,15 @@ A card that follows Twitch's Hype Trains, for the stream where chat would love t
 
 **It needs [Stream Machine](../../tools/stream-machine).** StreamElements does not tell widgets about Hype Trains, so pasted into StreamElements on its own this card stays empty. In Stream Machine, add it from the **Overlays** page or the **Hype Train** page, and set your channel's kickoff rules on the latter.
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| A train with carriages | An engine that gains a carriage each level |
+
 ## Features
 
 - While running: the level, the progress to the next, the time left, the top contributor, and Golden Kappa, Treasure and Mythic trains.

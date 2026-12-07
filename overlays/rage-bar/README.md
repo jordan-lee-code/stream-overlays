@@ -8,6 +8,17 @@ Two things soften it. Chat can spend channel points to **lock** the bar for a fe
 
 It is one self-contained widget in plain JavaScript, with no dependencies and nothing to install.
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Dial gauge | A needle sweeping round a dial |
+| Strength tower | A fairground tower with a bell at the top |
+| Kettle coming to the boil | Water rising, then bubbles and steam |
+
 ## Features
 
 - Fills three ways: subs, bits and donations all fill the same bar, and so do channel point rewards.

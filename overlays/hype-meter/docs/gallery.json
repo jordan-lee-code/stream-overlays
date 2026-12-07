@@ -64,5 +64,25 @@
         "animate": false
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "dial",
+      "fields": {
+        "view": "dial"
+      }
+    },
+    {
+      "label": "tower",
+      "fields": {
+        "view": "tower"
+      }
+    },
+    {
+      "label": "kettle",
+      "fields": {
+        "view": "kettle"
+      }
+    }
   ]
 }

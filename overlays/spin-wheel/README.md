@@ -18,8 +18,10 @@ It started as a raffle and grew into a wheel that also runs forfeit spins, weigh
 | Case opening | A strip of cards sliding past a marker |
 | Name board | Every name at once, with a light hopping between them |
 | Mystery cards | Face down cards shuffle, then one turns over |
+| Plinko board | A ball bounces down through pegs into the winner's slot |
+| Marble race | Marbles roll along their lanes, and the winner's crosses first |
 
-The name board shows up to 48 names and the cards up to 12; with more entries the winner is still drawn from all of them.
+The name board shows up to 48 names, the cards up to 12, plinko up to 9 and the marble race up to 8; with more entries the winner is still drawn from all of them.
 
 ## Features
 

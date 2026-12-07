@@ -243,6 +243,11 @@
 }
 /* ---- end of the decorations ---- */
 
+/* A picture takes the place of these while one is showing. */
+.subathon-app.has-view .subathon-clock { display: none; }
+.subathon-app .ov svg { max-height: 34vh; }
+.subathon-app .ov { width: 92%; margin: 0 auto; }
+
 /* ---- Sub Incentives module (sub-goals-overlay), unchanged ---- */
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
 /* Sub Incentives. StreamElements widget styles.
@@ -690,3 +695,7 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.incentive-panel.has-view .incentive-list { display: none; }
+.incentive-panel .ov svg { max-height: 56cqh; }

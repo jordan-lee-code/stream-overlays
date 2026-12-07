@@ -91,5 +91,25 @@
         "decorationPlacement": "corners"
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "flip",
+      "fields": {
+        "tmView": "flip"
+      }
+    },
+    {
+      "label": "hourglass",
+      "fields": {
+        "tmView": "hourglass"
+      }
+    },
+    {
+      "label": "candle",
+      "fields": {
+        "tmView": "candle"
+      }
+    }
   ]
 }

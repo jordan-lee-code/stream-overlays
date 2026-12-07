@@ -110,6 +110,18 @@
       "fields": {
         "layout": "cards"
       }
+    },
+    {
+      "label": "plinko",
+      "fields": {
+        "layout": "plinko"
+      }
+    },
+    {
+      "label": "marbles",
+      "fields": {
+        "layout": "marbles"
+      }
     }
   ]
 }

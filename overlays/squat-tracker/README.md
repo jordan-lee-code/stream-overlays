@@ -6,6 +6,15 @@ A StreamElements custom widget that keeps a running squat count, driven by gifte
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install.
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| A little squatting figure | A figure who squats each time the count changes |
+
 ## Features
 
 - Gift bombs become squats: counted in whole blocks and rounded down, so a gift of 16 subs adds 15 squats and a gift of 27 adds 25.

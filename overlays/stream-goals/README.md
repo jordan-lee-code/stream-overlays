@@ -6,6 +6,18 @@ A StreamElements custom widget that shows this stream's goals, such as 50 new su
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. For named goals that unlock rewards, such as "15 subs unlocks chat confessions", see the [Sub Goals Overlay](../sub-goals).
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Rings | A ring that closes as each goal fills |
+| Upright bars | A bar for each goal, filling upward |
+| Jars of coins | A jar for each goal |
+| Rockets to the moon | A rocket that climbs as the goal fills |
+
 ## Features
 
 - Stays put in OBS: the panel is always as tall as the box you draw, with its content in the middle, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.

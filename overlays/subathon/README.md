@@ -8,6 +8,17 @@ A subathon runs for days, and the clock is what everyone watches. Time that cann
 
 It is one widget with no dependencies and nothing to install. The sub goals are the [Sub Goals Overlay](../sub-goals), included as it is, with no second copy, so the clock and the goals count subs the same way.
 
+## Other ways to show it
+
+**How it's shown**, in the Clock: Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Flip clock | Cards that flip as the time changes |
+| Hourglass | Sand running down, with the time underneath |
+| Burning candle | A candle that burns lower, with the time underneath |
+
 ## Features
 
 - A clock that chat tops up: new subs and resubs, gifted subs, bits, tips, follows and raids each add an amount of time you choose, with separate values for each sub tier.

@@ -51,5 +51,31 @@
         "decorationPlacement": "corners"
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "columns",
+      "fields": {
+        "view": "columns"
+      }
+    },
+    {
+      "label": "donut",
+      "fields": {
+        "view": "donut"
+      }
+    },
+    {
+      "label": "race",
+      "fields": {
+        "view": "race"
+      }
+    },
+    {
+      "label": "tug",
+      "fields": {
+        "view": "tug"
+      }
+    }
   ]
 }

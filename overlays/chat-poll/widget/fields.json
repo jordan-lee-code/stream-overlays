@@ -1,4 +1,17 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "columns": "Columns",
+      "donut": "Donut",
+      "race": "Horse race",
+      "tug": "Tug of war (two options)"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word, followed by an action: start (with the options, such as !poll start Pizza, Tacos), end, add (seconds), restart, cancel, undo, show results or hide",

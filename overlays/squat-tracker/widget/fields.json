@@ -1,4 +1,14 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "squatter": "A little squatting figure"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word, followed by an action: show, add, subtract, set, reset, lock or unlock",

@@ -437,7 +437,9 @@
       "reel": "Name reel",
       "strip": "Case opening",
       "board": "Name board",
-      "cards": "Mystery cards"
+      "cards": "Mystery cards",
+      "plinko": "Plinko board",
+      "marbles": "Marble race"
     }
   },
   "wheelShape": {

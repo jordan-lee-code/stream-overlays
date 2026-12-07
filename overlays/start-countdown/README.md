@@ -6,6 +6,17 @@ A StreamElements custom widget for the minutes before you go live. Type `!countd
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. It is designed around a full 1920 by 1080 scene, and it stretches to any box you draw for it.
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Flip clock | Cards that flip as the time changes |
+| Hourglass | Sand running down, with the time underneath |
+| Burning candle | A candle that burns lower, with the time underneath |
+
 ## Features
 
 - Set from chat: `!countdown start 10m`, or a time of day with `!countdown start at 20:30` or `at 8pm`.

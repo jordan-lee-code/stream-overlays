@@ -1,4 +1,16 @@
 {
+  "tmView": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Clock: Look",
+    "options": {
+      "standard": "As it is now",
+      "flip": "Flip clock",
+      "hourglass": "Hourglass",
+      "candle": "Burning candle"
+    }
+  },
   "tmCommand": {
     "type": "text",
     "label": "Command word",
@@ -589,6 +601,19 @@
     "label": "Log every event to the browser-source console",
     "value": false,
     "group": "Clock: Troubleshooting"
+  },
+  "goalView": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Goals: Look",
+    "options": {
+      "standard": "As it is now",
+      "ring": "Rings",
+      "column": "Upright bars",
+      "jar": "Jars of coins",
+      "rocket": "Rockets to the moon"
+    }
   },
   "command": {
     "type": "text",

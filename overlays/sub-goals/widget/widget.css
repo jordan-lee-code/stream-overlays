@@ -444,3 +444,7 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.incentive-panel.has-view .incentive-list { display: none; }
+.incentive-panel .ov svg { max-height: 56cqh; }
