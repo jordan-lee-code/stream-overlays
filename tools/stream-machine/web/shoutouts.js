@@ -59,10 +59,10 @@
         var parts = [
           ["Pick at random", "One of several lines", function () { ask("One of these, at random", [field("Choices, one a line", selected() || "Go and say hello!\nPay them a visit!\nThey are lovely!", { rows: "4" })], function (v) { return "{random:" + v[0].split("\n").map(function (x) { return safe(x.trim()); }).filter(Boolean).join("|") + "}"; }); }],
           ["If there is something", "One thing or another", function () {
-            ask("Say one thing or another", [pick("If there is", [["game", "a last category"], ["title", "a last title"], ["viewers", "a raid size"], ["team", "a stream team"]]), field("Then say", selected() || "They were last in {game}."), field("Otherwise say", "")],
+            ask("Say one thing or another", [pick("If there is", [["lastcategory", "a last category"], ["title", "a last title"], ["viewers", "a raid size"], ["team", "a stream team"]]), field("Then say", selected() || "They were last in {lastcategory}."), field("Otherwise say", "")],
               function (v) { return "{if:{" + v[0] + "}|" + safe(v[1]) + "|" + safe(v[2]) + "}"; });
           }],
-          ["Fall back", "When something is empty", function () { ask("The first that is not empty", [field("Try", "{game}"), field("Otherwise", "all sorts")], function (v) { return "{or:" + safe(v[0]) + "|" + safe(v[1]) + "}"; }); }],
+          ["Fall back", "When something is empty", function () { ask("The first that is not empty", [field("Try", "{lastcategory}"), field("Otherwise", "all sorts")], function (v) { return "{or:" + safe(v[0]) + "|" + safe(v[1]) + "}"; }); }],
           ["Random number", "Between two numbers", function () { ask("A number between", [field("Lowest", "1", { type: "number" }), field("Highest", "20", { type: "number" })], function (v) { return "{number:" + (parseInt(v[0], 10) || 0) + "-" + (parseInt(v[1], 10) || 0) + "}"; }); }],
           ["Days until", "Count down to a date", function () { ask("Count down to a day", [field("Date", new Date().getFullYear() + "-12-25", { type: "date" })], function (v) { return "{until:" + v[0] + "}"; }); }],
           ["Add to a counter", "Says the new total", function () { ask("Add one to a counter", [variable()], function (v) { var n = named(v[0]); return n ? "{add:" + n + "}" : null; }); }],
@@ -70,8 +70,8 @@
         ];
         function tiles(list) { return el("div", { "class": "tiles parts" }, list.map(function (p) { return el("button", { type: "button", "class": "card", onclick: p[2] }, [el("strong", { text: p[0] }), el("span", { "class": "soft", text: p[1] })]); })); }
         var starts = [["Warm and simple", "Go and show {name} some love at https://twitch.tv/{login}"],
-          ["With their category", "Go and show {name} some love! {if:{game}|They were last in {game}.|} https://twitch.tv/{login}"],
-          ["A random greeting", "{random:Look who it is!|A friend appears!|Make some noise!} {name} was last in {or:{game}|all sorts}: https://twitch.tv/{login}"]];
+          ["With their category", "Go and show {name} some love! {if:{lastcategory}|They were last in {lastcategory}.|} https://twitch.tv/{login}"],
+          ["A random greeting", "{random:Look who it is!|A friend appears!|Make some noise!} {name} was last in {or:{lastcategory}|all sorts}: https://twitch.tv/{login}"]];
         box.addEventListener("input", changed); name.addEventListener("input", preview); game.addEventListener("input", preview);
         preview();
         return el("div", { "class": "card builder", style: "margin:6px 0 12px" }, [
@@ -126,6 +126,10 @@
       var teamMake = building(teamWords, function () { return { game: "Stardew Valley", login: "", team: d.teams.length ? d.teams[0].display : "your team" }; });
       var teamLine = row([teamWords, teamMake.button, button("Try", function () {
         hear(teamSaid, { message: teamWords.value || d.teamDefault, team: d.teams.length ? d.teams[0].display : "your team", game: "Stardew Valley", login: "" });
+      }), button("Default", function () {
+        if (teamMake.host.firstChild) teamMake.button.click();          // the builder would still be holding the old words
+        teamWords.value = d.teamDefault; teamSaid.textContent = "";
+        ui.toast("Back to the default. Press Save shoutouts to keep it.");
       })]);
       var teamNote = d.teamProblem ? bad(d.teamProblem) : !d.signedIn ? soft("Sign in to Twitch, under Connections, and your teams are listed here.")
         : !d.teams.length ? soft("Twitch says your channel is not in a stream team at the moment.") : null;
@@ -165,9 +169,9 @@
       view.appendChild(row([save()]));
       view.appendChild(card("Who gets one", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), so.node,
         first.node, arrivals, added, team.node].concat(mine.map(function (t) { return t.node; }), teamNote ? [teamNote] : [], [
-        soft("One message for any teammate who arrives by chatting. Write {team} for the team's name, besides {name}, {login}, {game}, {title} and {viewers}. Somebody with a message of their own above gets that instead."), teamLine, teamMake.host, teamSaid,
+        soft("One message for any teammate who arrives by chatting. Write {team} for the team's name, besides {name}, {login}, {lastcategory}, {title} and {viewers}. Somebody with a message of their own above gets that instead."), teamLine, teamMake.host, teamSaid,
         soft("Arrivals are shouted out once a stream each, while you are live. Somebody who has already had one, by raiding in or !so, is not given it again. A walk-on is separate: it plays as well, and has an announcement of its own on the Walk-ons page.")])));
-      view.appendChild(card("What it says", [soft("It depends on what they were last doing. Write {name}, {login}, {game}, {title} or {viewers}, and any part from the command language, such as {random:a|b}. Press Build beside a message to put one together."),
+      view.appendChild(card("What it says", [soft("It depends on what they were last doing. Write {name}, {login}, {lastcategory}, {game}, {title} or {viewers}, and any part from the command language, such as {random:a|b}. Press Build beside a message to put one together."),
         el("h3", { text: "When they were playing a game" }), row([gameWords, gameMake.button, button("Try", function () { tryIt("Stardew Valley"); })]), gameMake.host,
         el("h3", { text: "Categories that are not games" }), soft("Matched on the category's name. Put several for one message with semicolons between."), categoryHost,
         row([button("Add a category", function () { addCategory({ category: "", message: "" }); })]),

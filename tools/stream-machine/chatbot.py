@@ -593,8 +593,26 @@ class ChatBot:
         login = str(found.get("login", ""))
         about = {"name": str(found.get("display_name") or login), "login": login, "game": game, "title": title,
                  "viewers": str(viewers or ""), "team": team}
-        own = self.values(about["name"], "", "", lambda: "")
+        own = self.with_last(self.values(about["name"], "", "", lambda: ""), found.get("id", ""), game)
         return shoutouts.say(words or self.config()["shoutout"], about, own, variables=self.variables())
+
+    def with_last(self, other, ident, game):
+        """The blanks, with {lastcategory} found only if a message asks for it."""
+        return lambda name: (game or self.clip_category(ident)) if name == "lastcategory" else other(name)
+
+    def clip_category(self, ident):
+        """For a channel showing no category: the one its newest clip was made in, or nothing. Twitch lists clips by how
+        often they were watched, so the newest is picked from those."""
+        if not str(ident).isdigit():
+            return ""
+        try:
+            clips = self.account.helix(f"clips?broadcaster_id={ident}&first=100").get("data") or []
+            newest = max((c for c in clips if str(c.get("game_id", "")).isdigit()), key=lambda c: str(c.get("created_at", "")), default=None)
+            if not newest:
+                return ""
+            return str((self.account.helix("games?id=" + str(newest["game_id"])).get("data") or [{}])[0].get("name", ""))
+        except TwitchError:
+            return ""
 
     def try_shoutout(self, words, login="", game="", team="", message=""):
         """What a shoutout would say, with the words as they are being edited. Nothing is sent. A real channel is looked
@@ -616,7 +634,7 @@ class ChatBot:
             game, title = self.last_doing(found["id"])
         about = {"name": str(found.get("display_name") or found["login"]), "login": found["login"], "game": str(game),
                  "title": title, "viewers": "12", "team": str(team)[:100]}
-        own = self.values(about["name"], "", "", lambda: "")
+        own = self.with_last(self.values(about["name"], "", "", lambda: ""), found.get("id", ""), str(game))
         return {"said": shoutouts.say(words, about, own, variables=trial), "game": str(game), "real": real}
 
     # ---- on a timer ----------------------------------------------------------------------------------------------

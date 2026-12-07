@@ -218,6 +218,24 @@ class Bot(helpers.Case):
         self.assertEqual((self.bot.config()["shoutout"]["raid"], self.bot.config()["shoutout"]["people"]), (True, [{"login": "friend", "message": ""}]))
         self.assertEqual([c["name"] for c in self.bot.config()["commands"]], ["!a"])
 
+    def test_the_last_category_comes_from_their_newest_clip_when_twitch_shows_none(self):
+        usual, asked = self.account.helix, []
+
+        def helix(path, method="GET", body=None):
+            if path.startswith("clips?"):
+                asked.append(path)
+                return {"data": [{"game_id": "1", "created_at": "2025-01-01T00:00:00Z"}, {"game_id": "2", "created_at": "2026-05-01T00:00:00Z"},
+                                 {"game_id": "", "created_at": "2026-09-01T00:00:00Z"}]}
+            if path.startswith("games?"):
+                return {"data": [{"name": {"games?id=1": "Old Game", "games?id=2": "Unpacking"}[path]}]}
+            return usual(path, method, body)
+        self.account.helix = helix
+        said = lambda: self.bot.shout_words({"id": "9", "login": "friend", "display_name": "Friend"}, words={"message": "{lastcategory}!", "noGame": "{or:{lastcategory}|?}!", "categories": []})
+        self.assertEqual((said(), asked), ("Stardew Valley!", []), "no clips are looked at while the channel has a category")
+        self.account.game = ""
+        self.assertEqual(said(), "Unpacking!")
+        self.assertEqual(self.bot.try_shoutout({}, game="Tetris", message="{lastcategory}")["said"], "Tetris")
+
     def test_a_raid_is_shouted_out(self):
         self.set(shoutout={"raid": True, "minViewers": 5, "message": "see {name} ({viewers})"})
         self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 3})

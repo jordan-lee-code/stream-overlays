@@ -21,7 +21,7 @@ FUNCTIONS = (("random", "One of several, at random: {random:yes|no|maybe}"), ("n
              ("reset", "Empty a variable, saying nothing: {reset:deaths}"),
              ("quote", "A quote from the book, any, by number or by a word in it: {quote:{arg}}"),
              ("addquote", "Save a quote and say its number: {addquote:{arg}}"), ("delquote", "Remove a quote by number: {delquote:{arg}}"))
-ABOUT_OTHERS = ("name", "login", "team")    # only a shoutout has somebody else to speak of
+ABOUT_OTHERS = ("name", "login", "team", "lastcategory")    # only a shoutout has somebody else to speak of
 NAMES = {name for name, _ in BLANKS} | {name for name, _ in FUNCTIONS} | set(ABOUT_OTHERS)
 TOKEN = re.compile(r"\{([a-z0-9]+)([:}])|\||\}")
 DEEPEST = 6
