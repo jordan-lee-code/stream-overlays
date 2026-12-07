@@ -224,6 +224,10 @@ Files that were already there when the folder was first looked at are left as th
 
 **Later changes.** **Edit** lets you try a file, trim it again, rename it or delete it. It is on the **Files** page, in **My files** beside any file box, and under each bit alert video. Renaming keeps everything that used the file pointing at it, and deleting removes it from those places too.
 
+## Thank-yous in chat
+
+On the **Shoutouts** page, the chat bot can thank people for a sub, a resub, gifted subs, bits, a tip or a raid, each with its own message, its own switch and, for the last three, a smallest amount. A gift to the whole crowd is thanked once, and only a handful go out in any half minute.
+
 ## New followers
 
 On the **Shoutouts** page, under **New followers**, choose whether followers appear on stream **by name** or **without it**. Without it, every alert and overlay uses a stand-in such as "A new friend", while your **Activity** page and dock still show who it was. This is also a quiet way to stop follow bots putting their names on your stream.

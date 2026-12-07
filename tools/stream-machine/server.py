@@ -296,6 +296,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.games.status())
             if rest == ["games", "order"]:
                 return self.json({"rows": app.games.order()})
+            if rest == ["thanks"]:
+                return self.json({"kinds": app.thanks.config(), "botOn": app.chatbot.on()})
             if rest == ["follows"]:
                 return self.json(dict(app.follows.config(), botOn=app.chatbot.on()))
             if rest == ["ducking"]:
@@ -496,6 +498,9 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["stop"]:
             app.stop_everything()
             return self.json({})
+        if rest == ["thanks"]:
+            app.thanks.save(sent)
+            return self.json({"kinds": app.thanks.config(), "botOn": app.chatbot.on()})
         if rest == ["follows"]:
             app.follows.save(sent)
             return self.json(dict(app.follows.config(), botOn=app.chatbot.on()))

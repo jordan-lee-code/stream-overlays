@@ -12,6 +12,26 @@
     function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
     function text(value, label, more) { return el("input", Object.assign({ type: "text", value: value || "", "aria-label": label, placeholder: label }, more || {})); }
 
+    var thankHost = el("div");
+    var WHAT = [["sub", "A new sub", ""], ["resub", "A resub", ""], ["gift", "Gifted subs", ""], ["cheer", "Bits, from", "bits"], ["tip", "A tip, from", ""], ["raid", "A raid, from", "viewers"]];
+    function drawThanks(d) {
+      thankHost.textContent = "";
+      var read = [];
+      WHAT.forEach(function (w) {
+        var k = d.kinds[w[0]], on = el("input", { type: "checkbox", checked: k.on, "aria-label": "Thank for: " + w[1] });
+        var least = k.least === undefined ? null : el("input", { type: "number", value: k.least, min: 0, "aria-label": w[1] + " smallest amount", style: "width:90px" });
+        var words = el("input", { type: "text", value: k.text, "aria-label": w[1] + " message", "class": "grow", maxlength: 400 });
+        thankHost.appendChild(el("div", { "class": "row", style: "margin-top:6px" }, [el("label", { "class": "row", style: "min-width:130px" }, [on, el("span", { text: w[1] })]), least, w[2] ? el("span", { "class": "soft", text: w[2] }) : null, words]));
+        read.push(function (sent) { sent[w[0]] = { on: on.checked, text: words.value }; if (least) sent[w[0]].least = parseFloat(least.value) || 0; });
+      });
+      thankHost.appendChild(el("p", { "class": "soft", text: "{user} is who, {amount} how many, {months} how long they have subscribed. A gift to everyone is thanked once." }));
+      if (!d.botOn) thankHost.appendChild(el("p", { "class": "soft", text: "The chat bot is not running, so nothing is said in chat until it is." }));
+      thankHost.appendChild(el("div", { "class": "row" }, [button("Save thank-yous", function () {
+        var sent = {};
+        read.forEach(function (f) { f(sent); });
+        api("thanks", sent).then(function (r) { ui.toast("Saved."); drawThanks(r); }).catch(ui.failed);
+      })]));
+    }
     // New followers sit here too, since both are about saying hello.
     var followHost = el("div");
     function drawFollows(d) {
@@ -202,6 +222,8 @@
         el("h3", { text: "Categories that are not games" }), soft("Matched on the category's name. Put several for one message with semicolons between."), categoryHost,
         row([button("Add a category", function () { addCategory({ category: "", message: "" }); })]),
         el("h3", { text: "When there is no category" }), row([noWords, noMake.button, button("Try", function () { tryIt("", ""); })]), noMake.host]));
+      view.appendChild(card("Thank-yous in chat", [thankHost]));
+      api("thanks").then(drawThanks).catch(ui.failed);
       view.appendChild(card("New followers", [followHost]));
       api("follows").then(drawFollows).catch(ui.failed);
       view.appendChild(card("Try it", [soft("Nothing is sent."), row([tryName, el("span", { text: "their last category, or pretend:" }), tryGame,

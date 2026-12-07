@@ -63,6 +63,7 @@ import appearance       # noqa: E402
 import media            # noqa: E402
 import ducking          # noqa: E402
 import follows          # noqa: E402
+import thanks           # noqa: E402
 import turns            # noqa: E402
 import cutting          # noqa: E402
 import tips             # noqa: E402
@@ -149,6 +150,8 @@ class App:
         self.hub.dressers.append(self.censor)            # before anything records, shows or reads what was typed
         self.follows = follows.Follows(self.data.settings, lambda text: self.chatbot.say(text) if self.chatbot.on() else None)
         self.hub.dressers.append(self.follows.dress)
+        self.thanks = thanks.Thanks(self.data.settings, lambda text: self.chatbot.say(text) if self.chatbot.on() else None)
+        self.hub.watchers.append(self.thanks.event)
         self.hub.dressers.append(self.read_alert)
         self.bits = bitalerts.Alerts(self.data.settings, self.assets)
         self.hub.dressers.insert(self.hub.dressers.index(self.read_alert), self.bits.dress)     # it decides before anything is read
