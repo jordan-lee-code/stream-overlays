@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The browser source that plays what a channel point reward or a walk-on sets off: one at a time, each for as long as it was
- * given. A walk-on can also start partway into a track and fade, put its video where chosen, show a layer and add an effect. */
+/* The browser source that plays what a channel point reward, a walk-on or a sound command sets off, one at a time and each in
+ * its turn with the rest of the stream, for as long as its sound or video lasts. A walk-on can also fade, put its video where
+ * chosen, show a layer and add an effect. */
 (function () {
   "use strict";
   var waiting = [], busy = false, wait = 1000, seen = "";    // the code this page was loaded with
@@ -13,20 +14,12 @@
   // Everything is brought to the same loudness before it starts, and then plays at the volume set for it.
   function level(element, url) { return window.StreamLevel ? window.StreamLevel.apply(element, url) : Promise.resolve(); }
 
-  // A snippet of a track: from where it was asked to start, eased in and out so it never begins or ends with a click.
+  // A track, brought up and down gently at the two ends of the part that plays so it never begins or ends with a click.
   function track(one) {
-    var audio = new Audio(), timers = [];
+    var audio = new Audio(), timers = [], stopped = false, easing = false;
     audio.preload = "auto";
-    if (one.start) audio.addEventListener("loadedmetadata", function () { try { audio.currentTime = one.start; } catch (e) { /* too short a track plays from the top */ } }, { once: true });
-    var stopped = false;
     audio.src = one.sound;
     audio.volume = one.fade ? 0 : loud(one);
-    level(audio, one.sound).then(function () {
-      if (stopped) return;
-      var playing = audio.play();
-      if (playing) playing.catch(function () {});
-      if (one.fade) ramp(0, loud(one), 0.25);
-    });
     function ramp(from, to, seconds) {
       var began = Date.now(), step = window.setInterval(function () {
         var part = Math.min(1, (Date.now() - began) / (seconds * 1000));
@@ -35,11 +28,17 @@
       }, 40);
       timers.push(step);
     }
-    if (one.fade) {
-      timers.push(window.setTimeout(function () { ramp(audio.volume, 0, FADE); }, Math.max(0, (one.seconds - FADE) * 1000)));
-    }
-    return { done: function () { return stopped || audio.ended || !!audio.clipEnded || !!audio.error; },
-      stop: function () { stopped = true; timers.forEach(function (t) { window.clearInterval(t); window.clearTimeout(t); }); audio.pause(); audio.removeAttribute("src"); } };
+    if (one.fade) audio.addEventListener("timeupdate", function () {
+      var kept = window.StreamClips && window.StreamClips.of(one.sound), end = (kept && kept[1]) || audio.duration;
+      if (!easing && end && end - audio.currentTime <= FADE) { easing = true; ramp(audio.volume, 0, FADE); }
+    });
+    level(audio, one.sound).then(function () {
+      if (stopped) return;
+      var playing = audio.play();
+      if (playing) playing.catch(function () { audio.dispatchEvent(new Event("error")); });
+      if (one.fade) ramp(0, loud(one), 0.25);
+    });
+    return { element: audio, stop: function () { stopped = true; timers.forEach(function (t) { window.clearInterval(t); }); audio.pause(); audio.removeAttribute("src"); } };
   }
 
   function speck(style, frames, ms, text) {
@@ -81,79 +80,99 @@
     fetch(url).then(function (answer) { tell(answer.ok); }, function () { tell(false); });     // answered only once it is made
   }
 
-  var hushed = 0;                                            // counts the times everything was stopped
+  var hushed = 0, endNow = null, showing = "";              // times everything was stopped, and what is on now
   function next() {
     if (busy || !waiting.length) return;
     busy = true;
     var one = waiting.shift(), before = hushed;
-    if (!spoken(one.sound)) return present(one);
+    showing = one.sound || "";
+    function stopped() { if (hushed === before) return false; busy = false; showing = ""; next(); return true; }
+    function turn() {
+      var silent = !one.sound && !moving(one.picture);
+      var kind = silent ? "silent" : one.ping ? "commands" : one.walk ? "walkons" : "redeems";
+      if (!window.StreamTurn) return present(one, function () {});
+      var release = window.StreamTurn(kind, [one.sound, one.picture, one.words].join("|"), function () {
+        // The turn can come at once, before there is anything to release it with.
+        window.setTimeout(function () { if (stopped()) release(); else present(one, release); }, 0);
+      });
+    }
+    if (!spoken(one.sound)) return turn();
     whenSpoken(one.sound, function (arrived) {
-      if (hushed !== before) { busy = false; next(); return; }
+      if (stopped()) return;
       if (!arrived) one.sound = "";
-      present(one);
+      turn();
     });
   }
 
-  function present(one) {
-    var sound = null, extra = null, clip = moving(one.picture);
-    var said = (one.sound || clip) && window.StreamPlaying ? window.StreamPlaying(one.walk ? "walkons" : "redeems") : null;
+  function present(one, release) {
+    var sound = null, extra = null, clip = moving(one.picture), over = false, timers = [];
     // A reward's picture sits in the middle as it always has. A walk-on's goes where it was put, at the size asked.
     document.body.setAttribute("data-place", one.walk ? one.place : "reward");
     document.body.style.setProperty("--size", one.walk ? String(one.size) : "");
     picture.hidden = !one.picture || clip; if (one.picture && !clip) picture.src = one.picture;
     video.hidden = !clip;
-    if (clip) {
-      video.muted = !!(one.walk && one.sound);                       // a walk-on with a track of its own plays that, not the clip's sound
-      video.loop = !!one.walk;
-      video.src = one.picture; video.volume = loud(one);
-      var showing = one.picture;
-      level(video, one.picture).then(function () {
-        if (video.getAttribute("src") !== showing) return;
-        var v = video.play(); if (v) v.catch(function () {});
-      });
-    }
     if (one.layer) { layer.src = (one.layer.indexOf("canvas-") === 0 ? "/c/" : "/o/") + encodeURIComponent(one.layer) + "?preview=1&own=1"; layer.hidden = false; }
     words.hidden = !one.words; words.textContent = one.words || "";
-    if (one.sound) { try { sound = track(one); current = sound; } catch (e) { /* a sound that will not play stops nothing */ } }
     if (one.effect && one.effect !== "none") extra = effect(one.effect, one.seconds || 8);
+
     function finish() {
-      if (said) said();
+      if (over) return;
+      over = true;
+      endNow = null;
+      timers.forEach(function (t) { window.clearTimeout(t); });
       if (sound) sound.stop();
       if (extra) extra.stop();
       picture.hidden = true; picture.removeAttribute("src"); words.hidden = true;
+      video.onended = video.onerror = null;
       video.pause(); video.hidden = true; video.removeAttribute("src");
       layer.hidden = true; layer.removeAttribute("src");
-      window.setTimeout(function () { busy = false; next(); }, 300);
+      release();
+      timers = [window.setTimeout(function () { busy = false; showing = ""; next(); }, 300)];
     }
-    // A message being read is never cut off part way: it stays until the voice is done, for half a minute more at most.
-    window.setTimeout(function () {
-      if (!sound || !spoken(one.sound) || sound.done()) return finish();
-      var waited = 0, check = window.setInterval(function () {
-        waited += 200;
-        if (sound.done() || waited >= 30000) { window.clearInterval(check); finish(); }
-      }, 200);
-    }, Math.max(1, one.seconds || 8) * 1000);
-  }
-  // A command's sound, or a button's: played at once, over whatever else is going on, so it never waits its turn behind a
-  // picture. The same one is not stacked on itself, and only a few can sound together.
-  var playing = {};
-  function hush(url) { var one = playing[url]; if (!one) return; if (one.said) one.said(); window.clearTimeout(one.timer); one.audio.pause(); one.audio.removeAttribute("src"); delete playing[url]; }
-  function ping(one) {
-    if (!one.sound || playing[one.sound] || Object.keys(playing).length >= 4) return;
-    try {
-      var audio = new Audio(one.sound), url = one.sound;
-      audio.volume = loud(one);
-      playing[url] = { audio: audio, said: window.StreamPlaying ? window.StreamPlaying("commands") : null, timer: window.setTimeout(function () { hush(url); }, Math.max(1, one.max || 30) * 1000) };
-      audio.addEventListener("ended", function () { hush(url); });
-      audio.addEventListener("error", function () { hush(url); });
-      level(audio, url).then(function () {
-        if (!playing[url] || playing[url].audio !== audio) return;
-        var started = audio.play(); if (started) started.catch(function () { hush(url); });
+    endNow = finish;
+
+    // It lasts as long as what it plays. With nothing to play it stays for the time it was given.
+    var left = 0, began = Date.now(), least = (one.picture || one.words) ? 3000 : 0;
+    function counted() {
+      var done = false;
+      left += 1;
+      return function () {
+        if (done || over) return;
+        done = true;
+        left -= 1;
+        if (!left) timers.push(window.setTimeout(finish, Math.max(0, least - (Date.now() - began))));
+      };
+    }
+    if (one.sound) {
+      try {
+        sound = track(one);
+        var heard = counted();
+        sound.element.addEventListener("ended", heard);
+        sound.element.addEventListener("error", heard);
+      } catch (e) { sound = null; /* a sound that will not play stops nothing */ }
+    }
+    if (clip) {
+      video.muted = !!(one.walk && one.sound);                       // a walk-on with a track of its own plays that, not the clip's sound
+      video.loop = !!(one.walk && one.sound);
+      if (!video.loop) { var seen = counted(); video.onended = seen; video.onerror = seen; }
+      video.src = one.picture; video.volume = loud(one);
+      var wanted = one.picture;
+      level(video, one.picture).then(function () {
+        if (video.getAttribute("src") !== wanted) return;
+        var v = video.play(); if (v) v.catch(function () { if (video.onerror) video.onerror(); });
       });
-    } catch (e) { /* a sound that will not play stops nothing */ }
+    }
+    timers.push(window.setTimeout(finish, left ? (one.max || 120) * 1000 : Math.max(1, one.seconds || 8) * 1000));
   }
-  var current = null;
-  function quiet() { hushed += 1; Object.keys(playing).forEach(hush); waiting.length = 0; if (current) current.stop(); }
+
+  // A command's sound, or a button's. It waits its turn like everything else, and the same one is not stacked up.
+  function ping(one) {
+    if (!one.sound || showing === one.sound || waiting.some(function (w) { return w.sound === one.sound; })) return;
+    if (waiting.filter(function (w) { return w.ping; }).length >= 4) return;
+    waiting.push({ ping: true, sound: one.sound, volume: one.volume, max: one.max, picture: "", words: "" });
+    next();
+  }
+  function quiet() { hushed += 1; waiting.length = 0; if (endNow) endNow(); }
 
   function connect() {
     var socket = new WebSocket("ws://" + window.location.host + "/ws?overlay=stage");

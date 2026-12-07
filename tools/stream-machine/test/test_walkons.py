@@ -38,7 +38,7 @@ class Walking(AppCase):
     def save(self, **more):
         sent = {"on": True, "tier2": True, "people": [
             {"login": "@Ann", "on": True, "words": "Tier {tier}: {user}!", "message": "Welcome {user}"},
-            {"login": "bea", "on": True, "sound": "/assets/Sounds/bea-1.mp3", "start": 12.5, "seconds": 6, "message": "{user} is here, Tier {tier}"},
+            {"login": "bea", "on": True, "sound": "/assets/Sounds/bea-1.mp3", "seconds": 6, "message": "{user} is here, Tier {tier}"},
             {"login": "cal", "on": False, "words": "never"}]}
         sent.update(more)
         status, found = self.ask("/api/walkons", sent)

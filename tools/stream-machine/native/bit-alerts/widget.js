@@ -9,7 +9,7 @@
   // Cheer words are how the bits are written in a message, not something to read.
   var CHEERMOTE = /(^|\s)(cheer|biblethump|cheerwhal|corgo|uni|showlove|party|seemsgood|pride|kappa|frankerz|heyguys|dansgame|elegiggle|trihard|kreygasm|4head|swiftrage|notlikethis|failfish|vohiyo|pjsalt|mrdestructoid|bday|ripcheer|shamrock|bitboss|streamlabs|muxy|holidaycheer|goal|anon)\d+(?=\s|$)/gi;
   var cfg = {}, rules = [], waiting = [], busy = false, timer = null, preview = false, shape = 0;      // width over height of what is playing
-  var held = false, playing = null, voice = null, turn = 0, said = null;
+  var held = false, playing = null, voice = null, turn = 0, release = null;
 
   function el(id) { return document.getElementById(id); }
   function num(v, fallback) { var n = parseFloat(v); return isNaN(n) ? fallback : n; }
@@ -86,12 +86,12 @@
     window.clearTimeout(timer);
     if (voice) { voice.pause(); voice = null; }
     playing = null;
-    if (said) { said(); said = null; }
     var video = document.querySelector("#bit-stage video");
     if (video) video.pause();
     app.classList.add("leaving");
     timer = window.setTimeout(function () {
       app.hidden = true; app.classList.remove("leaving");
+      if (release) { release(); release = null; }              // only now it has gone is it the next one's turn
       el("bit-stage").textContent = ""; el("bit-back").removeAttribute("src"); el("bit-back").load();
       busy = false;
       next();
@@ -103,11 +103,19 @@
     busy = true;
     var one = waiting.shift(), mine = ++turn;
     playing = one.alert;
-    if (!one.alert.speech) return present(one);
+    // Its turn comes after whatever else is playing on stream.
+    function enter() {
+      if (!window.StreamTurn) return present(one);
+      var sounds = /\.(mp4|webm|mov)(\?|$)/i.test(words(playing.media)) || playing.speech;
+      release = window.StreamTurn(sounds ? "bitalerts" : "silent", [one.name, one.amount, one.message, playing.media].join("|"), function () {
+        window.setTimeout(function () { if (turn === mine) present(one); }, 0);
+      });
+    }
+    if (!one.alert.speech) return enter();
     whenSpoken(one.alert.speech, function (arrived) {
       if (turn !== mine) return;                              // skipped while it was being made
       if (!arrived) playing = Object.assign({}, playing, { speech: "" });
-      present(one);
+      enter();
     });
   }
 
@@ -121,11 +129,10 @@
   }
 
   function present(one) {
-    var rule = one.alert;
+    var rule = playing || one.alert;
     var app = el("bit-app"), stage = el("bit-stage"), back = el("bit-back");
     var file = words(rule.media);
     var isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(file);
-    if ((isVideo || rule.speech) && window.StreamPlaying) said = window.StreamPlaying("bitalerts");     // the music waits
     el("bit-card").classList.toggle("plain", !cfg.blur || !isVideo);
     el("bit-heading").textContent = words(rule.title); el("bit-title").hidden = !rule.title;
     el("bit-words").hidden = !rule.title && !cfg.who && !(cfg.message && one.message);
@@ -197,5 +204,6 @@
     var detail = e.detail || {};
     if (detail.listener === "cheer-latest") cheer(detail.event || {});
     else if (detail.listener === "bit-control") control((detail.event || {}).verb);
+    else if (detail.listener === "stream-stop") { waiting = []; done(); }
   });
 }());

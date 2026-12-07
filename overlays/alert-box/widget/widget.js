@@ -439,7 +439,7 @@
   var state = blankState();
   var loaded = false;
   var waiting = [], current = null, timer = 0, followed = {};
-  var reading = null, readingTimer = 0, LONGEST_READING_MS = 30000, heard = null;
+  var reading = null, readingTimer = 0, LONGEST_READING_MS = 30000, ringing = null, giveUp = null;
 
   function blankState() { return { history: [], paused: false }; }
   function now() { return Date.now(); }
@@ -568,11 +568,20 @@
     }
     var picked = current;
     var begin = function () { show(picked); timer = setTimeout(timeUp, cfg.durationMs); };
-    if (!spoken(picked)) return begin();
+    // Where whatever runs the overlay keeps one thing on stream at a time, as Stream Machine does, wait for a turn.
+    var enter = function () {
+      if (!window.StreamTurn) return begin();
+      var look = lookFor(picked);
+      var sounds = !cfg.mute && (look.sound || isVideo(look.image) || spoken(picked));
+      giveUp = window.StreamTurn(sounds ? "alerts" : "silent", [picked.kind, JSON.stringify(picked.values), picked.message || ""].join("|"), function () {
+        setTimeout(function () { if (current === picked) begin(); }, 0);
+      });
+    };
+    if (!spoken(picked)) return enter();
     whenSpoken(picked.speech, function (arrived) {
       if (current !== picked) return;                         // skipped or cleared while it was being made
       if (!arrived) picked.speech = "";
-      begin();
+      enter();
     });
   }
   // A voice takes a few seconds to make, so it is asked for first and nothing is shown until it has arrived. If it never
@@ -585,6 +594,13 @@
   }
   // An alert whose message is still being read out stays until it has been, for half a minute at the very most.
   function timeUp() {
+    // Taking turns, a sound longer than the alert is waited for too, so the next thing does not start over it.
+    if (!reading && ringing && !ringing.ended && !ringing.paused) {
+      var kept = current;
+      ringing.addEventListener("ended", function () { if (current === kept) finish(); });
+      timer = setTimeout(finish, LONGEST_READING_MS);
+      return;
+    }
     if (!reading) return finish();
     var waited = current;
     reading.onended = function () { if (current === waited) finish(); };
@@ -595,6 +611,7 @@
     current = null;
     quiet();
     hide();
+    if (giveUp) { giveUp(); giveUp = null; }
     timer = setTimeout(function () { timer = 0; next(); }, cfg.gapMs);
   }
   function skip() { if (current) finish(); }
@@ -726,8 +743,16 @@
     voice.onerror = gone;
     readingTimer = setTimeout(function () { try { var p = voice.play(); if (p && typeof p.catch === "function") p.catch(gone); } catch (e) { gone(); } }, afterMs);
   }
+  function ring(look) {
+    if (cfg.mute || !look.sound) return null;
+    var a = new Audio(look.sound);
+    a.volume = clamp(look.volume / 100, 0, 1);
+    var p = a.play();
+    if (p && typeof p.catch === "function") p.catch(function () {});
+    return a;
+  }
   function quiet() {
-    if (heard) { heard(); heard = null; }
+    if (ringing) { ringing.pause(); ringing = null; }
     clearTimeout(readingTimer);
     if (reading) { try { reading.pause(); } catch (e) { /* it had not started */ } reading = null; }
     if (el.video && !el.video.hidden) { try { el.video.pause(); } catch (e2) { /* nothing was playing */ } el.video.hidden = true; el.video.removeAttribute("src"); }
@@ -745,10 +770,8 @@
     el.root.setAttribute("data-kind", alert.kind);
     el.root.hidden = false;
     el.app.classList.remove("in"); void el.app.offsetWidth; el.app.classList.add("in");
-    playUrl(cfg, look.sound, look.volume);
+    if (window.StreamTurn) ringing = ring(look); else playUrl(cfg, look.sound, look.volume);
     readOut(alert, look.sound ? 1200 : 300);
-    // Where whatever runs the overlay can hold the music while an alert is heard, as Stream Machine can, tell it.
-    if (window.StreamPlaying && !cfg.mute && (look.sound || !el.video.hidden || reading)) heard = window.StreamPlaying("alerts");
   }
   function hide() { el.root.hidden = true; }
   function applyLook() {
@@ -785,6 +808,7 @@
     debugLog(cfg, "alert-box", d.listener, ev);
     switch (d.listener) {
       case "message": handleChat(ev.data); break;
+      case "stream-stop": clearWaiting(); break;      // Stream Machine's "Stop everything"
       case "follower-latest": add(fromFollow(ev)); break;
       case "subscriber-latest": add(fromSub(ev)); break;
       case "cheer-latest": add(fromCheer(ev)); break;

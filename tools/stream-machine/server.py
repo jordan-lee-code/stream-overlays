@@ -477,8 +477,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.bit_alerts())
         if rest == ["bitalerts", "test"]:
             return self.json({"sent": app.fire_bit_alert(sent.get("amount"), sent.get("name", ""), sent.get("message", ""))})
-        if rest == ["playing"]:
-            app.ducking.say(sent.get("id", ""), str(sent.get("kind", "")), sent.get("on") is True)
+        if rest == ["turn"]:
+            if sent.get("done") is True:
+                app.turns.done(sent.get("id", ""))
+                return self.json({})
+            return self.json({"go": app.turns.ask(sent.get("id", ""), sent.get("kind", ""), sent.get("key", ""))})
+        if rest == ["stop"]:
+            app.stop_everything()
             return self.json({})
         if rest == ["ducking"]:
             app.ducking.save(sent)

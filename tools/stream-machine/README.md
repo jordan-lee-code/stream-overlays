@@ -216,6 +216,10 @@ You can also put files straight into your folders with your file manager. With t
 
 Files that were already there when the folder was first looked at are left as they are.
 
+## One thing at a time
+
+Walk-ons, redeems, command sounds, bit alerts and the Alert Box take turns, so nothing plays over anything else, even though they are separate browser sources. Each lasts as long as its sound or video does. **Stop everything**, at the top of the dashboard and the OBS dock, stops what is playing and drops what is waiting.
+
 ## Music pauses while something plays
 
 With Spotify connected, it pauses while a walk-on, bit alert, redeem or Alert Box alert with a sound plays, and carries on afterwards. Only music that was playing is paused. The choices are on the **Sounds** page, where command sounds can be added too. Spotify only lets Premium accounts be paused this way.

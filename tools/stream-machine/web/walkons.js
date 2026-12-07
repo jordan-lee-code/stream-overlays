@@ -27,7 +27,7 @@
 
     // One walk-on's choices. `read` gives them back as the app keeps them.
     function editor(walk, whose) {
-      var sound = text(walk.sound, "Track", { "class": "grow" }), start = number(walk.start, 0, 3600, "Start at, seconds", 0.1), seconds = number(walk.seconds, 1, 60, "Lasts, seconds"), volume = number(walk.volume, 0, 100, "Volume");
+      var sound = text(walk.sound, "Track", { "class": "grow" }), seconds = number(walk.seconds, 1, 60, "Seconds on screen with nothing to play"), volume = number(walk.volume, 0, 100, "Volume");
       var fade = tick("Fade in and out", walk.fade);
       var picture = text(walk.picture, "Video or picture", { "class": "grow" }), place = pick(walk.place, PLACES, "Where it goes"), size = number(walk.size, 10, 100, "Size, percent of the screen");
       var effect = pick(walk.effect, EFFECTS, "Effect"), layers = { "": "No layer" };
@@ -42,18 +42,17 @@
           if (heard) { heard.pause(); heard = null; return; }
           if (!sound.value) return ui.toast("Add or pick a track first.", true);
           heard = new Audio(sound.value); heard.volume = Math.max(0, Math.min(1, (parseInt(volume.value, 10) || 0) / 100));
-          var from = parseFloat(start.value) || 0, mine = heard;
-          heard.addEventListener("loadedmetadata", function () { mine.currentTime = from; }, { once: true });
-          heard.play().catch(function () { ui.toast("That track could not be played.", true); });
-          setTimeout(function () { mine.pause(); if (heard === mine) heard = null; }, (parseInt(seconds.value, 10) || 8) * 1000);
+          var mine = heard;
+          mine.addEventListener("ended", function () { if (heard === mine) heard = null; });
+          mine.play().catch(function () { ui.toast("That track could not be played.", true); });
         })])),
-        row([el("span", { text: "Play from" }), start, el("span", { text: "seconds in, for" }), seconds, el("span", { text: "seconds, volume" }), volume, fade.node]),
+        row([el("span", { text: "Volume" }), volume, fade.node, el("span", { text: "With nothing to play, stay for" }), seconds, el("span", { text: "seconds. Otherwise it lasts as long as the track or video: trim those to choose the part." })]),
         row([picture].concat(chooser(picture, ".mp4,.webm,.png,.jpg,.jpeg,.gif,.webp", "Add a video or picture", "picture", whose))),
         row([ui.folder(whose, "Open their folder")]),
         row([place, el("span", { text: "size %" }), size, effect, layer]),
         row([words]), row([message])];
       return { nodes: nodes, read: function () {
-        return { sound: sound.value, start: parseFloat(start.value) || 0, seconds: parseInt(seconds.value, 10), volume: parseInt(volume.value, 10), fade: fade.box.checked,
+        return { sound: sound.value, seconds: parseInt(seconds.value, 10), volume: parseInt(volume.value, 10), fade: fade.box.checked,
           picture: picture.value, place: place.value, size: parseInt(size.value, 10), effect: effect.value, layer: layer.value, words: words.value, message: message.value };
       } };
     }
@@ -88,7 +87,7 @@
       }
 
       host.appendChild(card("People", [soft("Write {user} or {tier} in the words. Each person's tracks and videos are kept in a folder with their name, inside Walk-ons."), row([ui.folder("walkons")]), none, list,
-        row([button("Add a person", function () { add({ login: "", on: true, sound: "", start: 0, seconds: 8, volume: 70, fade: true, picture: "", place: "centre", size: 60, effect: "none", layer: "", words: "", message: "" }, true); })])]));
+        row([button("Add a person", function () { add({ login: "", on: true, sound: "", seconds: 8, volume: 70, fade: true, picture: "", place: "centre", size: 60, effect: "none", layer: "", words: "", message: "" }, true); })])]));
       d.people.forEach(function (p) { add(p, false); });
       host.appendChild(row([button("Save walk-ons", function () { save().then(draw).catch(ui.failed); }, "primary")]));
     }

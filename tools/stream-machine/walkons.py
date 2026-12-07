@@ -20,7 +20,7 @@ PLACES = ("full", "centre", "bottom", "top", "bottom-left", "bottom-right", "top
 EFFECTS = ("none", "confetti", "sparkles", "hearts", "spotlight")
 LOGIN = re.compile(r"^[a-z0-9_]{1,25}$")
 MOST_PEOPLE = 300
-USUAL = {"sound": "", "start": 0, "seconds": 8, "volume": 70, "fade": True, "picture": "", "place": "centre", "size": 60,
+USUAL = {"sound": "", "seconds": 8, "volume": 70, "fade": True, "picture": "", "place": "centre", "size": 60,
          "effect": "none", "layer": "", "words": "", "message": ""}
 ALLOW = "Sign out of Twitch and sign in again, so the app can check subscriptions. No walk-on plays until it can."
 FRESH = 300                     # seconds an answer about somebody's subscription is used for
@@ -41,10 +41,6 @@ def entrance(row, layer_exists, who):
         if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
             raise ValueError(f"{who}: give {label} from {low} to {high}.")
         kept[key] = value
-    start = row.get("start", 0)
-    if not isinstance(start, (int, float)) or isinstance(start, bool) or not 0 <= start <= 3600:
-        raise ValueError(f"{who}: give where the track starts in seconds, from 0 to 3600.")
-    kept["start"] = round(float(start), 1)
     for key, allowed in (("place", PLACES), ("effect", EFFECTS)):
         value = row.get(key, USUAL[key])
         if value not in allowed:
@@ -233,7 +229,7 @@ class WalkOns:
         values = {"user": name, "tier": tier}
         if shows(walk):
             self.hub.tell({"t": "play", "walk": True, "words": fill(walk["words"], **values),
-                           **{k: walk[k] for k in ("sound", "start", "seconds", "volume", "fade", "picture", "place", "size", "effect", "layer")}},
+                           **{k: walk[k] for k in ("sound", "seconds", "volume", "fade", "picture", "place", "size", "effect", "layer")}},
                           instance="stage")
         if chat and walk["message"]:
             self.announce(fill(walk["message"], **values))

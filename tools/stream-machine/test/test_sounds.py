@@ -29,7 +29,7 @@ class Sounds(AppCase):
         status, page = self.add()
         self.assertEqual((status, [s["name"] for s in page["sounds"]]), (200, ["!honk"]))
         self.app.chatbot.chat(said("!honk"))
-        self.assertEqual(self.told, [("stage", {"t": "sound", "sound": "/assets/Sounds/honk-1.mp3", "volume": 50, "max": 30})])
+        self.assertEqual(self.told, [("stage", {"t": "sound", "sound": "/assets/Sounds/honk-1.mp3", "volume": 50, "max": 120})])
         self.app.chatbot.chat(said("!honk", ident="6"))
         self.assertEqual(len(self.told), 1, "not again within the gap between sounds")
         self.app.chatbot.chat(said("!honk", ("moderator",)))

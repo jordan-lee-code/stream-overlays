@@ -62,6 +62,7 @@ import pronouns         # noqa: E402
 import appearance       # noqa: E402
 import media            # noqa: E402
 import ducking          # noqa: E402
+import turns            # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
@@ -160,6 +161,7 @@ class App:
         self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.announce,
                                        lambda ident: self.canvases.has(ident) or ident in self.instances())
         self.ducking = ducking.Ducking(self.data.settings, lambda: self.songs.spotify())
+        self.turns = turns.Turns(self.ducking)
         self.imports = media.Imports(self.data.settings, self.assets, self.walkons, self.chatbot,
                                      lambda amount: self.save_bit_alerts(self.bits.rules() + [{"amount": amount}]),
                                      lambda: [r["amount"] for r in self.bits.rules()], lambda words, area: commandwords.check(self, words, area))
@@ -795,6 +797,13 @@ class App:
 
     def bit_sources(self):
         return [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]
+
+    def stop_everything(self):
+        """Stops whatever is playing on stream and throws away what is waiting behind it."""
+        self.turns.clear()
+        self.sounds.stop()
+        for ident in self.instances():
+            self.hub.tell({"t": "event", "listener": "stream-stop", "event": {}}, instance=ident)
 
     def read_alert(self, listener, event):
         """Gives an alert its voice, unless a bit alert has it: one cheer is never read out twice, or read over its video."""

@@ -21,7 +21,7 @@ POST = [rf"api/canvases(/{NAME})?", "api/overlays", rf"api/overlays/{NAME}", rf"
         "api/control/(press|command|replay|say|shout|songbot|requests|music|chatbot|alerts|walkons|marker|clip|reward|sound|quiet|sounds)",
         "api/songs/(queue|block|unblock|settings)", "api/chatbot(/(reset|preview|stock|variable|shoutout|quote))?", "api/history/(report|trends|sheet)",
         "api/actions(/test)?", "api/ready", "api/shoutouts", "api/loyalty/(redeems|test|request|give|set|forget)", "api/bitalerts(/(test|replay|control|options))?",
-        "api/sounds(/command)?", "api/moderation", "api/stream/(chat|clear)", "api/speech(/try)?", "api/points(/give)?", "api/walkons(/(test|again))?", "api/tally(/bits)?",
+        "api/sounds(/command)?", "api/stop", "api/moderation", "api/stream/(chat|clear)", "api/speech(/try)?", "api/points(/give)?", "api/walkons(/(test|again))?", "api/tally(/bits)?",
         "api/stream/(info|categories|poll(/end)?|prediction(/(lock|resolve|cancel))?)"]      # never an ad
 DELETE = [rf"api/themes/{NAME}", rf"api/canvases/{NAME}"]
 SONG_SETTINGS = ("commands", "limits")       # not which Spotify application it uses, nor the reward

@@ -55,27 +55,35 @@
   load();
   window.setInterval(load, 3000);
 }());
-/* Says when something with a sound of its own is playing, so the app can pause the music for it. A player calls this as it
- * starts and calls what it is given back when it stops. Previews say nothing. */
+/* One thing at a time. A player asks for its turn before it begins, and gives it up with what it is given back. `key` says
+ * what is being shown, so two sources showing the same thing share a turn. `kind` lets the app pause the music for the ones
+ * that make a sound. Previews, and a page that cannot reach the app, begin straight away. */
 (function () {
   "use strict";
   var going = {};
 
-  function tell(id, kind, on) {
-    var body = JSON.stringify({ id: id, kind: kind, on: on });
-    fetch("/api/playing", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true }).catch(function () {});
+  function ask(body) {
+    return fetch("/api/turn", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true }).then(function (r) { return r.json(); });
   }
-  window.StreamPlaying = function (kind) {
-    if (window.__streamMachine && window.__streamMachine.preview) return function () {};
-    var id = kind + "-" + Math.random().toString(36).slice(2, 12);
-    going[id] = window.setInterval(function () { tell(id, kind, true); }, 4000);
-    tell(id, kind, true);
-    return function () {
+  window.StreamTurn = function (kind, key, begin) {
+    if (window.__streamMachine && window.__streamMachine.preview) { begin(); return function () {}; }
+    var id = Math.random().toString(36).slice(2, 14), begun = false, timer = 0;
+    function start() { if (!begun) { begun = true; begin(); } }
+    function again(go) {
       if (!going[id]) return;
-      window.clearInterval(going[id]);
+      if (go) start();
+      timer = window.setTimeout(poll, begun ? 4000 : 200);
+    }
+    function poll() { ask({ id: id, kind: kind, key: kind + " " + key }).then(function (r) { again(r.go !== false); }, function () { again(true); }); }
+    function release() {
+      if (!going[id]) return;
       delete going[id];
-      tell(id, kind, false);
-    };
+      window.clearTimeout(timer);
+      ask({ id: id, done: true }).catch(function () {});
+    }
+    going[id] = release;
+    poll();
+    return release;
   };
-  window.addEventListener("pagehide", function () { Object.keys(going).forEach(function (id) { tell(id, "", false); }); });
+  window.addEventListener("pagehide", function () { Object.keys(going).forEach(function (id) { going[id](); }); });
 }());

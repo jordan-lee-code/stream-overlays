@@ -382,6 +382,7 @@
   Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) {
     b.addEventListener("click", function () { on = b.getAttribute("data-tab"); try { window.localStorage.setItem("stream-machine-tab", on); } catch (e) { /* as above */ } tabs(); window.scrollTo(0, 0); });
   });
+  document.getElementById("stop-all").addEventListener("click", function () { ask("/api/stop", {}).then(function () { say("Stopped."); }).catch(function (e) { say(e.message, true); }); });
   var gear = document.getElementById("gear");
   gear.hidden = mod;
   var guest = false;                     // a moderator with full access: what the dock shows stays the streamer's choice
