@@ -336,6 +336,7 @@ class Games:
             save_json(self.lie.state_file, {"current": 1, "stage": 0, "rev": state["rev"] + 1, "shown": None, "history": []})
             self.lie.heard.clear()
             self.lie.load()
+        self.lie.moved(self.lie.public())
         return len(kept)
 
     # ---- time --------------------------------------------------------------------------------------------------------

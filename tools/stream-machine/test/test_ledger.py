@@ -139,9 +139,9 @@ class LiveVersions(AppCase):
     def test_only_what_the_app_does_not_already_cover_is_offered(self):
         found = self.ask("/api/state")[1]
         offered = {o["name"] for o in found["library"] if not o["replaced"]}
-        for gone in ("stream-goals", "sub-goals", "unified-bar", "counter", "task-list", "reminder", "subathon", "chat-poll"):
+        for gone in ("stream-goals", "sub-goals", "unified-bar", "counter", "task-list", "reminder", "subathon", "chat-poll", "spot-the-lie"):
             self.assertNotIn(gone, offered)
-        for kept in ("live-bar", "live-counter", "live-task-list", "live-reminder", "camera", "socials-bar", "alert-box", "live-chat-poll", "giveaway-wheel"):
+        for kept in ("live-bar", "live-counter", "live-task-list", "live-reminder", "camera", "socials-bar", "alert-box", "live-chat-poll", "live-spot-the-lie", "giveaway-wheel"):
             self.assertIn(kept, offered)
         self.assertEqual([o["title"] for o in found["library"] if o["title"].startswith("Live ")], [])
         self.add("stream-goals")                                 # one already added, or restored from a backup, still works
@@ -181,6 +181,23 @@ class LiveVersions(AppCase):
         say("pizza", "bea")
         self.assertEqual(kept()[-1], "#1", "the poll has long since closed")
         self.assertEqual(record.facts[-1]["n"], record.facts[-1]["n"])
+
+    def test_two_truths_is_fed_each_step_and_keeps_the_votes_cast_on_it(self):
+        ident = self.ask("/api/overlays", {"overlay": "live-spot-the-lie"})[1]["id"]
+        page = self.ask(f"/o/{ident}")[1].decode()
+        self.assertNotIn(self.app.games.secret(), page, "it has no key, so replaying old chat can never move the round on")
+        self.app.games.save_order([{"number": 1, "username": "Ann", "letter": "B", "a": "I fly kites", "b": "I eat soap", "c": "I knit"}])
+        before = len(self.app.hub.recent(200))
+        self.app.games.lie_command("reset")
+        self.app.games.lie_command("step")
+        for text in ("b", "i knit", "hello all"):
+            self.app.hub.publish("message", {"data": {"text": text, "nick": "viewer-" + text, "badges": []}})
+        self.app.games.lie_command("step")
+        facts = self.app.facts_for(ident)
+        steps = [f["event"] for f in facts if f["listener"] == "lie-state"]
+        self.assertEqual([(s["who"], s["letter"]) for s in steps], [("", ""), ("Ann", ""), ("Ann", "B")])
+        self.assertEqual([f["event"]["data"]["text"] for f in facts if f["listener"] == "message" and f["event"]["data"]["text"]], ["b", "i knit"])
+        self.assertEqual(len(self.app.hub.recent(200)), before, "the steps are not part of the activity list")
 
     def test_every_counting_overlay_has_a_live_version(self):
         bases = {made["base"] for made in self.app.library.natives().values()}

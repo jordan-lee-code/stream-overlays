@@ -50,6 +50,7 @@ def asked(text):
 
 class Lie:
     def __init__(self, folder):
+        self.moved = lambda state: None          # told each time what is shown changes
         self.folder = Path(folder)
         self.order_file, self.state_file = self.folder / "running-order.json", self.folder / "state.json"
         self.lock = threading.RLock()
@@ -171,9 +172,13 @@ class Lie:
         with self.lock:
             if ident and ident in self.heard:
                 return self.heard[ident]
+            before = self.where()["rev"]
             reply = self.run(text)
+            moved = self.public() if self.where()["rev"] != before else None
             if ident:
                 self.heard[ident] = reply
                 if len(self.heard) > REMEMBERED:
                     del self.heard[next(iter(self.heard))]
-            return reply
+        if moved:                                    # outside the lock, since whoever is told may be busy
+            self.moved(moved)
+        return reply

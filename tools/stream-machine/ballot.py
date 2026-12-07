@@ -40,7 +40,7 @@ def matches(text, labels, anywhere):
 
 class Ballot:
     def __init__(self, polls, clock=time.time):
-        self.polls, self.clock = polls, clock      # polls(): {instance: {"command", "duration", "anywhere", "mods"}}
+        self.polls, self.clock = polls, clock      # polls(): {instance: {"command", "duration", "anywhere", "mods", "lie"}}
         self.lock = threading.RLock()
         self.open = {}                             # instance -> {"labels", "duration", "until", "anywhere"}
 
@@ -51,6 +51,9 @@ class Ballot:
         """Follows polls being run, and says whether this message is a vote to keep."""
         now = self.clock() if at is None else at
         with self.lock:
+            if listener == "lie-state":
+                self.shown(event, now)
+                return False
             if listener == "widget-button":
                 self.pressed(to, str(event.get("field", "")), now)
                 return False
@@ -83,8 +86,19 @@ class Ballot:
                     held["until"] = now + held["duration"] + AFTER
             else:
                 made = start(rest, found["duration"])
+                if not made and found.get("lie") and re.fullmatch(r"(\d{1,3}s)?", verb):
+                    made = (list(LETTERS[:3]), start(verb + " a, b", found["duration"])[1])     # three statements read aloud
                 if made:
                     self.begin(ident, made[0], made[1], found["anywhere"], now)
+
+    def shown(self, state, now):
+        """Two Truths putting somebody's three statements up opens a vote on them."""
+        answers = state.get("answers") or []
+        if len(answers) != 3 or state.get("letter") or state.get("back"):
+            return
+        for ident, found in self.polls().items():
+            if found.get("lie"):
+                self.begin(ident, answers, found["duration"], found["anywhere"], now)
 
     def pressed(self, ident, field, now):
         found = self.polls().get(ident)

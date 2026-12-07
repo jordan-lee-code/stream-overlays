@@ -63,6 +63,9 @@ class Ledger:
         votes while a poll is open, and that somebody spoke."""
         if listener in COUNTED:
             return event
+        if listener == "lie-state":                       # a step of Two Truths and a Lie, which opens a vote
+            self.vote(listener, event, to)
+            return event
         if listener != "message":
             if listener != "widget-button":
                 return None

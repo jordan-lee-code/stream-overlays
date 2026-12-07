@@ -187,6 +187,15 @@ class Hub:
                 if client.ready and client.instance == instance:
                     client.send({"t": "event", "listener": listener, "event": event, "n": number or 0})
 
+    def note(self, listener, event):
+        """Something the app did that overlays fed from the record follow, such as a lie being revealed: written down and
+        told to them alone, so it is no part of the activity list."""
+        with self.lock:
+            number = self.ledger.record(listener, event) if self.ledger else None
+            for client in self.clients:
+                if client.ready and client.replay:
+                    client.send({"t": "event", "listener": listener, "event": event, "n": number or 0})
+
     def forget(self, instance):
         with self.lock:
             self.standing.pop(instance, None)

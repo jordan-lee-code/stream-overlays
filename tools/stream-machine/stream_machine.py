@@ -120,7 +120,7 @@ class App:
         self.ledger = ledger.Ledger(self.data.ledger, needed=self.needed_facts)
         self.ballot = ballot.Ballot(self.polls)
         for fact in self.ledger.since(time.time() - 1800):                # a poll that was open when the app closed
-            if fact["listener"] in ("message", "widget-button"):
+            if fact["listener"] in ("message", "widget-button", "lie-state"):
                 self.ballot.hear(fact["listener"], fact["event"], fact.get("to"), at=fact["at"])
         self.ledger.vote = self.ballot.hear
         self.hub.ledger = self.ledger
@@ -160,6 +160,7 @@ class App:
         self.games = games.Games(data_folder, self.data.settings, self.data.logins, self.account,
                                  lambda: self.eventsub.state == "connected", self.chatbot.say,
                                  lambda wanted: self.reload(lambda overlay: overlay == wanted), self.wheel_timings)
+        self.games.lie.moved = lambda state: self.hub.note("lie-state", state)
         self.exit_code = 0
         self.dashboard_seen = 0.0
         self.window = window.Window(self.data.folder / "window", self.on_close, self.quit, self.to_taskbar,
@@ -1026,7 +1027,7 @@ class App:
         """The Chat Polls fed by the app, with what is needed to tell a vote when one is cast."""
         found = {}
         for ident, one in self.replays().items():
-            if one["overlay"] != "live-chat-poll":
+            if one["overlay"] not in ("live-chat-poll", "live-spot-the-lie"):
                 continue
             values = self.field_data(dict(one, id=ident))
             try:
@@ -1034,7 +1035,8 @@ class App:
             except (TypeError, ValueError):
                 duration = 45
             found[ident] = {"command": str(values.get("command") or "!vote").strip().lower(), "duration": duration,
-                            "anywhere": values.get("matchMode") == "contains", "mods": values.get("whoCanManage") != "broadcaster"}
+                            "anywhere": values.get("matchMode") == "contains", "mods": values.get("whoCanManage") != "broadcaster",
+                            "lie": one["overlay"] == "live-spot-the-lie"}
         return found
 
     def needed_facts(self):
@@ -1046,14 +1048,16 @@ class App:
                 continue
             words = {str(v).strip().lower() for v in values.values() if str(v).strip().startswith("!") and " " not in str(v).strip()}
             counts = '-latest"' in self.library.read(self.library.base(found["overlay"]), "widget.js")
-            wanted.append((ident, found.get("since", 0), words, counts))
+            wanted.append((ident, found.get("since", 0), words, counts, found["overlay"] == "live-spot-the-lie"))
 
         def needed(fact):
             first = ""
             if fact["listener"] == "message":
                 first = (str((fact["event"].get("data") or {}).get("text") or "").split() or [""])[0].lower()
-            return any(fact["at"] >= since and (fact.get("to") == ident or first in words or (counts and fact["listener"] in ledger.COUNTED))
-                       for ident, since, words, counts in wanted)
+            vote = fact["listener"] == "message" and bool(first) and not first.startswith("!")
+            return any(fact["at"] >= since and (fact.get("to") == ident or first in words or (counts and fact["listener"] in ledger.COUNTED)
+                                                or (lies and (vote or fact["listener"] == "lie-state")))
+                       for ident, since, words, counts, lies in wanted)
         return needed
 
     def variants(self):

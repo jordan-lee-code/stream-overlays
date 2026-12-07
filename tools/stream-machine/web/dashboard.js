@@ -599,7 +599,7 @@
     if (["now-playing", "song-queue"].indexOf(d.instance.overlay) !== -1 && !state.remote) view.appendChild(beatCard(id, d.instance, frame));
 
     // The two games run inside the app, so there is no address to give: only whether it is listening to chat.
-    var game = { "giveaway-wheel": "wheel", "spot-the-lie": "lie" }[d.instance.overlay];
+    var game = { "giveaway-wheel": "wheel", "spot-the-lie": "lie", "live-spot-the-lie": "lie" }[d.instance.overlay];
     if (game && !state.remote) {
       var playing = el("input", { type: "checkbox", id: "play-game", checked: state.games[game] });
       playing.addEventListener("change", function () { api("games/" + game + "/on", { on: playing.checked }).then(load).catch(function (e) { playing.checked = !playing.checked; failed(e); }); });

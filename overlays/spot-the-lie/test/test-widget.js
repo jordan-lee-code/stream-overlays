@@ -1210,6 +1210,17 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(note() === "", "a reload clears the message");
   served = null; reply = null; after = null;
 
+  console.log("\n[handed a step, with no server to ask]");
+  load(); await wait(5);
+  const told = (state) => window.dispatchEvent(new CustomEvent("onEventReceived", { detail: { listener: "lie-state", event: state } }));
+  told({ rev: 1, number: 1, who: "Ann", letter: "", lie: "", answers: ["I fly kites", "I eat soap", "I knit"], back: false, undone: null });
+  await wait(5);
+  ok(shown() && labels().join("|") === "I fly kites|I eat soap|I knit", "the first step handed over is shown, not only noted");
+  chat("b", { nick: "amy" }); await wait(5);
+  told({ rev: 2, number: 1, who: "Ann", letter: "B", lie: "I eat soap", answers: ["I fly kites", "I eat soap", "I knit"], back: false, undone: null });
+  await wait(5);
+  ok(winners() === 1 && /1 \/ 1/.test(total()), "and the reveal counts who spotted it");
+
 
   console.log("\n=== " + pass + " passed, " + fail + " failed ===");
   process.exit(fail ? 1 : 0);
