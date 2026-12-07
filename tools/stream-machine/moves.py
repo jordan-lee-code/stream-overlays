@@ -6,6 +6,8 @@ still there and the scene is put right the next time OBS answers."""
 import threading
 import time
 
+from obs import ObsError          # raised inside a job for OBS, so that the connection does not mistake it for its own trouble
+
 # The ones where something fills the screen: it goes across first, and then the game pops out into its corner on top.
 IN_TURN = ("pip", "camera")
 MOVES = {
@@ -237,7 +239,15 @@ class Moves:
                 if queue and self.turns:
                     self.turns.done(who)
 
-    def go(self, obs, move, config):
+    def check(self, move):
+        """Says now, before anything is waited for, why a move could not be made."""
+        config = self.config()
+        if move not in MOVES or not config["game"]:
+            return
+        self.obs.run(lambda obs: self.look(obs, move, config))
+
+    def look(self, obs, move, config):
+        """The scene, its size and the sources a move would use, or why it cannot be made."""
         scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
         video = obs.ask("GetVideoSettings")
         width, height = video.get("baseWidth", 1920), video.get("baseHeight", 1080)
@@ -251,9 +261,13 @@ class Moves:
                                "index": item.get("sceneItemIndex", 0), "enabled": item.get("sceneItemEnabled", True)}
         for part in ("game",) + (("camera",) if move == "camera" else ()):
             if part not in found:
-                raise ValueError(f"{config.get(part)} is not in the scene {scene}, so nothing was moved.")
+                raise ObsError(f"{config.get(part)} is not in the scene {scene}, so nothing was moved.")
             if not found[part]["transform"].get("sourceWidth", 1):
-                raise ValueError(f"{config[part]} has no picture yet, so nothing was moved.")
+                raise ObsError(f"{config[part]} has no picture yet, so nothing was moved. Open what it captures, or check it in OBS, and try again.")
+        return scene, width, height, found
+
+    def go(self, obs, move, config):
+        scene, width, height, found = self.look(obs, move, config)
         now = {part: rect(one["transform"]) for part, one in found.items()}
         planned, lift = plan(move, config, width, height, now)
         places = {part: place for part, place in planned.items() if part in found}

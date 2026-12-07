@@ -594,6 +594,7 @@ class Handler(BaseHTTPRequestHandler):
             app.moves.save(sent)
             return self.json(app.moves.status())
         if rest == ["moves", "try"]:
+            app.moves.check(str(sent.get("move", "")))
             app.moves.start(str(sent.get("move", "")), 5)
             return self.json(app.moves.status())
         if rest == ["moves", "back"]:

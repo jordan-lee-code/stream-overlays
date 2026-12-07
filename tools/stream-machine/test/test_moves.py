@@ -6,6 +6,7 @@ import unittest
 
 import helpers
 import moves
+import obs
 import turns
 from store import Document
 
@@ -25,9 +26,19 @@ class PretendObs:
         self.away, self.sent = False, []
 
     def run(self, work):
+        """Through the app's own handling of what goes wrong, so a message is tested as it will really arrive."""
         if self.away:
-            raise ValueError("OBS could not be reached.")
-        return work(self)
+            raise obs.ObsError("OBS could not be reached.")
+
+        class Socket:
+            def settimeout(self, seconds):
+                pass
+
+            def close(self):
+                pass
+        link = obs.Obs(None, None, connect=lambda *a, **k: Socket())
+        link.address, link.hello = lambda: "", lambda *a: None
+        return link.run(lambda session: work(self))
 
     def find(self, ident):
         return next(i for i in self.items if i["sceneItemId"] == ident)
@@ -194,6 +205,16 @@ class Held(helpers.Case):
         self.made.start("split", 3)
         self.assertEqual(self.obs.places(), before)
         self.assertIn("not in the scene", self.made.problem)
+
+    def test_a_source_with_no_picture_is_named_and_obs_is_not_blamed(self):
+        self.obs.find(2)["sceneItemTransform"].update(sourceWidth=0, sourceHeight=0, width=0.0, height=0.0)
+        before = self.obs.places()
+        with self.assertRaisesRegex(ValueError, "Game has no picture"):
+            self.made.check("split")
+        self.made.start("split", 3)
+        self.assertIn("Game has no picture", self.made.problem)
+        self.assertNotIn("WebSocket", self.made.problem)
+        self.assertEqual(self.obs.places(), before)
 
     def test_a_move_goes_with_a_bit_alert_and_ends_with_it(self):
         self.made.save({"bits": "split"})

@@ -138,6 +138,7 @@
       list.textContent = "Looking for OBS.";
       ui.api("obs/look", {}).then(function (d) {
         list.textContent = "";
+        list.appendChild(p.soft("\u2713 Connected to OBS."));
         var scene = el("select", { "aria-label": "Scene to add to" }, d.scenes.map(function (s) { return el("option", { value: s, text: s, selected: s === d.current }); }));
         list.appendChild(p.row([el("span", { text: "Add to the scene" }), scene]));
         var all = ui.state().overlays.map(function (o) { return { id: o.id, name: o.name, url: o.url, w: 640, h: 480 }; }).concat([{ id: "stage", name: "Stage (reward sounds and pictures)", url: ui.state().stage.url, w: d.width, h: d.height }]);

@@ -34,7 +34,7 @@
         tries.appendChild(row([button("Try", function () { api("moves/try", { move: m.id }).then(showState).catch(ui.failed); }), el("span", { text: m.label })]));
       });
     }
-    function showSetup(d, found) {
+    function showSetup(d, found, trouble) {
       var config = d.config, names = found ? found.sources : [];
       setup.textContent = "";
       function source(key, none) {
@@ -47,7 +47,7 @@
         return el("select", { "aria-label": label }, values.map(function (v) { return el("option", { value: v, text: v.charAt(0).toUpperCase() + v.slice(1).replace("-", " "), selected: v === chosen }); }));
       }
       function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
-      setup.appendChild(soft(found ? "Sources listed are those in the scene " + found.scene + ". Switch scene in OBS and reopen this page to see another's." : "OBS did not answer, so sources cannot be listed. Check the OBS page."));
+      setup.appendChild(soft(found ? "Connected. Sources listed are those in the scene " + found.scene + ". Switch scene in OBS and reopen this page to see another's." : trouble || "Asking OBS what is in your scene."));
       var game = source("game", "Choose it"), camera = source("camera", "No camera"), media = source("media", "Nothing");
       setup.appendChild(line("Your main picture", game, [el("span", { "class": "soft", text: "Your game, or any other source that should make room" })]));
       setup.appendChild(line("Your camera", camera));
@@ -79,7 +79,7 @@
     }
     api("moves").then(function (d) {
       showState(d); showTries(d); showSetup(d, null);
-      api("moves/sources").then(function (found) { showSetup(d, found); }).catch(function () {});
+      api("moves/sources").then(function (found) { showSetup(d, found); }).catch(function (e) { showSetup(d, null, e.message); });
     }).catch(ui.failed);
     ui.onRefresh(function () { api("moves").then(showState).catch(function () {}); });
   }
