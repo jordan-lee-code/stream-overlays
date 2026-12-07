@@ -139,9 +139,9 @@ class LiveVersions(AppCase):
     def test_only_what_the_app_does_not_already_cover_is_offered(self):
         found = self.ask("/api/state")[1]
         offered = {o["name"] for o in found["library"] if not o["replaced"]}
-        for gone in ("stream-goals", "sub-goals", "unified-bar", "counter", "task-list", "reminder", "subathon"):
+        for gone in ("stream-goals", "sub-goals", "unified-bar", "counter", "task-list", "reminder", "subathon", "chat-poll"):
             self.assertNotIn(gone, offered)
-        for kept in ("live-bar", "live-counter", "live-task-list", "live-reminder", "camera", "socials-bar", "alert-box", "chat-poll", "giveaway-wheel"):
+        for kept in ("live-bar", "live-counter", "live-task-list", "live-reminder", "camera", "socials-bar", "alert-box", "live-chat-poll", "giveaway-wheel"):
             self.assertIn(kept, offered)
         self.assertEqual([o["title"] for o in found["library"] if o["title"].startswith("Live ")], [])
         self.add("stream-goals")                                 # one already added, or restored from a backup, still works
@@ -160,6 +160,27 @@ class LiveVersions(AppCase):
         record.tidy()
         self.assertEqual(len(record.facts), 20)
         self.assertEqual(record.facts[0]["n"], kept, "the counter's own command is still there")
+
+    def test_votes_are_kept_while_a_poll_is_open_and_nothing_else_of_chat(self):
+        poll = self.ask("/api/overlays", {"overlay": "live-chat-poll"})[1]["id"]
+        record = self.app.ledger
+        def say(text, who, boss=False):
+            self.app.hub.publish("message", {"data": {"text": text, "nick": who, "badges": [{"type": "broadcaster"}] if boss else []}})
+        kept = lambda: [f["event"]["data"]["text"] for f in self.app.facts_for(poll) if f["listener"] == "message" and f["event"]["data"]["text"]]
+        for who in ("ann", "bea", "cal"):
+            say("1", who)
+        self.assertEqual(kept(), [], "no poll is open")
+        say("!vote Pizza, Tacos", "ann")                           # a viewer cannot open one
+        say("pizza", "ann")
+        say("!vote 30s Pizza, Tacos", "me", boss=True)
+        for text, who in (("tacos", "ann"), ("B", "bea"), ("#1", "cal"), ("i love pizza so much", "cal"), ("3", "cal"), ("hello there", "bea")):
+            say(text, who)
+        self.assertEqual(kept(), ["!vote Pizza, Tacos", "!vote 30s Pizza, Tacos", "tacos", "B", "#1"])
+        now = self.app.ballot.clock
+        self.app.ballot.clock = lambda: now() + 200
+        say("pizza", "bea")
+        self.assertEqual(kept()[-1], "#1", "the poll has long since closed")
+        self.assertEqual(record.facts[-1]["n"], record.facts[-1]["n"])
 
     def test_every_counting_overlay_has_a_live_version(self):
         bases = {made["base"] for made in self.app.library.natives().values()}

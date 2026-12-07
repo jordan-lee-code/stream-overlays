@@ -1,0 +1,10 @@
+{
+  "title": "Chat Poll",
+  "description": "A poll you start from chat with !vote, counted by Stream Machine, so its source can be closed or opened late without losing a vote.",
+  "category": "chat",
+  "base": "chat-poll",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

@@ -27,7 +27,8 @@ import actions          # noqa: E402
 import assets           # noqa: E402
 import autobackup       # noqa: E402
 import beat             # noqa: E402
-import backup           # noqa: E402
+import backup
+import ballot           # noqa: E402
 import canvases         # noqa: E402
 import chatbot          # noqa: E402
 import dataset          # noqa: E402
@@ -117,6 +118,11 @@ class App:
         except OSError:
             pass                                        # the ready check says so, and the app still opens
         self.ledger = ledger.Ledger(self.data.ledger, needed=self.needed_facts)
+        self.ballot = ballot.Ballot(self.polls)
+        for fact in self.ledger.since(time.time() - 1800):                # a poll that was open when the app closed
+            if fact["listener"] in ("message", "widget-button"):
+                self.ballot.hear(fact["listener"], fact["event"], fact.get("to"), at=fact["at"])
+        self.ledger.vote = self.ballot.hear
         self.hub.ledger = self.ledger
         self.dataset = dataset.Dataset(self.data.dataset, self.history, self.goals.current)
         self.dataset.adopted, self.dataset.began, self.dataset.corrected = self.take_in, self.start_over, self.put_right
@@ -1015,6 +1021,21 @@ class App:
         """Every overlay, marking those that a version counted by the app has taken the place of. They are no longer offered,
         though one already added carries on as it was."""
         return [dict(found, replaced=bool(self.live_form(found["name"]))) for found in self.library.all()]
+
+    def polls(self):
+        """The Chat Polls fed by the app, with what is needed to tell a vote when one is cast."""
+        found = {}
+        for ident, one in self.replays().items():
+            if one["overlay"] != "live-chat-poll":
+                continue
+            values = self.field_data(dict(one, id=ident))
+            try:
+                duration = max(5, min(600, int(float(values.get("duration") or 45))))
+            except (TypeError, ValueError):
+                duration = 45
+            found[ident] = {"command": str(values.get("command") or "!vote").strip().lower(), "duration": duration,
+                            "anywhere": values.get("matchMode") == "contains", "mods": values.get("whoCanManage") != "broadcaster"}
+        return found
 
     def needed_facts(self):
         """What of the record a count that runs across streams is built from, so that tidying never takes it away."""

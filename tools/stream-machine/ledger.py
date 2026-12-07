@@ -1,7 +1,7 @@
 """The central record of everything that counts, in the order it happened.
 
 Every number a live overlay shows comes from here. A sub, gift, cheer, tip, raid, follow or redemption is written down once,
-with the commands given in chat and each person's first message. A live overlay keeps nothing: when its browser source loads,
+with the commands given in chat, each person's first message, and the votes in a Chat Poll while one is open. A live overlay keeps nothing: when its browser source loads,
 it is played the part of this record that its count covers, and then hears each new thing as it happens.
 
 It is kept as one line of JSON for each thing, added to the end, so that writing it costs the same on the thousandth cheer as
@@ -21,6 +21,7 @@ CHATTERS = 5000
 class Ledger:
     def __init__(self, path, clock=time.time, needed=lambda: lambda fact: False):
         self.path, self.clock, self.needed = path, clock, needed
+        self.vote = lambda listener, event, to=None: False      # whether a message is a vote in a poll that is open
         self.lock = threading.RLock()
         self.facts, self.n, self.spoke = [], 0, set()
         self.load()
@@ -57,16 +58,20 @@ class Ledger:
                 out.write(json.dumps(fact, ensure_ascii=False) + "\n")
         os.replace(spare, self.path)
 
-    def wanted(self, listener, event):
+    def wanted(self, listener, event, to=None):
         """What of this is worth writing down, or None. Ordinary chat is never kept: only commands, bits shown in a message,
-        and that somebody spoke."""
+        votes while a poll is open, and that somebody spoke."""
         if listener in COUNTED:
             return event
         if listener != "message":
-            return event if listener == "widget-button" else None
+            if listener != "widget-button":
+                return None
+            self.vote(listener, event, to)
+            return event
+        voted = self.vote(listener, event, to)
         data = event.get("data") or {}
         tags = data.get("tags") or {}
-        if str(data.get("text") or "").lstrip().startswith("!") or tags.get("bits") or tags.get("msg-id"):
+        if voted or str(data.get("text") or "").lstrip().startswith("!") or tags.get("bits") or tags.get("msg-id"):
             return event
         who = str(data.get("nick") or data.get("displayName") or "").lower()
         if not who or who in self.spoke:
@@ -79,7 +84,7 @@ class Ledger:
     def record(self, listener, event, to=None):
         """Writes something down, if it is a thing that is kept. Returns its number, or None."""
         with self.lock:
-            kept = self.wanted(listener, event)
+            kept = self.wanted(listener, event, to)
             if kept is None:
                 return None
             self.n += 1
