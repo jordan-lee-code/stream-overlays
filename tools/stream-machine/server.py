@@ -58,7 +58,7 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
     instance = instance or app.instance(ident)
     name = instance["overlay"]
     nonce = secrets.token_urlsafe(16)
-    config = {"id": ident, "overlay": name, "preview": preview, "rev": instance["rev"],
+    config = {"id": ident, "overlay": name, "preview": preview, "rev": app.rev_of(instance) if instance["rev"] else "",
               "fieldData": app.pointed(instance, app.field_data(instance) if preview else app.live_field_data(instance)),
               "channel": app.channel()}
     made = app.library.native(name)
@@ -770,7 +770,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             made = self.app.library.native(instance["overlay"])
             client.events = not made or bool(made.get("own"))
-        client.send({"t": "layout", "canvas": board} if board else {"t": "hello", "rev": instance["rev"]})
+        client.send({"t": "layout", "canvas": board} if board else {"t": "hello", "rev": self.app.rev_of(instance)})
         try:
             while True:
                 try:

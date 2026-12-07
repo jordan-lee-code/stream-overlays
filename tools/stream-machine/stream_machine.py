@@ -186,6 +186,10 @@ class App:
 
     # ---- the overlays that have been set up ------------------------------------------------------------------------
 
+    def rev_of(self, instance):
+        """What a browser source compares to know it should load again: its settings' revision, and the code it runs."""
+        return f"{instance.get('rev', '')}-{self.library.stamp(instance['overlay'])}"
+
     def instances(self):
         return self.data.settings.get("overlays", {})
 
@@ -223,7 +227,7 @@ class App:
             every[ident]["beat"] = beat.tidy(sent, every[ident].get("beat"))
             every[ident]["rev"] = secrets.token_hex(4)
             self._keep(every)
-            self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
+            self.hub.tell({"t": "hello", "rev": self.rev_of(every[ident])}, instance=ident)
             return every[ident]["beat"]
 
     def wheel_timings(self):
@@ -299,7 +303,7 @@ class App:
                 every[ident]["rev"] = secrets.token_hex(4)
             self._keep(every)
             for ident in reload:
-                self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
+                self.hub.tell({"t": "hello", "rev": self.rev_of(every[ident])}, instance=ident)
 
     # ---- what Twitch tells the rest of the app -----------------------------------------------------------------------
 
@@ -962,7 +966,7 @@ class App:
             self._keep(every)
             self.games.retime()
             if every[ident]["rev"] != instance["rev"]:
-                self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)   # open ones load again
+                self.hub.tell({"t": "hello", "rev": self.rev_of(every[ident])}, instance=ident)   # open ones load again
             return {"id": ident, "name": every[ident]["name"], "settings": every[ident]["settings"]}
 
     def live_form(self, overlay):
@@ -1003,7 +1007,7 @@ class App:
                 every[ident]["rev"] = secrets.token_hex(4)
             self._keep(every)
             for ident in wanted:
-                self.hub.tell({"t": "hello", "rev": every[ident]["rev"]}, instance=ident)
+                self.hub.tell({"t": "hello", "rev": self.rev_of(every[ident])}, instance=ident)
 
     def start_again(self, ident):
         """One live version starts its count from nothing."""

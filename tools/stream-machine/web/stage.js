@@ -3,7 +3,7 @@
  * given. A walk-on can also start partway into a track and fade, put its video where chosen, show a layer and add an effect. */
 (function () {
   "use strict";
-  var waiting = [], busy = false, wait = 1000;
+  var waiting = [], busy = false, wait = 1000, seen = "";    // the code this page was loaded with
   var picture = document.getElementById("picture"), words = document.getElementById("words"), video = document.getElementById("video");
   var layer = document.getElementById("layer"), effects = document.getElementById("effects");
   var FADE = 0.8;
@@ -126,7 +126,7 @@
   function connect() {
     var socket = new WebSocket("ws://" + window.location.host + "/ws?overlay=stage");
     socket.onopen = function () { wait = 1000; socket.send(JSON.stringify({ t: "ready" })); };
-    socket.onmessage = function (e) { var m = JSON.parse(e.data); if (m.t === "play" && waiting.length < 20) { waiting.push(m); next(); } else if (m.t === "sound") ping(m); else if (m.t === "quiet") quiet(); };
+    socket.onmessage = function (e) { var m = JSON.parse(e.data); if (m.t === "hello") { if (seen && m.rev !== seen) window.location.reload(); seen = m.rev; } else if (m.t === "play" && waiting.length < 20) { waiting.push(m); next(); } else if (m.t === "sound") ping(m); else if (m.t === "quiet") quiet(); };
     socket.onclose = function () { window.setTimeout(connect, wait); wait = Math.min(wait * 2, 10000); };
   }
   connect();

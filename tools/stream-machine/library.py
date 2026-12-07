@@ -1,6 +1,7 @@
 """Finds the overlays and reads them. An overlay is used exactly as it is written for StreamElements, so nothing here
 changes one. In a downloaded copy of the app they sit in its own overlays folder, and in a copy of the whole project
 they are two folders up."""
+import hashlib
 import json
 import os
 import re
@@ -9,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 FILES = {"widget.js": "text/javascript", "widget.css": "text/css"}
+WEB = Path(__file__).resolve().parent / "web"
 # The app's own live overlays, which are drawn from its dataset and are not StreamElements widgets. Each borrows the page,
 # the stylesheet and the settings of the overlay it grew from, and brings its own script.
 NATIVE = HERE / "native"
@@ -35,6 +37,7 @@ IN_APP = {"giveaway-wheel": "A giveaway wheel run by Stream Machine: it collects
 
 class Library:
     def __init__(self, folder):
+        self.stamps = {}                  # overlay -> what its code was when first asked
         self.folder = Path(folder) if folder else None
 
     def design_code(self):
@@ -111,6 +114,22 @@ class Library:
                                        "options": {"stream": "This stream, starting afresh with the next", "reset": "Across streams, until you start it again"}}, **fields)
             return json.dumps(fields, ensure_ascii=False)
         return (self.folder / name / "widget" / file).read_text(encoding="utf-8")
+
+    def stamp(self, name):
+        """Something that changes when the code an overlay's page runs changes, so that a source left open across an
+        update loads again by itself."""
+        if name not in self.stamps:
+            made = hashlib.sha256()
+            if name == "stage":
+                files = [WEB / "stage.html", WEB / "stage.js", WEB / "level.js"]
+            else:
+                files = [WEB / script for script in ("shim.js", "native.js", "replay.js", "level.js")]
+                for file in ("widget.html", "widget.css", "widget.js"):
+                    made.update(self.read(name, file).encode())
+            for path in files:
+                made.update(path.read_bytes())
+            self.stamps[name] = made.hexdigest()[:10]
+        return self.stamps[name]
 
     def fields(self, name):
         return json.loads(self.read(name, "fields.json"))

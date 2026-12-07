@@ -25,6 +25,15 @@ class BitAlerts(AppCase):
         self.assertIn(b"/web/level.js", self.ask("/stage")[1])
         self.assertEqual(self.ask("/web/level.js")[0], 200)
 
+    def test_an_open_source_loads_again_when_the_overlays_code_changes(self):
+        ident = self.ask("/api/overlays", {"overlay": "bit-alerts"})[1]["id"]
+        before = self.app.rev_of(self.app.instance(ident))
+        self.assertIn(f'"rev": "{before}"', self.ask(f"/o/{ident}")[1].decode(), "the page and the app agree while nothing changes")
+        usual = self.app.library.read
+        self.app.library.read = lambda name, file: usual(name, file) + ("/* newer */" if file == "widget.css" else "")
+        self.app.library.stamps.clear()
+        self.assertNotEqual(self.app.rev_of(self.app.instance(ident)), before)
+
     def test_a_cheer_is_given_one_at_random_never_the_same_twice_running(self):
         self.ask("/api/bitalerts", {"alerts": [{"amount": 101, "title": "Offer"}, {"amount": 7}, {"amount": 100, "more": True}]})
         for name in ("a.mp4", "b.mp4", "c.mp4"):
