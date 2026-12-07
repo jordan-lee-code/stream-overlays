@@ -11,6 +11,7 @@ import expressions
 import quotes as quotebook
 import readymade
 import shoutouts
+import teams
 import soundboard
 from twitch import TwitchError
 
@@ -26,7 +27,7 @@ LONGEST = 450
 ALLOW = "Sign out of Twitch and sign in again, so the bot is allowed to do that."
 SPACING = 1.5                     # seconds between two messages, so a busy moment never runs into Twitch's limits
 DEFAULTS = {"commands": [], "timers": [], "liveOnly": True, "builtinHow": "reply",
-            "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False, first=False, people=[])}
+            "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False, first=False, people=[], team=False, skipTeams=[])}
 LOGIN = re.compile(r"^[a-z0-9_]{2,25}$")
 MOST_PEOPLE = 300
 
@@ -88,6 +89,15 @@ def names(given):
     return found
 
 
+def tidy_shoutout(given):
+    """The shoutout settings as they will be saved."""
+    given = given if isinstance(given, dict) else {}
+    skipped = given.get("skipTeams") if isinstance(given.get("skipTeams"), list) else []
+    return dict(shoutouts.tidy(given), raid=given.get("raid") is True, command=given.get("command") is True,
+                minViewers=number(given.get("minViewers"), 0, 100000, 2), first=given.get("first") is True, people=names(given.get("people")),
+                team=given.get("team") is True, skipTeams=[str(name).lower()[:100] for name in skipped[:50]])
+
+
 def tidy(sent):
     """The settings as they will be kept, or a ValueError saying what is wrong with them."""
     if not isinstance(sent, dict):
@@ -127,9 +137,7 @@ def tidy(sent):
                        "lines": number(row.get("lines"), 0, 1000, 5), "on": row.get("on") is not False})
     if len(commands) > 300 or len(timers) > 30:
         raise ValueError("That is more than the bot can look after.")
-    given = sent.get("shoutout") if isinstance(sent.get("shoutout"), dict) else {}
-    shout = dict(shoutouts.tidy(given), raid=given.get("raid") is True, command=given.get("command") is True,
-                 minViewers=number(given.get("minViewers"), 0, 100000, 2), first=given.get("first") is True, people=names(given.get("people")))
+    shout = tidy_shoutout(sent.get("shoutout"))
     builtin = sent.get("builtinHow", "reply")
     return {"builtinHow": builtin if builtin in HOW else "reply", "commands": commands, "timers": timers, "liveOnly": sent.get("liveOnly") is not False, "shoutout": shout}
 
@@ -149,6 +157,7 @@ class ChatBot:
         self.sounds = None             # what plays a command's sound
         self.stream = lambda: "live" if self.live() else ""       # something that names this stream, or nothing while off air
         self.shouting = threading.RLock()
+        self.teams = teams.Teams(account, clock)
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
         if had and not self.settings.get("chatbot_styled"):
@@ -189,6 +198,8 @@ class ChatBot:
         return found
 
     def save(self, sent):
+        if isinstance(sent, dict) and "shoutout" not in sent:          # they have a page of their own, and stay as they are
+            sent = dict(sent, shoutout=self.config()["shoutout"])
         self.settings.set("chatbot", tidy(sent))
 
     def on(self):
@@ -451,17 +462,31 @@ class ChatBot:
         return ranks[level] is None or bool(badges & ranks[level])
 
     def arrived(self, event, background=True):
-        """Somebody on the list saying their first thing in a stream is shouted out, as a raider would be."""
+        """Somebody on the list, or in your stream team, saying their first thing in a stream is shouted out, as a raider
+        would be."""
         login = str(event.get("chatter_user_login") or "").lower()
         if not login or event.get("chatter_user_id") == event.get("broadcaster_user_id"):
             return
         shout = self.config()["shoutout"]
-        if not shout["first"] or login not in shout["people"] or not self.stream():
+        named = shout["first"] and login in shout["people"]
+        skip = shout["skipTeams"]
+        if not named and not (shout["team"] and (self.teams.stale() or self.teams.held(login, skip))):
             return
+        if not self.stream() or self.had(login):
+            return
+
+        def greet():
+            if named or self.teams.has(login, skip):
+                self.welcome(login)
         if background:                           # Twitch's events must not wait while Twitch is asked
-            threading.Thread(target=self.welcome, args=(login,), daemon=True).start()
+            threading.Thread(target=greet, daemon=True).start()
         else:
-            self.welcome(login)
+            greet()
+
+    def had(self, login):
+        """Whether somebody has had a shoutout in the stream that is on."""
+        kept = self.settings.get("shouted", {})
+        return kept.get("stream") == self.stream() and login in kept.get("logins", [])
 
     def claim(self, login):
         """Note that somebody has had a shoutout this stream. False when they already had. Off air nothing is noted."""
@@ -487,6 +512,16 @@ class ChatBot:
         login = str(login).lower()
         if self.claim(login) and not self.shout(login):
             self.unclaim(login)                  # Twitch could not be asked, so their next message tries again
+
+    def save_shoutouts(self, given):
+        """Changes the shoutouts and nothing else of the bot's."""
+        shout = tidy_shoutout(given)
+        self.settings.set("chatbot", dict(self.settings.get("chatbot", {}), shoutout=shout))
+
+    def shoutout_status(self):
+        found = self.teams.refresh()
+        return {"shoutout": self.config()["shoutout"], "on": self.on(), "problem": self.problem, "signedIn": bool(self.account.saved().get("user_id")),
+                "teams": [{"name": t["name"], "display": t["display"], "members": len(t["logins"])} for t in found], "teamProblem": self.teams.problem}
 
     def raid(self, event):
         shout = self.config()["shoutout"]

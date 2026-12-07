@@ -14,7 +14,7 @@
     function place(name) {
       var mine = ui.state().overlays.filter(function (o) { return o.name === name; })[0];
       if (mine) return go("overlay", mine.id);
-      var pages = { "Twitch": "connections", "Song requests": "songs", "Chat bot": "chatbot", "Stage": "sounds", "Reward actions": "rewards", "Walk-ons": "walkons", "Chat protection": "moderation", "OBS": "obs", "Overlays": "add", "StreamElements tips": "connections", "Streamlabs tips": "connections" };
+      var pages = { "Twitch": "connections", "Song requests": "songs", "Chat bot": "chatbot", "Shoutouts": "shoutouts", "Stage": "sounds", "Reward actions": "rewards", "Walk-ons": "walkons", "Chat protection": "moderation", "OBS": "obs", "Overlays": "add", "StreamElements tips": "connections", "Streamlabs tips": "connections" };
       return pages[name] ? go(pages[name]) : null;
     }
     view.appendChild(el("h2", { text: "Home" }));
@@ -31,6 +31,7 @@
     view.appendChild(el("div", { "class": "bigs" }, [
       tile("＋", "Add an overlay", "Goals, alerts, a unified bar and more", go("add")),
       tile("❝", "Chat bot", "Commands, timers, quotes and points", go("chatbot")),
+      tile("✉", "Shoutouts", "Raiders, teammates and favourite people", go("shoutouts")),
       tile("⛨", "Chat protection", "Links, shouting and unwelcome words", go("moderation")),
       ui.state().remote ? null : tile("⚭", "Connections", "Twitch, tips and the rest", go("connections"))]));
     api("ready", {}).then(function (d) {

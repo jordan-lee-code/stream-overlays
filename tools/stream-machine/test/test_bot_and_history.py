@@ -143,6 +143,51 @@ class Bot(helpers.Case):
         with self.assertRaises(ValueError):
             self.set(shoutout={"people": "not a name!"})
 
+    def test_teammates_are_shouted_out_as_they_arrive(self):
+        usual = self.account.helix
+        asked, members = [], [{"user_login": "friend"}, {"user_login": "mate"}]
+
+        def helix(path, method="GET", body=None):
+            if path.startswith("teams"):
+                asked.append(path)
+                if path.startswith("teams/channel"):
+                    return {"data": [{"id": "5", "team_name": "manhands", "team_display_name": "MANHANDS"}]}
+                return {"data": [{"users": members}]}
+            return usual(path, method, body)
+        self.account.helix = helix
+        straight = self.bot.arrived
+        self.bot.arrived = lambda event: straight(event, background=False)
+        say = lambda who: self.hear("hello", chatter_user_login=who)
+        self.set(shoutout={"message": "see {name}"})
+        say("mate")
+        self.assertEqual((asked, self.account.announced()), ([], []), "nothing is asked while it is off")
+        self.set(shoutout={"team": True, "message": "see {name}"})
+        say("stranger")
+        say("friend")
+        say("friend")
+        self.assertEqual(len(self.account.announced()), 1)
+        self.assertEqual(asked, ["teams/channel?broadcaster_id=42", "teams?id=5"], "the list is held on to")
+        status = self.bot.shoutout_status()
+        self.assertEqual(status["teams"], [{"name": "manhands", "display": "MANHANDS", "members": 2}])
+        members.append({"user_login": "newcomer"})
+        self.now[0] += 601
+        say("newcomer")
+        self.assertEqual(len(self.account.announced()), 2, "a new teammate is picked up")
+        self.set(shoutout={"team": True, "skipTeams": ["manhands"]})
+        say("mate")
+        self.assertEqual(len(self.account.announced()), 2, "an unticked team is left alone")
+
+    def test_a_team_that_cannot_be_looked_up_says_so_and_the_chat_bot_page_leaves_shoutouts_alone(self):
+        self.account.error = twitch.TwitchError("no", 500)
+        status = self.bot.shoutout_status()
+        self.assertEqual(status["teams"], [])
+        self.assertIn("could not be looked up", status["teamProblem"])
+        self.account.error = None
+        self.bot.save_shoutouts({"raid": True, "people": "friend"})
+        self.set(commands=[{"name": "!a", "reply": "b"}])
+        self.assertEqual((self.bot.config()["shoutout"]["raid"], self.bot.config()["shoutout"]["people"]), (True, ["friend"]))
+        self.assertEqual([c["name"] for c in self.bot.config()["commands"]], ["!a"])
+
     def test_a_raid_is_shouted_out(self):
         self.set(shoutout={"raid": True, "minViewers": 5, "message": "see {name} ({viewers})"})
         self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 3})

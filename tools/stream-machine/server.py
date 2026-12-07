@@ -274,7 +274,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(assets.folders(query.get("path", [""])[0]))
             if rest == ["themes"]:
                 return self.json({"themes": app.themes.all(), "default": app.themes.default()})
-            simple = {"control": app.control, "chatbot": app.chatbot.status, "history": app.history.summary,
+            simple = {"control": app.control, "shoutouts": app.chatbot.shoutout_status, "chatbot": app.chatbot.status, "history": app.history.summary,
                       "actions": lambda: {"rules": app.actions.rules(), "problem": app.actions.problem},
                       "obs": lambda: {"address": app.obs.address(), "password": bool(app.data.logins.get("obs", {}))},
                       "ready": app.ready}
@@ -452,6 +452,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"said": app.stream.chat_mode(str(sent.get("mode", "")), sent.get("on") is True)["said"], "modes": app.stream.chat_modes()})
         if rest == ["stream", "clear"]:
             return self.json(app.stream.clear_chat())
+        if rest == ["shoutouts"]:
+            app.chatbot.save_shoutouts(sent.get("shoutout"))
+            return self.json(app.chatbot.shoutout_status())
         if rest == ["chatbot"]:
             app.chatbot.save(sent)
             return self.json({})
