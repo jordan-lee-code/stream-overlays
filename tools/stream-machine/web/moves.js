@@ -44,8 +44,11 @@
 
     function showState(d) {
       state.textContent = "";
-      var words = d.playing ? d.playing + " is on." : d.waiting ? "The scene still needs putting back." : "Everything is where you left it.";
-      state.appendChild(row([button("Put the scene back", function () { api("moves/back", {}).then(showState).catch(ui.failed); }, d.playing || d.waiting ? "primary" : ""), el("span", { "class": "soft", text: words })]));
+      var moved = Object.keys(d.moved);
+      var words = moved.length ? "Moved: " + moved.map(function (scene) { return scene + " (" + d.moved[scene] + ")"; }).join(", ") + "." : "Every scene is as you set it up.";
+      function back(every) { return function () { api("moves/back", { every: every }).then(function () { window.setTimeout(function () { api("moves").then(showState); }, 900); }).catch(ui.failed); }; }
+      state.appendChild(row([button("Put this scene back", back(false), moved.length ? "primary" : ""), moved.length > 1 ? button("Put every scene back", back(true)) : null,
+        el("span", { "class": "soft", text: words })]));
       if (d.problem) state.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
     }
 
@@ -93,7 +96,7 @@
         var a = sources(one.a, "Choose A", "Source A"), b = sources(one.b, "Nothing", "Source B");
         var side = select([["left", "A on the left"], ["right", "A on the right"]], one.side, "Side");
         var corner = select(data.corners.map(function (c) { return [c, "A " + c.replace("-", " ")]; }), one.corner, "Corner");
-        var seconds = el("input", { type: "number", min: 3, max: 600, value: one.seconds || "", placeholder: data.config.seconds, "aria-label": "Seconds", style: "width:70px" });
+        var seconds = el("input", { type: "number", min: 3, max: 600, value: one.seconds || "", placeholder: "stays", "aria-label": "Seconds", style: "width:80px" });
         var bWrap = labelled("B", b), node;
         function shape() {
           bWrap.hidden = ALONE.indexOf(move.value) !== -1;
@@ -123,7 +126,7 @@
         add({ name: name, move: "split", a: "", b: "", side: "left", corner: data.corners[0], seconds: 0 });
         save().then(function () { showList(); }).catch(ui.failed);
       }, "primary")]));
-      listing.appendChild(soft(here ? "Changes are kept as you make them. Try runs a move for five seconds; use it before you are live." :
+      listing.appendChild(soft(here ? "Changes are kept as you make them. A move stays until you ask for another or put the scene back; give it seconds only if it should undo itself. Try really makes the move, so use it before you are live." :
         "Changes are kept as you make them. To try these, switch OBS to " + scene + " and press Look again."));
     }
 
@@ -170,25 +173,23 @@
       setup.textContent = "";
       function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
       var fill = tick("Trim each picture to fill its space, so there are no black bars", config.fill);
-      var seconds = el("input", { type: "number", min: 3, max: 600, value: config.seconds, "aria-label": "Usual seconds", style: "width:80px" });
       var bits = chooser(ui, config.bits), clips = chooser(ui, config.clips);
       choosers = [bits, clips];
       var on = tick("You and moderators can type a command in chat", config.on);
       var word = el("input", { type: "text", value: config.word, "aria-label": "Chat word", style: "width:120px" });
       setup.appendChild(fill.node);
-      setup.appendChild(row([el("span", { text: "A move usually lasts" }), seconds, el("span", { text: "seconds" })]));
       setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a bit alert plays" }), bits]));
       setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a clip shoutout plays" }), clips]));
-      setup.appendChild(soft("Those make the move of that name in whichever scene is showing. A scene without one stays as it is."));
+      setup.appendChild(soft("Those make the move of that name in whichever scene is showing, for as long as the alert or clip plays, then return it to how it was. A scene without one stays as it is."));
       setup.appendChild(row([on.node, word]));
-      setup.appendChild(soft("For example " + config.word + " split, " + config.word + " split 60 or " + config.word + " back. Channel point rewards, When things happen and Shortcuts can make a move too."));
+      setup.appendChild(soft("For example " + config.word + " split, " + config.word + " split 60 to have it undo itself, or " + config.word + " back. Channel point rewards, When things happen and Shortcuts can make a move too."));
       var edged = ui.state().overlays.some(function (o) { return o.overlay === "move-edge"; });
       setup.appendChild(row([el("span", { "class": "soft", text: edged ? "The Move Edge overlay draws along the seam. Keep its source over the whole canvas, above both pictures." :
         "For an edge that looks to pull the new picture across, add the Move Edge overlay over your whole canvas, above both pictures." }),
         edged ? null : button("Add the edge", function () { api("overlays", { overlay: "move-edge" }).then(function (r) { return ui.dressNew(r.id); }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put it in OBS from its page, as large as the canvas."); ui.go("moves"); }).catch(ui.failed); })]));
       setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
       setup.appendChild(row([button("Save", function () {
-        api("moves", { fill: fill.box.checked, seconds: parseInt(seconds.value, 10), bits: bits.value, clips: clips.value, on: on.box.checked, word: word.value })
+        api("moves", { fill: fill.box.checked, bits: bits.value, clips: clips.value, on: on.box.checked, word: word.value })
           .then(function (r) { data = r; ui.toast("Saved."); showState(r); showSetup(); }).catch(ui.failed);
       }, "primary")]));
     }

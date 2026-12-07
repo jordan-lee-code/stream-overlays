@@ -121,7 +121,7 @@ class Held(helpers.Case):
             self.assertNotEqual(self.obs.places(), before, move)
             self.assertTrue(self.made.put_back(slide=True), move)
             self.assertEqual(self.obs.places(), before, move)
-            self.assertEqual(self.note.get("items"), [], move)
+            self.assertEqual(self.made.layouts(), {}, move)
 
     def test_split_screen_gives_each_half(self):
         self.during("split")
@@ -289,14 +289,70 @@ class Held(helpers.Case):
         self.assertTrue(again.put_back())
         self.assertEqual(self.obs.places(), before)
 
-    def test_a_whole_move_runs_and_ends_by_itself(self):
+    def test_a_move_stays_until_something_else_is_asked_for(self):
         before = self.obs.places()
+        self.made.start("split")
+        split = self.obs.places()
+        self.assertNotEqual(split, before)
+        self.assertEqual((self.made.playing, self.made.problem), (None, ""))
+        self.assertEqual(self.made.status()["moved"], {"Gaming": "split"})
+        self.made.back()
+        self.assertEqual((self.obs.places(), self.made.status()["moved"]), (before, {}))
+
+    def test_one_layout_goes_straight_to_the_next_and_back_is_still_the_start(self):
+        before = self.obs.places()
+        for move in ("split", "stack", "pip", "squeeze", "drop", "tiny", "upside", "split", "pip", "split"):
+            self.made.start(move)
+            self.assertEqual((self.made.status()["moved"], self.made.problem), ({"Gaming": move}, ""), move)
+        self.assertEqual(self.obs.find(2)["sceneItemTransform"]["positionX"], 480.0)
+        self.made.back()
+        self.assertEqual(self.obs.places(), before)
+
+    def test_moving_on_does_not_pass_through_where_it_started(self):
+        self.made.start("split")
+        seen = []
+        ask = self.obs.ask
+
+        def watch(kind, data=None):
+            answer = ask(kind, data)
+            if kind == "SetSceneItemTransform" and data["sceneItemId"] == 2:
+                seen.append(moves.rect(self.obs.find(2)["sceneItemTransform"])[:4])
+            return answer
+        self.obs.ask = watch
+        self.made.start("stack")
+        self.assertEqual(len(seen), moves.STEPS)
+        self.assertTrue(all(wide <= 1920 and high <= 1080 and (wide, high) != (1920, 1080) for _, _, wide, high in seen), "never full screen on the way")
+
+    def test_what_the_new_layout_does_not_use_is_put_back(self):
+        before = self.obs.places()
+        self.made.start("split")
+        self.made.start("tiny")
+        self.assertEqual(self.obs.places()["Media"], before["Media"])
+        self.assertEqual([one["name"] for one in self.made.layouts()["Gaming"]["items"]], ["Game"])
+
+    def test_a_timed_move_returns_to_the_layout_before_it(self):
+        self.made.start("split")
+        split = self.obs.places()
         ended = threading.Event()
         ended.wait = lambda timeout=None: False            # the time passes at once
-        self.made.play("split", self.made.config(), 5, ended, False)
-        self.assertEqual(self.made.problem, "")
-        self.assertEqual(self.obs.places(), before)
-        self.assertTrue(any(kind == "SetSceneItemTransform" for kind, _ in self.obs.sent))
+        self.made.play("stack", self.made.config(), 5, ended, False)
+        self.assertEqual((self.obs.places(), self.made.status()["moved"]), (split, {"Gaming": "split"}))
+        self.made.back()
+        before = self.obs.places()
+        self.made.play("stack", self.made.config(), 5, ended, False)
+        self.assertEqual((self.obs.places(), self.made.status()["moved"]), (before, {}), "or to where it started, if it was the first")
+
+    def test_swiping_away_leaves_the_layout_and_its_edge_behind(self):
+        self.made.start("split")
+        split = self.obs.places()
+        seen = []
+        self.made.show_edge = lambda lines: seen.append(list(lines))
+        self.made.swipe("up")
+        self.assertEqual((self.obs.places(), self.made.status()["moved"]), (split, {"Gaming": "split"}))
+        self.assertEqual((seen[-1], self.made.showing), ([], "Chatting"))
+        self.made.swipe("down")
+        self.assertEqual(seen[-1], [{"flat": False, "before": False, "at": 0.5}], "and the edge is there again on return")
+        self.assertEqual(self.made.standing(), {"Gaming": seen[-1]})
 
     def test_nothing_moves_when_the_game_is_not_in_the_scene(self):
         self.lists(a="Elsewhere")

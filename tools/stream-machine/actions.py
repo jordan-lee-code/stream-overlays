@@ -75,7 +75,7 @@ class Actions:
             self.say(fill(rule["message"], user=user, input=said[:200], reward=rule["reward"]))
         if rule.get("move") and self.moves:
             try:
-                self.moves.start(rule["move"], rule["seconds"])
+                self.moves.start(rule["move"])                  # the layout stays, until something else is asked for
             except ValueError as error:
                 self.problem = str(error)
         if rule["scene"]:

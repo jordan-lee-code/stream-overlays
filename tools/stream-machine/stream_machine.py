@@ -325,6 +325,8 @@ class App:
             values["live"] = self.values.snapshot()
         if overlay == "viewer-queue":
             values["lobby"] = self.lobby.state()
+        if overlay == "move-edge":
+            values["edge"] = self.edge_now()
         made = self.library.replayed(overlay)
         if made:
             values.update(made.get("force") or {})
@@ -998,7 +1000,11 @@ class App:
         """Where the seam of a scene move is now, for the overlays that draw along it."""
         for ident, found in self.instances().items():
             if found.get("overlay") == "move-edge":
-                self.hub.tell({"t": "event", "listener": "move-edge", "event": {"lines": lines}}, instance=ident)
+                self.hub.tell({"t": "event", "listener": "move-edge", "event": self.edge_now(lines)}, instance=ident)
+
+    def edge_now(self, lines=()):
+        """The seam as it is moving, which scene that is, and what every moved scene has been left with."""
+        return {"lines": list(lines), "scene": self.moves.showing, "standing": self.moves.standing()}
 
     def tell_lobby(self):
         """The queue has changed, so the sources showing it are told."""
@@ -1583,7 +1589,6 @@ class App:
 
     def start(self):
         self.hotkeys.begin()
-        threading.Thread(target=self.moves.put_back, daemon=True).start()   # a move cut short last time is undone
         self.ads.start()
         threading.Thread(target=self.watch_values, daemon=True).start()
         if self.speech.config()["on"] or (self.bit_sources() and self.bits.options()["aloud"]):
@@ -1619,8 +1624,7 @@ class App:
         self.quit()
 
     def close(self):
-        self.moves.back()
-        self.moves.put_back()
+        self.moves.take_over()                               # a layout stays as it was left
         self.window.close()
         self.hotkeys.close()
         self.ads.stopped.set()

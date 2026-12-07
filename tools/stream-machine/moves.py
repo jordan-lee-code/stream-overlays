@@ -1,9 +1,9 @@
-"""Scene moves: OBS slides one source, A, aside to bring in another, B, and then puts them back exactly where they were.
+"""Scene moves: OBS slides one source, A, aside to bring in another, B. The new layout stays until another is asked for.
 A and B can be any two sources in the scene: a game, a camera, a video, a chat window. Each scene has its own list of
 moves, each with a name, so the same name can bring in something different from one scene to the next.
 
-Where everything was is written down before anything moves. If OBS closes, or the app does, part way through, the note is
-still there and the scene is put right the next time OBS answers."""
+Where everything was before the first move in a scene is written down before anything moves, and kept until the scene is
+put back, however many layouts come in between and even if the app or OBS is closed."""
 import re
 import threading
 import time
@@ -150,7 +150,7 @@ def row(sent):
         raise ValueError(f"{name} cannot be a name. Use letters, numbers and hyphens, and not the words back or swipe.")
     seconds = sent.get("seconds") or 0
     if not isinstance(seconds, int) or seconds and not 3 <= seconds <= LONGEST:
-        raise ValueError(f"{name}: a move lasts from 3 to {LONGEST} seconds, or leave it empty for the usual.")
+        raise ValueError(f"{name}: give from 3 to {LONGEST} seconds, or leave it empty for the move to stay.")
     return {"name": name, "move": sent["move"], "a": str(sent.get("a", "")).strip()[:200], "b": str(sent.get("b", "")).strip()[:200],
             "seconds": seconds, "side": "right" if sent.get("side") == "right" else "left",
             "corner": sent["corner"] if sent.get("corner") in CORNERS else CORNERS[0]}
@@ -161,8 +161,10 @@ class Moves:
         self.settings, self.undo, self.obs, self.turns = settings, undo, obs, turns
         self.sleep, self.background = sleep, background
         self.lock = threading.RLock()
-        self.one = threading.Lock()                  # one move at a time
-        self.playing = None                          # (name, the event that ends it)
+        self.one = threading.RLock()                 # one thing moving at a time
+        self.playing = None                          # (name, the event that ends it), for a move with an end to it
+        self.replaced = set()                        # ends belonging to moves something else has taken over from
+        self.showing = ""                            # the scene last moved or swiped to
         self.with_ticket = {}
         self.problem = ""
         self.show_edge = lambda lines: None          # told where the seam is, for the Move Edge overlay
@@ -170,7 +172,7 @@ class Moves:
     # ---- settings ----------------------------------------------------------------------------------------------------
 
     def config(self):
-        usual = {"on": False, "word": "!move", "seconds": 20, "fill": True, "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500}
+        usual = {"on": False, "word": "!move", "fill": True, "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500}
         return dict(usual, **self.settings.get("moves", {}))
 
     def names(self, config=None):
@@ -196,11 +198,6 @@ class Moves:
             if not word.startswith("!") or len(word) < 2 or " " in word:
                 raise ValueError("The chat word starts with ! and has no spaces.")
             kept["word"] = word
-        if "seconds" in sent:
-            seconds = sent["seconds"]
-            if not isinstance(seconds, int) or not 3 <= seconds <= LONGEST:
-                raise ValueError(f"A move lasts from 3 to {LONGEST} seconds.")
-            kept["seconds"] = seconds
         if "feed" in sent:
             if not isinstance(sent["feed"], list) or len(sent["feed"]) > 100:
                 raise ValueError("That is not a list of scenes.")
@@ -221,7 +218,7 @@ class Moves:
         playing, config = self.playing, self.config()
         return {"config": config, "kinds": [{"id": key, "label": label} for key, label in MOVES.items()], "names": self.names(config),
                 "corners": list(CORNERS), "playing": playing[0] if playing else "", "problem": self.problem,
-                "waiting": bool(self.undo.get("items"))}
+                "moved": {scene: kept["name"] for scene, kept in self.layouts().items()}}
 
     def sources(self, scene=""):
         """The scenes OBS has, and what is in one of them (the one showing, unless another is named)."""
@@ -237,17 +234,47 @@ class Moves:
                     "height": video.get("baseHeight", 1080), "sources": [str(item.get("sourceName", "")) for item in items][::-1]}
         return self.obs.run(work)
 
+    # ---- what is moved -----------------------------------------------------------------------------------------------
+
+    def layouts(self):
+        """scene -> the layout it is in now, with how everything in it was before the first move."""
+        return self.undo.get("layouts") or {}
+
+    def remember(self, scene, kept):
+        every = self.layouts()
+        if kept:
+            every[scene] = kept
+        else:
+            every.pop(scene, None)
+        self.undo.set("layouts", every)
+
+    def standing(self):
+        """The edges each moved scene is left with, for the Move Edge overlay to show whenever that scene is."""
+        found = {}
+        for scene, kept in self.layouts().items():
+            seam = kept.get("seam")
+            if not seam:
+                continue
+            if seam["move"] in IN_TURN:
+                found[scene] = [outline(seam["a"][1], *seam["size"])]
+            else:
+                places = {"a": seam["a"][1], **({"b": seam["to"]} if seam["to"] else {})}
+                found[scene] = edges(seam["move"], seam, places, *seam["size"])
+        return found
+
     # ---- moving ------------------------------------------------------------------------------------------------------
 
     def start(self, name, seconds=None, queue=True, until=None):
-        """Make the move of this name in the scene showing. It ends after `seconds`, or when `until` is set, and either way
-        when `back` is called."""
+        """Make the move of this name in the scene showing. The layout stays, unless `seconds` or `until` give it an end, in
+        which case the scene then goes back to what it was before this move."""
         name = str(name).lower()
         config = self.config()
         if name.startswith("swipe-") and name[6:] in SWIPES:
             return self.swipe(name[6:])
         if name not in self.names(config) and name not in MOVES:
             raise ValueError(f"No move is called {name}. Add one on the Scene moves page.")
+        if self.playing and until is None:
+            self.take_over()
         ended = until or threading.Event()
         work = lambda: self.play(name, config, seconds, ended, queue, until is not None)
         if self.background:
@@ -256,51 +283,64 @@ class Moves:
             work()
         return ended
 
+    def take_over(self):
+        """Something else has been asked for: a move waiting out its time lets it be, and does not undo itself."""
+        playing = self.playing
+        if playing:
+            self.replaced.add(playing[1])
+            playing[1].set()
+
     def play(self, name, config, seconds, ended, queue, going_with=False):
         who = f"move{id(ended)}"
-        with self.one:
-            if ended.is_set():
-                return
-            self.playing = (name, ended)
-            try:
-                # On its own a move waits its turn like anything else. One going with an alert is part of that alert's turn.
+        try:
+            with self.one:
+                if ended.is_set():
+                    return
+                # On its own a move waits its turn, so as not to happen in the middle of an alert. It holds the turn only
+                # while it is moving. One going with an alert is part of that alert's turn.
                 if queue and self.turns:
                     while not self.turns.ask(who, "silent", who):
                         if ended.wait(0.2):
                             return
-                if not self.put_back():
-                    return                                   # never move on top of a move that is still to be undone
-                found = self.obs.run(lambda obs: self.go(obs, name, config))
-                hold = LONGEST if going_with else max(3, min(LONGEST, int(seconds or found["seconds"] or config["seconds"])))
                 try:
-                    if found["move"] == "spin":
-                        self.obs.run(lambda obs: self.spin(obs, found, min(hold, 12), ended))
-                    else:
-                        waited = 0
-                        while waited < hold and not ended.wait(min(2, hold - waited)):
-                            waited += 2
-                            if queue and self.turns:
-                                self.turns.ask(who, "silent", who)      # still here
+                    found = self.obs.run(lambda obs: self.go(obs, name, config))
                 finally:
-                    self.put_back(slide=True)
-            except NotHere as error:
-                if not going_with:
-                    self.problem = str(error)
-            except ValueError as error:
+                    if queue and self.turns:
+                        self.turns.done(who)
+                self.problem = ""
+                hold = LONGEST if going_with else seconds or found["seconds"]
+                if found["move"] != "spin" and not hold:
+                    return
+                self.playing = (name, ended)
+            if found["move"] == "spin":                      # a spin is something that happens, not a place to be
+                self.obs.run(lambda obs: self.spin(obs, found, min(hold or 6, 12), ended))
+            else:
+                ended.wait(max(3, min(LONGEST, int(hold))))
+            with self.one:
+                if ended in self.replaced:
+                    return
+                if found["previous"]:
+                    self.obs.run(lambda obs: self.go(obs, found["previous"], config, found["scene"]))
+                else:
+                    self.put_back(found["scene"], slide=True)
+        except NotHere as error:
+            if not going_with:
                 self.problem = str(error)
-            finally:
+        except ValueError as error:
+            self.problem = str(error)
+        finally:
+            self.replaced.discard(ended)
+            if self.playing and self.playing[1] is ended:
                 self.playing = None
-                if queue and self.turns:
-                    self.turns.done(who)
 
     def check(self, name):
         """Says now, before anything is waited for, why a move could not be made."""
         config = self.config()
         self.obs.run(lambda obs: self.look(obs, str(name).lower(), config))
 
-    def look(self, obs, name, config):
+    def look(self, obs, name, config, scene=""):
         """The scene, the move of that name in it, its size and its two sources, or why it cannot be made."""
-        scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
+        scene = scene or obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
         rows = config["scenes"].get(scene, [])
         one = next((r for r in rows if r["name"] == name), None) or next((r for r in rows if r["move"] == name), None)
         if not one:
@@ -325,50 +365,82 @@ class Moves:
             raise ObsError(f"{one['a']} has no picture yet, so nothing was moved. Open what it captures, or check it in OBS, and try again.")
         return scene, one, width, height, found
 
-    def go(self, obs, name, config):
-        scene, one, width, height, found = self.look(obs, name, config)
+    def go(self, obs, name, config, scene=""):
+        """Takes the scene from however it is now to the named layout."""
+        scene, one, width, height, found = self.look(obs, name, config, scene)
         move, config = one["move"], dict(config, side=one["side"], corner=one["corner"])
-        now = {part: rect(one["transform"]) for part, one in found.items()}
+        old = self.layouts().get(scene) or {}
+        first = {item["id"]: item for item in old.get("items", [])}       # how each was before any move
+        shown = {found[part]["id"]: found[part]["enabled"] for part in found}
+        current = {part: rect(found[part]["transform"]) for part in found}
+        for part in found:
+            if found[part]["id"] in first:
+                found[part] = dict(first[found[part]["id"]], part=part)
+        now = {part: rect(found[part]["transform"]) for part in found}
         planned, lift = plan(move, config, width, height, now)
         places = {part: place for part, place in planned.items() if part in found}
+        ids = {part: found[part]["id"] for part in places}
+        leaving = [item for ident, item in first.items() if ident not in ids.values()]
         coming = entry(move, config, width, height)
+        already = "b" in places and ids["b"] in first and shown[ids["b"]]
         if coming and "b" in places:
             found["b"]["from"] = list(coming)
         fill = config["fill"]
         # The seam is worked out even with nothing chosen to fill the space, so the edge still leads the way.
-        seam = {"move": move, "side": config["side"], "size": [width, height], "from": list(coming) if coming else None,
+        seam = {"move": move, "side": config["side"], "size": [width, height],
+                "from": list(current["b"] if already else coming) if coming else None,
                 "to": list(planned["b"]) if "b" in planned else None,
-                "a": [list(now["a"]), list(planned.get("a", now["a"]))], "fill": fill}
-        self.undo.set("seam", seam)
+                "a": [list(current["a"]), list(planned.get("a", current["a"]))], "fill": fill}
+        kept = {"name": one["name"], "seam": seam, "items": [found[part] for part in places]}
         # Written down first: whatever happens next, this is how the scene is put back.
-        self.undo.set("scene", scene)
-        self.undo.set("items", [{k: v for k, v in found[part].items()} for part in places])
+        self.remember(scene, dict(kept, items=kept["items"] + leaving))
+        self.showing = scene
+        starts, ends = {}, dict(places)
         for part in places:
-            if not found[part]["enabled"]:
-                if "from" in found[part]:           # put where it comes in from before it can be seen
-                    obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": found[part]["id"], "sceneItemTransform": frame(coming, fill)})
-                obs.ask("SetSceneItemEnabled", {"sceneName": scene, "sceneItemId": found[part]["id"], "sceneItemEnabled": True})
-        if move not in IN_TURN and lift and lift[0] in places and lift[1] in places:
-            self.over(obs, scene, found[lift[0]]["id"], found[lift[1]]["id"])
-        # A source that was not showing has nowhere to slide from, so it grows from where it is going.
-        starts = {part: now[part] if found[part]["enabled"] and now[part][2] and now[part][3] else
-                  (places[part][0], places[part][1], 1, 1, 0) for part in places}
-        if coming and "b" in places:
-            starts["b"] = coming
-        ids = {part: found[part]["id"] for part in places}
+            live = shown[ids[part]] and current[part][2] and current[part][3]
+            if part == "b" and coming and not already:
+                starts[part] = coming
+            else:
+                # A source that was not showing has nowhere to slide from, so it grows from where it is going.
+                starts[part] = current[part] if live else (places[part][0], places[part][1], 1, 1, 0)
+            if not shown[ids[part]]:
+                if part == "b" and coming:                 # put where it comes in from before it can be seen
+                    obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ids[part], "sceneItemTransform": frame(coming, fill)})
+                obs.ask("SetSceneItemEnabled", {"sceneName": scene, "sceneItemId": ids[part], "sceneItemEnabled": True})
+        for number, item in enumerate(leaving):            # what the last layout used and this one does not
+            key = f"leaving{number}"
+            ids[key] = item["id"]
+            starts[key] = rect(obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["id"]})["sceneItemTransform"])
+            ends[key] = tuple(item["from"]) if item.get("from") else rect(item["transform"])
+        for item in sorted(first.values(), key=lambda item: item["index"]):      # the last layout's lifting is undone
+            obs.ask("SetSceneItemIndex", {"sceneName": scene, "sceneItemId": item["id"], "sceneItemIndex": item["index"]})
         follow = lambda share: self.seam_at(seam, share)
         if move in IN_TURN and lift and lift[0] in places and lift[1] in places:
             small, big = lift
             self.over(obs, scene, ids[big], ids[small])
-            self.slide(obs, scene, {big: ids[big]}, starts, places, fill, follow)
+            self.slide(obs, scene, {key: ident for key, ident in ids.items() if key != small}, starts, ends, fill, follow)
             point = (places[small][0], places[small][1], 1, 1, 0)
             obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ids[small], "sceneItemTransform": frame(point, fill)})
             self.over(obs, scene, ids[small], ids[big])
             self.slide(obs, scene, {small: ids[small]}, {small: point}, places, fill,
                        lambda share: self.show_edge([outline(between(point, places[small], share), width, height)]))
         else:
-            self.slide(obs, scene, ids, starts, places, fill, follow)
-        return {"scene": scene, "items": found, "places": places, "move": move, "seconds": one["seconds"]}
+            if lift and lift[0] in places and lift[1] in places:
+                self.over(obs, scene, ids[lift[0]], ids[lift[1]])
+            self.slide(obs, scene, ids, starts, ends, fill, follow)
+        self.leave(obs, scene, leaving)
+        self.remember(scene, kept)
+        return {"scene": scene, "items": found, "places": places, "move": move, "seconds": one["seconds"],
+                "previous": old.get("name", "") if old.get("name") != one["name"] else ""}
+
+    def leave(self, obs, scene, items):
+        """Puts sources exactly as they were before any move touched them."""
+        for item in items:
+            if not item["enabled"]:
+                obs.ask("SetSceneItemEnabled", {"sceneName": scene, "sceneItemId": item["id"], "sceneItemEnabled": False})
+            obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["id"], "sceneItemTransform": restorable(item["transform"])})
+        for item in sorted(items, key=lambda item: item["index"]):
+            obs.ask("SetSceneItemIndex", {"sceneName": scene, "sceneItemId": item["id"], "sceneItemIndex": item["index"]})
 
     def over(self, obs, scene, above, below):
         """Lifts one source over another, if it is not over it already."""
@@ -405,64 +477,73 @@ class Moves:
                                               "sceneItemTransform": {"rotation": turn + (step * 0.025 * 180) % 360}})
             self.sleep(0.025)
 
-    def put_back(self, slide=False):
-        """Returns everything to where it was written down. False if OBS would not answer, and the note is kept."""
-        with self.lock:
-            saved, scene = self.undo.get("items") or [], self.undo.get("scene") or ""
-            seam = self.undo.get("seam")
-            if not saved:
-                return True
-
-            def work(obs):
-                here = {i.get("sceneItemId"): str(i.get("sourceName", "")) for i in
-                        obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []}
-                found = [one for one in saved if here.get(one["id"]) == one["name"]]     # one since removed is left alone
-                if slide and found:
-                    ids, starts = {}, {}
-                    for number, one in enumerate(found):
-                        ids[number] = one["id"]
-                        starts[number] = rect(obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": one["id"]})["sceneItemTransform"])
-                    ends = {number: tuple(one["from"]) if one.get("from") else rect(one["transform"]) if one["enabled"] else
-                            (starts[number][0], starts[number][1], 1, 1, 0) for number, one in enumerate(found)}
-                    fill, follow = bool(seam and seam["fill"]), lambda share: self.seam_at(seam, 1 - share)
-                    small = next((n for n, one in enumerate(found) if one.get("part") == "a"), None)
-                    if seam and seam["move"] in IN_TURN and small is not None and len(found) == 2:
-                        big = 1 - small
-                        point = (starts[small][0], starts[small][1], 1, 1, 0)
-                        self.slide(obs, scene, {small: ids[small]}, starts, {small: point}, fill,
-                                   lambda share: self.show_edge([outline(between(starts[small], point, share), *seam["size"])]))
-                        self.over(obs, scene, ids[big], ids[small])
-                        obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ids[small], "sceneItemTransform": restorable(found[small]["transform"])})
-                        self.slide(obs, scene, {big: ids[big]}, starts, ends, fill, follow)
-                    else:
-                        self.slide(obs, scene, ids, starts, ends, fill, follow)
-                for one in found:
-                    if not one["enabled"]:
-                        obs.ask("SetSceneItemEnabled", {"sceneName": scene, "sceneItemId": one["id"], "sceneItemEnabled": False})
-                    obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": one["id"], "sceneItemTransform": restorable(one["transform"])})
-                for one in sorted(found, key=lambda one: one["index"]):
-                    obs.ask("SetSceneItemIndex", {"sceneName": scene, "sceneItemId": one["id"], "sceneItemIndex": one["index"]})
-            try:
-                self.obs.run(work)
-            except ValueError as error:
+    def put_back(self, scene="", slide=False):
+        """Returns one scene, or every moved scene, to how it was. False if OBS would not answer, and the note is kept."""
+        with self.one:
+            for name in [scene] if scene else list(self.layouts()):
+                kept = self.layouts().get(name)
+                if not kept:
+                    continue
+                try:
+                    self.obs.run(lambda obs: self.restore(obs, name, kept, slide))
+                except ValueError as error:
+                    self.show_edge([])
+                    self.problem = f"The scene {name} has not been put back yet. {error}"
+                    return False
+                self.remember(name, None)
+                self.showing = name
                 self.show_edge([])
-                self.problem = f"The scene has not been put back yet. {error}"
-                return False
-            self.show_edge([])
-            self.undo.set("items", [])
             self.problem = ""
             return True
 
-    def back(self):
-        """End whatever move is on and put the scene right."""
-        playing = self.playing
-        if playing:
-            playing[1].set()
-        elif self.undo.get("items"):
-            if self.background:
-                threading.Thread(target=self.put_back, daemon=True).start()
+    def restore(self, obs, scene, kept, slide):
+        here = {i.get("sceneItemId"): str(i.get("sourceName", "")) for i in
+                obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []}
+        found = [one for one in kept["items"] if here.get(one["id"]) == one["name"]]     # one since removed is left alone
+        seam = kept.get("seam")
+        if slide and found:
+            ids, starts = {}, {}
+            for number, one in enumerate(found):
+                ids[number] = one["id"]
+                starts[number] = rect(obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": one["id"]})["sceneItemTransform"])
+            ends = {number: tuple(one["from"]) if one.get("from") else rect(one["transform"]) if one["enabled"] else
+                    (starts[number][0], starts[number][1], 1, 1, 0) for number, one in enumerate(found)}
+            fill = bool(seam and seam["fill"])
+            # The edge runs the seam backwards, from the layout it is in to off the side it came from.
+            back = seam and dict(seam, **{"from": list(entry(seam["move"], seam, *seam["size"]) or seam["to"] or ()) or None})
+            follow = lambda share: self.seam_at(back, 1 - share)
+            small = next((n for n, one in enumerate(found) if one.get("part") == "a"), None)
+            if seam and seam["move"] in IN_TURN and small is not None and len(found) == 2:
+                big = 1 - small
+                point = (starts[small][0], starts[small][1], 1, 1, 0)
+                self.slide(obs, scene, {small: ids[small]}, starts, {small: point}, fill,
+                           lambda share: self.show_edge([outline(between(starts[small], point, share), *seam["size"])]))
+                self.over(obs, scene, ids[big], ids[small])
+                obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ids[small], "sceneItemTransform": restorable(found[small]["transform"])})
+                self.slide(obs, scene, {big: ids[big]}, starts, ends, fill, follow)
             else:
-                self.put_back()
+                self.slide(obs, scene, ids, starts, ends, fill, follow)
+        self.leave(obs, scene, found)
+
+    def back(self, every=False):
+        """Put the scene showing, or every moved scene, back to how it was."""
+        self.take_over()
+        if not self.layouts():
+            return
+
+        def work():
+            if every:
+                return self.put_back(slide=False)
+            try:
+                scene = self.obs.run(lambda obs: obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", ""))
+            except ValueError as error:
+                self.problem = str(error)
+                return
+            self.put_back(scene, slide=True)
+        if self.background:
+            threading.Thread(target=work, daemon=True).start()
+        else:
+            work()
 
     # ---- swiping between scenes --------------------------------------------------------------------------------------
 
@@ -470,7 +551,6 @@ class Moves:
         """Slides to another scene, as through a feed: the next or the one before, or the one named."""
         if direction not in SWIPES:
             raise ValueError("Swipe up, down, left or right.")
-        self.back()                                  # a move in progress is undone before leaving its scene
         config = self.config()
         if self.background:
             threading.Thread(target=self.swiping, args=(direction, scene, config), daemon=True).start()
@@ -513,10 +593,13 @@ class Moves:
             self.sleep(0.12)                                   # so the edge is drawn before the incoming scene is first seen
             obs.ask("SetCurrentProgramScene", {"sceneName": wanted})
             self.sleep(config["swipeMs"] / 1000)
-            self.show_edge([])
+            self.showing = wanted
+            self.show_edge(self.standing().get(wanted, []))       # the scene arrived at keeps the edges it was left with
             self.sleep(0.25)                                   # changing transition part way would cut this one short
-        finally:
+        except Exception:
             self.show_edge([])
+            raise
+        finally:
             if before.get("transitionName") and before["transitionName"] != slide:
                 obs.ask("SetCurrentSceneTransition", {"transitionName": before["transitionName"]})
             if before.get("transitionDuration"):

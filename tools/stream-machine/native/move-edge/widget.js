@@ -3,7 +3,7 @@
  * stays with the pictures OBS is moving. */
 (function () {
   "use strict";
-  var style = "pull", lines = [], gone = 0;
+  var style = "pull", lines = [], standing = {}, scene = "", swiping = false;
 
   // The colours of each style preset, the same table every overlay carries, so the edge wears your theme.
   var PRESETS = {
@@ -39,7 +39,6 @@
   }
   function draw(found) {
     var host = el(), shown = (found && found.lines) || [];
-    window.clearTimeout(gone);
     while (lines.length < shown.length) { var made = document.createElement("div"); made.appendChild(document.createElement("i")); host.appendChild(made); lines.push(made); }
     while (lines.length > shown.length) host.removeChild(lines.pop());
     shown.forEach(function (one, i) {
@@ -63,8 +62,25 @@
       set.top = one.flat ? at * 100 + "%" : "0";
       line.hidden = at <= 0.002 || at >= 0.998;          // an edge at the very side of the screen has left it
     });
-    // Should the app stop talking part way, nothing is left across the screen for ever.
-    if (shown.length) gone = window.setTimeout(function () { draw(null); }, 660000);
+  }
+  // A layout stays until another is asked for, and so does its edge, but only in the scene it belongs to. One source can be
+  // in many scenes, so OBS is asked which is showing.
+  function heard(said) {
+    said = said || {};
+    standing = said.standing || standing;
+    var moving = said.lines || [];
+    swiping = !!(moving[0] && moving[0].lip);
+    if (said.scene && !window.obsstudio) scene = said.scene;
+    if (swiping || (moving.length && (!scene || said.scene === scene))) draw({ lines: moving });
+    else draw({ lines: standing[scene || said.scene] || [] });
+  }
+  function nowShowing(name) {
+    scene = String(name || "");
+    if (!swiping) draw({ lines: standing[scene] || [] });
+  }
+  if (window.obsstudio) {
+    window.addEventListener("obsSceneChanged", function (e) { nowShowing(e.detail && e.detail.name); });
+    if (window.obsstudio.getCurrentScene) window.obsstudio.getCurrentScene(function (found) { nowShowing(found && found.name); });
   }
   window.addEventListener("onWidgetLoad", function (e) {
     var f = (e.detail || {}).fieldData || {}, app = el();
@@ -75,11 +91,10 @@
     var preset = PRESETS[String(f.themePreset || "glass")];
     app.style.setProperty("--one", preset ? preset.accent : String(f.cAccent || "#ffffff"));
     app.style.setProperty("--two", solid(preset ? preset.panel : String(f.colorPanel || "#000000")));
-    draw(null);
+    if (f.edge) heard(f.edge); else draw(null);
   });
   window.addEventListener("onEventReceived", function (e) {
     var d = e.detail || {};
-    if (d.listener === "move-edge") draw(d.event);
-    else if (d.listener === "stream-stop") draw(null);
+    if (d.listener === "move-edge") heard(d.event);
   });
 }());
