@@ -39,4 +39,4 @@ The names to type are `curtains`, `wipe`, `swoosh`, `iris`, `blinds`, `pixels` a
 
 In Stream Machine, **Stop everything** also uncovers the screen.
 
-A transition covers the stream but does not move your game or camera. If you want the picture itself to slide aside, that is what **Scene moves** in Stream Machine does.
+A transition covers the stream but does not move any of your sources. If you want the picture itself to slide aside, that is what **Scene moves** in Stream Machine does.

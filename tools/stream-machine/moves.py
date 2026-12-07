@@ -1,5 +1,5 @@
-"""Scene moves: OBS slides the game, the camera and another source about to make room for something, and then puts them
-back exactly where they were.
+"""Scene moves: OBS slides one source, A, aside to bring in another, B, and then puts them back exactly where they were.
+A and B can be any two sources in the scene: a game, a camera, a video, a chat window.
 
 Where everything was is written down before anything moves. If OBS closes, or the app does, part way through, the note is
 still there and the scene is put right the next time OBS answers."""
@@ -8,21 +8,20 @@ import time
 
 from obs import ObsError          # raised inside a job for OBS, so that the connection does not mistake it for its own trouble
 
-# The ones where something fills the screen: it goes across first, and then the game pops out into its corner on top.
-IN_TURN = ("pip", "camera")
+# Where something fills the screen: it goes across first, and then A pops out into its corner on top.
+IN_TURN = ("pip",)
 MOVES = {
-    "split": "Split screen: game one side, media the other",
-    "stack": "Stacked: game on top, media underneath",
-    "pip": "Picture in picture: media full screen, game in a corner",
-    "camera": "Big camera: camera full screen, game in a corner",
-    "squeeze": "TV squeeze: game shrinks, leaving a side column and a bottom strip",
-    "drop": "Drop down: game slides down to show a banner above it",
-    "tiny": "Chat's mischief: the game goes tiny",
-    "upside": "Chat's mischief: the game turns upside down",
-    "spin": "Chat's mischief: the game spins",
+    "split": "Split screen: A one side, B the other",
+    "stack": "Stacked: A on top, B underneath",
+    "pip": "Picture in picture: B full screen, A in a corner",
+    "squeeze": "TV squeeze: A shrinks, with B as the backdrop around it",
+    "drop": "Drop down: A slides down to show B as a banner above it",
+    "tiny": "Chat's mischief: A goes tiny",
+    "upside": "Chat's mischief: A turns upside down",
+    "spin": "Chat's mischief: A spins",
 }
 CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")
-SOURCES = ("game", "camera", "media", "bitsMedia", "clipsMedia")
+SOURCES = ("a", "b", "bitsB", "clipsB")
 # What OBS lets us set on a source's place, and so what is needed to put it back.
 KEPT = ("positionX", "positionY", "rotation", "scaleX", "scaleY", "alignment", "boundsType", "boundsAlignment", "boundsWidth",
         "boundsHeight", "cropLeft", "cropRight", "cropTop", "cropBottom", "cropToBounds")
@@ -70,29 +69,27 @@ def corner(where, width, height):
 
 
 def plan(move, config, width, height, now):
-    """What goes where: {"game": place, "camera": place, "media": place}, and who is lifted above whom."""
+    """What goes where: {"a": place, "b": place}, and who is lifted above whom."""
     whole, mid = (width / 2, height / 2, width, height, 0), (width / 2, height / 2)
     flip = config["side"] == "right"
     half = lambda right: (width * (0.75 if right else 0.25), mid[1], width / 2, height, 0)
     if move == "split":
-        return {"game": half(flip), "media": half(not flip)}, None
+        return {"a": half(flip), "b": half(not flip)}, None
     if move == "stack":
-        return {"game": (mid[0], height * 0.25, width, height / 2, 0), "media": (mid[0], height * 0.75, width, height / 2, 0)}, None
+        return {"a": (mid[0], height * 0.25, width, height / 2, 0), "b": (mid[0], height * 0.75, width, height / 2, 0)}, None
     if move == "pip":
-        return {"media": whole, "game": corner(config["corner"], width, height)}, ("game", "media")
-    if move == "camera":
-        return {"camera": whole, "game": corner(config["corner"], width, height)}, ("game", "camera")
+        return {"b": whole, "a": corner(config["corner"], width, height)}, ("a", "b")
     if move == "squeeze":
-        return {"game": (width * 0.39, height * 0.39, width * 0.78, height * 0.78, 0), "media": whole}, ("game", "media")
+        return {"a": (width * 0.39, height * 0.39, width * 0.78, height * 0.78, 0), "b": whole}, ("a", "b")
     if move == "drop":
-        x, y, wide, high, turn = now["game"]
-        return {"game": (x, y + height * 0.18, wide, high, turn), "media": (mid[0], height * 0.09, width, height * 0.18, 0)}, None
-    x, y, wide, high, turn = now["game"]
+        x, y, wide, high, turn = now["a"]
+        return {"a": (x, y + height * 0.18, wide, high, turn), "b": (mid[0], height * 0.09, width, height * 0.18, 0)}, None
+    x, y, wide, high, turn = now["a"]
     if move == "tiny":
-        return {"game": (mid[0], mid[1], width * 0.22, height * 0.22, turn)}, None
+        return {"a": (mid[0], mid[1], width * 0.22, height * 0.22, turn)}, None
     if move == "upside":
-        return {"game": (x, y, wide, high, turn + 180)}, None
-    return {"game": (x, y, wide * 0.7, high * 0.7, turn)}, None
+        return {"a": (x, y, wide, high, turn + 180)}, None
+    return {"a": (x, y, wide * 0.7, high * 0.7, turn)}, None
 
 
 def entry(move, config, width, height):
@@ -107,13 +104,13 @@ def entry(move, config, width, height):
 
 def edges(move, config, places, width, height):
     """The seams to draw along, as shares of the screen. `before` says the new picture is to the left of, or above, one."""
-    media, game = places.get("media"), places.get("game")
+    incoming, main = places.get("b"), places.get("a")
     lines = []
-    if move == "squeeze" and game:
-        x, y, wide, high, _ = game
+    if move == "squeeze" and main:
+        x, y, wide, high, _ = main
         lines = [{"flat": False, "before": False, "at": (x + wide / 2) / width}, {"flat": True, "before": False, "at": (y + high / 2) / height}]
-    elif media:
-        x, y, wide, high, _ = media
+    elif incoming:
+        x, y, wide, high, _ = incoming
         if move == "split":
             before = config["side"] == "right"
             lines.append({"flat": False, "before": before, "at": (x + wide / 2 if before else x - wide / 2) / width})
@@ -141,7 +138,7 @@ class Moves:
 
     def config(self):
         usual = {"on": False, "word": "!move", "seconds": 20, "side": "left", "corner": "bottom-right", "fill": True,
-                 "bits": "", "clips": "", **{key: "" for key in SOURCES}}
+                 "bits": "", "clips": "", "pairs": {}, **{key: "" for key in SOURCES}}
         return dict(usual, **self.settings.get("moves", {}))
 
     def save(self, sent):
@@ -149,6 +146,11 @@ class Moves:
         for key in SOURCES:
             if key in sent:
                 kept[key] = str(sent[key]).strip()[:200]
+        if "pairs" in sent:
+            if not isinstance(sent["pairs"], dict):
+                raise ValueError("Those are not pairs of sources.")
+            kept["pairs"] = {move: {side: str(pair.get(side, "")).strip()[:200] for side in ("a", "b")}
+                             for move, pair in sent["pairs"].items() if move in MOVES and isinstance(pair, dict) and (pair.get("a") or pair.get("b"))}
         for key in ("on", "fill"):
             if key in sent:
                 kept[key] = sent[key] is True
@@ -185,21 +187,26 @@ class Moves:
 
     # ---- moving ------------------------------------------------------------------------------------------------------
 
-    def start(self, move, seconds=None, media=None, queue=True, until=None):
+    def pair(self, move, config, b=None):
+        """The two sources a move uses: its own, where it has been given them, or else the usual A and B."""
+        own = config["pairs"].get(move, {})
+        return dict(config, a=own.get("a") or config["a"], b=b or own.get("b") or config["b"])
+
+    def start(self, move, seconds=None, b=None, queue=True, until=None):
         """Make a move. It ends after `seconds`, or when `until` is set, and either way when `back` is called."""
         if move not in MOVES:
             raise ValueError("That is not a move.")
-        config = self.config()
-        if not config["game"]:
-            raise ValueError("First say which OBS source is your game, on the Scene moves page.")
-        if move == "camera" and not config["camera"]:
-            raise ValueError("Say which OBS source is your camera, on the Scene moves page.")
+        config = self.pair(move, self.config(), b)
+        if not config["a"]:
+            raise ValueError("First choose source A, on the Scene moves page.")
+        if config["a"] == config["b"]:
+            raise ValueError("A and B are the same source. Choose two different ones.")
         ended = until or threading.Event()
         if until is None:
             hold = max(3, min(LONGEST, int(seconds or config["seconds"])))
         else:
             hold = LONGEST
-        work = lambda: self.play(move, dict(config, media=media or config["media"]), hold, ended, queue)
+        work = lambda: self.play(move, config, hold, ended, queue)
         if self.background:
             threading.Thread(target=work, daemon=True).start()
         else:
@@ -241,8 +248,10 @@ class Moves:
 
     def check(self, move):
         """Says now, before anything is waited for, why a move could not be made."""
-        config = self.config()
-        if move not in MOVES or not config["game"]:
+        if move not in MOVES:
+            return
+        config = self.pair(move, self.config())
+        if not config["a"]:
             return
         self.obs.run(lambda obs: self.look(obs, move, config))
 
@@ -253,17 +262,16 @@ class Moves:
         width, height = video.get("baseWidth", 1920), video.get("baseHeight", 1080)
         items = {str(i.get("sourceName", "")): i for i in obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []}
         found = {}
-        for part in ("game", "camera", "media"):
+        for part in ("a", "b"):
             item = items.get(config.get(part) or "")
             if item:
                 transform = obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["sceneItemId"]})["sceneItemTransform"]
                 found[part] = {"part": part, "id": item["sceneItemId"], "name": config[part], "transform": transform,
                                "index": item.get("sceneItemIndex", 0), "enabled": item.get("sceneItemEnabled", True)}
-        for part in ("game",) + (("camera",) if move == "camera" else ()):
-            if part not in found:
-                raise ObsError(f"{config.get(part)} is not in the scene {scene}, so nothing was moved.")
-            if not found[part]["transform"].get("sourceWidth", 1):
-                raise ObsError(f"{config[part]} has no picture yet, so nothing was moved. Open what it captures, or check it in OBS, and try again.")
+        if "a" not in found:
+            raise ObsError(f"{config['a']} is not in the scene {scene}, so nothing was moved.")
+        if not found["a"]["transform"].get("sourceWidth", 1):
+            raise ObsError(f"{config['a']} has no picture yet, so nothing was moved. Open what it captures, or check it in OBS, and try again.")
         return scene, width, height, found
 
     def go(self, obs, move, config):
@@ -272,13 +280,13 @@ class Moves:
         planned, lift = plan(move, config, width, height, now)
         places = {part: place for part, place in planned.items() if part in found}
         coming = entry(move, config, width, height)
-        if coming and "media" in places:
-            found["media"]["from"] = list(coming)
+        if coming and "b" in places:
+            found["b"]["from"] = list(coming)
         fill = config["fill"]
         # The seam is worked out even with nothing chosen to fill the space, so the edge still leads the way.
         seam = {"move": move, "side": config["side"], "size": [width, height], "from": list(coming) if coming else None,
-                "to": list(planned["media"]) if "media" in planned else None,
-                "game": [list(now["game"]), list(planned.get("game", now["game"]))], "fill": fill}
+                "to": list(planned["b"]) if "b" in planned else None,
+                "a": [list(now["a"]), list(planned.get("a", now["a"]))], "fill": fill}
         self.undo.set("seam", seam)
         # Written down first: whatever happens next, this is how the scene is put back.
         self.undo.set("scene", scene)
@@ -293,8 +301,8 @@ class Moves:
         # A source that was not showing has nowhere to slide from, so it grows from where it is going.
         starts = {part: now[part] if found[part]["enabled"] and now[part][2] and now[part][3] else
                   (places[part][0], places[part][1], 1, 1, 0) for part in places}
-        if coming and "media" in places:
-            starts["media"] = coming
+        if coming and "b" in places:
+            starts["b"] = coming
         ids = {part: found[part]["id"] for part in places}
         follow = lambda share: self.seam_at(seam, share)
         if move in IN_TURN and lift and lift[0] in places and lift[1] in places:
@@ -319,27 +327,28 @@ class Moves:
         """Where the seam is `share` of the way into a move."""
         if not seam:
             return
-        places = {"game": between(seam["game"][0], seam["game"][1], share)}
+        places = {"a": between(seam["a"][0], seam["a"][1], share)}
         if seam["to"]:
-            places["media"] = between(seam["from"] or seam["to"], seam["to"], share)
+            places["b"] = between(seam["from"] or seam["to"], seam["to"], share)
         self.show_edge(edges(seam["move"], seam, places, *seam["size"]))
 
     def slide(self, obs, scene, ids, starts, ends, fill=False, each=None):
         for step in range(1, STEPS + 1):
+            # The edge is told first: a browser source takes a frame or two longer to draw than OBS takes to move its sources.
+            if each:
+                each(step / STEPS)
             for part, ident in ids.items():
                 place = between(starts[part], ends[part], step / STEPS)
                 obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident, "sceneItemTransform": frame(place, fill)})
-            if each:
-                each(step / STEPS)
             self.sleep(SLIDE / STEPS)
 
     def spin(self, obs, found, seconds, ended):
-        x, y, wide, high, turn = found["places"]["game"]
+        x, y, wide, high, turn = found["places"]["a"]
         steps = int(seconds / 0.025)
         for step in range(1, steps + 1):
             if ended.is_set():
                 return
-            obs.ask("SetSceneItemTransform", {"sceneName": found["scene"], "sceneItemId": found["items"]["game"]["id"],
+            obs.ask("SetSceneItemTransform", {"sceneName": found["scene"], "sceneItemId": found["items"]["a"]["id"],
                                               "sceneItemTransform": {"rotation": turn + (step * 0.025 * 180) % 360}})
             self.sleep(0.025)
 
@@ -363,7 +372,7 @@ class Moves:
                     ends = {number: tuple(one["from"]) if one.get("from") else rect(one["transform"]) if one["enabled"] else
                             (starts[number][0], starts[number][1], 1, 1, 0) for number, one in enumerate(found)}
                     fill, follow = bool(seam and seam["fill"]), lambda share: self.seam_at(seam, 1 - share)
-                    small = next((n for n, one in enumerate(found) if one.get("part") == "game"), None)
+                    small = next((n for n, one in enumerate(found) if one.get("part") == "a"), None)
                     if seam and seam["move"] in IN_TURN and small is not None and len(found) == 2:
                         big = 1 - small
                         point = (starts[small][0], starts[small][1], 1, 1, 0)
@@ -414,10 +423,10 @@ class Moves:
                 ended.set()
             return
         config = self.config()
-        if config[kind] and config["game"] and not self.playing:
+        if config[kind] and self.pair(config[kind], config)["a"] and not self.playing:
             ended = self.with_ticket[key] = threading.Event()
             try:
-                self.start(config[kind], media=config[kind + "Media"] or None, queue=False, until=ended)
+                self.start(config[kind], b=config[kind + "B"] or None, queue=False, until=ended)
             except ValueError as error:
                 self.problem = str(error)
 

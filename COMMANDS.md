@@ -20,7 +20,7 @@ Square brackets mark what can be left off. A moderator can still enter somebody 
 | Be Right Back | `!brb show`, `start [time]`, `start at 20:30`, `start meeting [time]`, `start custom <words>`, `add [meeting] <time>`, `subtract <time>`, `stop` |
 | Bit Alerts (Stream Machine) | `!bits skip`, `hold`, `release` |
 | Text to speech (Stream Machine) | `!tts voice femme`, `masc`, `neutral`, `default` |
-| Scene moves (Stream Machine) | `!move <move> [seconds]`, `back`. Moves: `split`, `stack`, `pip`, `camera`, `squeeze`, `drop`, `tiny`, `upside`, `spin` |
+| Scene moves (Stream Machine) | `!move <move> [seconds]`, `back`. Moves: `split`, `stack`, `pip`, `squeeze`, `drop`, `tiny`, `upside`, `spin` |
 | Viewer Queue (Stream Machine) | `!lobby join`, `leave`, `open`, `close`, `next [n]`, `remove <name>`, `clear` |
 | Camera | `!camera show`, `hide`, `cover <words>`, `cover brb [time]`, `cover away [time]` |
 | Chat Feed | `!chatfeed show`, `clear`, `hide <name>`, `show <name>` |

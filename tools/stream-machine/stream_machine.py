@@ -957,7 +957,7 @@ class App:
         actions = [("stop", "Stop everything"), ("skip-bits", "Skip the bit alert that is playing"), ("hold-bits", "Hold or release bit alerts"),
                    ("hold-alerts", "Hold or release the Alert Box"), ("clip", "Make a clip"), ("marker", "Mark this moment"),
                    ("next-player", "Next player in the viewer queue"), ("skip-song", "Skip the song"), ("snooze-ad", "Snooze the next ad")]
-        if self.moves.config()["game"]:
+        if self.moves.config()["a"] or self.moves.config()["pairs"]:
             actions += [("move-back", "Put the scene back")] + [("move:" + key, "Scene move: " + label) for key, label in moves.MOVES.items()]
         return actions + [("sound:" + s["name"], f"Play the sound {s['name']}") for s in self.sounds.board() if s["on"]]
 

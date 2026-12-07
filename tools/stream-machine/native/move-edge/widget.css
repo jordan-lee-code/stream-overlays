@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
 #me-app { position: fixed; inset: 0; overflow: hidden; pointer-events: none; --wide: 18px; --one: #bf94ff; --two: #ffffff; }
-.me-line { position: absolute; top: 0; bottom: 0; width: var(--wide); margin-left: calc(var(--wide) / -2); transition: left .05s linear, top .05s linear; }
+.me-line { position: absolute; top: 0; bottom: 0; width: var(--wide); margin-left: calc(var(--wide) / -2); }
 .me-line.flat { left: 0; right: 0; bottom: auto; width: auto; height: var(--wide); margin: calc(var(--wide) / -2) 0 0; }
 .me-line > i { position: absolute; inset: 0; display: block; }
 

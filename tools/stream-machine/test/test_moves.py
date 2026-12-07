@@ -81,11 +81,11 @@ class Held(helpers.Case):
         self.where = self.folder()
         self.note = Document(self.where / "moves.json")
         self.made = moves.Moves(Document(self.where / "settings.json"), self.note, self.obs, sleep=lambda s: None, background=False)
-        self.made.save({"game": "Game", "camera": "Camera", "media": "Media"})
+        self.made.save({"a": "Game", "b": "Media"})
 
-    def during(self, move, config=None, media="Media"):
+    def during(self, move, config=None):
         """Makes the move and stops short of undoing it."""
-        config = dict(self.made.config(), **(config or {}), media=media)
+        config = dict(self.made.config(), **(config or {}))
         return self.obs.run(lambda obs: self.made.go(obs, move, config))
 
     def test_every_move_puts_the_scene_back_as_it_was(self):
@@ -176,9 +176,18 @@ class Held(helpers.Case):
         self.made.put_back(slide=True)
         self.assertEqual(self.obs.places(), before)
 
-    def test_a_flipped_camera_stays_flipped_while_it_moves(self):
-        self.during("camera")
-        self.assertEqual(self.obs.find(3)["sceneItemTransform"]["scaleX"], -0.5)
+    def test_any_two_sources_can_be_a_and_b(self):
+        before = self.obs.places()
+        self.made.save({"pairs": {"split": {"a": "Camera", "b": "Game"}}})
+        self.during("split", self.made.pair("split", self.made.config()))
+        camera, game = self.obs.find(3)["sceneItemTransform"], self.obs.find(2)["sceneItemTransform"]
+        self.assertEqual((camera["positionX"], game["positionX"], camera["scaleX"]), (480.0, 1440.0, -0.5), "and a flipped camera stays flipped")
+        self.made.put_back(slide=True)
+        self.assertEqual(self.obs.places(), before)
+        self.assertEqual((self.made.pair("pip", self.made.config())["a"], self.made.pair("pip", self.made.config(), "Camera")["b"]), ("Game", "Camera"))
+        self.made.save({"pairs": {"split": {"a": "Game", "b": "Game"}}})
+        with self.assertRaisesRegex(ValueError, "same source"):
+            self.made.start("split")
 
     def test_if_obs_goes_away_the_note_is_kept_and_used_later(self):
         before = self.obs.places()
@@ -200,7 +209,7 @@ class Held(helpers.Case):
         self.assertTrue(any(kind == "SetSceneItemTransform" for kind, _ in self.obs.sent))
 
     def test_nothing_moves_when_the_game_is_not_in_the_scene(self):
-        self.made.save({"game": "Elsewhere"})
+        self.made.save({"a": "Elsewhere"})
         before = self.obs.places()
         self.made.start("split", 3)
         self.assertEqual(self.obs.places(), before)
