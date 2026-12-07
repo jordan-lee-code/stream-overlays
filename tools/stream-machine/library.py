@@ -39,6 +39,7 @@ class Library:
     def __init__(self, folder):
         self.stamps = {}                  # overlay -> what its code was when first asked
         self.folder = Path(folder) if folder else None
+        self.own = None
 
     def design_code(self):
         """The script the overlays' dev pages use for designs. A downloaded copy has it beside the overlays."""
@@ -55,8 +56,12 @@ class Library:
         return "window.StreamPresets = " + code[start:end] + "\n};\n"
 
     def natives(self):
+        """The app's own overlays. They are part of its code, which only changes with a restart, so they are read once:
+        this is asked hundreds of times for one change when there are many overlays."""
         if not self.folder:
             return {}
+        if self.own is not None:
+            return self.own
         found = {}
         for path in sorted(NATIVE.glob("*/overlay.json")):
             meta = json.loads(path.read_text(encoding="utf-8"))
@@ -64,6 +69,7 @@ class Library:
                 meta["base"] = path.parent.name
             if NAME.match(path.parent.name) and (meta.get("own") or (self.folder / meta["base"] / "widget" / "fields.json").is_file()):
                 found[path.parent.name] = meta
+        self.own = found
         return found
 
     def native(self, name):
