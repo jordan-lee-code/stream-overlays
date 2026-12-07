@@ -17,12 +17,13 @@
   function ours(url) { return typeof url === "string" && url.charAt(0) === "/" && url.charAt(1) !== "/"; }
 
   // The loudness of the parts that have something in them: silence between words does not make a clip quieter.
-  function measure(buffer) {
+  function measure(buffer, from, to) {
     var size = Math.max(1, Math.floor(buffer.sampleRate * 0.4)), blocks = [], peak = 0, c, i;
+    var first = Math.max(0, Math.floor((from || 0) * buffer.sampleRate)), last = to ? Math.min(buffer.length, Math.ceil(to * buffer.sampleRate)) : buffer.length;
     var channels = [];
     for (c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
-    for (var start = 0; start < buffer.length; start += size) {
-      var sum = 0, count = 0, end = Math.min(buffer.length, start + size);
+    for (var start = first; start < last; start += size) {
+      var sum = 0, count = 0, end = Math.min(last, start + size);
       for (c = 0; c < channels.length; c++) {
         var data = channels[c];
         for (i = start; i < end; i++) { var v = data[i]; sum += v * v; count++; if (v > peak) peak = v; else if (-v > peak) peak = -v; }
@@ -39,18 +40,22 @@
   }
 
   // How much to turn a file up or down. 1 when it cannot be told, such as a video with no sound.
-  function gainFor(url) {
+  function gainFor(url, from, to) {
     var ctx = audio();
     if (!ctx || !ours(url)) return Promise.resolve(1);
-    if (!found[url]) {
-      found[url] = fetch(url).then(function (r) {
+    var key = url + "|" + (from || 0) + "|" + (to || 0);          // a trimmed part is as loud as itself, not the whole file
+    if (!found[key]) {
+      found[key] = fetch(url).then(function (r) {
         if (!r.ok || Number(r.headers.get("Content-Length") || 0) > LARGEST) throw new Error("not measured");
         return r.arrayBuffer();
       }).then(function (bytes) {
-        return new Promise(function (resolve, reject) { ctx.decodeAudioData(bytes, resolve, reject); });
-      }).then(measure).catch(function () { return 1; });
+        return new Promise(function (resolve, reject) {
+          var also = ctx.decodeAudioData(bytes, resolve, reject);       // newer browsers say so twice, and both are heard
+          if (also && also.catch) also.catch(function () {});
+        });
+      }).then(function (buffer) { return measure(buffer, from, to); }).catch(function () { return 1; });
     }
-    return found[url];
+    return found[key];
   }
 
   function within(promise, ms, otherwise) {
@@ -64,7 +69,7 @@
 
   // Call before playing an audio or video element. Resolves when its level is set, or soon after if measuring is slow, in
   // which case the level is set as soon as it is known. Never leaves something silent that would otherwise be heard.
-  function apply(element, url) {
+  function apply(element, url, from, to) {
     var ctx = audio();
     if (!ctx || !ours(url)) {
       var held = wired && wired.get(element);
@@ -83,7 +88,7 @@
         wired.set(element, node);
       }
       node.gain.value = 1;
-      return within(gainFor(url).then(function (gain) { node.gain.value = gain; }), PATIENCE, null);
+      return within(gainFor(url, from, to).then(function (gain) { node.gain.value = gain; }), PATIENCE, null);
     });
   }
 

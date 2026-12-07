@@ -140,6 +140,9 @@ class App:
         self.hub.dressers.append(self.speech.decorate)
         self.bits = bitalerts.Alerts(self.data.settings, self.assets)
         self.hub.dressers.append(self.bits.dress)
+        self.bits.speak = self.read_cheer
+        self.hub.quiet = self.alert_box_is_quiet
+        self.chatbot.bit_control = lambda verb: bool(self.bit_sources()) and self.bit_control(verb) is not None
         self.obs = obs.Obs(self.data.settings, self.data.logins)
         self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
         self.redeems = redeems.Redeems(self.data.settings, self.points, self.hub, self.chatbot.say, self.speech, lambda: self.songs, self.obs,
@@ -262,6 +265,7 @@ class App:
         """What a live version's settings must be, whatever was kept: it is the app that says when a count starts again."""
         if overlay == "bit-alerts":                           # for the preview, which has no app to pick for it
             values["rules"] = bitalerts.current(self.data.settings.get("bitalerts", []), self.assets)
+            values["held"] = self.bits.held()
         made = self.library.replayed(overlay)
         if made:
             values.update(made.get("force") or {})
@@ -680,6 +684,16 @@ class App:
                 if many else "Not open anywhere. Is its browser source in OBS, and showing?")
         if not self.assets.there():
             say("Files folder", "warn", f"{self.assets.root()} is not there, so sounds and pictures kept in it will not play. See Files.")
+        if self.bits.rules():
+            empty = [str(r["amount"]) for r in self.bits.rules() if not bitalerts.inside(self.assets, r["amount"])]
+            if not self.bit_sources():
+                say("Bit alerts", "warn", "Amounts are set up, but there is no Bit Alerts overlay to play them. Add it on the Bit alerts page.")
+            elif empty:
+                say("Bit alerts", "warn", f"Nothing in the folder for {', '.join(empty)} bits, so a cheer of that many shows nothing.")
+            elif self.bits.held():
+                say("Bit alerts", "warn", "Alerts are held. Press Release on the Bit alerts page or in the dock.")
+            else:
+                say("Bit alerts", "good", "Every amount has something to play.")
         walking = self.walkons.config()["on"]
         if self.actions.rules() or walking or self.sounds.board():
             say("Stage", "good" if counts.get("stage") else "warn",
@@ -761,12 +775,51 @@ class App:
         return {"settings": self.sounds.config(), "sounds": self.sounds.board(), "url": self.stage_url(),
                 "open": self.hub.open_counts().get("stage", 0), "access": list(chatbot.ACCESS)}
 
+    def bit_sources(self):
+        return [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]
+
+    def read_cheer(self, name, message):
+        """Where a cheer's message can be heard, when messages are to be read aloud after the video."""
+        if not self.bits.options()["aloud"] or not self.speech.find():
+            return ""
+        words = speech.readable(message, self.speech.config().get("blocked", ""))
+        return self.speech.offer(f"{name} says: {words}") if words else ""
+
+    def alert_box_is_quiet(self, instance, listener, event):
+        """Whether the Alert Box is spared a cheer that Bit Alerts is showing, or holding. Never while no Bit Alerts source
+        is open, since then nobody would see anything."""
+        if listener != "cheer-latest" or not ("alert" in event or event.get("bitHeld")) or not self.bits.options()["quiet"]:
+            return False
+        found = self.instances().get(instance) or {}
+        if found.get("overlay") != "alert-box":
+            return False
+        counts = self.hub.open_counts()
+        return any(counts.get(ident) for ident in self.bit_sources())
+
+    def bit_control(self, verb):
+        """Skip the alert that is playing, hold the ones to come, or let them go."""
+        if verb not in ("skip", "hold", "release"):
+            raise ValueError("Skip, hold or release.")
+        waiting = self.bits.hold(verb == "hold") if verb != "skip" else []
+        counts = self.hub.open_counts()
+        for ident in self.bit_sources():
+            if counts.get(ident):
+                self.hub.tell({"t": "event", "listener": "bit-control", "event": {"verb": verb}}, instance=ident)
+        for one in waiting:
+            self.show_bit_alert(one, now=False)
+        return len(waiting)
+
     def dock_bits(self):
         """The bit alerts for the dock's buttons, when there is an overlay to play them on."""
         if not any(one.get("overlay") == "bit-alerts" for one in self.instances().values()):
             return None
         amounts = [r["amount"] for r in self.bits.rules() if bitalerts.inside(self.assets, r["amount"])]
-        return {"amounts": amounts, "recent": [{key: r[key] for key in ("id", "name", "amount")} for r in self.bits.recent()[:6]]}
+        return {"held": self.bits.held(), "waiting": len(self.bits.waiting()), "amounts": amounts, "recent": [{key: r[key] for key in ("id", "name", "amount")} for r in self.bits.recent()[:6]]}
+
+    def bit_folder(self, amount):
+        """What is in one amount's folder, whether or not the amount has been saved yet."""
+        found = bitalerts.inside(self.assets, amount)
+        return {"files": [name for name, _ in found], "urls": [url for _, url in found], "trims": [self.bits.trim_of(url) for _, url in found]}
 
     def bit_alerts(self):
         """What the Bit alerts page shows."""
@@ -774,8 +827,12 @@ class App:
         counts = self.hub.open_counts()
         saved = self.data.settings.get("bitalerts", [])
         looks = {i: self.field_data(self.instance(i)) for i in found}
-        return {"recent": self.bits.recent(), "alerts": [dict(r, files=[name for name, _ in bitalerts.inside(self.assets, r["amount"])]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0), "textPlace": looks[i].get("textPlace", "bottom"),
-                              "scale": looks[i].get("scale", 100), "shade": looks[i].get("shade", "line"),
+        inside = {r["amount"]: bitalerts.inside(self.assets, r["amount"]) for r in saved}
+        return {"recent": self.bits.recent(), "options": self.bits.options(), "held": self.bits.held(), "waiting": len(self.bits.waiting()),
+                "voice": bool(self.speech.find()),
+                "alerts": [dict(r, files=[name for name, _ in inside[r["amount"]]], urls=[url for _, url in inside[r["amount"]]],
+                                trims=[self.bits.trim_of(url) for _, url in inside[r["amount"]]]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0), "textPlace": looks[i].get("textPlace", "bottom"),
+                              "scale": looks[i].get("scale", 100), "shade": looks[i].get("shade", "line"), "entrance": looks[i].get("entrance", "pop"),
                               "settings": self.instances()[i].get("settings") or {}} for i in found]}
 
     def save_bit_alerts(self, sent):
@@ -801,7 +858,10 @@ class App:
             raise ValueError("That one is no longer in the list.")
         return self.show_bit_alert({key: found[key] for key in ("name", "amount", "message", "alert")})
 
-    def show_bit_alert(self, event):
+    def show_bit_alert(self, event, now=True):
+        """`now` is one asked for by hand, which plays even while alerts are held."""
+        alert = dict(event["alert"], speech=self.read_cheer(event["name"], event["message"]))
+        event = dict(event, alert=alert, now=now)
         sent = 0
         for found in self.bit_alerts()["overlays"]:
             if found["open"]:

@@ -287,6 +287,9 @@ class Handler(BaseHTTPRequestHandler):
             if rest == ["games", "order"]:
                 return self.json({"rows": app.games.order()})
             if rest == ["bitalerts"]:
+                amount = query.get("amount", [""])[0]
+                if amount.isascii() and amount.isdigit() and 0 < int(amount) <= 1000000:
+                    return self.json(app.bit_folder(int(amount)))
                 return self.json(app.bit_alerts())
             if rest == ["loyalty"]:
                 return self.json(app.loyalty(query.get("search", [""])[0]))
@@ -459,6 +462,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.bit_alerts())
         if rest == ["bitalerts", "test"]:
             return self.json({"sent": app.fire_bit_alert(sent.get("amount"), sent.get("name", ""), sent.get("message", ""))})
+        if rest == ["bitalerts", "trim"]:
+            amount = sent.get("amount")
+            if not isinstance(amount, int) or isinstance(amount, bool):
+                raise ValueError("Give the number of bits.")
+            return self.json(app.bits.trim(amount, str(sent.get("name", "")), sent.get("start"), sent.get("end")))
+        if rest == ["bitalerts", "control"]:
+            return self.json({"released": app.bit_control(str(sent.get("verb", ""))), "held": app.bits.held()})
+        if rest == ["bitalerts", "options"]:
+            app.bits.set_options(sent)
+            return self.json(app.bits.options())
         if rest == ["bitalerts", "replay"]:
             return self.json({"sent": app.replay_bit_alert(str(sent.get("id", "")))})
         if rest == ["loyalty", "redeems"]:

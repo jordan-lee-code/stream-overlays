@@ -33,3 +33,11 @@
 #bit-amount { margin-left: .2em; color: var(--accent, #bf94ff); }
 #bit-message { font-size: calc(4.8cqmin * var(--scale, 1)); line-height: 1.65; max-height: 4.95em; overflow: hidden; }
 #bit-message[hidden] { display: none; }
+
+/* A gentle way in. */
+#bit-card.in-pop { animation: bit-pop .45s cubic-bezier(.2, 1.35, .4, 1); }
+#bit-card.in-fade { animation: bit-fade .5s ease; }
+#bit-card.in-slide { animation: bit-slide .45s ease-out; }
+@keyframes bit-pop { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
+@keyframes bit-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bit-slide { from { opacity: 0; transform: translateY(8%); } to { opacity: 1; transform: translateY(0); } }

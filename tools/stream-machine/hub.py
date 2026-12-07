@@ -60,6 +60,7 @@ class Hub:
         self.lock = threading.RLock()
         self.clients = []
         self.ledger = None              # the central record, written as things are published
+        self.quiet = lambda instance, listener, event: False     # what an overlay is to be spared, because another shows it
         self.watchers = []              # other parts of the app that want to hear of what happens
         self.dressers = []              # those that add to an event before anybody is told of it
         self.standing = {}               # what an overlay is told whenever it is ready, as it stands now, by listener
@@ -104,7 +105,7 @@ class Hub:
                 del self.log[:-KEEP]
                 self._save()
             for client in self.clients:
-                if client.ready and client.events:   # one still loading catches up when it says it is ready
+                if client.ready and client.events and not self.quiet(client.instance, listener, event):   # one still loading catches up when it says it is ready
                     client.send(message if not client.replay or number is None else dict(message, n=number))
         for watch in self.watchers:
             try:
@@ -141,7 +142,8 @@ class Hub:
             others = any(c.ready and c.instance == client.instance for c in self.clients)
             since = self.cursors.get(client.instance, self.seq)
             missed = [] if others or not client.events or client.replay else [e for e in self.log
-                                        if e["seq"] > since and self.clock() - e["at"] <= client.catch_up]
+                                        if e["seq"] > since and self.clock() - e["at"] <= client.catch_up
+                                        and not self.quiet(client.instance, e["listener"], e["event"])]
             for message in self.standing.get(client.instance, {}).values():   # first, since it can change what the missed events mean
                 client.send(message)
             if client.replay:

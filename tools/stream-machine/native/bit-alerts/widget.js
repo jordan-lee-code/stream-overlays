@@ -9,6 +9,7 @@
   // Cheer words are how the bits are written in a message, not something to read.
   var CHEERMOTE = /(^|\s)(cheer|biblethump|cheerwhal|corgo|uni|showlove|party|seemsgood|pride|kappa|frankerz|heyguys|dansgame|elegiggle|trihard|kreygasm|4head|swiftrage|notlikethis|failfish|vohiyo|pjsalt|mrdestructoid|bday|ripcheer|shamrock|bitboss|streamlabs|muxy|holidaycheer|goal|anon)\d+(?=\s|$)/gi;
   var cfg = {}, rules = [], waiting = [], busy = false, timer = null, preview = false, shape = 0;      // width over height of what is playing
+  var held = false, playing = null, voice = null;
 
   function el(id) { return document.getElementById(id); }
   function num(v, fallback) { var n = parseFloat(v); return isNaN(n) ? fallback : n; }
@@ -42,11 +43,13 @@
   function load(detail) {
     var f = detail.fieldData || {};
     rules = f.rules || [];
+    held = f.held === true;
     preview = !!(window.__streamMachine && window.__streamMachine.preview);
     if (window.StreamLevel) window.StreamLevel.ready(rules.reduce(function (all, r) { return all.concat(r.videos || []); }, []).filter(function (v) { return /\.(mp4|webm|mov)(\?|$)/i.test(v); }));
     var fits = f.shape !== "source", place = f.textPlace === "top" || f.textPlace === "middle" ? f.textPlace : "bottom";
     cfg = { message: f.showMessage !== false, who: f.showWho !== false, word: words(f.bitsWord) || "bits", fits: fits, blur: !fits, place: place,
       thick: Math.max(0, num(f.borderWidth, 6)), round: Math.max(0, num(f.radius, 12)),
+      entrance: /^(fade|slide|none)$/.test(f.entrance) ? f.entrance : "pop",
       longest: num(f.longest, 60), picture: num(f.pictureSeconds, 8), volume: num(f.volume, 80) };
     var app = el("bit-app"), font = words(f.fontFamily) || "Baloo 2";
     app.style.setProperty("--scale", String(num(f.scale, 100) / 100));
@@ -61,10 +64,29 @@
     document.head.appendChild(link);
   }
 
+  // What follows the video: the message read aloud, when that is wanted, and then the card goes.
+  function after() {
+    if (!busy || voice) return;
+    var heard = playing && playing.speech;
+    if (!heard) return done();
+    window.clearTimeout(timer);
+    voice = new Audio(heard);
+    voice.addEventListener("ended", done);
+    voice.addEventListener("error", done);
+    timer = window.setTimeout(done, 30000);
+    var level = window.StreamLevel ? window.StreamLevel.apply(voice, heard) : Promise.resolve();
+    var mine = voice;
+    level.then(function () { if (voice !== mine) return; var said = mine.play(); if (said) said.catch(done); });
+  }
+
   function done() {
     var app = el("bit-app");
     if (!busy) return;
     window.clearTimeout(timer);
+    if (voice) { voice.pause(); voice = null; }
+    playing = null;
+    var video = document.querySelector("#bit-stage video");
+    if (video) video.pause();
     app.classList.add("leaving");
     timer = window.setTimeout(function () {
       app.hidden = true; app.classList.remove("leaving");
@@ -75,9 +97,11 @@
   }
 
   function next() {
-    if (busy || !waiting.length) return;
+    if (busy || !waiting.length || (held && !waiting[0].now)) return;
     busy = true;
-    var one = waiting.shift(), rule = one.alert, app = el("bit-app"), stage = el("bit-stage"), back = el("bit-back");
+    var one = waiting.shift(), rule = one.alert;
+    playing = rule;
+    var app = el("bit-app"), stage = el("bit-stage"), back = el("bit-back");
     var file = words(rule.media);
     var isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(file);
     el("bit-card").classList.toggle("plain", !cfg.blur || !isVideo);
@@ -97,25 +121,32 @@
       shape = w && h ? w / h : 0;
       app.hidden = false;
       fit();
+      var card = el("bit-card");
+      card.classList.remove("in-pop", "in-fade", "in-slide");
+      void card.offsetWidth;                                  // so that the same entrance plays again
+      if (cfg.entrance !== "none") card.classList.add("in-" + cfg.entrance);
     }
     media.addEventListener(isVideo ? "loadedmetadata" : "load", shaped);
     if (isVideo) {
       media.playsInline = true;
       media.volume = Math.max(0, Math.min(1, (rule.volume === undefined ? cfg.volume : rule.volume) / 100));
-      media.addEventListener("ended", done);
+      var from = Math.max(0, num(rule.start, 0)), to = Math.max(0, num(rule.end, 0));
+      if (from) media.addEventListener("loadedmetadata", function () { media.currentTime = from; if (cfg.blur) back.currentTime = from; });
+      if (to > from) media.addEventListener("timeupdate", function () { if (media.currentTime >= to) { media.pause(); after(); } });
+      media.addEventListener("ended", after);
       media.addEventListener("error", done);
       media.src = file;
       if (cfg.blur) { back.src = file; var behind = back.play(); if (behind) behind.catch(function () {}); }
-      timer = window.setTimeout(done, cfg.longest * 1000);
+      timer = window.setTimeout(after, cfg.longest * 1000);
     } else {
       media.alt = "";
       media.addEventListener("error", done);
       media.src = file;
-      timer = window.setTimeout(done, cfg.picture * 1000);
+      timer = window.setTimeout(after, cfg.picture * 1000);
     }
     stage.appendChild(media);
     if (isVideo) {
-      var even = window.StreamLevel ? window.StreamLevel.apply(media, file) : Promise.resolve();
+      var even = window.StreamLevel ? window.StreamLevel.apply(media, file, num(rule.start, 0), num(rule.end, 0)) : Promise.resolve();
       even.then(function () {
         if (media.parentNode !== stage) return;
         var playing = media.play();
@@ -129,8 +160,16 @@
     var amount = Math.floor(num(event.amount, 0)), alert = event.alert || (preview ? standIn(amount) : null);
     if (!alert || !alert.media || waiting.length >= MOST_WAITING) return;
     var message = words(event.message).replace(CHEERMOTE, " ").replace(/\s+/g, " ").trim().slice(0, 400);
-    waiting.push({ alert: alert, name: words(event.name) || "Anonymous", amount: amount, message: message });
+    var one = { alert: alert, name: words(event.name) || "Anonymous", amount: amount, message: message, now: event.now === true };
+    // One asked for by hand goes to the front, and plays even while the rest are held.
+    if (one.now) waiting.unshift(one); else waiting.push(one);
     next();
+  }
+
+  function control(verb) {
+    if (verb === "skip") done();
+    else if (verb === "hold") held = true;
+    else if (verb === "release") { held = false; next(); }
   }
 
   window.addEventListener("resize", fit);
@@ -138,5 +177,6 @@
   window.addEventListener("onEventReceived", function (e) {
     var detail = e.detail || {};
     if (detail.listener === "cheer-latest") cheer(detail.event || {});
+    else if (detail.listener === "bit-control") control((detail.event || {}).verb);
   });
 }());

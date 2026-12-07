@@ -124,6 +124,11 @@ def active(app):
         groups.append({"title": "Song requests", "who": "", "commands": songs})
     elif app.songs.used():
         idle.append({"title": "Song requests", "why": "The song bot is not switched on."})
+    if app.bit_sources():
+        groups.insert(0, {"title": "Bit alerts", "who": "You and your moderators", "note": "" if app.chatbot.on() else "The chat bot is not running, so these are not heard.",
+                          "commands": [{"type": "!bits skip", "anyone": False, "does": "Stops the alert that is playing"},
+                                       {"type": "!bits hold", "anyone": False, "does": "Holds new alerts back"},
+                                       {"type": "!bits release", "anyone": False, "does": "Plays those held back"}]})
     offered = [r for r in app.redeems.rows() if r["on"]] if app.points.on() else []
     if offered:
         name = app.points.config()["name"]

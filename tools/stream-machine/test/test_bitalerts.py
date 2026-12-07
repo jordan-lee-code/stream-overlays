@@ -34,6 +34,64 @@ class BitAlerts(AppCase):
         self.app.library.stamps.clear()
         self.assertNotEqual(self.app.rev_of(self.app.instance(ident)), before)
 
+    def test_a_video_can_be_trimmed_without_touching_the_file(self):
+        self.put("long.mp4", 101, b"a long one")                      # before the amount is saved, as when it is first dropped on
+        self.assertEqual(self.ask("/api/bitalerts/trim", {"amount": 101, "name": "long.mp4", "start": 2.5, "end": 6})[1], {"start": 2.5, "end": 6.0})
+        unsaved = self.ask("/api/bitalerts?amount=101")[1]
+        self.assertEqual((unsaved["files"], unsaved["trims"]), (["long.mp4"], [{"start": 2.5, "end": 6.0}]))
+        found = self.ask("/api/bitalerts", {"alerts": [{"amount": 101}]})[1]["alerts"][0]
+        self.assertEqual(found["trims"], [{"start": 2.5, "end": 6.0}])
+        chosen = self.app.bits.choose(101)
+        self.assertEqual((chosen["start"], chosen["end"]), (2.5, 6.0))
+        self.assertEqual((self.app.assets.root() / "Bit alerts" / "101" / "long.mp4").read_bytes(), b"a long one")
+        for bad in ({"start": 5, "end": 5.1}, {"start": -1, "end": 0}, {"start": "1", "end": 2}, {"start": 1, "end": 2, "name": "../x.mp4"}):
+            self.assertEqual(self.ask("/api/bitalerts/trim", dict({"amount": 101, "name": "long.mp4"}, **bad))[0], 400, bad)
+        self.assertEqual(self.ask("/api/bitalerts/trim", {"amount": 101, "name": "long.mp4", "start": 0, "end": 0})[1], {})
+        self.assertNotIn("start", self.app.bits.choose(101))
+
+    def test_alerts_can_be_held_released_and_skipped_from_chat_too(self):
+        ident = self.ask("/api/overlays", {"overlay": "bit-alerts"})[1]["id"]
+        box = self.ask("/api/overlays", {"overlay": "alert-box"})[1]["id"]
+        self.ask("/api/bitalerts", {"alerts": [{"amount": 101}]})
+        self.put("a.mp4", 101)
+        told = []
+        self.app.hub.tell = lambda m, instance=None, but=None: told.append((instance, m["listener"], m["event"]))
+        self.app.hub.open_counts = lambda: {ident: 1, box: 1}
+        def cheer(amount):
+            event = {"type": "cheer", "name": "Ann", "amount": amount, "message": "hi"}
+            self.app.hub.publish("cheer-latest", event)
+            return event
+        shown = cheer(101)
+        self.assertTrue(self.app.alert_box_is_quiet(box, "cheer-latest", shown), "it has a video of its own")
+        self.assertFalse(self.app.alert_box_is_quiet(box, "cheer-latest", cheer(5)), "nothing set for 5")
+        self.assertFalse(self.app.alert_box_is_quiet(ident, "cheer-latest", shown))
+        self.ask("/api/bitalerts/options", {"quiet": False})
+        self.assertFalse(self.app.alert_box_is_quiet(box, "cheer-latest", shown))
+        self.ask("/api/bitalerts/options", {"quiet": True})
+        self.app.chatbot.turn(True)
+        def say(text, badges):
+            self.app.chatbot.chat({"message_id": text, "chatter_user_id": "7", "chatter_user_name": "Mod", "broadcaster_user_id": "1",
+                                   "badges": [{"set_id": b} for b in badges], "message": {"text": text}})
+        say("!bits hold", [])
+        self.assertFalse(self.app.bits.held(), "viewers cannot")
+        say("!bits hold", ["moderator"])
+        held = cheer(101)
+        self.assertEqual((self.app.bits.held(), "alert" in held, held["bitHeld"], len(self.app.bits.waiting())), (True, False, True, 1))
+        self.assertTrue(self.app.alert_box_is_quiet(box, "cheer-latest", held), "held for a serious moment, so quiet there too")
+        del told[:]
+        say("!bits skip", ["moderator"])
+        self.assertEqual(self.ask("/api/bitalerts/control", {"verb": "release"})[1], {"released": 1, "held": False})
+        self.assertEqual([(listener, event.get("verb"), event.get("now")) for _, listener, event in told],
+                         [("bit-control", "skip", None), ("bit-control", "release", None), ("cheer-latest", None, False)])
+        self.assertEqual(self.ask("/api/bitalerts/control", {"verb": "explode"})[0], 400)
+
+    def test_the_ready_check_warns_about_an_empty_folder(self):
+        self.ask("/api/overlays", {"overlay": "bit-alerts"})
+        self.ask("/api/bitalerts", {"alerts": [{"amount": 101}, {"amount": 250}]})
+        self.put("a.mp4", 101)
+        found = self.app.ready_check() if hasattr(self.app, "ready_check") else self.ask("/api/ready", {})[1]
+        self.assertIn("250", str(found))
+
     def test_a_cheer_is_given_one_at_random_never_the_same_twice_running(self):
         self.ask("/api/bitalerts", {"alerts": [{"amount": 101, "title": "Offer"}, {"amount": 7}, {"amount": 100, "more": True}]})
         for name in ("a.mp4", "b.mp4", "c.mp4"):

@@ -4,6 +4,8 @@ Each amount has a folder named after it, "Bit alerts/101". Whatever videos and p
 one is picked at random, never the same one twice running while there is another. Nothing is chosen by hand, so adding or
 removing a file in the folder is all it takes.
 
+A video can be trimmed to the part worth seeing. Only where to start and stop is kept, and the file itself is left whole.
+
 The app does the picking, as each cheer arrives, and tells the overlay which to play. So every open copy shows the same one,
 and a cheer can be played again exactly as it was."""
 import random
@@ -15,6 +17,9 @@ import assets
 
 MOST = 200
 RECENT = 30
+HELD = 100
+# On until you say otherwise: a cheer that has its own video does not set off the Alert Box as well.
+OPTIONS = {"quiet": True, "aloud": False}
 PLAYS = assets.KINDS["picture"]
 
 
@@ -37,6 +42,7 @@ class Alerts:
     def __init__(self, settings, kept, clock=time.time, rand=random):
         self.settings, self.kept, self.clock, self.rand = settings, kept, clock, rand
         self.lock = threading.RLock()
+        self.speak = lambda name, message: ""          # the address a message can be heard at, when it is to be read aloud
 
     def rules(self):
         return self.settings.get("bitalerts", [])
@@ -59,10 +65,62 @@ class Alerts:
             key = f"{rule['amount']}{'+' if rule['more'] else ''}"
             media = self.rand.choice([v for v in videos if v != last.get(key)] or videos)
             self.settings.set("bitalerts_last", dict(last, **{key: media}))
-            return {"media": media, "title": rule["title"], "volume": rule["volume"]}
+            return dict({"media": media, "title": rule["title"], "volume": rule["volume"]}, **self.trim_of(media))
+
+    def trim_of(self, media):
+        """Where a video starts and stops, or nothing when all of it plays. An end of 0 is the end of the video."""
+        found = self.settings.get("bitalerts_trims", {}).get(media)
+        return {"start": found[0], "end": found[1]} if found else {}
+
+    def trim(self, amount, name, start, end):
+        """Keeps the part of a video in an amount's folder that is to play. Nothing given means all of it."""
+        media = next((url for found, url in inside(self.kept, amount) if found == name), None)
+        if not media:
+            raise ValueError("That file is not in the folder any more.")
+        times = []
+        for value in (start, end):
+            if not isinstance(value, (int, float)) or isinstance(value, bool) or not 0 <= value <= 36000:
+                raise ValueError("Give where it starts and stops, in seconds.")
+            times.append(round(float(value), 2))
+        if times[1] and times[1] - times[0] < 0.5:
+            raise ValueError("Leave at least half a second to play.")
+        with self.lock:
+            trims = dict(self.settings.get("bitalerts_trims", {}))
+            if any(times):
+                trims[media] = times
+            else:
+                trims.pop(media, None)
+            self.settings.set("bitalerts_trims", trims)
+        return self.trim_of(media)
+
+    def options(self):
+        return dict(OPTIONS, **self.settings.get("bitalerts_options", {}))
+
+    def set_options(self, sent):
+        kept = self.options()
+        for key in OPTIONS:
+            if key in sent:
+                kept[key] = sent[key] is True
+        self.settings.set("bitalerts_options", kept)
+
+    def held(self):
+        return self.settings.get("bitalerts_held", False) is True
+
+    def waiting(self):
+        return self.settings.get("bitalerts_waiting", [])
+
+    def hold(self, on):
+        """Holds new alerts back, or lets them go. Returns those that were waiting, when letting go."""
+        with self.lock:
+            self.settings.set("bitalerts_held", bool(on))
+            waiting = [] if on else self.waiting()
+            if not on:
+                self.settings.set("bitalerts_waiting", [])
+            return waiting
 
     def dress(self, listener, event):
-        """Gives a cheer what it plays before the overlays are told of it, and remembers it to play again."""
+        """Gives a cheer what it plays before the overlays are told of it, and remembers it to play again. While alerts are
+        held it is put by instead, to play when they are let go."""
         if listener != "cheer-latest":
             return
         try:
@@ -72,11 +130,15 @@ class Alerts:
         chosen = self.choose(amount)
         if not chosen:
             return
-        event["alert"] = chosen
         with self.lock:
             kept = {"id": uuid.uuid4().hex[:12], "at": round(self.clock()), "name": str(event.get("name") or "Anonymous")[:50],
                     "amount": amount, "message": str(event.get("message") or "")[:400], "alert": chosen}
             self.settings.set("bitalerts_recent", ([kept] + self.recent())[:RECENT])
+            if self.held():
+                event["bitHeld"] = True
+                self.settings.set("bitalerts_waiting", (self.waiting() + [{k: kept[k] for k in ("name", "amount", "message", "alert")}])[-HELD:])
+            else:
+                event["alert"] = dict(chosen, speech=self.speak(kept["name"], kept["message"]))
 
     def recent(self):
         return self.settings.get("bitalerts_recent", [])

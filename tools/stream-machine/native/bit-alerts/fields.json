@@ -7,6 +7,7 @@
   "shape": {"type": "dropdown", "label": "Shape of the frame", "value": "video", "options": {"video": "Fits the video, as large as the source allows", "source": "Fills the source, with a blurred copy of the video behind"}, "group": "Frame"},
   "borderWidth": {"type": "number", "label": "Frame thickness, in pixels (0 for none)", "value": 6, "min": 0, "max": 40, "step": 1, "group": "Frame"},
   "borderColor": {"type": "colorpicker", "label": "Frame colour", "value": "#BF94FF", "group": "Frame"},
+  "entrance": {"type": "dropdown", "label": "How an alert arrives", "value": "pop", "options": {"pop": "Pops in", "fade": "Fades in", "slide": "Slides up", "none": "Just appears"}, "group": "Frame"},
   "longest": {"type": "number", "label": "Longest a video plays for, in seconds", "value": 60, "min": 3, "max": 600, "step": 1, "group": "Timing"},
   "pictureSeconds": {"type": "number", "label": "How long a picture stays up, in seconds", "value": 8, "min": 2, "max": 120, "step": 1, "group": "Timing"},
   "volume": {"type": "number", "label": "Volume of the videos", "value": 80, "min": 0, "max": 100, "step": 5, "group": "Timing"},

@@ -69,6 +69,9 @@
       function fire(path, sent) {
         return function () { ask("/api/bitalerts/" + path, sent).then(function (r) { say(r.sent ? "Playing." : "The Bit Alerts source is not open.", !r.sent); }).catch(function (e) { say(e.message, true); }); };
       }
+      function control(verb, words) { return function () { ask("/api/bitalerts/control", { verb: verb }).then(function () { say(words); refresh(); }).catch(function (e) { say(e.message, true); }); }; }
+      host.appendChild(el("div", { "class": "row" }, [button("Skip", control("skip", "Skipped.")),
+        b.held ? button("Release" + (b.waiting ? " " + b.waiting : ""), control("release", "Released.")) : button("Hold", control("hold", "Holding new alerts."))]));
       host.appendChild(el("div", { "class": "row" }, b.amounts.map(function (n) { return button("Play " + n.toLocaleString(), fire("test", { amount: n })); })));
       b.recent.forEach(function (r) {
         host.appendChild(el("div", { "class": "row" }, [el("span", { "class": "grow", text: r.name + ", " + r.amount.toLocaleString() + " bits" }), button("Play again", fire("replay", { id: r.id }))]));

@@ -177,6 +177,12 @@ Make the browser source the area you want alerts in: each video is framed at its
 
 **Loudness is evened out.** Each video is listened through once and turned up or down to the same level before it plays, never so far that its loudest moment distorts, so a quiet clip and a loud one sound alike. The volume you set still applies on top. The same is done for everything the stage plays: walk-ons, reward and redeem sounds and videos, and chat command sounds. Web addresses play as they are, and sounds built into other overlays, such as the Alert Box, are not changed.
 
+**Skip and hold.** **Skip this one** stops the alert that is playing. **Hold new alerts** keeps new cheers waiting, for a serious moment, until you **Release** them. Both are on the page and in the dock, and moderators can type `!bits skip`, `!bits hold` and `!bits release` while the chat bot runs. One you fire by hand plays even while the rest are held. The cheers still count towards your goals.
+
+**With the Alert Box.** A cheer that has its own video here does not set off the Alert Box too, unless you untick that, and only while a Bit Alerts source is open. **Read the message aloud** speaks it after the video, with the same voice and blocked words as other messages.
+
+Drag videos onto an amount to add them, and trim each to the part worth seeing: a timeline of its frames opens as you add one, and from **Trim** under its picture afterwards, with a handle at each end of the clip, a playhead to scrub with and the clip playing round to check. Only the start and stop are kept, so the file itself stays whole. You can also see a small picture of each, and choose how an alert arrives: popping, fading or sliding in. The ready check warns about an amount with an empty folder.
+
 ## Loyalty points
 
 Switched on at the top of **Loyalty points**, viewers gather points while you are live, a little more for chatting, and some for subbing. In chat they use `!points`, `!top` and `!givepoints name 50`, and moderators `!addpoints name 50` or `!addpoints everyone 50`. Points stay on your computer.
