@@ -96,6 +96,7 @@
 
   function present(one) {
     var sound = null, extra = null, clip = moving(one.picture);
+    var said = (one.sound || clip) && window.StreamPlaying ? window.StreamPlaying(one.walk ? "walkons" : "redeems") : null;
     // A reward's picture sits in the middle as it always has. A walk-on's goes where it was put, at the size asked.
     document.body.setAttribute("data-place", one.walk ? one.place : "reward");
     document.body.style.setProperty("--size", one.walk ? String(one.size) : "");
@@ -116,6 +117,7 @@
     if (one.sound) { try { sound = track(one); current = sound; } catch (e) { /* a sound that will not play stops nothing */ } }
     if (one.effect && one.effect !== "none") extra = effect(one.effect, one.seconds || 8);
     function finish() {
+      if (said) said();
       if (sound) sound.stop();
       if (extra) extra.stop();
       picture.hidden = true; picture.removeAttribute("src"); words.hidden = true;
@@ -135,13 +137,13 @@
   // A command's sound, or a button's: played at once, over whatever else is going on, so it never waits its turn behind a
   // picture. The same one is not stacked on itself, and only a few can sound together.
   var playing = {};
-  function hush(url) { var one = playing[url]; if (!one) return; window.clearTimeout(one.timer); one.audio.pause(); one.audio.removeAttribute("src"); delete playing[url]; }
+  function hush(url) { var one = playing[url]; if (!one) return; if (one.said) one.said(); window.clearTimeout(one.timer); one.audio.pause(); one.audio.removeAttribute("src"); delete playing[url]; }
   function ping(one) {
     if (!one.sound || playing[one.sound] || Object.keys(playing).length >= 4) return;
     try {
       var audio = new Audio(one.sound), url = one.sound;
       audio.volume = loud(one);
-      playing[url] = { audio: audio, timer: window.setTimeout(function () { hush(url); }, Math.max(1, one.max || 30) * 1000) };
+      playing[url] = { audio: audio, said: window.StreamPlaying ? window.StreamPlaying("commands") : null, timer: window.setTimeout(function () { hush(url); }, Math.max(1, one.max || 30) * 1000) };
       audio.addEventListener("ended", function () { hush(url); });
       audio.addEventListener("error", function () { hush(url); });
       level(audio, url).then(function () {

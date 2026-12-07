@@ -9,7 +9,7 @@
   // Cheer words are how the bits are written in a message, not something to read.
   var CHEERMOTE = /(^|\s)(cheer|biblethump|cheerwhal|corgo|uni|showlove|party|seemsgood|pride|kappa|frankerz|heyguys|dansgame|elegiggle|trihard|kreygasm|4head|swiftrage|notlikethis|failfish|vohiyo|pjsalt|mrdestructoid|bday|ripcheer|shamrock|bitboss|streamlabs|muxy|holidaycheer|goal|anon)\d+(?=\s|$)/gi;
   var cfg = {}, rules = [], waiting = [], busy = false, timer = null, preview = false, shape = 0;      // width over height of what is playing
-  var held = false, playing = null, voice = null, turn = 0;
+  var held = false, playing = null, voice = null, turn = 0, said = null;
 
   function el(id) { return document.getElementById(id); }
   function num(v, fallback) { var n = parseFloat(v); return isNaN(n) ? fallback : n; }
@@ -86,6 +86,7 @@
     window.clearTimeout(timer);
     if (voice) { voice.pause(); voice = null; }
     playing = null;
+    if (said) { said(); said = null; }
     var video = document.querySelector("#bit-stage video");
     if (video) video.pause();
     app.classList.add("leaving");
@@ -124,6 +125,7 @@
     var app = el("bit-app"), stage = el("bit-stage"), back = el("bit-back");
     var file = words(rule.media);
     var isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(file);
+    if ((isVideo || rule.speech) && window.StreamPlaying) said = window.StreamPlaying("bitalerts");     // the music waits
     el("bit-card").classList.toggle("plain", !cfg.blur || !isVideo);
     el("bit-heading").textContent = words(rule.title); el("bit-title").hidden = !rule.title;
     el("bit-words").hidden = !rule.title && !cfg.who && !(cfg.message && one.message);

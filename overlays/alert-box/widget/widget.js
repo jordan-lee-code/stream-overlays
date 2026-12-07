@@ -439,7 +439,7 @@
   var state = blankState();
   var loaded = false;
   var waiting = [], current = null, timer = 0, followed = {};
-  var reading = null, readingTimer = 0, LONGEST_READING_MS = 30000;
+  var reading = null, readingTimer = 0, LONGEST_READING_MS = 30000, heard = null;
 
   function blankState() { return { history: [], paused: false }; }
   function now() { return Date.now(); }
@@ -727,6 +727,7 @@
     readingTimer = setTimeout(function () { try { var p = voice.play(); if (p && typeof p.catch === "function") p.catch(gone); } catch (e) { gone(); } }, afterMs);
   }
   function quiet() {
+    if (heard) { heard(); heard = null; }
     clearTimeout(readingTimer);
     if (reading) { try { reading.pause(); } catch (e) { /* it had not started */ } reading = null; }
     if (el.video && !el.video.hidden) { try { el.video.pause(); } catch (e2) { /* nothing was playing */ } el.video.hidden = true; el.video.removeAttribute("src"); }
@@ -746,6 +747,8 @@
     el.app.classList.remove("in"); void el.app.offsetWidth; el.app.classList.add("in");
     playUrl(cfg, look.sound, look.volume);
     readOut(alert, look.sound ? 1200 : 300);
+    // Where whatever runs the overlay can hold the music while an alert is heard, as Stream Machine can, tell it.
+    if (window.StreamPlaying && !cfg.mute && (look.sound || !el.video.hidden || reading)) heard = window.StreamPlaying("alerts");
   }
   function hide() { el.root.hidden = true; }
   function applyLook() {

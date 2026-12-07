@@ -55,3 +55,27 @@
   load();
   window.setInterval(load, 3000);
 }());
+/* Says when something with a sound of its own is playing, so the app can pause the music for it. A player calls this as it
+ * starts and calls what it is given back when it stops. Previews say nothing. */
+(function () {
+  "use strict";
+  var going = {};
+
+  function tell(id, kind, on) {
+    var body = JSON.stringify({ id: id, kind: kind, on: on });
+    fetch("/api/playing", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true }).catch(function () {});
+  }
+  window.StreamPlaying = function (kind) {
+    if (window.__streamMachine && window.__streamMachine.preview) return function () {};
+    var id = kind + "-" + Math.random().toString(36).slice(2, 12);
+    going[id] = window.setInterval(function () { tell(id, kind, true); }, 4000);
+    tell(id, kind, true);
+    return function () {
+      if (!going[id]) return;
+      window.clearInterval(going[id]);
+      delete going[id];
+      tell(id, kind, false);
+    };
+  };
+  window.addEventListener("pagehide", function () { Object.keys(going).forEach(function (id) { tell(id, "", false); }); });
+}());

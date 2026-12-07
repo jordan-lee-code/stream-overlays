@@ -8,7 +8,7 @@
   var PAGES = [
     { view: "home", title: "Home", words: "start overview", parts: [] },
     { view: "add", title: "Add an overlay", words: "new widget", parts: [] },
-    { view: "sounds", title: "Sounds", words: "sound board soundboard audio alerts command noise", parts: [["Your sounds", "play board"], ["Add a sound", "upload command mp3"], ["Hearing them in OBS", "audio mixer stage monitor"], ["All sounds", "volume mute stop"]] },
+    { view: "sounds", title: "Sounds", words: "sound board soundboard audio alerts command noise", parts: [["Your sounds", "play board"], ["Add a sound", "upload command mp3"], ["Hearing them in OBS", "audio mixer stage monitor"], ["All sounds", "volume mute stop"], ["Pause Spotify while something plays", "music duck walk-on bit alert"]] },
     { view: "tts", title: "Text to speech", words: "tts voice read aloud speech femme masc neutral narrator", parts: [["Natural voices", "download kokoro"], ["How they sound", "femme masc neutral speed processor"], ["Try it", "test hear"], ["Reading alerts aloud", "bits tips resub messages blocked words"]] },
     { view: "moderation", title: "Chat protection", words: "moderation links caps spam banned words permit timeout", parts: [["Rules", "links caps words"], ["Chat modes", "slow followers subscribers emote shield clear"], ["Removed lately", "deleted messages"]] },
     { view: "ready", title: "Ready check", words: "go live problems before stream", parts: [] },

@@ -61,6 +61,7 @@ import naturalvoice     # noqa: E402
 import pronouns         # noqa: E402
 import appearance       # noqa: E402
 import media            # noqa: E402
+import ducking          # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
@@ -158,6 +159,7 @@ class App:
         self.beat = beat.Beat(self.data.settings, self.obs, self.hub, self.instances)
         self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.announce,
                                        lambda ident: self.canvases.has(ident) or ident in self.instances())
+        self.ducking = ducking.Ducking(self.data.settings, lambda: self.songs.spotify())
         self.imports = media.Imports(self.data.settings, self.assets, self.walkons, self.chatbot,
                                      lambda amount: self.save_bit_alerts(self.bits.rules() + [{"amount": amount}]),
                                      lambda: [r["amount"] for r in self.bits.rules()], lambda words, area: commandwords.check(self, words, area))
@@ -1311,6 +1313,7 @@ class App:
 
     def close(self):
         self.window.close()
+        self.ducking.close()
         self.eventsub.stopped.set()
         self.updates.stopped.set()
         self.songs.close()

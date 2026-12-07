@@ -294,6 +294,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.games.status())
             if rest == ["games", "order"]:
                 return self.json({"rows": app.games.order()})
+            if rest == ["ducking"]:
+                return self.json(app.ducking.status())
             if rest == ["media", "new"]:
                 return self.json({"files": app.imports.new()})
             if rest == ["bitalerts"]:
@@ -475,6 +477,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.bit_alerts())
         if rest == ["bitalerts", "test"]:
             return self.json({"sent": app.fire_bit_alert(sent.get("amount"), sent.get("name", ""), sent.get("message", ""))})
+        if rest == ["playing"]:
+            app.ducking.say(sent.get("id", ""), str(sent.get("kind", "")), sent.get("on") is True)
+            return self.json({})
+        if rest == ["ducking"]:
+            app.ducking.save(sent)
+            return self.json(app.ducking.status())
         if rest == ["media", "trim"]:
             return self.json(app.imports.trim(str(sent.get("url", "")), sent.get("start"), sent.get("end")))
         if rest == ["media", "finish"]:

@@ -20,6 +20,19 @@
     view.appendChild(card("Add a sound", [adding]));
     view.appendChild(card("Hearing them in OBS", [obs]));
     view.appendChild(card("All sounds", [master]));
+    var music = el("div");
+    if (!ui.state().remote) view.appendChild(card("Pause Spotify while something plays", [music]));
+    function drawMusic(d) {
+      music.textContent = "";
+      music.appendChild(soft("The music carries on afterwards. Spotify needs to be connected on the Song requests page, and pausing it needs Premium."));
+      [["walkons", "Walk-ons"], ["bitalerts", "Bit alerts"], ["redeems", "Point redeems and rewards"], ["alerts", "Alert Box alerts with sound, video or a voice"], ["commands", "Command sounds"]].forEach(function (k) {
+        var box = el("input", { type: "checkbox", checked: d[k[0]] });
+        box.addEventListener("change", function () { var sent = {}; sent[k[0]] = box.checked; api("ducking", sent).then(function () { ui.toast("Saved."); }).catch(ui.failed); });
+        music.appendChild(el("label", { "class": "row" }, [box, el("span", { text: k[1] })]));
+      });
+      if (d.problem) music.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
+    }
+    if (!ui.state().remote) api("ducking").then(drawMusic).catch(ui.failed);
 
     function send(path, body, words) { return api(path, body).then(function (d) { if (words) ui.toast(words); draw(d); return d; }).catch(ui.failed); }
 

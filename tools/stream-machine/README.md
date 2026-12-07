@@ -216,6 +216,10 @@ You can also put files straight into your folders with your file manager. With t
 
 Files that were already there when the folder was first looked at are left as they are.
 
+## Music pauses while something plays
+
+With Spotify connected, it pauses while a walk-on, bit alert, redeem or Alert Box alert with a sound plays, and carries on afterwards. Only music that was playing is paused. The choices are on the **Sounds** page, where command sounds can be added too. Spotify only lets Premium accounts be paused this way.
+
 ## Text to speech
 
 **Text to speech** in the sidebar is one place for everything that speaks: alerts, bit alerts and point redeems that read a message out. Voices are made on this computer, so nothing a viewer typed is sent anywhere, and they play through your browser sources, which is how OBS hears them.
