@@ -69,6 +69,8 @@ import viewerqueue      # noqa: E402
 import shortcuts        # noqa: E402
 import triggers         # noqa: E402
 import ads              # noqa: E402
+import designs          # noqa: E402
+import livevalues       # noqa: E402
 import turns            # noqa: E402
 import cutting          # noqa: E402
 import tips             # noqa: E402
@@ -169,6 +171,11 @@ class App:
                                           lambda rule, user: self.actions.do(rule, user), self.about_channel,
                                           lambda: str(self.history.streams[-1]["started"]) if self.history.live() else "")
         self.hub.watchers.append(self.triggers.event)
+        self.values = livevalues.Values(Document(Path(self.data.folder) / "live.json"), self.data.settings, self.dataset,
+                                        lambda: self.lobby.state(), lambda: self.data.settings.get("chatbot_variables", {}),
+                                        lambda: str(self.history.streams[-1]["started"]) if self.history.live() else "")
+        self.hub.watchers.append(self.values.event)
+        self.values_told, self.values_stop = {}, threading.Event()
         self.ads = ads.Ads(self.account, self.data.settings, lambda text: self.chatbot.say(text) if self.chatbot.on() else None,
                            self.history.live, lambda when, amount=0: self.triggers.fire(when, amount=amount))
         self.hub.quiet = self.alert_box_is_quiet
@@ -303,6 +310,8 @@ class App:
         if overlay == "bit-alerts":                           # for the preview, which has no app to pick for it
             values["rules"] = bitalerts.current(self.data.settings.get("bitalerts", []), self.assets)
             values["held"] = self.bits.held()
+        if overlay == "my-overlay":
+            values["live"] = self.values.snapshot()
         if overlay == "viewer-queue":
             values["lobby"] = self.lobby.state()
         made = self.library.replayed(overlay)
@@ -828,6 +837,26 @@ class App:
         return {"primary": chosen.get("primary", primary), "accent": chosen.get("accent", accent),
                 "themes": [{"name": n, "primary": p, "accent": a} for n, p, a in appearance.THEMES]}
 
+    def tell_values(self):
+        """Gives each designed overlay that is open what has changed in what it can show."""
+        counts = self.hub.open_counts()
+        wanted = [ident for ident, found in self.instances().items() if found.get("overlay") == "my-overlay" and counts.get(ident)]
+        if not wanted:
+            self.values_told = {}
+            return
+        now = self.values.snapshot()
+        for ident in wanted:
+            if self.values_told.get(ident) != (now, counts[ident]):
+                self.values_told[ident] = (now, counts[ident])
+                self.hub.tell({"t": "event", "listener": "values", "event": now}, instance=ident)
+
+    def watch_values(self):
+        while not self.values_stop.wait(1):
+            try:
+                self.tell_values()
+            except (OSError, ValueError, KeyError):
+                pass                                  # tried again in a second
+
     def about_channel(self):
         """The channel's title, category and address, for a post saying you are live."""
         saved = self.account.saved()
@@ -1195,6 +1224,8 @@ class App:
             if name is not None and str(name).strip():
                 every[ident]["name"] = str(name).strip()[:60]
             if isinstance(settings, dict):
+                if instance["overlay"] == "my-overlay" and "design" in settings:
+                    settings = dict(settings, design=designs.tidy(settings["design"]))
                 before = commandwords.of_overlay(self, ident, instance)
                 after = commandwords.of_overlay(self, ident, dict(instance, settings=settings))
                 commandwords.check(self, after - before, "overlay:" + ident)
@@ -1446,6 +1477,7 @@ class App:
     def start(self):
         self.hotkeys.begin()
         self.ads.start()
+        threading.Thread(target=self.watch_values, daemon=True).start()
         if self.speech.config()["on"] or (self.bit_sources() and self.bits.options()["aloud"]):
             threading.Thread(target=self.speech.warm, daemon=True).start()      # so the first message is not kept waiting
         self.songs.start()
@@ -1482,6 +1514,7 @@ class App:
         self.window.close()
         self.hotkeys.close()
         self.ads.stopped.set()
+        self.values_stop.set()
         self.ducking.close()
         if self.speech.natural:
             self.speech.natural.rest()

@@ -417,7 +417,10 @@
   function sizeOf(id) { var o = state.overlays.filter(function (x) { return x.id === id; })[0]; return SIZES[id] || (o ? shapeOf(o.replay ? o.base : o.overlay, o.down, o.parts) : [640, 480]); }
 
   function editorView(id) {
-    api("overlays/" + encodeURIComponent(id)).then(function (d) { if (current.name === "overlay:" + id) editor(id, d); }).catch(failed);
+    api("overlays/" + encodeURIComponent(id)).then(function (d) {
+      if (current.name !== "overlay:" + id) return;
+      if (d.instance.overlay === "my-overlay") window.StreamBuilder(ui, id, d); else editor(id, d);
+    }).catch(failed);
   }
 
   // A button that offers what is already in the files folder. `purpose` may be a function, for a name still being typed.

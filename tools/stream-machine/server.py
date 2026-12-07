@@ -304,6 +304,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"rows": app.games.order()})
             if rest == ["thanks"]:
                 return self.json({"kinds": app.thanks.config(), "botOn": app.chatbot.on()})
+            if rest == ["values"]:
+                return self.json(dict(app.values.snapshot(), goals=app.values.goals()))
             if rest == ["triggers"]:
                 return self.json(app.triggers.status())
             if rest == ["ads"]:
@@ -514,6 +516,9 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["stop"]:
             app.stop_everything()
             return self.json({})
+        if rest == ["goals"]:
+            app.values.save_goals(sent.get("goals"))
+            return self.json({"goals": app.values.goals()})
         if rest == ["triggers"]:
             app.triggers.save(sent)
             return self.json(app.triggers.status())

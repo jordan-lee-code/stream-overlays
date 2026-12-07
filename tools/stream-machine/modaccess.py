@@ -16,12 +16,12 @@ PINNED = ("serverUrl",)
 NAME = r"[A-Za-z0-9_-]+"
 GET = [r"assets/.+", rf"web/[a-z]+\.(js|css)", "dock", r"icon\.png", r"queue\.json", r"trims\.json", r"card/[a-z0-9-]+\.png", rf"speech/{NAME}", rf"overlay/{NAME}/widget\.(js|css)",
        rf"try/{NAME}", rf"o/{NAME}", rf"c/{NAME}", "games/(wheel|lie)/state", rf"api/canvases/{NAME}", rf"api/fields/{NAME}", rf"api/overlays/{NAME}", "api/store/[^/]+",
-       "api/(state|activity|themes|songs|control|chatbot|history|actions|ready|stream|speech|points|walkons|tally|hypetrain|sounds|moderation|stream/chat|totals|assets|shoutouts|commands|loyalty|bitalerts|follows|thanks|lobby|ads)"]
+       "api/(state|activity|themes|songs|control|chatbot|history|actions|ready|stream|speech|points|walkons|tally|hypetrain|sounds|moderation|stream/chat|totals|assets|shoutouts|commands|loyalty|bitalerts|follows|thanks|lobby|ads|values)"]
 POST = [rf"api/canvases(/{NAME})?", "api/overlays", rf"api/overlays/{NAME}", rf"api/overlays/{NAME}/(button|follow|import|again)", "api/totals(/preview)?", "api/themes(/default)?",
         "api/control/(press|command|replay|say|shout|songbot|requests|music|chatbot|alerts|walkons|marker|clip|reward|sound|quiet|sounds)",
         "api/songs/(queue|block|unblock|settings)", "api/chatbot(/(reset|preview|stock|variable|shoutout|quote))?", "api/history/(report|trends|sheet)",
         "api/actions(/test)?", "api/ready", "api/shoutouts", "api/loyalty/(redeems|test|request|give|set|forget)", "api/bitalerts(/(test|replay|control|options))?",
-        "api/sounds(/command)?", "api/stop", "api/follows", "api/thanks", "api/ads/snooze", "api/lobby(/act)?", "api/moderation", "api/stream/(chat|clear)", "api/speech(/try)?", "api/points(/give)?", "api/walkons(/(test|again))?", "api/tally(/bits)?",
+        "api/sounds(/command)?", "api/stop", "api/follows", "api/thanks", "api/goals", "api/ads/snooze", "api/lobby(/act)?", "api/moderation", "api/stream/(chat|clear)", "api/speech(/try)?", "api/points(/give)?", "api/walkons(/(test|again))?", "api/tally(/bits)?",
         "api/stream/(info|categories|poll(/end)?|prediction(/(lock|resolve|cancel))?)"]      # never an ad
 DELETE = [rf"api/themes/{NAME}", rf"api/canvases/{NAME}"]
 SONG_SETTINGS = ("commands", "limits")       # not which Spotify application it uses, nor the reward

@@ -282,6 +282,18 @@ It works the same on Windows, macOS and Linux, because OBS does the listening: i
 
 The box along the top finds anything in the dashboard: pages and the parts on them, your overlays and every one of their settings, canvases, overlays you could add, chat commands, variables, quotes, themes and rewards. Press **Ctrl+K** (or `/`), type, and choose a result to be taken there with it pointed out.
 
+## Designing your own overlay
+
+Add **Design your own** from **Add an overlay** and you get an editor: add pieces, drag and resize them on the stage, and save when you like it. Nothing changes on stream until you do.
+
+- **Pieces:** text, pictures and video, shapes, progress bars, lists and timers, each with fonts, colours, corners, borders and turning.
+- **Live values** such as `{latest.follower}`, `{stream.bits}`, `{top.cheer}`, `{counter.deaths}` or the viewer queue go in any text. The editor lists them all with what they hold now.
+- **Appearing on events:** a piece can stay on screen, or arrive when someone follows, subs, cheers, tips, raids or redeems, or when you or a moderator type a word, with an entrance, a time on screen, an amount to reach and a sound. It takes its turn with everything else.
+- **Goals of your own:** name a target such as a new microphone, say what each bit, tip, sub or follow counts for, and show it with a bar. It keeps counting until you start it again.
+- **Templates** to start from, including a goal bar, a raid welcome and a starting soon screen.
+
+A design is only data and uses only your own files, so nothing in it can run code. It can be placed on a canvas like any overlay.
+
 ## Canvases
 
 **New canvas** makes one browser source of whatever size you like, 1080p to begin with, and several overlays placed on it, which suits the things that are always there. Drag them about on the picture, where they snap to the canvas's sides and middle and to each other (and to a grid, if you pick one; hold Alt to place freely), nudge them a pixel at a time with the arrow keys or the buttons beneath, zoom in with Ctrl and the mouse wheel, or type their position and size. The chosen overlay can be lined up with another or with the canvas (sides, centres, tops, middles), given the same width or height, or put right beside it. Its handles stretch it one way or both, with Shift keeping its proportions, and it can be scaled by a percentage. Normally an overlay lays itself out afresh to suit its box; **Stretch as a picture** instead draws it as it is and stretches that, text and all. Then then use the canvas's address or **Add to OBS**. They are grouped under the canvas in the list on the left, which folds away.
