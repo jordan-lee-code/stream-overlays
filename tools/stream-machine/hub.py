@@ -95,6 +95,7 @@ class Hub:
                     return                      # not for showing at all
             except Exception:                  # what it would have added is not worth losing the event for
                 pass
+        who = event.pop("_who", None)           # a name for the app's own pages, never sent to anything on stream
         with self.lock:
             number = self.ledger.record(listener, event) if self.ledger else None
             message = {"t": "event", "listener": listener, "event": event}
@@ -102,7 +103,7 @@ class Hub:
                 self.seq += 1
                 message["seq"] = self.seq
                 self.log.append({"seq": self.seq, "at": self.clock(), "id": uuid.uuid4().hex,
-                                 "listener": listener, "event": event})
+                                 "listener": listener, "event": event, **({"who": who} if who else {})})
                 del self.log[:-KEEP]
                 self._save()
             for client in self.clients:

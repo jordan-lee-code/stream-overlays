@@ -918,7 +918,7 @@
         table.textContent = "";
         if (!d.events.length) table.appendChild(el("tr", {}, [el("td", { "class": "soft", text: "Nothing yet." })]));
         d.events.forEach(function (x) {
-          table.appendChild(el("tr", {}, [el("td", { "class": "soft", text: new Date(x.at * 1000).toLocaleString() }), el("td", { text: SAID[x.listener] ? SAID[x.listener](x.event) : x.listener })]));
+          table.appendChild(el("tr", {}, [el("td", { "class": "soft", text: new Date(x.at * 1000).toLocaleString() }), el("td", { text: x.who ? x.who + " followed (on stream: " + x.event.name + ")" : SAID[x.listener] ? SAID[x.listener](x.event) : x.listener })]));
         });
       }).catch(function () {});
     };

@@ -62,6 +62,7 @@ import pronouns         # noqa: E402
 import appearance       # noqa: E402
 import media            # noqa: E402
 import ducking          # noqa: E402
+import follows          # noqa: E402
 import turns            # noqa: E402
 import cutting          # noqa: E402
 import tips             # noqa: E402
@@ -146,6 +147,8 @@ class App:
         self.speech = speech.Speech(self.data.settings, natural=naturalvoice.Natural(Path(self.data.folder) / "voices"),
                                     pronouns=pronouns.Pronouns())
         self.hub.dressers.append(self.censor)            # before anything records, shows or reads what was typed
+        self.follows = follows.Follows(self.data.settings, lambda text: self.chatbot.say(text) if self.chatbot.on() else None)
+        self.hub.dressers.append(self.follows.dress)
         self.hub.dressers.append(self.read_alert)
         self.bits = bitalerts.Alerts(self.data.settings, self.assets)
         self.hub.dressers.insert(self.hub.dressers.index(self.read_alert), self.bits.dress)     # it decides before anything is read

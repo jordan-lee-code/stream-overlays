@@ -12,6 +12,32 @@
     function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
     function text(value, label, more) { return el("input", Object.assign({ type: "text", value: value || "", "aria-label": label, placeholder: label }, more || {})); }
 
+    // New followers sit here too, since both are about saying hello.
+    var followHost = el("div");
+    function drawFollows(d) {
+      followHost.textContent = "";
+      function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
+      function line(value, label) { return el("input", { type: "text", value: value, "aria-label": label, "class": "grow", maxlength: 400 }); }
+      var how = el("select", { "aria-label": "How followers appear" }, [["name", "By name"], ["anonymous", "Without their name"]].map(function (o) { return el("option", { value: o[0], text: o[1], selected: (o[0] === "anonymous") === d.anonymous }); }));
+      var stand = el("input", { type: "text", value: d.standIn, "aria-label": "What an unnamed follower is called", maxlength: 40, style: "width:200px" });
+      var chat = tick("Thank followers in chat", d.chat), named = line(d.named, "Thank you with names"), general = line(d.general, "Thank you without names");
+      var standRow = el("div", { "class": "row", style: "margin-top:6px" }, [el("span", { text: "On stream they are called" }), stand]);
+      var namedRow = el("div", { "class": "row", style: "margin-top:6px" }, [el("span", { text: "Say" }), named]);
+      var generalRow = el("div", { "class": "row", style: "margin-top:6px" }, [el("span", { text: "Say" }), general]);
+      function shown() { var unnamed = how.value === "anonymous"; standRow.hidden = !unnamed; namedRow.hidden = unnamed || !chat.box.checked; generalRow.hidden = !unnamed || !chat.box.checked; }
+      how.addEventListener("change", shown); chat.box.addEventListener("change", shown);
+      followHost.appendChild(el("div", { "class": "row" }, [el("span", { text: "Show new followers on stream" }), how]));
+      followHost.appendChild(standRow);
+      followHost.appendChild(el("p", { "class": "soft", text: "Without their name, alerts and overlays use the stand-in, and only you see who it was, under Activity. {user} in a thank you becomes their name, or several names when a few arrive together." }));
+      followHost.appendChild(chat.node);
+      followHost.appendChild(namedRow); followHost.appendChild(generalRow);
+      if (!d.botOn) followHost.appendChild(el("p", { "class": "soft", text: "The chat bot is not running, so nothing is said in chat until it is." }));
+      followHost.appendChild(el("div", { "class": "row", style: "margin-top:6px" }, [button("Save new followers", function () {
+        api("follows", { anonymous: how.value === "anonymous", standIn: stand.value, chat: chat.box.checked, named: named.value, general: general.value })
+          .then(function (r) { ui.toast("Saved."); drawFollows(r); }).catch(ui.failed);
+      })]));
+      shown();
+    }
     view.appendChild(el("h2", { text: "Shoutouts" }));
     view.appendChild(soft("A shoutout posts your message as an announcement and gives Twitch's own /shoutout as well. When Twitch will not give that one, such as while you are offline or too soon after another, the announcement is made on its own."));
 
@@ -176,6 +202,8 @@
         el("h3", { text: "Categories that are not games" }), soft("Matched on the category's name. Put several for one message with semicolons between."), categoryHost,
         row([button("Add a category", function () { addCategory({ category: "", message: "" }); })]),
         el("h3", { text: "When there is no category" }), row([noWords, noMake.button, button("Try", function () { tryIt("", ""); })]), noMake.host]));
+      view.appendChild(card("New followers", [followHost]));
+      api("follows").then(drawFollows).catch(ui.failed);
       view.appendChild(card("Try it", [soft("Nothing is sent."), row([tryName, el("span", { text: "their last category, or pretend:" }), tryGame,
         button("Try", function () { tryIt(tryName.value.trim() ? "" : tryGame.value); }, "primary")]), tried]));
       s.categories.forEach(addCategory);

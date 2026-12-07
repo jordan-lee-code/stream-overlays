@@ -501,7 +501,8 @@
   // ---------------------------------------------------------------------------
   function fromFollow(e) {
     var name = nameOf(e), key = name.toLowerCase();
-    if (followed.hasOwnProperty(key) && now() - followed[key] < FOLLOW_AGAIN_MS) return null;   // following again is not news
+    // Followers welcomed without being named share one stand-in, so each is still news. Stream Machine says which these are.
+    if (e.anonymous !== true && followed.hasOwnProperty(key) && now() - followed[key] < FOLLOW_AGAIN_MS) return null;   // following again is not news
     followed[key] = now();
     return { kind: "follow", values: { name: name } };
   }

@@ -224,6 +224,12 @@ Files that were already there when the folder was first looked at are left as th
 
 **Later changes.** **Edit** lets you try a file, trim it again, rename it or delete it. It is on the **Files** page, in **My files** beside any file box, and under each bit alert video. Renaming keeps everything that used the file pointing at it, and deleting removes it from those places too.
 
+## New followers
+
+On the **Shoutouts** page, under **New followers**, choose whether followers appear on stream **by name** or **without it**. Without it, every alert and overlay uses a stand-in such as "A new friend", while your **Activity** page and dock still show who it was. This is also a quiet way to stop follow bots putting their names on your stream.
+
+The chat bot can thank them too, by name or with one general line. A thank you waits a few seconds so several can be thanked together, never more than one goes out in half a minute, and somebody who unfollows and follows again is not announced twice.
+
 ## One thing at a time
 
 Walk-ons, redeems, command sounds, bit alerts and the Alert Box take turns, so nothing plays over anything else, even though they are separate browser sources. Each lasts as long as its sound or video does. **Stop everything**, at the top of the dashboard and the OBS dock, stops what is playing and drops what is waiting.

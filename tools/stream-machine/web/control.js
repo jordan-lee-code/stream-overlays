@@ -339,7 +339,7 @@
     draw("recent", rows.map(function (x) { return x.id; }), function (host) {
       if (!rows.length) host.appendChild(el("p", { "class": "soft", text: "Nothing yet." }));
       rows.forEach(function (x) {
-        host.appendChild(el("div", { "class": "row" }, [el("span", { "class": "grow", text: SAID[x.listener](x.event) }), button("Replay", function () { act("replay", { event: x.id }, "Showing it again."); })]));
+        host.appendChild(el("div", { "class": "row" }, [el("span", { "class": "grow", text: x.who ? x.who + " followed (unnamed on stream)" : SAID[x.listener](x.event) }), button("Replay", function () { act("replay", { event: x.id }, "Showing it again."); })]));
       });
     });
   }
