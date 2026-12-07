@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The Commands page: everything chat can type that would be answered right now, and what is quiet and why. */
+/* The Commands page: everything chat can type, with a note where something has to happen before it is heard. */
 (function () {
   "use strict";
 
@@ -9,7 +9,7 @@
     var host = el("div"), found = null;
 
     view.appendChild(el("h2", { text: "Commands" }));
-    view.appendChild(el("p", { "class": "soft", text: "What would be answered in chat right now. Press one to copy it. Words in <angle brackets> are yours to fill in, and those in [square ones] can be left off. A dot marks the ones viewers can use too." }));
+    view.appendChild(el("p", { "class": "soft", text: "What chat can type, for every overlay you have and whatever else is switched on. Press one to copy it. Words in <angle brackets> are yours to fill in, and those in [square ones] can be left off. A dot marks the ones viewers can use too." }));
     view.appendChild(el("div", { "class": "row" }, [find, button("Refresh", load)]));
     view.appendChild(host);
 
@@ -35,10 +35,11 @@
         shown += 1;
         host.appendChild(el("div", { "class": "card", style: "margin-top:12px" }, [
           el("h2", { text: g.title }), g.who ? el("p", { "class": "soft", text: g.who + (some.some(function (c) { return c.anyone; }) ? ", and viewers for those with a dot" : "") }) : null,
+          g.note ? el("p", { style: "color:var(--bad)", text: g.note }) : null,
           el("div", { "class": "row tests" }, some.map(chip))]));
       });
-      if (!shown) host.appendChild(el("p", { "class": "soft", text: term ? "No command matches that." : "Nothing is answering at the moment." }));
-      if (found.idle.length) host.appendChild(el("details", { style: "margin-top:16px" }, [el("summary", { text: "Not answering at the moment (" + found.idle.length + ")" })].concat(found.idle.map(function (i) {
+      if (!shown) host.appendChild(el("p", { "class": "soft", text: term ? "No command matches that." : "There are no commands to show yet." }));
+      if (found.idle.length) host.appendChild(el("details", { style: "margin-top:16px" }, [el("summary", { text: "Switched off (" + found.idle.length + ")" })].concat(found.idle.map(function (i) {
         return el("p", { "class": "soft", text: i.title + ": " + i.why });
       }))));
     }

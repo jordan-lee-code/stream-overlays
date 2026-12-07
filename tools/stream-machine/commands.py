@@ -1,5 +1,5 @@
-"""What chat can type right now, for the Commands page: every overlay you have, the games, the chat bot and the rest of the
-app, each only where it would actually be answered, and the others with the reason they would not.
+"""What chat can type, for the Commands page: every overlay you have made, the games, the chat bot and the rest of the app.
+An overlay is listed from the moment it is made, with a note when something has to happen before it will hear.
 
 ACTIONS is what follows each overlay's command word, as COMMANDS.md lists it; a test keeps the two the same."""
 import tally
@@ -38,7 +38,8 @@ ANYONE = {"be-right-back": ("show",), "chat-feed": ("show",), "counter": ("show"
           "subathon": ("show incentives",), "task-list": ("show",)}
 # Two Truths' steps are run by the app, so they need the game switched on and nothing else.
 STEPS = ("next", "skip", "back", "reset", "reload")
-CLOSED = "Its browser source is not open, so it would not hear them."
+CLOSED = "Its browser source is not open, so it will not hear these until it is."
+GAME_OFF = "The game is switched off on the Games page."
 
 
 def lines(word, actions, anyone=()):
@@ -50,30 +51,29 @@ def who(values):
 
 
 def overlay(app, ident, found, counts):
-    """The commands one overlay answers now, as (group, why not)."""
+    """The commands of one overlay, or None when it has none."""
     name = found["overlay"]
     base = app.library.base(name)
     if base not in ACTIONS or base == "giveaway-wheel":
-        return None, ""
+        return None
     values = app.field_data(dict(found, id=ident))
     word = str(values.get("tmCommand" if base == "subathon" else "command") or "").strip().lower()
     if not word.startswith("!"):
-        return None, ""
-    actions = ACTIONS[base]
+        return None
+    actions, commands, notes = ACTIONS[base], [], []
     # The app hears for the ones it counts, whether or not their sources are open.
     heard = bool(app.library.native(name)) or counts.get(ident, 0) > 0
-    commands = []
     if base == "unified-bar" and app.library.native(name):
         actions = [a for a in actions if not a.startswith("set ")]       # the app's numbers, put right with !totals
     if base == "spot-the-lie":
         steps, actions = [a for a in actions if a in STEPS], [a for a in actions if a not in STEPS]
-        if app.games.config("lie")["on"]:
-            commands += lines("!lie" if app.library.native(name) else word, steps)
-    if heard:
-        commands += lines(word, actions, ANYONE.get(base, ()))
-    if not commands:
-        return None, CLOSED
-    return {"title": found.get("name") or name, "who": who(values), "commands": commands, "overlay": ident}, ""
+        commands += lines("!lie" if app.library.native(name) else word, steps)
+        if not app.games.config("lie")["on"]:
+            notes.append(f"{', '.join(c['type'] for c in commands)} need the game switched on, on the Games page.")
+    commands += lines(word, actions, ANYONE.get(base, ()))
+    if not heard:
+        notes.append(CLOSED)
+    return {"title": found.get("name") or name, "who": who(values), "commands": commands, "overlay": ident, "note": " ".join(notes)}
 
 
 def chat_bot(app):
@@ -101,22 +101,16 @@ def chat_bot(app):
 def active(app):
     counts, groups, idle = app.hub.open_counts(), [], []
     for ident, found in app.instances().items():
-        group, why = overlay(app, ident, found, counts)
+        group = overlay(app, ident, found, counts)
         if group:
             groups.append(group)
-        elif why:
-            idle.append({"title": found.get("name") or found["overlay"], "why": why})
-    games = (("wheel", "Giveaway Wheel"), ("lie", "Two Truths and a Lie"))
-    if app.games.config("wheel")["on"]:
+    playing = app.games.config("wheel")["on"]
+    if playing or any(app.library.base(f["overlay"]) == "giveaway-wheel" for f in app.instances().values()):
         rules = app.games.rules()
         joins = [w.strip() for w in str(rules["joinWords"]).replace(",", " ").split()]
         groups.append({"title": "Giveaway Wheel", "who": "You" if rules["whoCanSpin"] == "broadcaster" else "You and your moderators",
+                       "note": "" if playing else GAME_OFF,
                        "commands": [{"type": w, "anyone": True, "does": "Enters the giveaway"} for w in joins] + lines(rules["command"], ACTIONS["giveaway-wheel"])})
-    else:
-        used = {app.library.base(f["overlay"]) for f in app.instances().values()}
-        for game, title in games[:1]:
-            if "giveaway-wheel" in used:
-                idle.append({"title": title, "why": "The game is switched off on the Games page."})
     groups.append({"title": "This stream", "who": "You and your moderators",
                    "commands": lines("!totals", ("set bits <n>", "set subs <n>", "set bitsgoal <n>", "set subsgoal <n>", "reset"))})
     if app.chatbot.on():

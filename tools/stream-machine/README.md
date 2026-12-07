@@ -229,7 +229,7 @@ Five tabs of large buttons: **Live**, **Sounds**, **Overlays**, **Stream** and *
 
 ## Commands
 
-The **Commands** page lists what chat can type that would be answered right now: each overlay you have, the games, `!totals`, the chat bot and song requests. Press one to copy it. A dot marks what viewers can use. Anything quiet, such as an overlay whose source is not open or a game that is switched off, is listed underneath with the reason. Overlays the app counts for hear their commands even while their sources are closed.
+The **Commands** page lists what chat can type: every overlay you have made, from the moment you make it, the games, `!totals`, and the chat bot and song requests while they are on. Press one to copy it. A dot marks what viewers can use. Where an overlay would not hear yet, because its source is not open or its game is switched off, its card says so. Overlays the app counts for hear their commands even while their sources are closed.
 
 ## Counting, and This stream
 
