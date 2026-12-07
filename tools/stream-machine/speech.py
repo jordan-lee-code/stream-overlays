@@ -1,9 +1,11 @@
-"""Reading tips, cheers and the like aloud. The sound is made by the computer's own voice, so nothing anybody typed leaves
-the computer, and it is only made when an alert actually asks for it.
+"""Text to speech, for everything in the app that reads something aloud: alerts, bit alerts and point redeems. The sound is
+made on this computer, by the natural voices once they are downloaded and by the computer's own voice until then, so
+nothing anybody typed leaves it. It plays through browser sources, which is how OBS hears it.
 
-What is read was typed by a viewer, so it is treated with care: it reaches the voice through a file and never through a
-command line, addresses are not spelled out, and a message with a word you have listed is not read at all."""
+What is read was typed by a viewer, so it is treated with care: it never passes through a shell, addresses are not spelled
+out, and a message with a word you have listed is not read at all. Viewers can choose which kind of voice reads theirs."""
 import collections
+import io
 import os
 import re
 import secrets
@@ -12,14 +14,22 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
+import wave
 from pathlib import Path
+
+import naturalvoice
 
 KINDS = {"cheer-latest": "bits", "tip-latest": "tips", "subscriber-latest": "subs", "redemption-latest": "points"}
 LONGEST = 300
 KEPT = 60
 CHEERMOTE = re.compile(r"\b[A-Za-z]{2,25}\d{1,7}\b")
 LINK = re.compile(r"\b(?:https?://|www\.)\S+|\b\S+\.(?:com|net|org|tv|gg|io|co\.uk)\b\S*", re.I)
-DEFAULTS = {"on": False, "bits": 100, "tips": 1, "subs": True, "points": False, "blocked": ""}
+KINDS_OF_VOICE = ("femme", "masc", "neutral")
+DEFAULTS = {"on": False, "bits": 100, "tips": 1, "subs": True, "points": False, "blocked": "",
+            "voice": "neutral", "choose": True, "femme": "af_heart", "masc": "am_michael", "blend": 50, "speed": 100, "threads": 2}
+RANGES = {"blend": (0, 100), "speed": (50, 200), "threads": (1, 8)}
+MOST_CHOICES = 20000
 WINDOWS = ("Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
            "$s.SetOutputToWaveFile($env:SM_OUT); $s.Speak([IO.File]::ReadAllText($env:SM_IN)); $s.Dispose()")
 
@@ -60,10 +70,11 @@ def readable(message, blocked=""):
 
 
 class Speech:
-    def __init__(self, settings, find=engine, run=subprocess.run):
-        self.settings, self.find, self.run = settings, find, run
-        self.waiting = collections.OrderedDict()      # token -> [words, sound or None]
+    def __init__(self, settings, find=engine, run=subprocess.run, natural=None):
+        self.settings, self.find, self.run, self.natural = settings, find, run, natural
+        self.waiting = collections.OrderedDict()      # token -> [words, sound or None, kind of voice]
         self.lock = threading.Lock()
+        self.making = threading.Lock()                # one message at a time, so a game keeps its processor
         self.problem = ""
 
     def config(self):
@@ -81,10 +92,64 @@ class Speech:
                 kept[key] = sent[key]
         if "blocked" in sent:
             kept["blocked"] = str(sent["blocked"])[:2000]
+        if "choose" in sent:
+            kept["choose"] = sent["choose"] is True
+        for key, offered in (("voice", KINDS_OF_VOICE), ("femme", naturalvoice.FEMME), ("masc", naturalvoice.MASC)):
+            if key in sent:
+                if sent[key] not in offered:
+                    raise ValueError("Choose one of the voices offered.")
+                kept[key] = sent[key]
+        for key, (low, high) in RANGES.items():
+            if key in sent:
+                if not isinstance(sent[key], int) or isinstance(sent[key], bool) or not low <= sent[key] <= high:
+                    raise ValueError(f"The {key} is a whole number from {low} to {high}.")
+                kept[key] = sent[key]
         self.settings.set("speech", kept)
+        with self.lock:
+            self.waiting.clear()                       # what was made in the old voice is not offered again
+
+    def neural(self):
+        return bool(self.natural and self.natural.installed())
+
+    def can(self):
+        """Whether there is any voice to read with."""
+        return self.neural() or bool(self.find())
 
     def status(self):
-        return dict(self.config(), voice=bool(self.find()), problem=self.problem)
+        natural = dict(self.natural.status(), names=naturalvoice.NAMES, femmes=list(naturalvoice.FEMME), mascs=list(naturalvoice.MASC)) if self.natural else {}
+        return dict(self.config(), voice=self.can(), problem=self.problem, natural=natural, choices=len(self.choices()))
+
+    # ---- which voice reads whose messages --------------------------------------------------------------------------
+
+    def choices(self):
+        return self.settings.get("speech_viewers", {})
+
+    def kind_for(self, name):
+        config = self.config()
+        found = self.choices().get(str(name or "").lower()) if config["choose"] else None
+        return found if found in KINDS_OF_VOICE else config["voice"]
+
+    def command(self, rest, name):
+        """What `!tts` answers, or None when it is not about voices."""
+        parts = rest.lower().split()
+        if not parts or parts[0] != "voice" or not name:
+            return None
+        config = self.config()
+        if not config["choose"]:
+            return ""
+        wanted = parts[1] if len(parts) > 1 else ""
+        if wanted not in KINDS_OF_VOICE + ("default",):
+            return f"@{name} your messages are read in the {self.kind_for(name)} voice. Type !tts voice femme, masc or neutral to change it."
+        with self.lock:
+            kept = dict(self.choices())
+            kept.pop(name.lower(), None)
+            if wanted != "default":
+                kept[name.lower()] = wanted
+                while len(kept) > MOST_CHOICES:
+                    kept.pop(next(iter(kept)))
+            self.settings.set("speech_viewers", kept)
+        later = "" if self.neural() else " It will be heard once the streamer has the natural voices."
+        return f"@{name} your messages will now be read in the {self.kind_for(name)} voice.{later}"
 
     def words(self, listener, event):
         """What would be read for something that happened, or nothing."""
@@ -103,30 +168,68 @@ class Speech:
         name = readable(event.get("name", ""), config["blocked"]) or "Someone"
         return f"{name} says: {message}"[:LONGEST]
 
-    def offer(self, words):
-        token = secrets.token_urlsafe(12)
+    def offer(self, words, speaker="", kind=""):
+        """The address `words` can be heard at, in the voice `speaker` has chosen."""
+        kind = kind or self.kind_for(speaker)
         with self.lock:
-            self.waiting[token] = [words, None]
+            for token, kept in self.waiting.items():
+                if kept[0] == words and kept[2] == kind:          # two overlays reading one message make it once
+                    return f"/speech/{token}"
+            token = secrets.token_urlsafe(12)
+            self.waiting[token] = [words, None, kind]
             while len(self.waiting) > KEPT:
                 self.waiting.popitem(last=False)
+        if self.neural():
+            # A natural voice takes a few seconds, so it is started now and is ready when the overlay asks.
+            threading.Thread(target=self.early, args=(token,), daemon=True).start()
         return f"/speech/{token}"
+
+    def early(self, token):
+        try:
+            self.sound(token)
+        except (KeyError, ValueError):
+            pass                                          # said on the TTS page, and tried again when asked for
 
     def decorate(self, listener, event):
         """Give an event the address its message can be heard at, before the overlays are told of it."""
         words = self.words(listener, event)
-        if words and self.find():
-            event["speech"] = self.offer(words)
+        if words and self.can():
+            event["speech"] = self.offer(words, speaker=event.get("name", ""))
 
     def sound(self, token):
         with self.lock:
             kept = self.waiting.get(token)
         if not kept:
             raise KeyError(token)
-        if kept[1] is None:
-            kept[1] = self.make(kept[0])
+        with self.making:
+            if kept[1] is None:
+                kept[1] = self.make(kept[0], kept[2])
         return kept[1]
 
-    def make(self, words):
+    def timed(self, words, kind):
+        """Makes something now and says how long that took, to judge what this computer can manage."""
+        url = self.offer(words, kind=kind)
+        started = time.monotonic()
+        data = self.sound(url.rsplit("/", 1)[1])
+        took = time.monotonic() - started
+        try:
+            lasts = naturalvoice.seconds(io.BytesIO(data))
+        except (wave.Error, EOFError):
+            lasts = 0
+        return {"url": url, "took": round(took, 1), "lasts": round(lasts, 1)}
+
+    def make(self, words, kind="neutral"):
+        if self.neural():
+            with tempfile.TemporaryDirectory() as folder:
+                sound = Path(folder) / "sound.wav"
+                try:
+                    self.natural.make(words, kind, self.config(), sound)
+                    self.problem = ""
+                    return sound.read_bytes()
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    self.problem = f"The natural voice did not work. {error}"[:300]
+                    if not self.find():
+                        raise ValueError(self.problem) from None
         voice = self.find()
         if not voice:
             raise ValueError("This computer has no voice to read with.")
@@ -139,7 +242,8 @@ class Speech:
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 if done.returncode != 0 or not sound.is_file():
                     raise OSError((done.stderr or b"").decode("utf-8", "replace")[:200])
-                self.problem = ""
+                if not self.neural():
+                    self.problem = ""                      # a natural voice that failed stays said
                 return sound.read_bytes()
             except (OSError, subprocess.SubprocessError) as error:
                 self.problem = f"The computer's voice did not work. {error}"[:300]

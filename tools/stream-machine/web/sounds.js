@@ -20,7 +20,6 @@
     view.appendChild(card("Add a sound", [adding]));
     view.appendChild(card("Hearing them in OBS", [obs]));
     view.appendChild(card("All sounds", [master]));
-    view.appendChild(window.StreamReadAloud(ui));
 
     function send(path, body, words) { return api(path, body).then(function (d) { if (words) ui.toast(words); draw(d); return d; }).catch(ui.failed); }
 

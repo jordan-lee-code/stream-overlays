@@ -165,7 +165,7 @@ class Redeems:
             sound = row["sound"]
             if row["aloud"] and said:
                 words = readable(f"{user} says: {said}", self.speech.config().get("blocked", ""))
-                sound = self.speech.offer(words) if words else sound
+                sound = self.speech.offer(words, speaker=user) if words else sound
             self.hub.tell({"t": "play", "sound": sound, "volume": row["volume"], "picture": row["picture"], "effect": row["effect"],
                            "words": fill(row["words"], **values), "seconds": row["seconds"]}, instance="stage")
         if row["message"]:

@@ -571,6 +571,20 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["speech"]:
             app.speech.save(sent)
             return self.json(app.speech.status())
+        if rest == ["speech", "voices"]:
+            if sent.get("remove") is True:
+                app.speech.natural.remove()
+            else:
+                app.speech.natural.install(str(sent.get("size", "")))
+            return self.json(app.speech.status())
+        if rest == ["speech", "test"]:
+            kind = sent.get("kind") if sent.get("kind") in speech.KINDS_OF_VOICE else app.speech.config()["voice"]
+            words = speech.readable(sent.get("words", ""), app.speech.config()["blocked"]) or "That would not be read."
+            found = app.speech.timed(words, kind)
+            if sent.get("stream") is True:
+                found["sent"] = app.hub.open_counts().get("stage", 0)
+                app.hub.tell({"t": "play", "sound": found["url"], "volume": 80, "picture": "", "effect": "", "words": "", "seconds": 1}, instance="stage")
+            return self.json(found)
         if rest == ["speech", "try"]:
             return self.json({"url": app.speech.offer(speech.readable(sent.get("words", ""), app.speech.config()["blocked"]) or "That would not be read.")})
         if rest == ["hypetrain"]:

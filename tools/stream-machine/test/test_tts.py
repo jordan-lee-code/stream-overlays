@@ -1,0 +1,131 @@
+"""Text to speech, with a stand-in for the engine: nothing is downloaded and no voice is run."""
+import array
+import hashlib
+import io
+import shutil
+import struct
+import sys
+import tarfile
+import tempfile
+import unittest
+import wave
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import naturalvoice
+import speech
+import store
+
+
+def tone(seconds=1):
+    out = io.BytesIO()
+    with wave.open(out, "wb") as sound:
+        sound.setnchannels(1), sound.setsampwidth(2), sound.setframerate(8000), sound.writeframes(struct.pack("<h", 0) * 8000 * seconds)
+    return out.getvalue()
+
+
+def packed(files):
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:bz2") as archive:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+    return out.getvalue()
+
+
+# Every voice's numbers are its own place, so a mix can be checked.
+VOICES = b"".join(array.array("f", [float(n)]).tobytes() * naturalvoice.STYLE for n in range(54))
+ENGINE = packed({"engine/bin/sherpa-onnx-offline-tts": b"stand-in"})
+MODEL = packed({"kokoro/model.int8.onnx": b"m", "kokoro/voices.bin": VOICES, "kokoro/tokens.txt": b"t"})
+
+
+class Voices(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        self.ran = []
+
+        def run(line, **kw):
+            self.ran.append((line, kw))
+            out = next(a.split("=", 1)[1] for a in line if a.startswith("--output-filename="))
+            Path(out).write_bytes(tone(2))
+            return type("Done", (), {"returncode": 0, "stderr": b""})()
+
+        def fetch(url, to, size, digest, progress):
+            data = ENGINE if "tts-models" not in url else MODEL
+            to.write_bytes(data)
+            progress(len(data))
+        self.natural = naturalvoice.Natural(self.folder / "voices", run=run, fetch=fetch, which=lambda: ("linux", "x64"))
+        self.speech = speech.Speech(store.Data(self.folder / "data").settings, find=lambda: None, natural=self.natural)
+
+    def test_they_are_downloaded_only_when_asked_and_can_be_removed(self):
+        self.assertFalse(self.speech.can())
+        self.assertEqual(self.speech.status()["natural"]["offered"], {"small": 162, "full": 380})
+        self.natural.install("small", background=False)
+        self.assertEqual((self.natural.status()["installed"], self.natural.status()["problem"], self.speech.can()), ("small", "", True))
+        self.natural.remove()
+        self.assertFalse(self.speech.can())
+        with self.assertRaises(ValueError):
+            self.natural.install("enormous")
+
+    def test_a_download_that_is_not_the_expected_file_is_thrown_away(self):
+        self.natural.fetch = naturalvoice.fetch
+        to = self.folder / "got"
+        source = self.folder / "source"
+        source.write_bytes(b"not what was promised")
+        with self.assertRaises(ValueError):
+            naturalvoice.fetch(source.as_uri(), to, source.stat().st_size, hashlib.sha256(b"something else").hexdigest(), lambda n: None)
+        naturalvoice.fetch(source.as_uri(), to, source.stat().st_size, hashlib.sha256(source.read_bytes()).hexdigest(), lambda n: None)
+        for path, size, digest in list(naturalvoice.ENGINES.values()) + [m[:3] for m in naturalvoice.MODELS.values()]:
+            self.assertEqual(len(digest), 64, path)
+
+    def test_nothing_in_a_download_can_land_outside_its_folder(self):
+        archive = self.folder / "bad.tar.bz2"
+        archive.write_bytes(packed({"../escaped": b"x"}))
+        with self.assertRaises(ValueError):
+            naturalvoice.unpack(archive, self.folder / "into")
+        self.assertFalse((self.folder / "escaped").exists())
+
+    def test_viewers_choose_a_voice_and_it_reads_them(self):
+        self.natural.install("small", background=False)
+        self.assertIn("neutral voice", self.speech.command("voice", "Ann"))
+        self.assertIn("femme voice", self.speech.command("voice femme", "Ann"))
+        self.assertEqual((self.speech.kind_for("ann"), self.speech.kind_for("Bo")), ("femme", "neutral"))
+        self.assertIsNone(self.speech.command("hello there", "Ann"), "left for a command of the streamer's own")
+        self.speech.save({"choose": False})
+        self.assertEqual((self.speech.command("voice masc", "Ann"), self.speech.kind_for("Ann")), ("", "neutral"))
+        self.speech.save({"choose": True})
+        self.speech.command("voice default", "Ann")
+        self.assertEqual(self.speech.kind_for("Ann"), "neutral")
+
+    def test_it_runs_on_few_cores_with_the_voice_asked_for(self):
+        self.natural.install("small", background=False)
+        for kind, place in (("femme", 3), ("masc", 16), ("neutral", naturalvoice.SPARE)):
+            del self.ran[:]
+            self.speech.make("--help is what they typed", kind)
+            line = self.ran[0][0]
+            self.assertIn(f"--sid={place}", line)
+            self.assertIn("--num-threads=" + str(min(2, __import__("os").cpu_count())), line)
+            self.assertEqual(line[-1], "help is what they typed", "words are never taken for an option")
+            self.assertNotIn("shell", self.ran[0][1])
+            self.assertFalse([a for a in line if "cuda" in a or "gpu" in a])
+
+    def test_neutral_is_mixed_from_the_two_chosen(self):
+        self.natural.install("small", background=False)
+        place, voices, _ = self.natural.choose("neutral", {"femme": "af_heart", "masc": "am_michael", "blend": 25})
+        numbers = array.array("f")
+        numbers.frombytes(voices.read_bytes())
+        self.assertAlmostEqual(numbers[place * naturalvoice.STYLE], 3 * 0.25 + 16 * 0.75, places=4)
+        self.assertEqual(numbers[3 * naturalvoice.STYLE], 3.0)
+
+    def test_one_message_is_made_once_and_timed(self):
+        self.natural.install("small", background=False)
+        found = self.speech.timed("hello", "masc")
+        self.assertEqual((found["lasts"], found["url"]), (2.0, self.speech.offer("hello", kind="masc")))
+        self.speech.sound(found["url"].rsplit("/", 1)[1])
+        self.assertEqual(len(self.ran), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

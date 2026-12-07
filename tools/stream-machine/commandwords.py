@@ -7,7 +7,7 @@ import re
 import tally
 
 BUILT_IN = {"!so": "shoutouts", "!totals": "This stream", "!points": "loyalty points", "!top": "loyalty points", "!givepoints": "loyalty points",
-            "!addpoints": "loyalty points", "!hypetrain": "the Hype Train", **{word: "the subs and bits counts" for word in tally.COMMANDS}}
+            "!addpoints": "loyalty points", "!hypetrain": "the Hype Train", "!tts": "text to speech", **{word: "the subs and bits counts" for word in tally.COMMANDS}}
 FIELDS = ("command", "tmCommand", "enterCommand")
 WORD = re.compile(r"![a-z0-9_]+")
 

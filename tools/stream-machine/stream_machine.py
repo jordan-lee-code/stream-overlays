@@ -57,6 +57,7 @@ import startup          # noqa: E402
 import tally            # noqa: E402
 import themes           # noqa: E402
 import speech           # noqa: E402
+import naturalvoice     # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
@@ -136,11 +137,12 @@ class App:
         self.hub.watchers.append(self.dataset.event)
         self.hub.watchers.append(self.live.event)
         self.hypetrain.tell = self.tell_trains
-        self.speech = speech.Speech(self.data.settings)
+        self.speech = speech.Speech(self.data.settings, natural=naturalvoice.Natural(Path(self.data.folder) / "voices"))
         self.hub.dressers.append(self.speech.decorate)
         self.bits = bitalerts.Alerts(self.data.settings, self.assets)
         self.hub.dressers.append(self.bits.dress)
         self.bits.speak = self.read_cheer
+        self.chatbot.voices = self.speech
         self.hub.quiet = self.alert_box_is_quiet
         self.chatbot.bit_control = lambda verb: bool(self.bit_sources()) and self.bit_control(verb) is not None
         self.obs = obs.Obs(self.data.settings, self.data.logins)
@@ -780,10 +782,10 @@ class App:
 
     def read_cheer(self, name, message):
         """Where a cheer's message can be heard, when messages are to be read aloud after the video."""
-        if not self.bits.options()["aloud"] or not self.speech.find():
+        if not self.bits.options()["aloud"] or not self.speech.can():
             return ""
         words = speech.readable(message, self.speech.config().get("blocked", ""))
-        return self.speech.offer(f"{name} says: {words}") if words else ""
+        return self.speech.offer(f"{name} says: {words}", speaker=name) if words else ""
 
     def alert_box_is_quiet(self, instance, listener, event):
         """Whether the Alert Box is spared a cheer that Bit Alerts is showing, or holding. Never while no Bit Alerts source
@@ -829,7 +831,7 @@ class App:
         looks = {i: self.field_data(self.instance(i)) for i in found}
         inside = {r["amount"]: bitalerts.inside(self.assets, r["amount"]) for r in saved}
         return {"recent": self.bits.recent(), "options": self.bits.options(), "held": self.bits.held(), "waiting": len(self.bits.waiting()),
-                "voice": bool(self.speech.find()),
+                "voice": self.speech.can(),
                 "alerts": [dict(r, files=[name for name, _ in inside[r["amount"]]], urls=[url for _, url in inside[r["amount"]]],
                                 trims=[self.bits.trim_of(url) for _, url in inside[r["amount"]]]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0), "textPlace": looks[i].get("textPlace", "bottom"),
                               "scale": looks[i].get("scale", 100), "shade": looks[i].get("shade", "line"), "entrance": looks[i].get("entrance", "pop"),

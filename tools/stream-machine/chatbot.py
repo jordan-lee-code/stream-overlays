@@ -167,6 +167,7 @@ class ChatBot:
         self.teams = teams.Teams(account, clock)
         self.redeems = None            # what viewers spend points on, likewise
         self.bit_control = None        # skips, holds and releases bit alerts, when there are any
+        self.voices = None             # text to speech, for `!tts voice`
         self.clash = lambda words: None    # refuses a word something else already answers to
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
@@ -390,6 +391,10 @@ class ChatBot:
         if (word == "!bits" and rest.lower() in ("skip", "hold", "release") and badges & {"broadcaster", "moderator"}
                 and self.bit_control and self.bit_control(rest.lower())):
             return None
+        if word == "!tts" and self.voices:
+            said = self.voices.command(rest, str(event.get("chatter_user_name", "")))
+            if said is not None:
+                return self.answer(config["builtinHow"], said, event) if said else None
         mine = any(row["name"] == word and row["on"] for row in config["commands"])
         if self.tally and not mine:
             said = self.tally.command(word, rest, str(event.get("chatter_user_name", "")), badges)

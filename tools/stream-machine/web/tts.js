@@ -1,0 +1,110 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+/* The Text to speech page: the voices, how they are used, and which alerts read messages aloud. Everything in the app that
+ * speaks is set up here. */
+(function () {
+  "use strict";
+
+  function tts(ui) {
+    var el = ui.el, button = ui.button, api = ui.api, view = ui.view;
+    function soft(text) { return el("p", { "class": "soft", text: text }); }
+    function bad(text) { return el("p", { style: "color:var(--bad)", text: text }); }
+    function row(kids) { return el("div", { "class": "row", style: "margin-top:6px" }, kids); }
+    function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
+    function number(value, min, max, label) { return el("input", { type: "number", value: value, min: min, max: max, "aria-label": label, style: "width:80px" }); }
+    function text(value, label, more) { return el("input", Object.assign({ type: "text", value: value || "", "aria-label": label, placeholder: label }, more || {})); }
+    function whole(box) { return parseInt(box.value, 10); }
+    function card(title, kids) { return el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: title })].concat(kids)); }
+    function select(value, label, options) { return el("select", { "aria-label": label }, options.map(function (o) { return el("option", { value: o[0], text: o[1], selected: o[0] === value }); })); }
+    function slider(value, min, max, label) { return el("input", { type: "range", min: min, max: max, value: value, "aria-label": label }); }
+    var voicesHost = el("div"), soundHost = el("div"), tryHost = el("div"), speechHost = el("div"), timer = 0;
+    var KINDS = [["femme", "Femme"], ["masc", "Masc"], ["neutral", "Neutral"]];
+
+    function drawVoices(v) {
+      var n = v.natural || {};
+      voicesHost.textContent = "";
+      window.clearTimeout(timer);
+      if (n.state) {
+        voicesHost.appendChild(soft((n.state === "unpacking" ? "Unpacking" : "Downloading") + "... " + Math.round(100 * n.done / (n.total || 1)) + "%. You can leave this page."));
+        voicesHost.appendChild(el("progress", { max: n.total, value: n.done, style: "width:100%" }));
+        timer = window.setTimeout(function () { if (document.body.contains(voicesHost)) api("speech").then(function (r) { drawVoices(r); if (!r.natural.state) drawRest(r); }).catch(ui.failed); }, 1000);
+        return;
+      }
+      if (n.problem) voicesHost.appendChild(bad(n.problem));
+      if (n.installed) {
+        voicesHost.appendChild(soft("The natural voices are here (" + n.installed + "). They run on your processor, never your graphics card."));
+        if (!ui.state().remote) voicesHost.appendChild(row([button("Remove them", function () { api("speech/voices", { remove: true }).then(draw).catch(ui.failed); })]));
+        return;
+      }
+      voicesHost.appendChild(soft(v.voice ? "For now your computer's own voice is used. The natural voices sound far more human, are the same on every computer, and are what femme, masc and neutral choose between."
+        : "This computer has no voice of its own to use, so download the natural voices."));
+      var offered = n.offered || {};
+      if (!offered.small) voicesHost.appendChild(soft("There are no natural voices for this kind of computer yet."));
+      else if (ui.state().remote) voicesHost.appendChild(soft("They are downloaded from the streamer's own computer."));
+      else voicesHost.appendChild(row(["small", "full"].map(function (size) {
+        return button("Download the " + size + " voices (" + offered[size] + " MB)", function () { api("speech/voices", { size: size }).then(drawVoices).catch(ui.failed); }, size === "small" ? "primary" : "");
+      })));
+    }
+
+    function drawSound(v) {
+      var n = v.natural || {};
+      soundHost.textContent = "";
+      var named = function (list) { return list.map(function (id) { return [id, n.names[id]]; }); };
+      var voice = select(v.voice, "Voice used unless a viewer chose another", KINDS), femme = select(v.femme, "Femme voice", named(n.femmes)), masc = select(v.masc, "Masc voice", named(n.mascs));
+      var blend = slider(v.blend, 0, 100, "How the neutral voice leans"), speed = slider(v.speed, 50, 200, "Speed"), threads = number(v.threads, 1, 8, "Processor cores");
+      var choose = tick("Let viewers choose with !tts voice femme, masc or neutral", v.choose);
+      soundHost.appendChild(row([el("span", { text: "Read messages in the" }), voice, el("span", { text: "voice" })]));
+      soundHost.appendChild(choose.node);
+      soundHost.appendChild(row([el("span", { text: "Femme is" }), femme, el("span", { text: "Masc is" }), masc]));
+      soundHost.appendChild(row([el("span", { text: "Neutral is a mix of those two: more masc" }), blend, el("span", { text: "more femme" })]));
+      soundHost.appendChild(row([el("span", { text: "Slower" }), speed, el("span", { text: "faster" })]));
+      soundHost.appendChild(row([el("span", { text: "Use at most" }), threads, el("span", { text: "processor cores. Fewer leaves more for your game, and takes a little longer to speak." })]));
+      if (v.choices) soundHost.appendChild(soft(v.choices + (v.choices === 1 ? " viewer has" : " viewers have") + " chosen a voice."));
+      soundHost.appendChild(row([button("Save the voices", function () {
+        api("speech", { voice: voice.value, choose: choose.box.checked, femme: femme.value, masc: masc.value, blend: whole(blend), speed: whole(speed), threads: whole(threads) })
+          .then(function (r) { ui.toast("Saved."); drawRest(r); }).catch(ui.failed);
+      }, "primary")]));
+    }
+
+    function drawTry(v) {
+      tryHost.textContent = "";
+      var words = text("Alice says: what a lovely stream", "Something to hear", { "class": "grow" }), kind = select(v.voice, "In which voice", KINDS), said = soft("");
+      function hear(stream) {
+        said.textContent = "Making it...";
+        api("speech/test", { words: words.value, kind: kind.value, stream: stream }).then(function (r) {
+          said.textContent = "Took " + r.took + " seconds to make " + r.lasts + " seconds of speech." + (stream ? (r.sent ? " Played on your stream." : " The stage source is not open, so OBS did not hear it.") : "");
+          if (!stream) return new Audio(r.url).play();
+        }).catch(function (e) { said.textContent = ""; ui.failed(e); });
+      }
+      tryHost.appendChild(row([words, kind]));
+      tryHost.appendChild(row([button("Hear it here", function () { hear(false); }), button("Play it on stream", function () { hear(true); })]));
+      tryHost.appendChild(said);
+      if (v.problem) tryHost.appendChild(bad(v.problem));
+    }
+
+    function drawSpeech(v) {
+      speechHost.textContent = "";
+      var on = tick("Read viewers' messages aloud with alerts", v.on), bits = number(v.bits, 0, 1000000, "Fewest bits"), tips = number(v.tips, 0, 1000000, "Smallest tip");
+      var subs = tick("Resub messages", v.subs), rewards = tick("Messages sent with channel point rewards", v.points), blocked = text(v.blocked, "Words that stop a message being read, with commas between", { "class": "grow" });
+      speechHost.appendChild(on.node);
+      speechHost.appendChild(row([el("span", { text: "Cheers from" }), bits, el("span", { text: "bits, and tips from" }), tips]));
+      speechHost.appendChild(subs.node); speechHost.appendChild(rewards.node); speechHost.appendChild(row([blocked]));
+      speechHost.appendChild(row([button("Save reading aloud", function () {
+        api("speech", { on: on.box.checked, bits: whole(bits), tips: whole(tips), subs: subs.box.checked, points: rewards.box.checked, blocked: blocked.value })
+          .then(function (r) { ui.toast("Saved."); drawSpeech(r); }).catch(ui.failed);
+      })]));
+    }
+
+    function drawRest(v) { drawSound(v); drawTry(v); drawSpeech(v); }
+    function draw(v) { drawVoices(v); drawRest(v); }
+    view.appendChild(el("h1", { text: "Text to speech" }));
+    view.appendChild(soft("One place for everything that speaks: alerts, bit alerts and point redeems. Voices are made on this computer, and OBS hears them through your browser sources."));
+    view.appendChild(card("Natural voices", [voicesHost]));
+    view.appendChild(card("How they sound", [soundHost]));
+    view.appendChild(card("Try it", [tryHost]));
+    view.appendChild(card("Reading alerts aloud", [soft("The Alert Box reads these. Bit alerts and point redeems have their own tick boxes on their pages. Skipping an alert stops the voice."), speechHost]));
+    api("speech").then(draw).catch(ui.failed);
+  }
+
+  window.StreamViews = window.StreamViews || {};
+  window.StreamViews.tts = tts;
+}());

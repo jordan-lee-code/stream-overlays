@@ -197,9 +197,17 @@ Points are only kept when the thing can happen: with the stage closed, song requ
 
 A command word belongs to one thing. Saving a chat bot command, a redeem, an overlay's command word, the wheel's words or a song command that something else already answers to is refused, saying what has it. Adding a second copy of an overlay gives it a word of its own, such as `!count2`. Words that already clashed before this keep working and are pointed out under **Your commands**.
 
-## Reading messages aloud
+## Text to speech
 
-Switched on at the bottom of the **Sounds** page, the messages sent with cheers, tips, resubs and rewards can be read out by the **Alert Box**, using your computer's own voice (Windows and macOS have one; on Linux install `espeak-ng`). Links are not spelled out, a message with a word you have listed is not read, and `!alert skip` stops it. Viewers type these words, so try it before trusting it on stream.
+**Text to speech** in the sidebar is one place for everything that speaks: alerts, bit alerts and point redeems that read a message out. Voices are made on this computer, so nothing a viewer typed is sent anywhere, and they play through your browser sources, which is how OBS hears them.
+
+**Natural voices.** Until you download them, your computer's own voice is used. The natural ones ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), run by sherpa-onnx) are the same on Windows, Linux and macOS. The small set is about 160 MB and the full set about 380 MB, from those projects' own releases, and each file is checked against a known fingerprint before it is used.
+
+**Staying out of your game's way.** They run on the processor and never the graphics card, at low priority, one message at a time, on two cores unless you say otherwise. **Try it** says how long a message took to make, so you can judge for yourself.
+
+**Femme, masc and neutral.** Viewers type `!tts voice femme`, `masc` or `neutral` to choose how their messages are read, and `!tts voice default` to go back to your choice. Kokoro has no neutral voice of its own, so that one is a mix of your femme and masc voices, and you can lean it either way.
+
+**Reading alerts aloud.** The Alert Box can read cheers, tips, resubs and channel point messages. Addresses are not spelled out, and a message with a word you have listed is not read at all. `!alert skip` stops it. Viewers type these words, so try it before trusting it on stream. Your computer's own voice is built into Windows and macOS, and on Linux is `espeak-ng`. To hear stage sounds from redeems, have the stage source open in OBS.
 
 ## Setting up
 
