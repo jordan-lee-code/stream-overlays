@@ -161,17 +161,17 @@ Each command on the **Chat bot** page is set to **Say** (into chat), **Mention**
 
 ## Subs, bits and watch time
 
-The app counts who has given how many, and chat can ask: `!subs` and `!bits` (or `!bit`) for your own count, or with a name for somebody else's, and `!topsubs` and `!topbits` for the top ten of each. A sub counts for whoever paid for it, their own or one they gave; anything anonymous counts for nobody. `!watchtime` (or with a name) says how long somebody has watched: while you are live, everybody in chat is credited about once a minute, leaving out you and the bots listed under loyalty points. `!followage` is one of the ready-made commands. The lists, all time and this stream, are on the **Chat bot** page, where the commands can be switched off.
+The **Supporters** page shows who has given what and watched how long. The app counts who has given how many, and chat can ask: `!subs` and `!bits` (or `!bit`) for your own count, or with a name for somebody else's, and `!topsubs` and `!topbits` for the top ten of each. A sub counts for whoever paid for it, their own or one they gave; anything anonymous counts for nobody. `!watchtime` (or with a name) says how long somebody has watched: while you are live, everybody in chat is credited about once a minute, leaving out you and the bots listed under loyalty points. `!followage` is one of the ready-made commands. The lists, all time and this stream, are on the **Supporters** page, where the commands can be switched off.
 
 Counting starts when the app does. **Fill in past bits from Twitch** brings in Twitch's all-time top hundred for bits; Twitch offers nothing like it for subs given. Bits spent in extensions are counted from now on too. A command of your own by one of these words takes its place.
 
 ## Loyalty points
 
-Switched on under **Chat bot**, viewers gather points while you are live, a little more for chatting, and some for subbing. In chat they use `!points`, `!top` and `!givepoints name 50`, and moderators `!addpoints name 50`. Give any command a cost and using it spends them. Points stay on your computer.
+Switched on under **Loyalty points**, viewers gather points while you are live, a little more for chatting, and some for subbing. In chat they use `!points`, `!top` and `!givepoints name 50`, and moderators `!addpoints name 50`. Give any command a cost and using it spends them. Points stay on your computer.
 
 ## Reading messages aloud
 
-Also under **Chat bot**, the messages sent with cheers, tips, resubs and rewards can be read out by the **Alert Box**, using your computer's own voice (Windows and macOS have one; on Linux install `espeak-ng`). Links are not spelled out, a message with a word you have listed is not read, and `!alert skip` stops it. Viewers type these words, so try it before trusting it on stream.
+Switched on at the bottom of the **Sounds** page, the messages sent with cheers, tips, resubs and rewards can be read out by the **Alert Box**, using your computer's own voice (Windows and macOS have one; on Linux install `espeak-ng`). Links are not spelled out, a message with a word you have listed is not read, and `!alert skip` stops it. Viewers type these words, so try it before trusting it on stream.
 
 ## Setting up
 
@@ -229,9 +229,9 @@ Slow mode, followers only, subscribers only, emotes only, no repeats, Shield Mod
 
 Five tabs of large buttons: **Live**, **Sounds**, **Overlays**, **Stream** and **Feed**. A switched thing is green when on and red when held or stopped, and says what pressing it will do. **Settings** chooses what appears.
 
-## Commands
+## Your commands
 
-The **Commands** page lists what chat can type: every overlay you have made, from the moment you make it, the games, `!totals`, and the chat bot and song requests while they are on. Press one to copy it. A dot marks what viewers can use. Where an overlay would not hear yet, because its source is not open or its game is switched off, its card says so. Overlays the app counts for hear their commands even while their sources are closed.
+**Your commands**, at the top beside **Settings**, lists what chat can type: every overlay you have made, from the moment you make it, the games, `!totals`, and the chat bot and song requests while they are on. Press one to copy it. A dot marks what viewers can use. Where an overlay would not hear yet, because its source is not open or its game is switched off, its card says so. Overlays the app counts for hear their commands even while their sources are closed.
 
 ## Counting, and This stream
 

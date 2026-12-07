@@ -62,6 +62,7 @@
   }
   function sidebar() {
     document.getElementById("settings").setAttribute("aria-pressed", String(current.name === "app"));
+    document.getElementById("your-commands").setAttribute("aria-pressed", String(current.name === "commands"));
     var list = document.getElementById("mine"), focused = document.activeElement && document.activeElement.getAttribute("data-id");
     list.textContent = "";
     var byId = {}, placed = {}, closed = folded();
@@ -929,6 +930,7 @@
   // What a view was asked to open at: a report, or a tab of the settings, which is only asked for once.
   ui.wanted = function (what) { if (what !== "settings") return wantedReport; var tab = wantedTab; wantedTab = ""; return tab; };
   document.getElementById("settings").addEventListener("click", function () { go("app"); });
+  document.getElementById("your-commands").addEventListener("click", function () { go("commands"); });
   ui.openReport = function (id) { wantedReport = id; go("report"); };
   document.getElementById("report").addEventListener("click", function () { ui.openReport(state.report); });
   // In the app's own window, Twitch's and Spotify's pages open in your usual browser, where you are signed in to them.

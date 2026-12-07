@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* The Commands page: everything chat can type, with a note where something has to happen before it is heard. */
+/* The Your commands page: everything chat can type, with a note where something has to happen before it is heard. */
 (function () {
   "use strict";
 
@@ -8,7 +8,7 @@
     var find = el("input", { type: "search", placeholder: "Find a command or overlay", "aria-label": "Find a command or overlay", style: "width:100%;max-width:420px", oninput: function () { draw(); } });
     var host = el("div"), found = null;
 
-    view.appendChild(el("h2", { text: "Commands" }));
+    view.appendChild(el("h2", { text: "Your commands" }));
     view.appendChild(el("p", { "class": "soft", text: "What chat can type, for every overlay you have and whatever else is switched on. Press one to copy it. Words in <angle brackets> are yours to fill in, and those in [square ones] can be left off. A dot marks the ones viewers can use too." }));
     view.appendChild(el("div", { "class": "row" }, [find, button("Refresh", load)]));
     view.appendChild(host);

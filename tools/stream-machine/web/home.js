@@ -30,7 +30,7 @@
     view.appendChild(el("h3", { text: "Setting things up" }));
     view.appendChild(el("div", { "class": "bigs" }, [
       tile("＋", "Add an overlay", "Goals, alerts, a unified bar and more", go("add")),
-      tile("❝", "Chat bot", "Commands, timers, quotes and points", go("chatbot")),
+      tile("❝", "Chat bot", "Your commands, counters and timers", go("chatbot")),
       tile("✉", "Shoutouts", "Raiders, teammates and favourite people", go("shoutouts")),
       tile("⛨", "Chat protection", "Links, shouting and unwelcome words", go("moderation")),
       ui.state().remote ? null : tile("⚭", "Connections", "Twitch, tips and the rest", go("connections"))]));

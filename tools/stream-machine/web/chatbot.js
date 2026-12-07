@@ -202,70 +202,6 @@
       function refreshVariables() { return api("chatbot").then(function (a) { variables = a.found.variables; drawVariables(); }); }
       function change(name, value) { api("chatbot/variable", { name: name, value: value }).then(refreshVariables).catch(ui.failed); }
 
-      // ---- subs and bits -------------------------------------------------------------------------------------------------
-      var tallyHost = el("div");
-      function drawTally(t) {
-        tallyHost.textContent = "";
-        var on = tick("Answer !subs, !bits, !topsubs, !topbits and !watchtime in chat", t.on);
-        on.box.addEventListener("change", function () { api("tally", { on: on.box.checked }).then(drawTally).catch(ui.failed); });
-        tallyHost.appendChild(on.node);
-        if (t.problem) tallyHost.appendChild(el("p", { style: "color:var(--bad)", text: t.problem }));
-        [["subs", "Subs"], ["bits", "Bits"], ["watch", "Watch time"]].forEach(function (kind) {
-          function amount(n) { return kind[0] !== "watch" ? n.toLocaleString() : (n >= 3600 ? Math.floor(n / 3600) + "h " : "") + Math.floor(n % 3600 / 60) + "m"; }
-          var found = t[kind[0]];
-          function list(title, rows) {
-            return el("div", { "class": "grow", style: "min-width:220px" }, [el("h3", { text: title })].concat(rows.length ? rows.map(function (r, i) {
-              return el("div", { "class": "row" }, [el("span", { "class": "grow", text: (i + 1) + ". " + r.name }), el("span", { text: amount(r.amount) })]);
-            }) : [soft("None yet.")]));
-          }
-          tallyHost.appendChild(el("div", { "class": "row", style: "align-items:flex-start;gap:24px" }, [list(kind[1] + ", all time (" + amount(found.total) + ")", found.top), t.live ? list(kind[1] + ", this stream", found.now) : null]));
-        });
-        tallyHost.appendChild(row([button("Fill in past bits from Twitch", function () { api("tally/bits", {}).then(function (r) { ui.toast(r.changed ? "Filled in " + r.changed + "." : "Nothing to fill in."); drawTally(r); }).catch(ui.failed); }),
-          ui.state().remote ? null : button("Start the counts again", function () { if (window.confirm("Forget every sub, bit and minute counted? This cannot be undone.")) api("tally/forget", {}).then(drawTally).catch(ui.failed); }, "danger")]));
-      }
-      api("tally").then(drawTally).catch(ui.failed);
-
-      // ---- loyalty points and reading aloud ------------------------------------------------------------------------------
-      var pointsHost = el("div"), speechHost = el("div");
-      function whole(box) { return parseInt(box.value, 10); }
-      function drawPoints(p) {
-        var c = p.settings;
-        pointsHost.textContent = "";
-        var on = tick("Viewers gather points while you are live", c.on), name = text(c.name, "What they are called", { style: "width:160px" });
-        var every = number(c.every, 1, 120, "Minutes between payments"), amount = number(c.amount, 0, 100000, "Paid each time"), chat = number(c.chat, 0, 100000, "Extra for chatting"), sub = number(c.sub, 0, 1000000, "For a sub or gift");
-        var ignore = text(c.ignore, "Names that gather nothing", { "class": "grow" });
-        pointsHost.appendChild(on.node);
-        pointsHost.appendChild(row([el("span", { text: "Called" }), name, el("span", { text: "every" }), every, el("span", { text: "minutes pay" }), amount]));
-        pointsHost.appendChild(row([el("span", { text: "Extra for having chatted" }), chat, el("span", { text: "for a sub or each gift" }), sub]));
-        pointsHost.appendChild(row([el("span", { text: "Never pay" }), ignore]));
-        pointsHost.appendChild(row([button("Save points", function () {
-          api("points", { on: on.box.checked, name: name.value, every: whole(every), amount: whole(amount), chat: whole(chat), sub: whole(sub), ignore: ignore.value }).then(function (r) { ui.toast("Saved."); drawPoints(r); }).catch(ui.failed);
-        })]));
-        if (p.problem) pointsHost.appendChild(el("p", { style: "color:var(--bad)", text: p.problem }));
-        if (!p.top.length) return pointsHost.appendChild(soft("Nobody has any yet."));
-        var who = text("", "A name from the list", { style: "width:180px" }), many = number(100, -1000000000, 1000000000, "How many, or less than nothing to take away");
-        pointsHost.appendChild(row([who, many, button("Give", function () { api("points/give", { name: who.value, amount: whole(many) }).then(drawPoints).catch(ui.failed); })]));
-        var list = el("details", {}, [el("summary", { text: "The top " + p.top.length + " of " + p.people })]);
-        p.top.forEach(function (t, i) { list.appendChild(row([el("span", { "class": "grow", text: (i + 1) + ". " + t.name }), el("span", { text: String(t.points) })])); });
-        pointsHost.appendChild(list);
-      }
-      function drawSpeech(v) {
-        speechHost.textContent = "";
-        if (!v.voice) speechHost.appendChild(soft("This computer has no voice Stream Machine can use. On Linux, install espeak-ng."));
-        var on = tick("Read viewers' messages aloud with alerts", v.on), bits = number(v.bits, 0, 1000000, "Fewest bits"), tips = number(v.tips, 0, 1000000, "Smallest tip");
-        var subs = tick("Resub messages", v.subs), rewards = tick("Messages sent with channel point rewards", v.points), blocked = text(v.blocked, "Words that stop a message being read, with commas between", { "class": "grow" });
-        speechHost.appendChild(on.node);
-        speechHost.appendChild(row([el("span", { text: "Cheers from" }), bits, el("span", { text: "bits, and tips from" }), tips]));
-        speechHost.appendChild(subs.node); speechHost.appendChild(rewards.node); speechHost.appendChild(row([blocked]));
-        function keep() { return api("speech", { on: on.box.checked, bits: whole(bits), tips: whole(tips), subs: subs.box.checked, points: rewards.box.checked, blocked: blocked.value }); }
-        var sample = text("Alice says: what a lovely stream", "Something to hear", { "class": "grow" });
-        speechHost.appendChild(row([button("Save reading aloud", function () { keep().then(function (r) { ui.toast("Saved."); drawSpeech(r); }).catch(ui.failed); })]));
-        speechHost.appendChild(row([sample, button("Hear it here", function () { api("speech/try", { words: sample.value }).then(function (r) { return new Audio(r.url).play(); }).catch(ui.failed); })]));
-        if (v.problem) speechHost.appendChild(el("p", { style: "color:var(--bad)", text: v.problem }));
-      }
-      api("points").then(drawPoints).catch(ui.failed);
-      api("speech").then(drawSpeech).catch(ui.failed);
-
       // ---- timed messages --------------------------------------------------------------------------------
       var timerHost = el("div");
       function addTimer(t) {
@@ -289,16 +225,13 @@
       if (d.problem) view.appendChild(el("p", { style: "color:var(--bad)", text: d.problem }));
       view.appendChild(running.node);
       view.appendChild(row([button("Save the chat bot", function () { save().catch(ui.failed); }, "primary")]));
-      view.appendChild(card("Commands", [soft("Say puts it in chat. Mention puts the asker's name on the front. Reply answers their message. Whisper sends it to them alone, which Twitch only allows from an account with a verified phone number, and limits."),
+      view.appendChild(card("Chat bot commands", [soft("Say puts it in chat. Mention puts the asker's name on the front. Reply answers their message. Whisper sends it to them alone, which Twitch only allows from an account with a verified phone number, and limits."),
         row([el("span", { text: "The app's own commands, such as !points, !subs and !watchtime, answer with" }), builtin]), search, host, row([button("Build a new command", function () { addCommand({ name: "!", reply: "", group: "Your own" }, true); }, "primary"),
         button("Bring back ready-made ones", function () {
           save().then(function () { return api("chatbot/stock", {}); }).then(function (r) { ui.toast(r.added ? "Added " + r.added + "." : "They are all there already."); if (r.added) ui.go("chatbot"); }).catch(ui.failed);
         })])]));
       view.appendChild(card("Variables and counters", [soft("Shared by every command: {add:deaths} in one and {var:deaths} in another speak of the same number."), variableHost]));
       drawVariables();
-      view.appendChild(card("Subs and bits", [soft("Counted from now on, for each person: !subs, !bits or !watchtime for your own, with a name for somebody else's, and !topsubs or !topbits for the top ten. A sub counts for whoever paid for it. Watch time counts while you are live, for whoever is in chat."), tallyHost]));
-      view.appendChild(card("Loyalty points", [soft("Kept on this computer. In chat: !points, !top, !givepoints name 50, and for moderators !addpoints name 50. Give a command a cost in its row above."), pointsHost]));
-      view.appendChild(card("Reading messages aloud", [soft("Your computer's own voice reads them through the Alert Box, so nothing is sent anywhere. Skipping an alert stops the voice."), speechHost]));
       view.appendChild(card("Timed messages", [live.node, timerHost, row([button("Add a timed message", function () { addTimer({}); })])]));
       view.appendChild(row([button("Save the chat bot", function () { save().catch(ui.failed); }, "primary")]));
       s.commands.forEach(function (c) { addCommand(c); }); s.timers.forEach(addTimer);
