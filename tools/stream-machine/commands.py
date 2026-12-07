@@ -124,6 +124,12 @@ def active(app):
         groups.append({"title": "Song requests", "who": "", "commands": songs})
     elif app.songs.used():
         idle.append({"title": "Song requests", "why": "The song bot is not switched on."})
+    if app.lobby.config()["on"]:
+        word = app.lobby.config()["word"]
+        groups.insert(0, {"title": "Viewer queue", "who": "Anyone", "note": "" if app.chatbot.on() else "The chat bot is not running, so these are not heard.",
+                          "commands": [{"type": f"{word} {more}".strip(), "anyone": anyone, "does": does} for more, anyone, does in
+                                       (("join", True, "Joins the queue"), ("leave", True, "Leaves it"), ("", True, "Says your place"), ("open", False, "Opens it"),
+                                        ("close", False, "Closes it"), ("next", False, "Takes the next players"), ("remove <name>", False, "Takes somebody out"), ("clear", False, "Empties it"))]})
     if app.speech.config()["choose"] and app.speech.can():
         groups.insert(0, {"title": "Text to speech", "who": "Anyone", "note": "" if app.chatbot.on() else "The chat bot is not running, so these are not heard.",
                           "commands": [{"type": f"!tts voice {kind}", "anyone": True, "does": does} for kind, does in

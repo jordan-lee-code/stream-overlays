@@ -1,0 +1,7 @@
+{
+  "title": "Viewer Queue",
+  "description": "Who is playing with you now and who is up next, from the lobby people join in chat.",
+  "category": "game",
+  "own": true,
+  "without": []
+}

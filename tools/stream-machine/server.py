@@ -298,6 +298,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"rows": app.games.order()})
             if rest == ["thanks"]:
                 return self.json({"kinds": app.thanks.config(), "botOn": app.chatbot.on()})
+            if rest == ["lobby"]:
+                return self.json(app.lobby_page())
             if rest == ["chatbot", "export"]:
                 return self.json(app.chatbot.share())
             if rest == ["follows"]:
@@ -500,6 +502,12 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["stop"]:
             app.stop_everything()
             return self.json({})
+        if rest == ["lobby"]:
+            app.lobby.save(sent, lambda words: commandwords.check(app, words, "lobby"))
+            return self.json(app.lobby_page())
+        if rest == ["lobby", "act"]:
+            app.lobby_act(str(sent.get("verb", "")), str(sent.get("name", "")))
+            return self.json(app.lobby_page())
         if rest == ["thanks"]:
             app.thanks.save(sent)
             return self.json({"kinds": app.thanks.config(), "botOn": app.chatbot.on()})

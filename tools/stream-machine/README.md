@@ -117,6 +117,10 @@ What it says depends on what the other streamer was last doing. A game is named 
 
 **Sharing commands.** **Export commands** saves them to a file to give to a friend or keep, and **Import commands** adds somebody's file. Imported ones arrive switched off for you to look over, one whose word you already use is left out, and sounds are not included since they are files on your computer.
 
+## Playing with viewers
+
+**Viewer queue** in the sidebar is for playing with chat. Switch it on, open it, and viewers type `!lobby join`. **Next player** (or `!lobby next`) moves the next few to playing and names them in chat. Subscribers can be set to go ahead, and the **Viewer Queue** overlay shows who is playing and who is up. The word can be changed; it is not `!queue`, which is the song queue's.
+
 ## Rewards
 
 Under **Rewards**, a channel point reward can play a sound, show a picture and words, change OBS scene (and change back), and say something in chat. Sounds and pictures play on the **stage**, one more browser source: make it the size of your canvas and put it above the rest.

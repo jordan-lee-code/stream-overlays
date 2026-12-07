@@ -64,6 +64,7 @@ import media            # noqa: E402
 import ducking          # noqa: E402
 import follows          # noqa: E402
 import thanks           # noqa: E402
+import viewerqueue      # noqa: E402
 import turns            # noqa: E402
 import cutting          # noqa: E402
 import tips             # noqa: E402
@@ -157,6 +158,8 @@ class App:
         self.hub.dressers.insert(self.hub.dressers.index(self.read_alert), self.bits.dress)     # it decides before anything is read
         self.bits.speak = self.read_cheer
         self.chatbot.voices = self.speech
+        self.lobby = viewerqueue.Lobby(self.data.settings, self.tell_lobby)
+        self.chatbot.lobby = self.lobby
         self.hub.quiet = self.alert_box_is_quiet
         self.chatbot.bit_control = lambda verb: bool(self.bit_sources()) and self.bit_control(verb) is not None
         self.obs = obs.Obs(self.data.settings, self.data.logins)
@@ -289,6 +292,8 @@ class App:
         if overlay == "bit-alerts":                           # for the preview, which has no app to pick for it
             values["rules"] = bitalerts.current(self.data.settings.get("bitalerts", []), self.assets)
             values["held"] = self.bits.held()
+        if overlay == "viewer-queue":
+            values["lobby"] = self.lobby.state()
         made = self.library.replayed(overlay)
         if made:
             values.update(made.get("force") or {})
@@ -804,6 +809,31 @@ class App:
         _, primary, accent = appearance.THEMES[0]
         return {"primary": chosen.get("primary", primary), "accent": chosen.get("accent", accent),
                 "themes": [{"name": n, "primary": p, "accent": a} for n, p, a in appearance.THEMES]}
+
+    def tell_lobby(self):
+        """The queue has changed, so the sources showing it are told."""
+        state = self.lobby.state()
+        for ident, found in self.instances().items():
+            if found.get("overlay") == "viewer-queue":
+                self.hub.tell({"t": "event", "listener": "lobby", "event": state}, instance=ident)
+
+    def lobby_page(self):
+        config = self.lobby.config()
+        return dict(self.lobby.state(), take=config["take"], subsFirst=config["subsFirst"])
+
+    def lobby_act(self, verb, name=""):
+        if verb in ("open", "close"):
+            self.lobby.save({"open": verb == "open"})
+        elif verb == "next":
+            chosen = self.lobby.next()
+            if chosen and self.chatbot.on():
+                self.chatbot.say("Up now: " + ", ".join("@" + n for n in chosen) + ".")
+        elif verb == "remove":
+            self.lobby.remove(name)
+        elif verb == "clear":
+            self.lobby.clear()
+        else:
+            raise ValueError("Open, close, next, remove or clear.")
 
     def bit_sources(self):
         return [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]

@@ -39,6 +39,8 @@ def holders(app):
             continue
         for word in of_overlay(app, ident, found):
             add(word, "overlay:" + ident, f"the overlay {found.get('name') or found['overlay']}")
+    if app.lobby.config()["on"]:
+        add(app.lobby.config()["word"], "lobby", "the viewer queue")
     if app.games.config("wheel")["on"]:
         rules = app.games.rules()
         for word in of_value(rules["command"]) + of_value(rules["joinWords"]):

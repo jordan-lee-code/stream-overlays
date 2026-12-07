@@ -37,6 +37,7 @@
   function bits(n, words) { return event("cheer-latest", function () { return { type: "cheer", name: who(), amount: n, message: words || "" }; }); }
   function tip(n) { return event("tip-latest", function () { return { type: "tip", name: who(), amount: n, currency: "GBP", message: "for the snacks" }; }); }
   function follow() { return event("follower-latest", function () { return { type: "follower", name: who() + (said++) }; }); }
+  function lobby(open, playing, waiting) { return event("lobby", function () { return { on: true, open: open, word: "!lobby", title: "Play with me", playing: playing, waiting: waiting }; }); }
   function raid(n) { return event("raid-latest", function () { return { type: "raid", name: who(), amount: n }; }); }
   // A redemption as the app delivers it, named for the reward the overlay's settings ask for.
   function redeem(key, usual, cost) {
@@ -96,6 +97,7 @@
     "live-bar": { start: all([ready, roster(), song(false), waiting(QUEUED), bits(500), bomb(3)]), sections: [happens([["Hype Train building", building(["Pip", "Mossy"])], ["Hype Train running", running(3, 900, 250)], ["Hype Train ready", ready], COMMON.bits100, COMMON.bits1000, SUBS[0], COMMON.tier3, SUBS[2], COMMON.follow, ["A song", song(true)], ["Music stops", song(false)], ["A song queue", waiting(QUEUED)], ["Queue empties", waiting([])]])] },
     "hype-train": { start: ready, sections: [["A moment in a train", [["Ready", ready], ["1 person in", building(["Pip"])], ["2 people in", building(["Pip", "Mossy"])], ["Train level 1", running(1, 400, 290)], ["Level 2", running(2, 900, 250)],
       ["Golden Kappa, nearly out of time", running(5, 2000, 45, "golden_kappa")], ["Train over", train("cooldown", function (n) { return { until: n + 3600, past: [{ id: "preview", level: 5 }] }; })]]]] },
+    "viewer-queue": { sections: [["A pretend queue", [["Open, with people waiting", lobby(true, ["Mossy"], ["Pip", "Bramble", "Fern", "Wren"])], ["Somebody new playing", lobby(true, ["Pip"], ["Bramble", "Fern", "Wren"])], ["Closed and empty", lobby(false, [], [])]]]] },
     "bit-alerts": { sections: [["A cheer (set up amounts on the Bit alerts page)", [["100 bits", bits(100, "Cheer100 lovely stream")], ["101 bits", bits(101, "Cheer101 this one is for you")], ["1,000 bits", bits(1000, "huge!")]]]] },
     "alert-box": { sections: [happens([COMMON.follow, SUBS[0], COMMON.resub, SUBS[1], SUBS[2], ["500 bits", bits(500, "lovely stream")], COMMON.tip5, COMMON.raid, ["Redemption", press("testRedemption")], ["5,000 bits", bits(5000, "huge!")], ["Raid of 200", raid(200)]]), types(cmd("!alert", ["skip", "replay", "pause", "resume", "clear"]))] },
     "be-right-back": { sections: [types(cmd("!brb", ["start", "start 5m", "start 90s", "add 5m", "subtract 1m", "start meeting 30m", "stop"]))] },
