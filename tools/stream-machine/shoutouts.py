@@ -29,6 +29,11 @@ CATEGORIES = (
 )
 BEFORE = "Go and show {name} some love at " + LINK        # the one message there was before, replaced by the ones above
 MOST = 60
+# What the shoutout builder offers to fill itself in.
+PARTS = (("name", "Their name"), ("login", "Their name as it is in their address"), ("game", "The category they were last in, or nothing"),
+         ("title", "Their last stream title, or nothing"), ("viewers", "How many they raided with, or nothing"),
+         ("team", "Your stream team they are in, for arrivals"), ("channel", "Your channel name"), ("uptime", "How long you have been live, or nothing"),
+         ("time", "The time where you are"), ("date", "Today's date"))
 
 
 def defaults():

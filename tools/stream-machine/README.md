@@ -100,7 +100,7 @@ Parts can sit inside one another. Only your reply is read for them: what a viewe
 
 It also has timed messages that wait for chat to be talking and, unless you say otherwise, for you to be live, and shoutouts for raiders, by `!so @name` or from the dock, and for people as they arrive. A shoutout posts your message as an **announcement** and gives Twitch's own `/shoutout` too; when Twitch will not give that one, such as offline or too soon after another, the announcement is made on its own.
 
-All of it is on the **Shoutouts** page. Besides raiders, it can shout people out with their first message of a stream, with no entrance or sound:
+All of it is on the **Shoutouts** page. Press **Build** beside any message there to put it together by clicking in details such as their name and last category, random lines and either-or parts, with what would be said shown as you go. Besides raiders, it can shout people out with their first message of a stream, with no entrance or sound:
 
 - **People you name,** each with a message of their own if you like. Leave it empty and they get the usual wording.
 - **Anyone in your stream team.** The app asks Twitch which teams your channel is in and who is in them, and you can untick a team. A new teammate is picked up within ten minutes. There is one message for teammates, with `{team}` for the team's name. Somebody who also has a message of their own gets that one.

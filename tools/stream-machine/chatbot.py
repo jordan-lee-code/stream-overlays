@@ -535,7 +535,8 @@ class ChatBot:
     def shoutout_status(self):
         found = self.teams.refresh()
         return {"shoutout": self.config()["shoutout"], "on": self.on(), "problem": self.problem, "signedIn": bool(self.account.saved().get("user_id")),
-                "teams": [{"name": t["name"], "display": t["display"], "members": len(t["logins"])} for t in found], "teamProblem": self.teams.problem, "teamDefault": shoutouts.TEAM}
+                "teams": [{"name": t["name"], "display": t["display"], "members": len(t["logins"])} for t in found], "teamProblem": self.teams.problem, "teamDefault": shoutouts.TEAM,
+                "blanks": shoutouts.PARTS, "variables": self.settings.get("chatbot_variables", {})}
 
     def raid(self, event):
         shout = self.config()["shoutout"]

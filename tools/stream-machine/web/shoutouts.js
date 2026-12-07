@@ -17,6 +17,85 @@
 
     api("shoutouts").then(function (answer) {
       var d = answer.found, s = d.shoutout;
+
+      // ---- the builder, for any message on this page ---------------------------------------------------------------------
+      var open = null;
+      function builder(input, about, close) {
+        var box = el("textarea", { rows: "3", style: "width:100%", value: input.value, "aria-label": "Building the message" });
+        var said = el("p", { style: "font-weight:700" }), form = el("div"), timer;
+        var from = about();
+        var name = text(from.login, "A channel to try it on (optional)", { style: "width:230px" });
+        var game = text(from.game, "A category to pretend", { style: "width:220px" });
+        function preview() {
+          clearTimeout(timer);
+          timer = setTimeout(function () {
+            if (!box.value.trim()) { said.textContent = "(empty, so the usual words are used)"; said.style.color = ""; return; }
+            api("chatbot/shoutout", { message: box.value, team: about().team, login: name.value, game: game.value }).then(function (r) {
+              said.textContent = r.said || "(nothing would be announced)"; said.style.color = "";
+            }).catch(function (e) { said.textContent = e.message; said.style.color = "var(--bad)"; });
+          }, 200);
+        }
+        function changed() { input.value = box.value; preview(); }
+        // Puts a piece in where the cursor is, in place of whatever is selected.
+        function insert(piece) {
+          var a = box.selectionStart, b = box.selectionEnd;
+          if (a > 0 && !/[\s({|:"']/.test(box.value.charAt(a - 1))) piece = " " + piece;      // so that words do not run together
+          box.value = box.value.slice(0, a) + piece + box.value.slice(b);
+          box.focus(); box.selectionStart = box.selectionEnd = a + piece.length; changed();
+        }
+        function selected() { return box.value.slice(box.selectionStart, box.selectionEnd); }
+        // A bar typed into a box would divide the part in two, so it goes in as a slash.
+        function safe(v) { return String(v).replace(/\|/g, "/"); }
+        function field(label, value, more) { return { label: label, input: more && more.rows ? el("textarea", { rows: more.rows, style: "flex:1", value: value, "aria-label": label }) : text(value, label, Object.assign({ "class": "grow" }, more || {})) }; }
+        function pick(label, options) { return { label: label, input: el("select", { "aria-label": label }, options.map(function (o) { return el("option", { value: o[0], text: o[1] }); })) }; }
+        function ask(title, inputs, make) {
+          form.textContent = "";
+          form.appendChild(el("div", { "class": "card", style: "margin-top:8px" }, [el("strong", { text: title })].concat(inputs.map(function (i) { return row([el("span", { text: i.label, style: "min-width:150px" }), i.input]); }), [
+            row([button("Put it in", function () { var piece = make(inputs.map(function (i) { return i.input.value; })); if (piece === null) return; form.textContent = ""; insert(piece); }, "primary"), button("Cancel", function () { form.textContent = ""; })])])));
+          var first = form.querySelector("input, textarea, select"); if (first) first.focus();
+        }
+        function variable() { return field("Counter's name", Object.keys(d.variables)[0] || "shoutouts"); }
+        function named(v) { var n = String(v).trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30); if (!n) ui.toast("Give it a name.", true); return n; }
+        var parts = [
+          ["Pick at random", "One of several lines", function () { ask("One of these, at random", [field("Choices, one a line", selected() || "Go and say hello!\nPay them a visit!\nThey are lovely!", { rows: "4" })], function (v) { return "{random:" + v[0].split("\n").map(function (x) { return safe(x.trim()); }).filter(Boolean).join("|") + "}"; }); }],
+          ["If there is something", "One thing or another", function () {
+            ask("Say one thing or another", [pick("If there is", [["game", "a last category"], ["title", "a last title"], ["viewers", "a raid size"], ["team", "a stream team"]]), field("Then say", selected() || "They were last in {game}."), field("Otherwise say", "")],
+              function (v) { return "{if:{" + v[0] + "}|" + safe(v[1]) + "|" + safe(v[2]) + "}"; });
+          }],
+          ["Fall back", "When something is empty", function () { ask("The first that is not empty", [field("Try", "{game}"), field("Otherwise", "all sorts")], function (v) { return "{or:" + safe(v[0]) + "|" + safe(v[1]) + "}"; }); }],
+          ["Random number", "Between two numbers", function () { ask("A number between", [field("Lowest", "1", { type: "number" }), field("Highest", "20", { type: "number" })], function (v) { return "{number:" + (parseInt(v[0], 10) || 0) + "-" + (parseInt(v[1], 10) || 0) + "}"; }); }],
+          ["Days until", "Count down to a date", function () { ask("Count down to a day", [field("Date", new Date().getFullYear() + "-12-25", { type: "date" })], function (v) { return "{until:" + v[0] + "}"; }); }],
+          ["Add to a counter", "Says the new total", function () { ask("Add one to a counter", [variable()], function (v) { var n = named(v[0]); return n ? "{add:" + n + "}" : null; }); }],
+          ["Show a variable", "A counter or saved words", function () { ask("Show a variable", [variable()], function (v) { var n = named(v[0]); return n ? "{var:" + n + "}" : null; }); }]
+        ];
+        function tiles(list) { return el("div", { "class": "tiles parts" }, list.map(function (p) { return el("button", { type: "button", "class": "card", onclick: p[2] }, [el("strong", { text: p[0] }), el("span", { "class": "soft", text: p[1] })]); })); }
+        var starts = [["Warm and simple", "Go and show {name} some love at https://twitch.tv/{login}"],
+          ["With their category", "Go and show {name} some love! {if:{game}|They were last in {game}.|} https://twitch.tv/{login}"],
+          ["A random greeting", "{random:Look who it is!|A friend appears!|Make some noise!} {name} was last in {or:{game}|all sorts}: https://twitch.tv/{login}"]];
+        box.addEventListener("input", changed); name.addEventListener("input", preview); game.addEventListener("input", preview);
+        preview();
+        return el("div", { "class": "card builder", style: "margin:6px 0 12px" }, [
+          el("h3", { text: "Start from an idea (replaces the message)" }), el("div", { "class": "row tests" }, starts.map(function (s) { return button(s[0], function () { box.value = s[1]; changed(); }); })),
+          el("h3", { text: "What it says" }), box,
+          el("p", { "class": "soft", style: "margin:6px 0", text: "Click anything below to put it in where your cursor is." }),
+          el("strong", { text: "Details that fill themselves in" }), el("div", { "class": "tiles parts" }, d.blanks.map(function (b) { return el("button", { type: "button", "class": "card", onclick: function () { insert("{" + b[0] + "}"); } }, [el("strong", { text: "{" + b[0] + "}" }), el("span", { "class": "soft", text: b[1] })]); })),
+          el("strong", { text: "Chance, choices and counters" }), tiles(parts), form,
+          el("h3", { text: "What would be said" }), row([name, el("span", { text: "or pretend they were in" }), game]), said,
+          el("p", { "class": "soft", text: "Nothing is sent, and no counter changes. A real channel is looked up when the category is left empty. Remember to save." }),
+          row([el("span", { "class": "grow" }), button("Close", close)])
+        ]);
+      }
+      // A Build button for a message, and the place beneath where the builder opens. One is open at a time.
+      function building(input, about) {
+        var host = el("div"), mine = { close: function () { host.textContent = ""; if (open === mine) open = null; } };
+        return { host: host, button: button("Build", function () {
+          if (host.firstChild) return mine.close();
+          if (open) open.close();
+          open = mine;
+          host.appendChild(builder(input, about, mine.close));
+        }) };
+      }
+      function pretend(game, login, team) { return function () { return { game: game, login: login || "", team: team || "" }; }; }
       var running = tick("The chat bot is running. Raiders and arrivals are only shouted out while it is", d.on);
       running.box.addEventListener("change", function () { api("control/chatbot", { on: running.box.checked }).then(function () { ui.toast("Saved."); }).catch(ui.failed); });
 
@@ -28,9 +107,10 @@
       function addPerson(p) {
         var one = { login: text(p.login, "Twitch name", { style: "width:190px", maxlength: "26" }), message: text(p.message, "Their own message (empty for the usual one)", { "class": "grow", maxlength: "450" }) };
         var said = el("p", { style: "font-weight:700" });
-        var line = row([one.login, one.message, button("Try", function () { hear(said, { message: one.message.value, shoutout: words(), login: one.login.value, game: "" }); }),
-          button("Remove", function () { people.splice(people.indexOf(one), 1); line.remove(); said.remove(); }, "danger")]);
-        people.push(one); arrivals.appendChild(line); arrivals.appendChild(said);
+        var make = building(one.message, function () { return { game: "", login: one.login.value.trim(), team: "" }; });
+        var line = row([one.login, one.message, make.button, button("Try", function () { hear(said, { message: one.message.value, shoutout: words(), login: one.login.value, game: "" }); }),
+          button("Remove", function () { people.splice(people.indexOf(one), 1); line.remove(); said.remove(); make.host.remove(); }, "danger")]);
+        people.push(one); arrivals.appendChild(line); arrivals.appendChild(make.host); arrivals.appendChild(said);
       }
       function hear(where, sent) {
         api("chatbot/shoutout", sent).then(function (r) { where.textContent = r.said || "(nothing would be announced)"; }).catch(function (e) { where.textContent = e.message; });
@@ -43,7 +123,8 @@
       });
       var teamWords = text(s.teamMessage || d.teamDefault, "What to say for a teammate", { "class": "grow", maxlength: "450" });
       var teamSaid = el("p", { style: "font-weight:700" });
-      var teamLine = row([teamWords, button("Try", function () {
+      var teamMake = building(teamWords, function () { return { game: "Stardew Valley", login: "", team: d.teams.length ? d.teams[0].display : "your team" }; });
+      var teamLine = row([teamWords, teamMake.button, button("Try", function () {
         hear(teamSaid, { message: teamWords.value || d.teamDefault, team: d.teams.length ? d.teams[0].display : "your team", game: "Stardew Valley", login: "" });
       })]);
       var teamNote = d.teamProblem ? bad(d.teamProblem) : !d.signedIn ? soft("Sign in to Twitch, under Connections, and your teams are listed here.")
@@ -54,11 +135,13 @@
       var categoryHost = el("div"), categories = [];
       function addCategory(c) {
         var one = { category: text(c.category, "Category, as Twitch names it", { style: "width:230px", maxlength: "100" }), message: text(c.message, "What to say", { "class": "grow", maxlength: "450" }) };
-        one.node = row([one.category, one.message, button("Try", function () { tryIt(one.category.value.split(";")[0].trim()); }),
-          button("Remove", function () { categories.splice(categories.indexOf(one), 1); one.node.remove(); }, "danger")]);
+        var make = building(one.message, function () { return { game: one.category.value.split(";")[0].trim(), login: "", team: "" }; });
+        one.node = el("div", {}, [row([one.category, one.message, make.button, button("Try", function () { tryIt(one.category.value.split(";")[0].trim()); }),
+          button("Remove", function () { categories.splice(categories.indexOf(one), 1); one.node.remove(); }, "danger")]), make.host]);
         categories.push(one); categoryHost.appendChild(one.node);
       }
       function words() { return { message: gameWords.value, noGame: noWords.value, categories: categories.map(function (c) { return { category: c.category.value, message: c.message.value }; }) }; }
+      var gameMake = building(gameWords, pretend("Stardew Valley")), noMake = building(noWords, pretend(""));
       var tryName = text("", "A channel name (optional)", { style: "width:200px" }), tryGame = text("Stardew Valley", "A category to pretend", { style: "width:220px" });
       var tried = el("p", { style: "font-weight:700" });
       function tryIt(game, login) {
@@ -82,13 +165,13 @@
       view.appendChild(row([save()]));
       view.appendChild(card("Who gets one", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), so.node,
         first.node, arrivals, added, team.node].concat(mine.map(function (t) { return t.node; }), teamNote ? [teamNote] : [], [
-        soft("One message for any teammate who arrives by chatting. Write {team} for the team's name, besides {name}, {login}, {game}, {title} and {viewers}. Somebody with a message of their own above gets that instead."), teamLine, teamSaid,
+        soft("One message for any teammate who arrives by chatting. Write {team} for the team's name, besides {name}, {login}, {game}, {title} and {viewers}. Somebody with a message of their own above gets that instead."), teamLine, teamMake.host, teamSaid,
         soft("Arrivals are shouted out once a stream each, while you are live. Somebody who has already had one, by raiding in or !so, is not given it again. A walk-on is separate: it plays as well, and has an announcement of its own on the Walk-ons page.")])));
-      view.appendChild(card("What it says", [soft("It depends on what they were last doing. Write {name}, {login}, {game}, {title} or {viewers}, and any part from the command builder, such as {random:a|b}."),
-        el("h3", { text: "When they were playing a game" }), row([gameWords, button("Try", function () { tryIt("Stardew Valley"); })]),
+      view.appendChild(card("What it says", [soft("It depends on what they were last doing. Write {name}, {login}, {game}, {title} or {viewers}, and any part from the command language, such as {random:a|b}. Press Build beside a message to put one together."),
+        el("h3", { text: "When they were playing a game" }), row([gameWords, gameMake.button, button("Try", function () { tryIt("Stardew Valley"); })]), gameMake.host,
         el("h3", { text: "Categories that are not games" }), soft("Matched on the category's name. Put several for one message with semicolons between."), categoryHost,
         row([button("Add a category", function () { addCategory({ category: "", message: "" }); })]),
-        el("h3", { text: "When there is no category" }), row([noWords, button("Try", function () { tryIt("", ""); })])]));
+        el("h3", { text: "When there is no category" }), row([noWords, noMake.button, button("Try", function () { tryIt("", ""); })]), noMake.host]));
       view.appendChild(card("Try it", [soft("Nothing is sent."), row([tryName, el("span", { text: "their last category, or pretend:" }), tryGame,
         button("Try", function () { tryIt(tryName.value.trim() ? "" : tryGame.value); }, "primary")]), tried]));
       s.categories.forEach(addCategory);
