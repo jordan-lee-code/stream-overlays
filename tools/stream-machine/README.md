@@ -227,6 +227,10 @@ Slow mode, followers only, subscribers only, emotes only, no repeats, Shield Mod
 
 Five tabs of large buttons: **Live**, **Sounds**, **Overlays**, **Stream** and **Feed**. A switched thing is green when on and red when held or stopped, and says what pressing it will do. **Settings** chooses what appears.
 
+## Commands
+
+The **Commands** page lists what chat can type that would be answered right now: each overlay you have, the games, `!totals`, the chat bot and song requests. Press one to copy it. A dot marks what viewers can use. Anything quiet, such as an overlay whose source is not open or a game that is switched off, is listed underneath with the reason. Overlays the app counts for hear their commands even while their sources are closed.
+
 ## Counting, and This stream
 
 Wherever an overlay counts or keeps something, Stream Machine does it, and the overlay draws what the app holds. Two of them can never disagree, and one added halfway through a stream is right straight away. Decorative overlays, and those the app already feeds (the Hype Train, Now Playing, Song Queue, alerts, chat and the games), are as they were.

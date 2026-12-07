@@ -446,6 +446,14 @@ class Songs:
                 "requests": bool(bot.state.get("enabled")) if bot else None,
                 "playing": bool((feed.get("now") or {}).get("playing"))}
 
+    def words(self):
+        """The song bot's commands as they are named now, with who may use each."""
+        try:
+            found = self.need().command_settings(self.config())
+        except (OSError, ValueError):
+            return []
+        return [{"type": row["name"], "anyone": row.get("access") == "everyone", "for": row.get("access", "")} for row in found.values() if row.get("enabled", True)]
+
     def summary(self):
         return {"available": bool(self.sr), "on": self.on(), "state": self.state, "detail": self.detail,
                 "spotify": bool(self.sr) and bool(self.signed_in_to_spotify())}
