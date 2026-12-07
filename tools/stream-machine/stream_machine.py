@@ -71,6 +71,7 @@ import triggers         # noqa: E402
 import ads              # noqa: E402
 import designs          # noqa: E402
 import livevalues       # noqa: E402
+import clips            # noqa: E402
 import turns            # noqa: E402
 import cutting          # noqa: E402
 import tips             # noqa: E402
@@ -166,6 +167,7 @@ class App:
         self.chatbot.voices = self.speech
         self.lobby = viewerqueue.Lobby(self.data.settings, self.tell_lobby)
         self.chatbot.lobby = self.lobby
+        self.chatbot.shouted = lambda login, arriving: threading.Thread(target=self.clip_shout, args=(login, arriving), daemon=True).start()
         self.hotkeys = shortcuts.Shortcuts(self.data.settings, self.data.logins, self.do_shortcut)
         self.triggers = triggers.Triggers(self.data.settings, self.data.logins, Document(Path(self.data.folder) / "chatters.json"),
                                           lambda rule, user: self.actions.do(rule, user), self.about_channel,
@@ -856,6 +858,28 @@ class App:
                 self.tell_values()
             except (OSError, ValueError, KeyError):
                 pass                                  # tried again in a second
+
+    def clip_shout(self, login, arriving=False, asked=False):
+        """Shows a clip of theirs on any Clip Shoutout source that is open. `asked` says what went wrong, for the button."""
+        counts = self.hub.open_counts()
+        found = [(i, f) for i, f in self.instances().items() if f.get("overlay") == "clip-shoutout" and counts.get(i)]
+        if not found:
+            if asked:
+                raise ValueError("No Clip Shoutout source is open. Add the overlay and put it in OBS.")
+            return
+        try:
+            longest = min(int(self.field_data(dict(f, id=i)).get("maxSeconds") or 60) for i, f in found)
+            clip = clips.find(self.account, login, longest)
+        except (ValueError, TypeError, OSError):
+            if asked:
+                raise
+            return
+        if not clip:
+            if asked:
+                raise ValueError("They have no clip short enough to show.")
+            return
+        for ident, _ in found:
+            self.hub.tell({"t": "event", "listener": "clip", "event": dict(clip, arriving=arriving)}, instance=ident)
 
     def about_channel(self):
         """The channel's title, category and address, for a post saying you are live."""

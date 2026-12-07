@@ -516,6 +516,9 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["stop"]:
             app.stop_everything()
             return self.json({})
+        if rest == ["clip"]:
+            app.clip_shout(str(sent.get("login", "")), asked=True)
+            return self.json({})
         if rest == ["goals"]:
             app.values.save_goals(sent.get("goals"))
             return self.json({"goals": app.values.goals()})

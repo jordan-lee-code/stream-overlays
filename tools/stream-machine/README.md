@@ -282,6 +282,12 @@ It works the same on Windows, macOS and Linux, because OBS does the listening: i
 
 The box along the top finds anything in the dashboard: pages and the parts on them, your overlays and every one of their settings, canvases, overlays you could add, chat commands, variables, quotes, themes and rewards. Press **Ctrl+K** (or `/`), type, and choose a result to be taken there with it pointed out.
 
+## Clip shoutouts and the emote wall
+
+**Clip Shoutout** plays one of their clips when you shout somebody out, for a raid or `!so`, picked from their most watched of the last few months and in its turn with everything else. The **Shoutouts** page can play any channel's, to try it. It uses Twitch's own player.
+
+**Emote Wall** shows the emotes chat uses, floating, raining, bouncing or popping, with a shower for raids, subs and bits, and a limit on how many are on screen.
+
 ## Designing your own overlay
 
 Add **Design your own** from **Add an overlay** and you get an editor: add pieces, drag and resize them on the stage, and save when you like it. Nothing changes on stream until you do.

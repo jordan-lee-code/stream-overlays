@@ -168,6 +168,7 @@ class ChatBot:
         self.redeems = None            # what viewers spend points on, likewise
         self.bit_control = None        # skips, holds and releases bit alerts, when there are any
         self.voices = None             # text to speech, for `!tts voice`
+        self.shouted = None            # told of each shoutout, so a clip can be shown
         self.lobby = None              # the viewer queue
         self.clash = lambda words: None    # refuses a word something else already answers to
         self.asked = {}                # what Twitch last said about the stream, and when
@@ -635,6 +636,8 @@ class ChatBot:
             self.outbox.append(("announce", words))
         self.outbox.append(("shoutout", found.get("id", "")))
         self.waiting.set()
+        if self.shouted:
+            self.shouted(login.lower(), arriving)
         return True
 
     def arrival_words(self, login):

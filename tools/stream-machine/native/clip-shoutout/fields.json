@@ -1,0 +1,14 @@
+{
+  "headline": {"type": "text", "label": "Words above the clip ({name} is who)", "value": "Go and visit {name}", "group": "What shows"},
+  "showTitle": {"type": "checkbox", "label": "Show the clip's title", "value": true, "group": "What shows"},
+  "maxSeconds": {"type": "number", "label": "Longest clip to play, in seconds", "value": 60, "min": 5, "max": 60, "step": 1, "group": "What shows"},
+  "onArrivals": {"type": "checkbox", "label": "Also when somebody is shouted out for arriving in chat", "value": false, "group": "What shows"},
+  "muted": {"type": "checkbox", "label": "Play without sound", "value": false, "group": "What shows"},
+  "scale": {"type": "number", "label": "Text size (percent)", "value": 100, "min": 50, "max": 250, "step": 5, "group": "Look"},
+  "fontFamily": {"type": "googleFont", "label": "Font", "value": "Baloo 2", "group": "Look"},
+  "cText": {"type": "colorpicker", "label": "Text colour", "value": "#FFFFFF", "group": "Look"},
+  "cAccent": {"type": "colorpicker", "label": "Border colour", "value": "#BF94FF", "group": "Look"},
+  "colorPanel": {"type": "colorpicker", "label": "Colour behind", "value": "#12101A", "group": "Look"},
+  "borderWidth": {"type": "number", "label": "Border, in pixels", "value": 4, "min": 0, "max": 30, "step": 1, "group": "Look"},
+  "radius": {"type": "number", "label": "Corner roundness, in pixels", "value": 14, "min": 0, "max": 60, "step": 1, "group": "Look"}
+}

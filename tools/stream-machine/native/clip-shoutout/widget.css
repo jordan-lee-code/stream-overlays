@@ -1,0 +1,8 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+#cs-app { position: fixed; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; padding: 6px; font-family: var(--font, "Baloo 2"), "Segoe UI", sans-serif;
+  color: var(--text, #fff); background: var(--panel, #12101a); border: var(--thick, 4px) solid var(--accent, #bf94ff); border-radius: var(--round, 14px); overflow: hidden; }
+#cs-app[hidden], #cs-app [hidden] { display: none; }
+#cs-head { font-size: calc(6vh * var(--s, 1)); font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cs-title { font-size: calc(4vh * var(--s, 1)); text-align: center; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cs-player { flex: 1; min-height: 0; margin: 4px 0; border-radius: 8px; overflow: hidden; background: #000; }
+#cs-player iframe { width: 100%; height: 100%; border: 0; display: block; }

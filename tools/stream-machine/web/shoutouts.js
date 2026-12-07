@@ -222,6 +222,9 @@
         el("h3", { text: "Categories that are not games" }), soft("Matched on the category's name. Put several for one message with semicolons between."), categoryHost,
         row([button("Add a category", function () { addCategory({ category: "", message: "" }); })]),
         el("h3", { text: "When there is no category" }), row([noWords, noMake.button, button("Try", function () { tryIt("", ""); })]), noMake.host]));
+      var who = el("input", { type: "text", "aria-label": "Whose clip to play", placeholder: "A channel name", maxlength: 26 });
+      view.appendChild(card("A clip with the shoutout", [soft("Add the Clip Shoutout overlay and a shoutout for a raid or !so also plays one of their clips. Try it with any channel."),
+        el("div", { "class": "row" }, [who, button("Play a clip of theirs", function () { api("clip", { login: who.value }).then(function () { ui.toast("Playing."); }).catch(ui.failed); })])]));
       view.appendChild(card("Thank-yous in chat", [thankHost]));
       api("thanks").then(drawThanks).catch(ui.failed);
       view.appendChild(card("New followers", [followHost]));
