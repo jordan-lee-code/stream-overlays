@@ -370,6 +370,8 @@ class ChatBot:
         if (source and source != event.get("broadcaster_user_id")) or event.get("message_id") in self.sent:
             return
         self.lines += 1
+        if self.voices:
+            self.voices.met(event.get("chatter_user_name"), event.get("chatter_user_login"))
         if not self.on():
             return
         self.arrived(event)

@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import naturalvoice
+import pronouns
 import speech
 import store
 
@@ -89,7 +90,7 @@ class Voices(unittest.TestCase):
 
     def test_viewers_choose_a_voice_and_it_reads_them(self):
         self.natural.install("small", background=False)
-        self.assertIn("neutral voice", self.speech.command("voice", "Ann"))
+        self.assertIn("goes with your pronouns", self.speech.command("voice", "Ann"))
         self.assertIn("femme voice", self.speech.command("voice femme", "Ann"))
         self.assertEqual((self.speech.kind_for("ann"), self.speech.kind_for("Bo")), ("femme", "neutral"))
         self.assertIsNone(self.speech.command("hello there", "Ann"), "left for a command of the streamer's own")
@@ -98,6 +99,45 @@ class Voices(unittest.TestCase):
         self.speech.save({"choose": True})
         self.speech.command("voice default", "Ann")
         self.assertEqual(self.speech.kind_for("Ann"), "neutral")
+
+    def test_pronouns_choose_the_voice_unless_the_viewer_has(self):
+        for held, kind in ((("sheher", None), "femme"), (("sheher", "theythem"), "femme"), (("theythem", "sheher"), "femme"), (("hehim", None), "masc"),
+                           (("theythem", "hehim"), "masc"), (("hehim", "sheher"), "neutral"), (("theythem", None), "neutral"), (("any", None), "neutral")):
+            self.assertEqual(pronouns.voice({"pronoun_id": held[0], "alt_pronoun_id": held[1]}), kind, held)
+        asked, now = [], [0]
+        answers = {"ann": {"pronoun_id": "sheher"}, "bo": {"pronoun_id": "hehim"}, "cy": {}, "ren": {"pronoun_id": "sheher"}}
+
+        def get(login):
+            asked.append(login)
+            return answers.get(login)
+        self.speech.pronouns = pronouns.Pronouns(get=get, clock=lambda: now[0])
+        self.assertEqual([self.speech.kind_for(n) for n in ("Ann", "Bo", "Cy")], ["femme", "masc", "neutral"])
+        self.speech.save({"voice": "masc"})
+        self.assertEqual((self.speech.kind_for("Cy"), self.speech.kind_for("Unreachable")), ("neutral", "masc"))
+        self.speech.met("\u30ec\u30f3", "ren")
+        self.assertEqual(self.speech.kind_for("\u30ec\u30f3"), "femme", "a name in another script is looked up by its login")
+        del asked[:]
+        self.speech.kind_for("Ann")
+        self.assertEqual(asked, [], "kept for five minutes")
+        now[0] = 301
+        self.speech.kind_for("Ann")
+        self.assertEqual(asked, ["ann"])
+        self.speech.command("voice neutral", "Ann")
+        self.assertEqual(self.speech.kind_for("Ann"), "neutral")
+        self.speech.command("voice default", "Ann")
+        self.speech.save({"pronouns": False})
+        self.assertEqual(self.speech.kind_for("Ann"), "masc")
+
+    def test_nobody_is_looked_up_until_their_message_is_made_by_a_natural_voice(self):
+        asked = []
+        self.speech.pronouns = pronouns.Pronouns(get=lambda login: asked.append(login) or {"pronoun_id": "hehim"})
+        self.speech.find = lambda: ("espeak", "x")
+        self.speech.run = self.natural.run
+        url = self.speech.offer("hi", speaker="Bo")
+        self.assertEqual(asked, [])
+        self.speech.make = lambda words, kind: kind.encode()
+        self.assertEqual(self.speech.sound(url.rsplit("/", 1)[1]), b"neutral")
+        self.assertEqual(asked, [], "the computer's own voice has no kinds")
 
     def test_it_runs_on_few_cores_with_the_voice_asked_for(self):
         self.natural.install("small", background=False)

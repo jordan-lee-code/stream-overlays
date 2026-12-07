@@ -52,7 +52,10 @@
       var voice = select(v.voice, "Voice used unless a viewer chose another", KINDS), femme = select(v.femme, "Femme voice", named(n.femmes)), masc = select(v.masc, "Masc voice", named(n.mascs));
       var blend = slider(v.blend, 0, 100, "How the neutral voice leans"), speed = slider(v.speed, 50, 200, "Speed"), threads = number(v.threads, 1, 8, "Processor cores");
       var choose = tick("Let viewers choose with !tts voice femme, masc or neutral", v.choose);
-      soundHost.appendChild(row([el("span", { text: "Read messages in the" }), voice, el("span", { text: "voice" })]));
+      var pronouns = tick("Otherwise go by their pronouns: she is femme, he is masc, anything else or none is neutral", v.pronouns);
+      soundHost.appendChild(pronouns.node);
+      soundHost.appendChild(soft("Pronouns are the ones viewers set at pr.alejo.io. Looking one up sends their Twitch name there."));
+      soundHost.appendChild(row([el("span", { text: "When there are no pronouns to go by, use the" }), voice, el("span", { text: "voice" })]));
       soundHost.appendChild(choose.node);
       soundHost.appendChild(row([el("span", { text: "Femme is" }), femme, el("span", { text: "Masc is" }), masc]));
       soundHost.appendChild(row([el("span", { text: "Neutral is a mix of those two: more masc" }), blend, el("span", { text: "more femme" })]));
@@ -60,7 +63,7 @@
       soundHost.appendChild(row([el("span", { text: "Use at most" }), threads, el("span", { text: "processor cores. Fewer leaves more for your game, and takes a little longer to speak." })]));
       if (v.choices) soundHost.appendChild(soft(v.choices + (v.choices === 1 ? " viewer has" : " viewers have") + " chosen a voice."));
       soundHost.appendChild(row([button("Save the voices", function () {
-        api("speech", { voice: voice.value, choose: choose.box.checked, femme: femme.value, masc: masc.value, blend: whole(blend), speed: whole(speed), threads: whole(threads) })
+        api("speech", { voice: voice.value, choose: choose.box.checked, pronouns: pronouns.box.checked, femme: femme.value, masc: masc.value, blend: whole(blend), speed: whole(speed), threads: whole(threads) })
           .then(function (r) { ui.toast("Saved."); drawRest(r); }).catch(ui.failed);
       }, "primary")]));
     }

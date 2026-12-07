@@ -205,7 +205,7 @@ A command word belongs to one thing. Saving a chat bot command, a redeem, an ove
 
 **Staying out of your game's way.** They run on the processor and never the graphics card, at low priority, one message at a time, on two cores unless you say otherwise. **Try it** says how long a message took to make, so you can judge for yourself.
 
-**Femme, masc and neutral.** Viewers type `!tts voice femme`, `masc` or `neutral` to choose how their messages are read, and `!tts voice default` to go back to your choice. Kokoro has no neutral voice of its own, so that one is a mix of your femme and masc voices, and you can lean it either way.
+**Femme, masc and neutral.** A viewer's messages are read in the voice that goes with the pronouns they set at pr.alejo.io: she is femme, he is masc, and anything else, including both or none, is neutral. Looking that up sends their Twitch name to that service, and you can switch it off. Viewers can type `!tts voice femme`, `masc` or `neutral` to choose for themselves, and `!tts voice default` to go back. Kokoro has no neutral voice of its own, so that one is a mix of your femme and masc voices, and you can lean it either way.
 
 **Reading alerts aloud.** The Alert Box can read cheers, tips, resubs and channel point messages. Addresses are not spelled out, and a message with a word you have listed is not read at all. `!alert skip` stops it. Viewers type these words, so try it before trusting it on stream. Your computer's own voice is built into Windows and macOS, and on Linux is `espeak-ng`. To hear stage sounds from redeems, have the stage source open in OBS.
 

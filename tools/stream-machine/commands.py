@@ -128,7 +128,7 @@ def active(app):
         groups.insert(0, {"title": "Text to speech", "who": "Anyone", "note": "" if app.chatbot.on() else "The chat bot is not running, so these are not heard.",
                           "commands": [{"type": f"!tts voice {kind}", "anyone": True, "does": does} for kind, does in
                                        (("femme", "Reads your messages in the feminine voice"), ("masc", "Reads your messages in the masculine voice"),
-                                        ("neutral", "Reads your messages in the neutral voice"), ("default", "Goes back to the streamer's choice"))]})
+                                        ("neutral", "Reads your messages in the neutral voice"), ("default", "Goes back to the usual voice"))]})
     if app.bit_sources():
         groups.insert(0, {"title": "Bit alerts", "who": "You and your moderators", "note": "" if app.chatbot.on() else "The chat bot is not running, so these are not heard.",
                           "commands": [{"type": "!bits skip", "anyone": False, "does": "Stops the alert that is playing"},

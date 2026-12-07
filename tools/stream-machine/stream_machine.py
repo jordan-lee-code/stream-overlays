@@ -58,6 +58,7 @@ import tally            # noqa: E402
 import themes           # noqa: E402
 import speech           # noqa: E402
 import naturalvoice     # noqa: E402
+import pronouns         # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
@@ -137,7 +138,8 @@ class App:
         self.hub.watchers.append(self.dataset.event)
         self.hub.watchers.append(self.live.event)
         self.hypetrain.tell = self.tell_trains
-        self.speech = speech.Speech(self.data.settings, natural=naturalvoice.Natural(Path(self.data.folder) / "voices"))
+        self.speech = speech.Speech(self.data.settings, natural=naturalvoice.Natural(Path(self.data.folder) / "voices"),
+                                    pronouns=pronouns.Pronouns())
         self.hub.dressers.append(self.speech.decorate)
         self.bits = bitalerts.Alerts(self.data.settings, self.assets)
         self.hub.dressers.append(self.bits.dress)

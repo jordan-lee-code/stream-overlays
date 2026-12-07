@@ -3,7 +3,9 @@ made on this computer, by the natural voices once they are downloaded and by the
 nothing anybody typed leaves it. It plays through browser sources, which is how OBS hears it.
 
 What is read was typed by a viewer, so it is treated with care: it never passes through a shell, addresses are not spelled
-out, and a message with a word you have listed is not read at all. Viewers can choose which kind of voice reads theirs."""
+out, and a message with a word you have listed is not read at all.
+
+Which kind of voice reads somebody is what they chose with `!tts voice`, or else the one that goes with their pronouns."""
 import collections
 import io
 import os
@@ -27,7 +29,7 @@ CHEERMOTE = re.compile(r"\b[A-Za-z]{2,25}\d{1,7}\b")
 LINK = re.compile(r"\b(?:https?://|www\.)\S+|\b\S+\.(?:com|net|org|tv|gg|io|co\.uk)\b\S*", re.I)
 KINDS_OF_VOICE = ("femme", "masc", "neutral")
 DEFAULTS = {"on": False, "bits": 100, "tips": 1, "subs": True, "points": False, "blocked": "",
-            "voice": "neutral", "choose": True, "femme": "af_heart", "masc": "am_michael", "blend": 50, "speed": 100, "threads": 2}
+            "voice": "neutral", "choose": True, "pronouns": True, "femme": "af_heart", "masc": "am_michael", "blend": 50, "speed": 100, "threads": 2}
 RANGES = {"blend": (0, 100), "speed": (50, 200), "threads": (1, 8)}
 MOST_CHOICES = 20000
 WINDOWS = ("Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
@@ -70,9 +72,10 @@ def readable(message, blocked=""):
 
 
 class Speech:
-    def __init__(self, settings, find=engine, run=subprocess.run, natural=None):
-        self.settings, self.find, self.run, self.natural = settings, find, run, natural
-        self.waiting = collections.OrderedDict()      # token -> [words, sound or None, kind of voice]
+    def __init__(self, settings, find=engine, run=subprocess.run, natural=None, pronouns=None):
+        self.settings, self.find, self.run, self.natural, self.pronouns = settings, find, run, natural, pronouns
+        self.logins = {}                              # display name -> Twitch login, for the names that differ
+        self.waiting = collections.OrderedDict()      # token -> [words, sound or None, kind of voice or "", whose]
         self.lock = threading.Lock()
         self.making = threading.Lock()                # one message at a time, so a game keeps its processor
         self.problem = ""
@@ -92,8 +95,9 @@ class Speech:
                 kept[key] = sent[key]
         if "blocked" in sent:
             kept["blocked"] = str(sent["blocked"])[:2000]
-        if "choose" in sent:
-            kept["choose"] = sent["choose"] is True
+        for key in ("choose", "pronouns"):
+            if key in sent:
+                kept[key] = sent[key] is True
         for key, offered in (("voice", KINDS_OF_VOICE), ("femme", naturalvoice.FEMME), ("masc", naturalvoice.MASC)):
             if key in sent:
                 if sent[key] not in offered:
@@ -124,10 +128,26 @@ class Speech:
     def choices(self):
         return self.settings.get("speech_viewers", {})
 
+    def chosen(self, name):
+        found = self.choices().get(str(name or "").lower()) if self.config()["choose"] else None
+        return found if found in KINDS_OF_VOICE else None
+
+    def met(self, name, login):
+        """Remembers the login behind a name written in another script, as chat gives both."""
+        name, login = str(name or "").lower(), str(login or "").lower()
+        if name and login and name != login:
+            self.logins[name] = login
+            while len(self.logins) > 500:
+                self.logins.pop(next(iter(self.logins)))
+
     def kind_for(self, name):
+        """Their own choice, else what goes with their pronouns, else the streamer's. This may ask over the network."""
         config = self.config()
-        found = self.choices().get(str(name or "").lower()) if config["choose"] else None
-        return found if found in KINDS_OF_VOICE else config["voice"]
+        found = self.chosen(name)
+        if not found and name and config["pronouns"] and self.pronouns:
+            low = str(name).lower()
+            found = self.pronouns.kind(self.logins.get(low, low))
+        return found or config["voice"]
 
     def command(self, rest, name):
         """What `!tts` answers, or None when it is not about voices."""
@@ -138,8 +158,10 @@ class Speech:
         if not config["choose"]:
             return ""
         wanted = parts[1] if len(parts) > 1 else ""
+        usual = "the voice that goes with your pronouns" if config["pronouns"] else f"the {config['voice']} voice"
         if wanted not in KINDS_OF_VOICE + ("default",):
-            return f"@{name} your messages are read in the {self.kind_for(name)} voice. Type !tts voice femme, masc or neutral to change it."
+            now = f"the {self.chosen(name)} voice" if self.chosen(name) else usual
+            return f"@{name} your messages are read in {now}. Type !tts voice femme, masc or neutral to change it."
         with self.lock:
             kept = dict(self.choices())
             kept.pop(name.lower(), None)
@@ -149,7 +171,8 @@ class Speech:
                     kept.pop(next(iter(kept)))
             self.settings.set("speech_viewers", kept)
         later = "" if self.neural() else " It will be heard once the streamer has the natural voices."
-        return f"@{name} your messages will now be read in the {self.kind_for(name)} voice.{later}"
+        now = usual if wanted == "default" else f"the {wanted} voice"
+        return f"@{name} your messages will now be read in {now}.{later}"
 
     def words(self, listener, event):
         """What would be read for something that happened, or nothing."""
@@ -169,14 +192,15 @@ class Speech:
         return f"{name} says: {message}"[:LONGEST]
 
     def offer(self, words, speaker="", kind=""):
-        """The address `words` can be heard at, in the voice `speaker` has chosen."""
-        kind = kind or self.kind_for(speaker)
+        """The address `words` can be heard at, in `speaker`'s voice. Which voice that is gets worked out when the sound
+        is made, so that nothing waits on it here."""
+        who = "" if kind else str(speaker or "")
         with self.lock:
             for token, kept in self.waiting.items():
-                if kept[0] == words and kept[2] == kind:          # two overlays reading one message make it once
+                if kept[0] == words and kept[2:] == [kind, who]:  # two overlays reading one message make it once
                     return f"/speech/{token}"
             token = secrets.token_urlsafe(12)
-            self.waiting[token] = [words, None, kind]
+            self.waiting[token] = [words, None, kind, who]
             while len(self.waiting) > KEPT:
                 self.waiting.popitem(last=False)
         if self.neural():
@@ -203,7 +227,9 @@ class Speech:
             raise KeyError(token)
         with self.making:
             if kept[1] is None:
-                kept[1] = self.make(kept[0], kept[2])
+                # Only the natural voices come in kinds, so nobody is looked up without them.
+                kind = kept[2] or (self.kind_for(kept[3]) if self.neural() else "neutral")
+                kept[1] = self.make(kept[0], kind)
         return kept[1]
 
     def timed(self, words, kind):
