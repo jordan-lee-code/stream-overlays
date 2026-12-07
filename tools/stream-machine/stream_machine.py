@@ -5,6 +5,7 @@ song requests for Spotify built in.
     python3 stream_machine.py --no-browser start without opening anything
 
 Python 3.9 or newer, and nothing else to install."""
+from urllib.parse import quote
 import argparse
 import importlib.util
 import json
@@ -65,6 +66,7 @@ import ducking          # noqa: E402
 import follows          # noqa: E402
 import thanks           # noqa: E402
 import viewerqueue      # noqa: E402
+import shortcuts        # noqa: E402
 import turns            # noqa: E402
 import cutting          # noqa: E402
 import tips             # noqa: E402
@@ -160,6 +162,7 @@ class App:
         self.chatbot.voices = self.speech
         self.lobby = viewerqueue.Lobby(self.data.settings, self.tell_lobby)
         self.chatbot.lobby = self.lobby
+        self.hotkeys = shortcuts.Shortcuts(self.data.settings, self.data.logins, self.do_shortcut)
         self.hub.quiet = self.alert_box_is_quiet
         self.chatbot.bit_control = lambda verb: bool(self.bit_sources()) and self.bit_control(verb) is not None
         self.obs = obs.Obs(self.data.settings, self.data.logins)
@@ -810,6 +813,38 @@ class App:
         return {"primary": chosen.get("primary", primary), "accent": chosen.get("accent", accent),
                 "themes": [{"name": n, "primary": p, "accent": a} for n, p, a in appearance.THEMES]}
 
+    def shortcut_actions(self):
+        """What a key or a Stream Deck button can do."""
+        actions = [("stop", "Stop everything"), ("skip-bits", "Skip the bit alert that is playing"), ("hold-bits", "Hold or release bit alerts"),
+                   ("hold-alerts", "Hold or release the Alert Box"), ("clip", "Make a clip"), ("marker", "Mark this moment"),
+                   ("next-player", "Next player in the viewer queue"), ("skip-song", "Skip the song")]
+        return actions + [("sound:" + s["name"], f"Play the sound {s['name']}") for s in self.sounds.board() if s["on"]]
+
+    def do_shortcut(self, action):
+        if action not in dict(self.shortcut_actions()):
+            raise KeyError(action)
+        if action == "stop":
+            self.stop_everything()
+        elif action == "skip-bits":
+            self.bit_control("skip")
+        elif action == "hold-bits":
+            self.bit_control("release" if self.bits.held() else "hold")
+        elif action == "hold-alerts":
+            self.quick("alerts", {"hold": not bool((self.data.widgets.get("alert_box_v1") or {}).get("paused"))})
+        elif action in ("clip", "marker"):
+            self.quick(action, {})
+        elif action == "next-player":
+            self.lobby_act("next")
+        elif action == "skip-song":
+            self.songs.queue_action("skip")
+        else:
+            self.sounds.press(action.split(":", 1)[1])
+
+    def shortcut_page(self):
+        key = self.hotkeys.key()
+        return dict(self.hotkeys.status(), actions=[{"id": i, "label": label, "url": f"http://127.0.0.1:{self.port}/key/{key}/{quote(i, safe='')}"}
+                                                      for i, label in self.shortcut_actions()])
+
     def tell_lobby(self):
         """The queue has changed, so the sources showing it are told."""
         state = self.lobby.state()
@@ -1381,6 +1416,7 @@ class App:
                            "path": f"/tangia/{self.extensions.tangia_key()}", "last": self.extensions.last["tangia"]}}
 
     def start(self):
+        self.hotkeys.begin()
         if self.speech.config()["on"] or (self.bit_sources() and self.bits.options()["aloud"]):
             threading.Thread(target=self.speech.warm, daemon=True).start()      # so the first message is not kept waiting
         self.songs.start()
@@ -1415,6 +1451,7 @@ class App:
 
     def close(self):
         self.window.close()
+        self.hotkeys.close()
         self.ducking.close()
         if self.speech.natural:
             self.speech.natural.rest()

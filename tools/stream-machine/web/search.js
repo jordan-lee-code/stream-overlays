@@ -19,6 +19,7 @@
     { view: "quotebook", title: "Quote book", words: "quote quotes addquote said by", parts: [] },
     { view: "supporters", title: "Supporters", words: "subs and bits topsubs topbits watchtime watch time leaderboard gifted cheers who has given", parts: [] },
     { view: "loyalty", title: "Loyalty points", words: "currency points viewers reward balance give", parts: [["Redeems", "spend airhorn command price"], ["Balances", "gift give everyone set remove"], ["Waiting for you", "requests refund done"], ["How points are gathered", "earn minutes sub on off switch"]] },
+    { view: "shortcuts", title: "Shortcuts", words: "hotkey keyboard stream deck keys address button stop clip", parts: [["On a Stream Deck", "website get request"], ["Keys and addresses", "hotkey global"]] },
     { view: "lobby", title: "Viewer queue", words: "play with viewers lobby join game queue next players", parts: [["Now", "open close next"], ["How it works", "word subscribers"]] },
     { view: "bitalerts", title: "Bit alerts", words: "bits cheer video alert amount clip", parts: [] },
     { view: "shoutouts", title: "Shoutouts", words: "raid raiders so announcement shout out team teammates follow follower thank anonymous", parts: [["New followers", "follow thank you chat name anonymous"], ["Thank-yous in chat", "sub resub gift bits cheer tip donation raid thank"], ["Who gets one", "raid first message arrive arrival auto stream team"], ["What it says", "message category game wording"], ["Try it", "preview test"]] },

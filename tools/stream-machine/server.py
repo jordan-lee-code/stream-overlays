@@ -209,6 +209,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(200, code.encode(), "text/javascript; charset=utf-8")
         if head == "web" and rest == ["presets.js"]:
             return self.answer(200, app.library.presets_code().encode(), "text/javascript; charset=utf-8")
+        if head == "key" and len(rest) == 2:
+            # A Stream Deck button, or anything else that holds the secret this computer made.
+            if not secrets.compare_digest(rest[0].encode(), app.hotkeys.key().encode()):
+                raise KeyError(self.path)
+            app.do_shortcut(rest[1])
+            return self.json({"done": True})
         if head == "trims.json" and not rest:
             return self.json(app.imports.trims())
         if head == "web" and rest == ["appearance.css"]:
@@ -298,6 +304,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"rows": app.games.order()})
             if rest == ["thanks"]:
                 return self.json({"kinds": app.thanks.config(), "botOn": app.chatbot.on()})
+            if rest == ["shortcuts"]:
+                return self.json(app.shortcut_page())
             if rest == ["lobby"]:
                 return self.json(app.lobby_page())
             if rest == ["chatbot", "export"]:
@@ -502,6 +510,10 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["stop"]:
             app.stop_everything()
             return self.json({})
+        if rest == ["shortcuts"]:
+            keys = sent.get("keys") if isinstance(sent.get("keys"), dict) else {}
+            app.hotkeys.save({k: v for k, v in keys.items() if k in dict(app.shortcut_actions())})
+            return self.json(app.shortcut_page())
         if rest == ["lobby"]:
             app.lobby.save(sent, lambda words: commandwords.check(app, words, "lobby"))
             return self.json(app.lobby_page())

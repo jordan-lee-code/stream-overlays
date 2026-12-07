@@ -316,6 +316,14 @@ The **Chat protection** page removes links (apart from sites you allow), message
 
 Slow mode, followers only, subscribers only, emotes only, no repeats, Shield Mode and clearing chat are one press each, there and in the dock. These need signing in to Twitch again once.
 
+## Shortcuts
+
+**Shortcuts** in the sidebar gives Stop everything, skipping and holding alerts, clips, markers, the next player, skipping a song and each of your sounds a key and an address.
+
+- **Keys** work while any program has the keyboard, on Windows and on Linux with X11. They need Ctrl, Alt or the Windows key, so they never take an ordinary key from your game.
+- **Stream Deck:** add the Website action, paste an action's address, and tick GET request in background. The address holds a secret made on your computer, so keep it to yourself.
+- **Wayland and macOS** do not let an app listen for keys everywhere, so make a shortcut in the system's settings that runs `curl -s` with the address.
+
 ## The dock
 
 Five tabs of large buttons: **Live**, **Sounds**, **Overlays**, **Stream** and **Feed**. A switched thing is green when on and red when held or stopped, and says what pressing it will do. **Settings** chooses what appears.

@@ -21,6 +21,12 @@ try {
     $lie = Invoke-RestMethod "http://127.0.0.1:18920/games/lie/state"
     $wheel = Invoke-RestMethod "http://127.0.0.1:18920/games/wheel/state"
     if ($null -eq $lie.rev -or $null -eq $wheel.entries) { throw "The games inside the app did not answer." }
+    # Shortcut keys: given one, the installed copy must really register it with this Windows.
+    Invoke-RestMethod "http://127.0.0.1:18920/api/shortcuts" -Method Post -ContentType "application/json" -Body '{"keys":{"stop":"ctrl+alt+shift+f12"}}' | Out-Null
+    Start-Sleep -Seconds 4
+    $keys = Invoke-RestMethod "http://127.0.0.1:18920/api/shortcuts"
+    if ($keys.everywhere -ne "windows" -or $keys.failed.Count -ne 0 -or $keys.problem) { throw "The shortcut key was not registered: $($keys | ConvertTo-Json -Compress)" }
+    Invoke-RestMethod "http://127.0.0.1:18920/api/shortcuts" -Method Post -ContentType "application/json" -Body '{"keys":{}}' | Out-Null
     # Its own window: opened for real on this Windows, left to draw the dashboard, and closed again.
     & $python -c "import webview, clr"
     if ($LASTEXITCODE -ne 0) { throw "The window's libraries are missing." }
