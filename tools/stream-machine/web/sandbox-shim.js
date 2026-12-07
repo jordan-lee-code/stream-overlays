@@ -3,7 +3,7 @@
  * app, with one connection of its own for what happens on stream and for what it keeps. */
 (function () {
   "use strict";
-  var cfg = window.__streamMachine, socket = null, asked = {}, number = 0, held = {}, ready = false, wait = 1000, loaded = false;
+  var cfg = window.__streamMachine, socket = null, asked = new Map(), number = 0, held = {}, ready = false, wait = 1000, loaded = false;
 
   function fire(type, detail) { window.dispatchEvent(new CustomEvent(type, { detail: detail })); }
   function copy(v) { return v === undefined || v === null ? null : JSON.parse(JSON.stringify(v)); }
@@ -15,10 +15,10 @@
         if (cfg.preview) return Promise.resolve(copy(held[key]));
         return new Promise(function (resolve) {
           var n = ++number;
-          asked[n] = resolve;
-          var ask = function () { if (!asked[n]) return; if (ready) send({ t: "get", n: n, key: String(key) }); else window.setTimeout(ask, 100); };
+          asked.set(n, resolve);
+          var ask = function () { if (!asked.has(n)) return; if (ready) send({ t: "get", n: n, key: String(key) }); else window.setTimeout(ask, 100); };
           ask();
-          window.setTimeout(function () { if (asked[n]) { delete asked[n]; resolve(null); } }, 4000);
+          window.setTimeout(function () { if (asked.delete(n)) resolve(null); }, 4000);
         });
       },
       set: function (key, value) {
@@ -47,7 +47,7 @@
       var m = JSON.parse(e.data);
       if (m.t === "hello" && m.rev !== cfg.rev) window.location.reload();
       else if (m.t === "event") fire("onEventReceived", { listener: m.listener, event: m.event });
-      else if (m.t === "got" && asked[m.n]) { asked[m.n](m.value); delete asked[m.n]; }
+      else if (m.t === "got" && asked.has(m.n)) { var answer = asked.get(m.n); asked.delete(m.n); answer(m.value); }
     };
     socket.onclose = function () { ready = false; window.setTimeout(connect, wait); wait = Math.min(wait * 2, 10000); };
   }
