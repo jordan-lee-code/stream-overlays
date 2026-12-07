@@ -10,7 +10,7 @@ import expressions
 LINK = "https://twitch.tv/{login}"
 GAME = "Go and show {name} some love! They were last playing {game}: " + LINK       # the link last, so it stays clickable
 NOTHING = "Go and show {name} some love at " + LINK
-# For somebody in your stream team, until the team is given words of its own.
+# For somebody in your stream team, until you write your own.
 TEAM = "{name} is one of our own from {team}! Go and show them some love: " + LINK
 # The categories that are not games, as Twitch names them. Several names for one message are separated by semicolons.
 CATEGORIES = (
@@ -72,12 +72,12 @@ def tidy(given):
     return out
 
 
-def team(message):
-    """The words for one stream team, in the shape the others are in: the same whatever they were last doing."""
-    message = str(message or "").strip()[:expressions.LONGEST] or TEAM
-    trouble = expressions.problem(message)
+def fixed(message, who):
+    """One message of your own, in the shape the others are in: the same whatever they were last doing."""
+    message = str(message or "").strip()[:expressions.LONGEST]
+    trouble = expressions.problem(message) if message else ""
     if trouble:
-        raise ValueError(f"The team message: {trouble}")
+        raise ValueError(f"{who}: {trouble}")
     return {"message": message, "noGame": message, "categories": []}
 
 

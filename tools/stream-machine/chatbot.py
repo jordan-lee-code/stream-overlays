@@ -27,7 +27,7 @@ LONGEST = 450
 ALLOW = "Sign out of Twitch and sign in again, so the bot is allowed to do that."
 SPACING = 1.5                     # seconds between two messages, so a busy moment never runs into Twitch's limits
 DEFAULTS = {"commands": [], "timers": [], "liveOnly": True, "builtinHow": "reply",
-            "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False, first=False, people=[], team=False, skipTeams=[], teamMessages={})}
+            "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False, first=False, people=[], team=False, skipTeams=[], teamMessage="")}
 LOGIN = re.compile(r"^[a-z0-9_]{2,25}$")
 MOST_PEOPLE = 300
 
@@ -73,17 +73,24 @@ def spoken(seconds):
     return " and ".join(parts[:2]) or "less than a minute"
 
 
-def names(given):
-    """The people to shout out as they arrive, as Twitch logins, from a list or from names typed with spaces or commas."""
-    found = []
-    for word in re.split(r"[\s,]+", given) if isinstance(given, str) else given if isinstance(given, list) else []:
-        login = str(word).strip().lstrip("@").lower()
+def people(given):
+    """The people to shout out as they arrive, each with a message of their own or none. Names can also be given alone, in a
+    list or typed with spaces or commas."""
+    found, seen = [], set()
+    rows = re.split(r"[\s,]+", given) if isinstance(given, str) else given if isinstance(given, list) else []
+    for row in rows:
+        row = row if isinstance(row, dict) else {"login": row}
+        login = str(row.get("login") or "").strip().lstrip("@").lower()
+        message = str(row.get("message") or "").strip()
         if not login:
+            if message:
+                raise ValueError("Give each person their Twitch name.")
             continue
         if not LOGIN.match(login):
             raise ValueError(f"{login[:40]} is not a Twitch name.")
-        if login not in found:
-            found.append(login)
+        if login not in seen:
+            seen.add(login)
+            found.append({"login": login, "message": shoutouts.fixed(message, login)["message"]})
     if len(found) > MOST_PEOPLE:
         raise ValueError(f"Up to {MOST_PEOPLE} people can be shouted out as they arrive.")
     return found
@@ -93,11 +100,9 @@ def tidy_shoutout(given):
     """The shoutout settings as they will be saved."""
     given = given if isinstance(given, dict) else {}
     skipped = given.get("skipTeams") if isinstance(given.get("skipTeams"), list) else []
-    own = given.get("teamMessages") if isinstance(given.get("teamMessages"), dict) else {}
-    messages = {str(name).lower()[:100]: shoutouts.team(words)["message"] for name, words in list(own.items())[:50] if str(words or "").strip()}
     return dict(shoutouts.tidy(given), raid=given.get("raid") is True, command=given.get("command") is True,
-                minViewers=number(given.get("minViewers"), 0, 100000, 2), first=given.get("first") is True, people=names(given.get("people")),
-                team=given.get("team") is True, skipTeams=[str(name).lower()[:100] for name in skipped[:50]], teamMessages=messages)
+                minViewers=number(given.get("minViewers"), 0, 100000, 2), first=given.get("first") is True, people=people(given.get("people")),
+                team=given.get("team") is True, skipTeams=[str(name).lower()[:100] for name in skipped[:50]], teamMessage=shoutouts.fixed(given.get("teamMessage"), "The team message")["message"])
 
 
 def tidy(sent):
@@ -197,6 +202,7 @@ class ChatBot:
         saved = found["shoutout"] or {}
         found["shoutout"] = dict(DEFAULTS["shoutout"], **saved)
         found["shoutout"].update(shoutouts.kept(saved))
+        found["shoutout"]["people"] = [row if isinstance(row, dict) else {"login": row, "message": ""} for row in found["shoutout"]["people"]]
         return found
 
     def save(self, sent):
@@ -476,7 +482,7 @@ class ChatBot:
         if not login or event.get("chatter_user_id") == event.get("broadcaster_user_id"):
             return
         shout = self.config()["shoutout"]
-        named = shout["first"] and login in shout["people"]
+        named = shout["first"] and any(row["login"] == login for row in shout["people"])
         skip = shout["skipTeams"]
         if not named and not (shout["team"] and (self.teams.stale() or self.teams.held(login, skip))):
             return
@@ -537,8 +543,8 @@ class ChatBot:
             self.shout(str(event.get("from_broadcaster_user_login", "")), viewers=event.get("viewers"))
 
     def shout(self, login, viewers="", arriving=False):
-        """A shoutout. Somebody arriving by chatting gets their stream team's words, if they are a teammate; a raid or !so
-        gets the usual ones."""
+        """A shoutout. Somebody arriving by chatting gets the words written for them, or the team's if they are a teammate;
+        a raid or !so gets the usual ones."""
         if not re.match(r"^\w{2,25}$", login):
             return
         try:
@@ -550,15 +556,26 @@ class ChatBot:
             return
         self.claim(login.lower())                # so that arriving afterwards does not shout them out a second time
         # Both: an announcement in your own words, and Twitch's shoutout, which only works while live and not too often.
-        shout = self.config()["shoutout"]
-        team = self.teams.team_of(login.lower(), shout["skipTeams"]) if arriving and shout["team"] else None
-        words = (self.shout_words(found, viewers, shoutouts.team(shout["teamMessages"].get(team["name"])), team=team["display"])
-                 if team else self.shout_words(found, viewers))
+        own, team = self.arrival_words(login.lower()) if arriving else (None, "")
+        words = self.shout_words(found, viewers, own, team=team)
         if words:
             self.outbox.append(("announce", words))
         self.outbox.append(("shoutout", found.get("id", "")))
         self.waiting.set()
         return True
+
+    def arrival_words(self, login):
+        """What is said for somebody arriving, besides the usual: their own message first, then the team's, with the name
+        of the team they are in. Nothing when the usual words are to be used."""
+        shout = self.config()["shoutout"]
+        mine = next((row["message"] for row in shout["people"] if shout["first"] and row["login"] == login), "")
+        team = self.teams.team_of(login, shout["skipTeams"]) if shout["team"] else None
+        name = team["display"] if team else ""
+        if mine:
+            return shoutouts.fixed(mine, login), name
+        if team:
+            return shoutouts.fixed(shout["teamMessage"] or shoutouts.TEAM, "The team message"), name
+        return None, ""
 
     def last_doing(self, ident):
         """What a channel was last streaming: its category and title. Both empty when Twitch will not say."""
@@ -578,10 +595,10 @@ class ChatBot:
         own = self.values(about["name"], "", "", lambda: "")
         return shoutouts.say(words or self.config()["shoutout"], about, own, variables=self.variables())
 
-    def try_shoutout(self, words, login="", game="", team="", team_message=""):
+    def try_shoutout(self, words, login="", game="", team="", message=""):
         """What a shoutout would say, with the words as they are being edited. Nothing is sent. A real channel is looked
         up when one is named without a category to pretend."""
-        words = shoutouts.team(team_message) if team else shoutouts.tidy(words)
+        words = shoutouts.fixed(message, "That message") if str(message or "").strip() else shoutouts.tidy(words)
         login = str(login).strip().lstrip("@").lower()
         found = {"login": login or "alice", "display_name": login or "Alice", "id": ""}
         real = False

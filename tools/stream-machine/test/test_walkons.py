@@ -72,7 +72,7 @@ class Walking(AppCase):
             return asked(path)
         self.app.account.helix = helix
         bot = self.app.chatbot
-        bot.save_shoutouts({"team": True, "teamMessages": {"manhands": "{name} of {team}"}})
+        bot.save_shoutouts({"team": True, "teamMessage": "{name} of {team}"})
         bot.turn(True)
         bot.outbox.clear()
         bot.arrived(chat(), background=False)

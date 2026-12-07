@@ -23,21 +23,29 @@
       var raid = tick("Shout out raiders", s.raid), so = tick("Let moderators type !so @name", s.command);
       var fewest = el("input", { type: "number", value: s.minViewers, min: 0, max: 100000, "aria-label": "Fewest raiders", style: "width:80px" });
       var first = tick("Shout out these people with their first message of a stream", s.first);
-      var arrivals = el("textarea", { rows: "3", style: "width:100%", "aria-label": "Twitch names to shout out as they arrive", placeholder: "Twitch names, with spaces, commas or new lines between" });
-      arrivals.value = (s.people || []).join(", ");
+      var arrivals = el("div"), people = [];
+      var added = el("div", { "class": "row", style: "margin-top:6px" }, [button("Add a person", function () { addPerson({}); })]);
+      function addPerson(p) {
+        var one = { login: text(p.login, "Twitch name", { style: "width:190px", maxlength: "26" }), message: text(p.message, "Their own message (empty for the usual one)", { "class": "grow", maxlength: "450" }) };
+        var said = el("p", { style: "font-weight:700" });
+        var line = row([one.login, one.message, button("Try", function () { hear(said, { message: one.message.value, shoutout: words(), login: one.login.value, game: "" }); }),
+          button("Remove", function () { people.splice(people.indexOf(one), 1); line.remove(); said.remove(); }, "danger")]);
+        people.push(one); arrivals.appendChild(line); arrivals.appendChild(said);
+      }
+      function hear(where, sent) {
+        api("chatbot/shoutout", sent).then(function (r) { where.textContent = r.said || "(nothing would be announced)"; }).catch(function (e) { where.textContent = e.message; });
+      }
       var team = tick("Shout out anyone in your stream team with their first message of a stream", s.team);
       var mine = d.teams.map(function (t) {
         var one = tick(t.display + " (" + t.members + (t.members === 1 ? " member)" : " members)"), s.skipTeams.indexOf(t.name) === -1);
         one.name = t.name; one.node.style.marginLeft = "26px";
-        one.words = text((s.teamMessages || {})[t.name] || d.teamDefault, "What to say for " + t.display, { "class": "grow", maxlength: "450" });
-        one.said = el("p", { style: "font-weight:700;margin-left:26px" });
-        one.line = row([one.words, button("Try", function () {
-          api("chatbot/shoutout", { team: t.display, teamMessage: one.words.value, game: "Stardew Valley", login: "" })
-            .then(function (r) { one.said.textContent = r.said || "(nothing would be announced)"; }).catch(function (e) { one.said.textContent = e.message; });
-        })]);
-        one.line.style.marginLeft = "26px";
         return one;
       });
+      var teamWords = text(s.teamMessage || d.teamDefault, "What to say for a teammate", { "class": "grow", maxlength: "450" });
+      var teamSaid = el("p", { style: "font-weight:700" });
+      var teamLine = row([teamWords, button("Try", function () {
+        hear(teamSaid, { message: teamWords.value || d.teamDefault, team: d.teams.length ? d.teams[0].display : "your team", game: "Stardew Valley", login: "" });
+      })]);
       var teamNote = d.teamProblem ? bad(d.teamProblem) : !d.signedIn ? soft("Sign in to Twitch, under Connections, and your teams are listed here.")
         : !d.teams.length ? soft("Twitch says your channel is not in a stream team at the moment.") : null;
 
@@ -64,10 +72,8 @@
         var listed = mine.map(function (t) { return t.name; });
         var skipped = (s.skipTeams || []).filter(function (n) { return listed.indexOf(n) === -1; })
           .concat(mine.filter(function (t) { return !t.box.checked; }).map(function (t) { return t.name; }));
-        var messages = Object.assign({}, s.teamMessages || {});
-        mine.forEach(function (t) { messages[t.name] = t.words.value === d.teamDefault ? "" : t.words.value; });
-        return Object.assign({ teamMessages: messages, raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10), first: first.box.checked,
-          people: arrivals.value, team: team.box.checked, skipTeams: skipped }, words());
+        return Object.assign({ teamMessage: teamWords.value === d.teamDefault ? "" : teamWords.value, raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10), first: first.box.checked,
+          people: people.map(function (p) { return { login: p.login.value, message: p.message.value }; }), team: team.box.checked, skipTeams: skipped }, words());
       }
       function save() { return button("Save shoutouts", function () { api("shoutouts", { shoutout: everything() }).then(function () { ui.toast("Saved."); }).catch(ui.failed); }, "primary"); }
 
@@ -75,9 +81,9 @@
       view.appendChild(running.node);
       view.appendChild(row([save()]));
       view.appendChild(card("Who gets one", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), so.node,
-        first.node, arrivals, team.node].concat(mine.length ? [soft("Each team has words of its own, for when one of its members arrives by chatting. A teammate who raids in gets the raid shoutout instead. Write {team} for the team's name, besides {name}, {login}, {game}, {title} and {viewers}.")] : [],
-        mine.reduce(function (all, t) { return all.concat([t.node, t.line, t.said]); }, []), teamNote ? [teamNote] : [], [
-        soft("Arrivals get the same shoutout raiders do, once a stream each, while you are live. Somebody who has already had one, by raiding in or !so, is not given it again. A walk-on is separate: it plays as well, and has an announcement of its own on the Walk-ons page.")])));
+        first.node, arrivals, added, team.node].concat(mine.map(function (t) { return t.node; }), teamNote ? [teamNote] : [], [
+        soft("One message for any teammate who arrives by chatting. Write {team} for the team's name, besides {name}, {login}, {game}, {title} and {viewers}. Somebody with a message of their own above gets that instead."), teamLine, teamSaid,
+        soft("Arrivals are shouted out once a stream each, while you are live. Somebody who has already had one, by raiding in or !so, is not given it again. A walk-on is separate: it plays as well, and has an announcement of its own on the Walk-ons page.")])));
       view.appendChild(card("What it says", [soft("It depends on what they were last doing. Write {name}, {login}, {game}, {title} or {viewers}, and any part from the command builder, such as {random:a|b}."),
         el("h3", { text: "When they were playing a game" }), row([gameWords, button("Try", function () { tryIt("Stardew Valley"); })]),
         el("h3", { text: "Categories that are not games" }), soft("Matched on the category's name. Put several for one message with semicolons between."), categoryHost,
@@ -86,6 +92,7 @@
       view.appendChild(card("Try it", [soft("Nothing is sent."), row([tryName, el("span", { text: "their last category, or pretend:" }), tryGame,
         button("Try", function () { tryIt(tryName.value.trim() ? "" : tryGame.value); }, "primary")]), tried]));
       s.categories.forEach(addCategory);
+      s.people.forEach(addPerson);
       view.appendChild(row([save()]));
     }).catch(ui.failed);
   }

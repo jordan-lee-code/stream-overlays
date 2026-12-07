@@ -110,7 +110,7 @@ class Bot(helpers.Case):
         say()
         self.assertEqual(given(), 0, "it was not switched on")
         self.set(shoutout={"first": True, "people": "@Friend, other\nfriend", "message": "see {name}"})
-        self.assertEqual(self.bot.config()["shoutout"]["people"], ["friend", "other"])
+        self.assertEqual([row["login"] for row in self.bot.config()["shoutout"]["people"]], ["friend", "other"])
         say("somebody")
         self.on[0] = False
         say()
@@ -177,25 +177,31 @@ class Bot(helpers.Case):
         say("mate")
         self.assertEqual(len(self.account.announced()), 2, "an unticked team is left alone")
         self.assertEqual(self.account.announced()[0], "Friend is one of our own from MANHANDS! Go and show them some love: https://twitch.tv/friend")
-        self.set(shoutout={"team": True, "teamMessages": {"manhands": "{team} forever, {name}!"}, "message": "see {name}"})
+        self.set(shoutout={"team": True, "teamMessage": "{team} forever, {name}!", "message": "see {name}"})
         self.bot.shout("friend", arriving=True)              # as chatting or a walk-on would, in a stream where they have not had one
         self.bot.send_waiting()
         self.assertEqual(self.account.announced()[-1], "MANHANDS forever, Friend!")
         self.bot.shout("friend", viewers=9)                  # a raid or !so
         self.bot.send_waiting()
         self.assertEqual(self.account.announced()[-1], "see Friend")
-        self.set(shoutout={"teamMessages": {"manhands": "{team} forever"}, "message": "see {name}"})
+        self.set(shoutout={"teamMessage": "{team} forever", "message": "see {name}"})
         self.bot.shout("friend", arriving=True)
         self.bot.send_waiting()
         self.assertEqual(self.account.announced()[-1], "see Friend", "with the team option off they are anybody else")
-        self.assertEqual(self.bot.try_shoutout({}, team="MANHANDS", team_message="hi {team} {name}")["said"], "hi MANHANDS Alice")
+        self.assertEqual(self.bot.try_shoutout({}, team="MANHANDS", message="hi {team} {name}")["said"], "hi MANHANDS Alice")
+        self.set(shoutout={"first": True, "team": True, "teamMessage": "team {name}", "message": "see {name}",
+                           "people": [{"login": "friend", "message": "{name}, our favourite from {team}"}]})
+        self.bot.shout("friend", arriving=True)
+        self.bot.shout("friend")
+        self.bot.send_waiting()
+        self.assertEqual(self.account.announced()[-2:], ["Friend, our favourite from MANHANDS", "see Friend"], "their own words win, on arriving only")
 
     def test_a_teammate_who_raids_first_gets_the_raid_shoutout_and_no_second_one(self):
         usual = self.account.helix
         self.account.helix = lambda path, method="GET", body=None: (
             {"data": [{"id": "5", "team_name": "manhands"}] if path.startswith("teams/channel") else [{"users": [{"user_login": "friend"}]}]}
             if path.startswith("teams") else usual(path, method, body))
-        self.set(shoutout={"raid": True, "team": True, "message": "raid {name}", "teamMessages": {"manhands": "team {name}"}})
+        self.set(shoutout={"raid": True, "team": True, "message": "raid {name}", "teamMessage": "team {name}"})
         self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 9})
         self.bot.arrived({"chatter_user_login": "friend", "chatter_user_id": "7"}, background=False)
         self.bot.send_waiting()
@@ -209,7 +215,7 @@ class Bot(helpers.Case):
         self.account.error = None
         self.bot.save_shoutouts({"raid": True, "people": "friend"})
         self.set(commands=[{"name": "!a", "reply": "b"}])
-        self.assertEqual((self.bot.config()["shoutout"]["raid"], self.bot.config()["shoutout"]["people"]), (True, ["friend"]))
+        self.assertEqual((self.bot.config()["shoutout"]["raid"], self.bot.config()["shoutout"]["people"]), (True, [{"login": "friend", "message": ""}]))
         self.assertEqual([c["name"] for c in self.bot.config()["commands"]], ["!a"])
 
     def test_a_raid_is_shouted_out(self):
