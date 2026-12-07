@@ -59,6 +59,8 @@ class Fed(AppCase):
     def test_a_unified_column_is_a_bar_already_turned_on_its_side(self):
         offered = [v["name"] for v in self.ask("/api/state")[1]["variants"]]
         self.assertIn("unified-column", offered)
+        columns = {v["name"]: v["of"] for v in self.ask("/api/state")[1]["variants"] if v["column"]}
+        self.assertEqual(columns, {"unified-column": "unified-bar", "live-column": "live-bar"}, "offered on the bar's own card")
         self.assertEqual(self.ask("/card/unified-column.png")[0], 200)
         column = self.ask("/api/overlays", {"overlay": "unified-column"})[1]["id"]
         found = self.app.instance(column)

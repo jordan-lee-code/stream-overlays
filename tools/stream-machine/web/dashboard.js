@@ -105,9 +105,14 @@
 
   // ---- adding ---------------------------------------------------------------------------------------------------------
   var CATEGORIES = [["live", "Live: drawn from Stream Machine's own numbers"], ["goals", "Goals and counters"], ["chat", "Chat and viewers"], ["info", "On-screen info"], ["start-end", "Stream start and end"], ["hosted", "Needs your own service"]];
-  // Everything there is to add: each overlay, with its other forms straight after it.
+  // Everything there is to add: each overlay, with its other forms straight after it. A column is not a card of its own: it
+  // is the second button on the card of the bar it is.
   function offered(s) {
-    return s.library.reduce(function (all, o) { return all.concat([o], (s.variants || []).filter(function (v) { return v.of === o.name; })); }, []);
+    return s.library.reduce(function (all, o) {
+      var forms = (s.variants || []).filter(function (v) { return v.of === o.name; });
+      var column = forms.filter(function (v) { return v.column; })[0];
+      return all.concat([column ? Object.assign({ down: column }, o) : o], forms.filter(function (v) { return !v.column; }));
+    }, []);
   }
   function addView() {
     view.appendChild(el("h2", { text: "Add an overlay" }));
@@ -121,18 +126,22 @@
     host.textContent = "";
     CATEGORIES.forEach(function (c) {
       var some = offered(state).filter(function (o) { return o.category === c[0] || (c[0] === "hosted" && !CATEGORIES.some(function (x) { return x[0] === o.category; })); })
-        .filter(function (o) { return !term || (o.title + " " + o.description).toLowerCase().indexOf(term) !== -1; });
+        .filter(function (o) { return !term || (o.title + " " + o.description + (o.down ? " " + o.down.title + " " + o.down.description : "")).toLowerCase().indexOf(term) !== -1; });
       if (!some.length) return;
       host.appendChild(el("h3", { text: c[1] }));
       host.appendChild(el("div", { "class": "cards" }, some.map(function (o) {
         var picture = el("img", { src: "/card/" + encodeURIComponent(o.name) + ".png", alt: "", loading: "lazy" });
         picture.addEventListener("error", function () { picture.remove(); });
-        return el("button", { type: "button", "class": "card", onclick: function () {
-          api("overlays", { overlay: o.name }).then(function (made) {
+        function add(name) {
+          api("overlays", { overlay: name }).then(function (made) {
             return dressNew(made.id).catch(function (e) { toast("Added, though the default theme could not be put on it. " + e.message, true); })
               .then(load).then(function () { go("overlay", made.id); });
           }).catch(failed);
-        } }, [picture, el("strong", { text: o.title }), el("span", { "class": "soft", text: o.description })]);
+        }
+        var words = [picture, el("strong", { text: o.title }), el("span", { "class": "soft", text: o.description })];
+        if (!o.down) return el("button", { type: "button", "class": "card", onclick: function () { add(o.name); } }, words);
+        return el("div", { "class": "card" }, words.concat([el("div", { "class": "row", style: "margin-top:8px" }, [
+          button("Add it across", function () { add(o.name); }, "primary"), button("Add it down, as a column", function () { add(o.down.name); })])]));
       })));
     });
     if (!host.firstChild) host.appendChild(el("p", { "class": "soft", text: "No overlay matches that." }));

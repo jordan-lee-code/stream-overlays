@@ -23,7 +23,7 @@ A card with nothing to show, such as a top supporter before anyone has cheered, 
 
 ## As a column
 
-Set **Which way the parts run** to **Down** and the parts stack from the top, for the side of the screen. In Stream Machine, **Unified Column** under **Add an overlay** is the bar already set up that way. It holds the same cards, takes the same commands and uses the same text size number.
+Set **Which way the parts run** to **Down** and the parts stack from the top, for the side of the screen. In Stream Machine, the Unified Bar's card under **Add an overlay** has a button for adding it that way. It holds the same cards, takes the same commands and uses the same text size number.
 
 <p align="center"><img src="docs/column.png" alt="A tall dark column with four parts stacked: Hype Train Ready, a bits goal of 2000 out of 5000, the top bits supporter, and No music playing" width="360"></p>
 

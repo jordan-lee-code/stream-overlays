@@ -234,7 +234,7 @@ Most overlays here are the same files you would paste into StreamElements, and e
 | Live overlay | What it is | Size in OBS |
 | --- | --- | --- |
 | **Live Bar** | The Unified Bar's cards across the screen | 1920 by 120 |
-| **Live Column** | The same, stacked for the side of the screen | 480 by 600 |
+| **Live Bar**, added down | The same, stacked for the side of the screen (Live Column) | 480 by 600 |
 | **Live Goals** | The bits goal and sub goal, one above the other | 480 by 300 |
 | **Live Stream Goals**, **Live Sub Goals**, **Live Subathon**, **Live Leaderboard**, **Live Recent Activity**, **Live End Credits**, **Live Rage Bar**, **Live Hype Meter**, **Live Spin Wheel**, **Live Squat Tracker** | Each is the overlay of the same name, fed from the app's central record | As that overlay |
 
@@ -256,7 +256,7 @@ Both are ordinary overlays, which also work in StreamElements. The app reads you
 
 The [Unified Bar](../../overlays/unified-bar) has a **Cards** board above its settings for dropping cards and other overlays into its parts. To count bits from your Twitch bits goal, tick that on the bar's page, as for Stream Goals.
 
-**Unified Column** is the same overlay with its parts stacked, for the side of the screen. Add it to OBS at about 480 by 600.
+The bar's card under **Add an overlay** offers it two ways: across, or down as a column for the side of the screen, which goes into OBS at about 480 by 600. The Live Bar's card does the same.
 
 ## Files
 

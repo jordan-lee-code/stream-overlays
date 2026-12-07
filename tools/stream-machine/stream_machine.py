@@ -70,10 +70,11 @@ RESTART = 75            # how the app tells its launcher to open it again
 NAME = "Stream Machine"
 QUEUE_FEED = "http://127.0.0.1:8784/queue.json"          # where the Song Queue overlay looks unless told otherwise
 # An overlay offered a second time under another name, with some settings already chosen: its own name, whose it is,
-# what it is called and described as, those settings, and its picture among that overlay's docs.
-VARIANTS = {"unified-column": {"overlay": "unified-bar", "title": "Unified Column", "settings": {"direction": "down"}, "picture": "column.png",
+# what it is called and described as, those settings, and its picture among that overlay's docs. One marked "column" is only
+# the overlay turned to run down, so it is offered on that overlay's own card rather than on one of its own.
+VARIANTS = {"unified-column": {"overlay": "unified-bar", "title": "Unified Column", "column": True, "settings": {"direction": "down"}, "picture": "column.png",
                                "description": "The Unified Bar stood on end: its parts stacked in a column for the side of the screen."},
-            "live-column": {"overlay": "live-bar", "title": "Live Column", "settings": {"direction": "down"}, "picture": "column.png",
+            "live-column": {"overlay": "live-bar", "title": "Live Column", "column": True, "settings": {"direction": "down"}, "picture": "column.png",
                             "description": "The Live Bar stood on end, for the side of the screen."},
             "live-goals": {"overlay": "live-bar", "title": "Live Goals", "picture": "goals.png",
                            "settings": {"direction": "down", "slot1": "bitgoal", "slot2": "subgoal", "slot3": "", "slot4": ""},
@@ -1012,7 +1013,8 @@ class App:
 
     def variants(self):
         """The other forms an overlay is offered in. Adding one by its name makes that overlay, already set up."""
-        return [dict(self.library.describe(v["overlay"]), name=name, title=v["title"], description=v["description"], of=v["overlay"])
+        return [dict(self.library.describe(v["overlay"]), name=name, title=v["title"], description=v["description"], of=v["overlay"],
+                     column=v.get("column", False))
                 for name, v in VARIANTS.items() if self.library.has(v["overlay"])]
 
     def card_picture(self, name):

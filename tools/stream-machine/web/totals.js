@@ -28,7 +28,7 @@
       counted.appendChild(soft(s.stream.live ? "You are live." : "You are not live. Anything that arrives now is carried into your next stream."));
       shown.textContent = "";
       d.overlays.forEach(function (o) { shown.appendChild(row([el("span", { "class": "grow", text: o.name }), button("Open", function () { ui.go("overlay", o.id); })])); });
-      if (!d.overlays.length) shown.appendChild(soft("None yet. Add a Live Bar, Live Column or Live Goals."));
+      if (!d.overlays.length) shown.appendChild(soft("None yet. Add a Live Bar, across or down, or Live Goals."));
       shown.appendChild(row([button("Add a live overlay", function () { ui.go("add"); }, "primary")]));
       if (!filled) { filled = true; forms(d); }
     }
