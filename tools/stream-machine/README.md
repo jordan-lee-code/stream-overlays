@@ -218,6 +218,8 @@ You can also put files straight into your folders with your file manager. With t
 
 Files that were already there when the folder was first looked at are left as they are.
 
+**Later changes.** **Edit** lets you try a file, trim it again, rename it or delete it. It is on the **Files** page, in **My files** beside any file box, and under each bit alert video. Renaming keeps everything that used the file pointing at it, and deleting removes it from those places too.
+
 ## One thing at a time
 
 Walk-ons, redeems, command sounds, bit alerts and the Alert Box take turns, so nothing plays over anything else, even though they are separate browser sources. Each lasts as long as its sound or video does. **Stop everything**, at the top of the dashboard and the OBS dock, stops what is playing and drops what is waiting.

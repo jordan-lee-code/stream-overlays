@@ -197,6 +197,28 @@ class Imports:
                 if changed != value:
                     self.settings.set(key, changed)
 
+    def delete(self, url):
+        """Removes a file from the computer, and from everything that used it."""
+        path = self.path(url)
+        if not path:
+            raise ValueError("That file is not in the folder any more.")
+        try:
+            path.unlink()
+        except OSError:
+            raise ValueError("The file could not be deleted. Close anything that has it open and try again.") from None
+        with self.lock:
+            trims = self.trims()
+            if trims.pop(url, None) is not None:
+                self.settings.set(TRIMS, trims)
+            recent = self.settings.get("bitalerts_recent", [])
+            if recent:
+                self.settings.set("bitalerts_recent", [r for r in recent if r.get("alert", {}).get("media") != url])
+            self.repoint(url, "")
+            config = self.bot.config()                     # a command that only played it has nothing left to do
+            kept = [c for c in config["commands"] if c.get("reply") or c.get("sound")]
+            if len(kept) != len(config["commands"]):
+                self.bot.save(dict(config, commands=kept))
+
     def finish(self, url, to="", command=""):
         """Names a file that arrived by itself and puts it to use. No name keeps the one it has."""
         found = self.path(url)

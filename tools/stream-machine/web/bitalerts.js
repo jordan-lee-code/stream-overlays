@@ -65,7 +65,7 @@
         picture.style.cssText = "width:120px;height:80px;object-fit:cover;border-radius:8px;background:#000;display:block";
         var trimmed = kept && (kept.start || kept.end);
         return el("figure", { style: "margin:0;width:120px" }, [picture, el("figcaption", { "class": "soft", title: name, text: name, style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap" }),
-          video ? button(trimmed ? "Trimmed" : "Trim", function () { window.StreamTrim(ui, { name: name, url: url, kept: kept || {}, done: look }); }) : null]);
+          ui.state().remote ? null : button(trimmed ? "Edit (trimmed)" : "Edit", function () { window.StreamNaming.edit(ui, url, look); })]);
       }
       var showing = { files: [], urls: [], trims: [] };
       function show(files, urls, trims) {

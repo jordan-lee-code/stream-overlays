@@ -112,5 +112,45 @@
     }, EVERY);
   }
 
-  window.StreamNaming = { ask: ask, add: add, watch: watch, kebab: kebab };
+  // A file that is already in: try it, trim it again, rename it or delete it. `done` is told its new address, or "" once
+  // it is gone, after anything changes.
+  function edit(ui, url, done) {
+    var el = ui.el, button = ui.button;
+    var file = decodeURIComponent(url.split("/").pop()), ext = extension(file), kind = kindOf(file);
+    var preview = kind === "picture" ? el("img", { src: url, alt: "" }) : el(kind === "video" ? "video" : "audio", { src: url, controls: "controls", preload: "metadata", playsinline: "playsinline" });
+    preview.style.cssText = kind === "sound" ? "width:100%" : "width:100%;max-height:34vh;object-fit:contain;background:#000;border-radius:8px";
+    var name = el("input", { type: "text", value: file.slice(0, file.length - ext.length), "aria-label": "Name", "class": "grow", maxlength: 80 });
+    function close() { if (preview.pause) preview.pause(); preview.removeAttribute("src"); shade.remove(); }
+    // Boxes on the page that name this file are put right too, so saving the page afterwards does not undo anything.
+    function changed(to) {
+      Array.prototype.forEach.call(document.querySelectorAll("#view input"), function (i) { if (i.value === url) i.value = to; });
+      close();
+      if (done) done(to);
+    }
+    function rename() {
+      var k = kebab(name.value);
+      if (!k) return ui.toast("Give it a name.", true);
+      if (preview.pause) { preview.pause(); preview.removeAttribute("src"); preview.load(); }     // some computers will not rename a file in use
+      ui.api("media/rename", { url: url, to: k + ext }).then(function (r) { ui.toast("Renamed to " + r.name + "."); changed(r.url); }).catch(ui.failed);
+    }
+    function remove() {
+      if (!window.confirm("Delete " + file + "? It is removed from your computer, and from anything in Stream Machine that used it.")) return;
+      if (preview.pause) { preview.pause(); preview.removeAttribute("src"); preview.load(); }
+      ui.api("media/delete", { url: url }).then(function () { ui.toast("Deleted."); changed(""); }).catch(ui.failed);
+    }
+    var panel = el("div", { "class": "picker card", role: "dialog", "aria-modal": "true", "aria-label": "Edit " + file, style: "width:min(560px, 94vw);overflow:auto" }, [
+      el("h2", { text: file }), preview,
+      el("div", { "class": "row" }, [name, button("Rename", rename)]),
+      el("div", { "class": "row", style: "margin-top:10px" }, [
+        kind === "picture" ? null : button("Trim", function () {
+          var kept = window.StreamClips && window.StreamClips.of(url);
+          close();
+          window.StreamTrim(ui, { name: file, url: url, kept: kept ? { start: kept[0], end: kept[1] } : {}, done: function () { if (done) done(url); } });
+        }, "primary"),
+        button("Delete", remove, "danger"), button("Close", close)])]);
+    var shade = el("div", { "class": "shade", style: "z-index:60" }, [panel]);
+    document.body.appendChild(shade);
+  }
+
+  window.StreamNaming = { ask: ask, add: add, watch: watch, kebab: kebab, edit: edit };
 }());

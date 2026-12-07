@@ -1,5 +1,6 @@
 """Bringing files in, whether added in the app or put into the folders by hand."""
 import unittest
+from pathlib import Path
 
 from test_app import AppCase
 
@@ -75,6 +76,26 @@ class Arriving(AppCase):
         again = self.app.imports.rename(done["url"], "honk")[0]
         self.assertEqual([c["sound"] for c in self.app.chatbot.config()["commands"] if c["name"] == "!airhorn"], [again])
         self.assertEqual(self.app.imports.trims(), {again: [1.0, 3.0]})
+
+    def test_a_file_can_be_renamed_and_deleted_later(self):
+        url = self.app.assets.add("horn.mp3", b"x", "sounds")
+        video = self.app.assets.add("v.mp4", b"y", "bitalerts:101")
+        self.ask("/api/sounds/command", {"name": "!horn", "sound": url})
+        self.ask("/api/walkons", {"on": True, "people": [{"login": "bea", "sound": url, "words": "hi"}]})
+        self.ask("/api/media/trim", {"url": url, "start": 1, "end": 3})
+        renamed = self.ask("/api/media/rename", {"url": url, "to": "Big Horn"})[1]["url"]
+        self.assertEqual(renamed, "/assets/Sounds/big-horn.mp3")
+        self.assertEqual(self.app.walkons.config()["people"][0]["sound"], renamed)
+        self.assertEqual(self.ask("/api/media/delete", {"url": renamed})[0], 200)
+        self.assertFalse((self.root / "Sounds" / "big-horn.mp3").exists())
+        self.assertEqual((self.app.walkons.config()["people"][0]["sound"], self.app.imports.trims()), ("", {}))
+        self.assertNotIn("!horn", [c["name"] for c in self.app.chatbot.config()["commands"]], "a command with nothing left to do goes")
+        self.ask("/api/bitalerts", {"alerts": [{"amount": 101}]})
+        self.assertEqual(self.ask("/api/media/delete", {"url": video})[0], 200)
+        self.assertEqual(self.app.bits.choose(101), None)
+        for bad in ("/assets/../settings.json", "/assets/Sounds/nothing.mp3", ""):
+            self.assertEqual(self.ask("/api/media/delete", {"url": bad})[0], 400, bad)
+        self.assertTrue(Path(self.app.data.folder, "settings.json").is_file())
 
     def test_nothing_can_be_renamed_out_of_the_folder(self):
         self.put("Sounds/a.mp3")

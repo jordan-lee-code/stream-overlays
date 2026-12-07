@@ -504,6 +504,15 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["media", "cut"]:
             app.imports.cut(str(sent.get("url", "")), sent.get("start"), sent.get("end"), app.cutter)
             return self.json({})
+        if rest == ["media", "rename"]:
+            if not str(sent.get("to", "")).strip():
+                raise ValueError("Give it a name.")
+            url, name = app.imports.rename(str(sent.get("url", "")), str(sent.get("to", "")))
+            app.imports.mark(url)
+            return self.json({"url": url, "name": name})
+        if rest == ["media", "delete"]:
+            app.imports.delete(str(sent.get("url", "")))
+            return self.json({})
         if rest == ["media", "finish"]:
             return self.json(app.imports.finish(str(sent.get("url", "")), str(sent.get("to", "")), str(sent.get("command", ""))))
         if rest == ["bitalerts", "control"]:

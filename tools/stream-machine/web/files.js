@@ -23,6 +23,7 @@
         var sound = /\.(mp3|wav|ogg|m4a)$/i.test(f.name);
         list.appendChild(el("div", { "class": "row" }, [el("span", { "class": "grow", text: f.name }),
           sound ? button("Hear it", function () { if (heard) heard.pause(); heard = new Audio(f.url); heard.play().catch(function () { ui.toast("That could not be played.", true); }); }) : null,
+          ui.state().remote ? null : button("Edit", function () { if (heard) heard.pause(); window.StreamNaming.edit(ui, f.url, load); }),
           button("Use this", function () { picked(f.url); close(); }, "primary")]));
       });
       if (!shown.length) list.appendChild(el("p", { "class": "soft", text: files.length ? "Nothing by that name." : "Nothing in your files folder yet. Add a file here, or drop some into the folder: see the Files page." }));
@@ -31,7 +32,8 @@
     shade.addEventListener("click", function (e) { if (e.target === shade) close(); });
     document.addEventListener("keydown", key);
     document.body.appendChild(shade);
-    ui.api("assets?kind=" + kind + "&for=" + encodeURIComponent(purpose || "")).then(function (d) { files = d.files; draw(); find.focus(); }).catch(function (e) { close(); ui.failed(e); });
+    function load() { return ui.api("assets?kind=" + kind + "&for=" + encodeURIComponent(purpose || "")).then(function (d) { files = d.files; draw(); }).catch(function (e) { close(); ui.failed(e); }); }
+    load().then(function () { find.focus(); });
   }
 
   function page(ui) {
@@ -43,6 +45,22 @@
     view.appendChild(soft("One folder for your sounds, pictures and videos, kept in order for you. It is where the app looks whenever a file is wanted."));
     var host = el("div");
     view.appendChild(host);
+    var mine = el("div"), find = el("input", { type: "search", placeholder: "Find a file", "aria-label": "Find a file", "class": "grow" }), rows = el("div"), every = [];
+    mine.appendChild(el("div", { "class": "row" }, [find]));
+    mine.appendChild(rows);
+    function shown() {
+      rows.textContent = "";
+      var term = find.value.trim().toLowerCase(), folder = null;
+      var found = every.filter(function (f) { return !term || (f.folder + " " + f.name).toLowerCase().indexOf(term) !== -1; }).slice(0, 300);
+      found.forEach(function (f) {
+        if (f.folder !== folder) { folder = f.folder; rows.appendChild(el("h3", { text: folder || "At the top" })); }
+        rows.appendChild(row([el("span", { "class": "grow", text: f.name }),
+          ui.state().remote ? null : button("Edit", function () { window.StreamNaming.edit(ui, f.url, list); })]));
+      });
+      if (!found.length) rows.appendChild(soft(every.length ? "Nothing by that name." : "Nothing in your files folder yet."));
+    }
+    function list() { api("assets?kind=any&for=").then(function (d) { every = d.files; shown(); }).catch(ui.failed); }
+    find.addEventListener("input", shown);
 
     function draw(d) {
       host.textContent = "";
@@ -76,7 +94,8 @@
       host.appendChild(card("What goes where", [
         soft("Sounds: sounds for chat commands. Pictures and Videos: anything to use anywhere. Walk-ons: a folder for each person, named after them. Rewards: what channel point rewards play and show. Bit alerts: the videos that play for amounts of bits. Overlays: a folder for each overlay you have given a file."),
         soft("Folders are made as they are needed. Drop files into them yourself, or add them from any page, and pick them with My files.")]));
-      host.appendChild(card("In it now", [row([button("See my files", function () { picker(ui, "any", "", function (url) { ui.copyText(url); }); })])]));
+      host.appendChild(card("In it now", [mine]));
+      list();
     }
     api("assets/folder").then(draw).catch(ui.failed);
   }
