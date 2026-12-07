@@ -1345,6 +1345,8 @@ class App:
                            "path": f"/tangia/{self.extensions.tangia_key()}", "last": self.extensions.last["tangia"]}}
 
     def start(self):
+        if self.speech.config()["on"] or (self.bit_sources() and self.bits.options()["aloud"]):
+            threading.Thread(target=self.speech.warm, daemon=True).start()      # so the first message is not kept waiting
         self.songs.start()
         self.updates.start()
         self.chatbot.start()
@@ -1378,6 +1380,8 @@ class App:
     def close(self):
         self.window.close()
         self.ducking.close()
+        if self.speech.natural:
+            self.speech.natural.rest()
         self.eventsub.stopped.set()
         self.updates.stopped.set()
         self.songs.close()

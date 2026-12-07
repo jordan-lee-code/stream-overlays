@@ -161,6 +161,11 @@ class Speech:
         with self.lock:
             self.waiting.clear()                       # what was made in the old voice is not offered again
 
+    def warm(self):
+        """Has the voice loaded before it is first wanted."""
+        if self.neural():
+            self.natural.warm(self.config()["voice"], self.config())
+
     def neural(self):
         return bool(self.natural and self.natural.installed())
 

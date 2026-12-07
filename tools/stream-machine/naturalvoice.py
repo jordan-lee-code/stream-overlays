@@ -2,7 +2,8 @@
 are downloaded only when asked for, from the projects' own releases, each file checked before it is used.
 
 They are made to stay out of a game's way: the processor only and never the graphics card, a couple of its cores, a low
-priority, and one message at a time.
+priority, and one message at a time. The voice is loaded once and held by a helper program (voice_worker.py), which is let
+go after a long quiet. If the helper cannot work, each message is made by running the engine on its own, which is slower.
 
 Kokoro has no voice that is neither feminine nor masculine, so the neutral one is mixed from one of each."""
 import array
@@ -10,6 +11,7 @@ import hashlib
 import json
 import os
 import platform
+import queue
 import shutil
 import subprocess
 import sys
@@ -105,9 +107,57 @@ def mix(voices, femme, masc, share):
     return numbers.tobytes()
 
 
+IDLE_FOR = 20 * 60          # seconds with nothing to say before the voice is let go, and its memory with it
+WORKER = Path(__file__).resolve().parent / "voice_worker.py"
+
+
+def low_priority(line):
+    """The command and the flags that start something without letting it get in a game's way."""
+    if os.name != "nt" and shutil.which("nice"):
+        line = [shutil.which("nice"), "-n", "10"] + line
+    return line, getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+
+
+class Helper:
+    """The helper program, started when first needed. One request at a time."""
+
+    def __init__(self, library, start=subprocess.Popen):
+        line, flags = low_priority([sys.executable, "-B", "-X", "utf8", str(WORKER), str(library)])
+        self.process = start(line, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", creationflags=flags)
+        self.answers = queue.Queue()
+        threading.Thread(target=self.listen, daemon=True).start()
+
+    def listen(self):
+        for line in self.process.stdout:
+            self.answers.put(line)
+        self.answers.put("")                             # it has gone
+
+    def ask(self, request, timeout=90):
+        self.process.stdin.write(json.dumps(request) + "\n")
+        self.process.stdin.flush()
+        try:
+            line = self.answers.get(timeout=timeout)
+        except queue.Empty:
+            raise OSError("The voice took too long.") from None
+        if not line:
+            raise OSError("The voice helper stopped.")
+        found = json.loads(line)
+        if not found.get("ok"):
+            raise OSError(found.get("problem") or "The voice did not work.")
+
+    def close(self):
+        try:
+            self.process.kill()
+            self.process.wait(timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
 class Natural:
-    def __init__(self, folder, run=subprocess.run, fetch=fetch, which=system):
+    def __init__(self, folder, run=subprocess.run, fetch=fetch, which=system, helper=Helper):
         self.folder, self.run, self.fetch, self.which = Path(folder), run, fetch, which
+        self.start_helper, self.helper, self.helper_failed = helper, None, False
+        self.speaking, self.idle = threading.RLock(), None
         self.lock = threading.Lock()
         self.doing = {"state": "", "done": 0, "total": 0, "problem": ""}
 
@@ -177,6 +227,8 @@ class Natural:
                 program.chmod(0o755)
             (new / "ready.json").write_text(json.dumps({"size": size, "engine": ENGINE, "program": program.relative_to(new).as_posix(),
                                                         "model": found.relative_to(new).as_posix()}), encoding="utf-8")
+            self.rest()                                  # nothing may hold the old engine open while it is replaced
+            self.helper_failed = False
             shutil.rmtree(self.folder, ignore_errors=True)
             new.rename(self.folder)
             self.doing = {"state": "", "done": 0, "total": 0, "problem": ""}
@@ -187,6 +239,7 @@ class Natural:
     def remove(self):
         if self.doing["state"]:
             raise ValueError("Wait for the download to finish first.")
+        self.rest()
         shutil.rmtree(self.folder, ignore_errors=True)
 
     def choose(self, kind, config):
@@ -195,9 +248,6 @@ class Natural:
         data = found["model"].parent
         femme = config.get("femme") if config.get("femme") in FEMME else "af_heart"
         masc = config.get("masc") if config.get("masc") in MASC else "am_michael"
-        if kind in ("femme", "masc"):
-            name = femme if kind == "femme" else masc
-            return (FEMME if kind == "femme" else MASC)[name], data / "voices.bin", "gb" if name.startswith("b") else "us"
         share = max(0, min(100, config.get("blend", 50))) / 100
         mixed = data / f"neutral-{femme}-{masc}-{round(share * 100)}.bin"
         if not mixed.is_file():
@@ -206,7 +256,61 @@ class Natural:
             part = mixed.with_suffix(".part")
             part.write_bytes(mix((data / "voices.bin").read_bytes(), FEMME[femme], MASC[masc], share))
             part.replace(mixed)
+        # That one file holds every voice as well as the mix, so going from one to another loads nothing new.
+        if kind in ("femme", "masc"):
+            name = femme if kind == "femme" else masc
+            return (FEMME if kind == "femme" else MASC)[name], mixed, "gb" if name.startswith("b") else "us"
         return SPARE, mixed, "gb" if femme.startswith("b") and masc.startswith("b") else "us"
+
+    def request(self, words, kind, config, sound):
+        """What the helper is asked."""
+        found = self.installed()
+        data = found["model"].parent
+        place, voices, spelling = self.choose(kind, config)
+        return {"model": str(found["model"]), "voices": str(voices), "tokens": str(data / "tokens.txt"), "data_dir": str(data / "espeak-ng-data"),
+                "lexicon": str(data / f"lexicon-{spelling}-en.txt"), "threads": max(1, min(8, config.get("threads", 2), os.cpu_count() or 1)),
+                "words": words, "sid": place, "speed": max(0.5, min(2.0, config.get("speed", 100) / 100)), "out": str(sound)}
+
+    def library(self):
+        """The engine's library, which the helper loads, or None."""
+        root = self.installed()["program"].parent.parent
+        names = ("sherpa-onnx-c-api.dll", "libsherpa-onnx-c-api.so", "libsherpa-onnx-c-api.dylib")
+        return next((p for name in names for p in root.rglob(name)), None)
+
+    def ask_helper(self, request):
+        """Has the helper do it. Returns False when there is no helper to be had."""
+        with self.speaking:
+            if self.helper_failed or not self.library():
+                return False
+            if self.idle:
+                self.idle.cancel()
+            try:
+                if not self.helper:
+                    self.helper = self.start_helper(self.library())
+                self.helper.ask(request)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                self.rest()
+                self.helper_failed = True                # not tried again until the app restarts
+                return False
+            self.idle = threading.Timer(IDLE_FOR, self.rest)
+            self.idle.daemon = True
+            self.idle.start()
+            return True
+
+    def warm(self, kind, config):
+        """Loads the voice ahead of the first message, so that one does not wait for it."""
+        if self.installed():
+            self.ask_helper(dict(self.request("", kind, config, ""), words=""))
+
+    def rest(self):
+        """Lets the helper go, and the memory the voice was using."""
+        with self.speaking:
+            if self.idle:
+                self.idle.cancel()
+                self.idle = None
+            if self.helper:
+                self.helper.close()
+                self.helper = None
 
     def command(self, words, kind, config, sound):
         found = self.installed()
@@ -218,13 +322,14 @@ class Natural:
                 f"--kokoro-data-dir={data / 'espeak-ng-data'}", f"--kokoro-lexicon={data / f'lexicon-{spelling}-en.txt'}",
                 f"--kokoro-length-scale={1 / speed:.3f}", f"--num-threads={threads}", f"--sid={place}", f"--output-filename={sound}",
                 words.lstrip("- ") or "..."]                 # words must never be taken for an option
-        if os.name != "nt" and shutil.which("nice"):
-            line = [shutil.which("nice"), "-n", "10"] + line
         return line
 
     def make(self, words, kind, config, sound):
-        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
-        done = self.run(self.command(words, kind, config, str(sound)), capture_output=True, timeout=90, creationflags=flags)
+        words = words.lstrip("- ") or "..."
+        if self.ask_helper(self.request(words, kind, config, sound)) and Path(sound).is_file():
+            return
+        line, flags = low_priority(self.command(words, kind, config, str(sound)))
+        done = self.run(line, capture_output=True, timeout=90, creationflags=flags)
         if done.returncode != 0 or not Path(sound).is_file():
             raise OSError((done.stderr or b"").decode("utf-8", "replace")[-200:])
 

@@ -46,9 +46,12 @@
       var offered = n.offered || {};
       if (!offered.small) voicesHost.appendChild(soft("There are no natural voices for this kind of computer yet."));
       else if (ui.state().remote) voicesHost.appendChild(soft("They are downloaded from the streamer's own computer."));
-      else voicesHost.appendChild(row(["small", "full"].map(function (size) {
-        return button("Download the " + size + " voices (" + offered[size] + " MB)", function () { api("speech/voices", { size: size }).then(drawVoices).catch(ui.failed); }, size === "small" ? "primary" : "");
-      })));
+      else {
+        voicesHost.appendChild(row(["full", "small"].map(function (size) {
+          return button("Download the " + size + " voices (" + offered[size] + " MB)", function () { api("speech/voices", { size: size }).then(drawVoices).catch(ui.failed); }, size === "full" ? "primary" : "");
+        })));
+        voicesHost.appendChild(soft("The full voices are the ones to choose. The small ones save disk space and some memory, but can take twice as long to speak."));
+      }
     }
 
     function drawSound(v) {

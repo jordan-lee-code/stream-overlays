@@ -59,6 +59,7 @@ class Voices(unittest.TestCase):
             to.write_bytes(data)
             progress(len(data))
         self.natural = naturalvoice.Natural(self.folder / "voices", run=run, fetch=fetch, which=lambda: ("linux", "x64"))
+        self.addCleanup(self.natural.rest)
         self.speech = speech.Speech(store.Data(self.folder / "data").settings, find=lambda: None, natural=self.natural)
 
     def test_they_are_downloaded_only_when_asked_and_can_be_removed(self):
@@ -182,6 +183,82 @@ class Voices(unittest.TestCase):
             self.assertEqual(line[-1], "help is what they typed", "words are never taken for an option")
             self.assertNotIn("shell", self.ran[0][1])
             self.assertFalse([a for a in line if "cuda" in a or "gpu" in a])
+
+    def test_the_voice_is_loaded_once_and_held_by_a_helper(self):
+        self.natural.install("small", background=False)
+        (self.folder / "voices" / "engine" / "lib").mkdir(parents=True)
+        (self.folder / "voices" / "engine" / "lib" / "libsherpa-onnx-c-api.so").write_bytes(b"stand-in")
+        started, asked, closed = [], [], []
+
+        class Helper:
+            def __init__(self, library):
+                started.append(library.name)
+
+            def ask(self, request):
+                asked.append(request)
+                if request["words"]:
+                    Path(request["out"]).write_bytes(tone())
+
+            def close(self):
+                closed.append(True)
+        self.natural.start_helper = Helper
+        self.speech.warm()
+        for kind in ("femme", "masc", "neutral"):
+            self.speech.make("hello", kind)
+        self.assertEqual((len(started), len(self.ran), [r["words"] for r in asked]), (1, 0, ["", "hello", "hello", "hello"]))
+        self.assertEqual(len({(r["model"], r["voices"], r["lexicon"]) for r in asked}), 1, "changing voice loads nothing new")
+        self.natural.rest()
+        self.assertEqual(closed, [True])
+
+    def test_a_helper_that_fails_never_costs_the_message(self):
+        self.natural.install("small", background=False)
+        (self.folder / "voices" / "engine" / "lib").mkdir(parents=True)
+        (self.folder / "voices" / "engine" / "lib" / "libsherpa-onnx-c-api.so").write_bytes(b"stand-in")
+        tries = []
+
+        class Broken:
+            def __init__(self, library):
+                tries.append(1)
+
+            def ask(self, request):
+                raise OSError("it stopped")
+
+            def close(self):
+                pass
+        self.natural.start_helper = Broken
+        self.speech.make("hello", "femme")
+        self.speech.make("again", "femme")
+        self.assertEqual((len(tries), [line[0][-1] for line in self.ran]), (1, ["hello", "again"]))
+
+    def test_the_helper_speaks_one_line_at_a_time(self):
+        import io as text
+        import json
+
+        import voice_worker
+        made = []
+
+        class Engine:
+            def SherpaOnnxCreateOfflineTts(self, config):
+                made.append(config._obj.model.kokoro.voices)
+                return 1
+
+            def SherpaOnnxDestroyOfflineTts(self, handle):
+                made.append("gone")
+
+            def SherpaOnnxOfflineTtsGenerate(self, handle, words, sid, speed):
+                samples = (voice_worker.c_float * 4)(0.0, 0.5, -0.5, 2.0)
+                audio = voice_worker.Audio(samples, 4, 8000)
+                return voice_worker.ctypes.pointer(audio)
+
+            def SherpaOnnxDestroyOfflineTtsGeneratedAudio(self, found):
+                pass
+        asked = {"model": "m", "voices": "v1", "tokens": "t", "data_dir": "d", "lexicon": "l", "threads": 2, "words": "hi", "sid": 3, "speed": 1.0, "out": str(self.folder / "o.wav")}
+        answers = text.StringIO()
+        voice_worker.serve(voice_worker.Voice(Engine()), [json.dumps(asked), json.dumps(asked), json.dumps(dict(asked, voices="v2", words="")), "not json"], answers)
+        self.assertEqual([json.loads(line)["ok"] for line in answers.getvalue().splitlines()], [True, True, True, False])
+        self.assertEqual(made, [b"v1", "gone", b"v2"])
+        with wave.open(asked["out"]) as sound:
+            self.assertEqual((sound.getnframes(), sound.getframerate()), (4, 8000))
 
     def test_neutral_is_mixed_from_the_two_chosen(self):
         self.natural.install("small", background=False)

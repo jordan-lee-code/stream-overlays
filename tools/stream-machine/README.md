@@ -238,9 +238,9 @@ With Spotify connected, it pauses while a walk-on, bit alert, redeem or Alert Bo
 
 **Names and unusual words.** Words that are not in the voices' dictionary, which includes most usernames, are sounded out. Whether a message starts with "Alex says" is a tick box.
 
-**Natural voices.** Until you download them, your computer's own voice is used. The natural ones ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), run by sherpa-onnx) are the same on Windows, Linux and macOS. The small set is about 160 MB and the full set about 380 MB, from those projects' own releases, and each file is checked against a known fingerprint before it is used.
+**Natural voices.** Until you download them, your computer's own voice is used. The natural ones ([Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), run by sherpa-onnx) are the same on Windows, Linux and macOS. The full set, about 380 MB, is the one to choose; the small set, about 160 MB, can take twice as long to speak. Both come from those projects' own releases, and each file is checked against a known fingerprint before it is used.
 
-**Staying out of your game's way.** They run on the processor and never the graphics card, at low priority, one message at a time, on two cores unless you say otherwise. **Try it** says how long a message took to make, so you can judge for yourself.
+**Staying out of your game's way.** They run on the processor and never the graphics card, at low priority, one message at a time, on two cores unless you say otherwise. The voice is loaded once and kept ready, which uses several hundred megabytes of memory, and is let go after twenty minutes with nothing to say. **Try it** says how long a message took to make, so you can judge for yourself.
 
 **Alerts wait for the voice.** An alert, bit alert or redeem that reads a message holds back until the voice is made, so the two start together, and the ones behind it queue. If a voice cannot be made within a minute, the alert goes ahead without it.
 
