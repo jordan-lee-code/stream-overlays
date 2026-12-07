@@ -36,7 +36,7 @@
       ui.state().remote ? null : tile("⚭", "Connections", "Twitch, tips and the rest", go("connections"))]));
     api("ready", {}).then(function (d) {
       if (!todo.isConnected) return;
-      var wanting = d.found.filter(function (x) { return x.state !== "good"; });
+      var wanting = d.found.filter(function (x) { return x.state === "warn" || x.state === "bad"; });
       todo.textContent = "";
       todo.appendChild(el("h2", { text: wanting.length ? wanting.length + (wanting.length === 1 ? " thing could do with a look" : " things could do with a look") : "Everything is ready" }));
       if (!wanting.length) todo.appendChild(el("p", { "class": "soft", text: "Nothing needs you. Have a lovely stream." }));

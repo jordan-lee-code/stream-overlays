@@ -287,7 +287,7 @@
     draw("alerts", wanted, function (host) {
       if (!wanted.length) host.appendChild(el("p", { "class": "soft", text: mod ? "No Alert Box is set up." : "Nothing chosen. Add overlays, or switch their buttons on in the dock's settings." }));
       wanted.sort(function (a, b) { return (b.overlay === "alert-box") - (a.overlay === "alert-box"); }).forEach(function (o) {
-        var box = el("div", { "class": "one" }, [el("div", { "class": "dot " + (o.open ? "good" : "warn"), text: o.name + (o.open ? "" : " (not open)") })]);
+        var box = el("div", { "class": "one" }, [el("div", { "class": "dot " + (o.open ? "good" : ""), text: o.name + (o.open ? "" : " (not open)") })]);
         if (o.buttons.length) box.appendChild(tiles(o.buttons.map(function (b) {
           // The label's own aside, in brackets, goes under it in small words, so the button itself reads at a glance.
           var parts = /^(.*?)\s*(?:\((.*)\))?$/.exec(b.label);

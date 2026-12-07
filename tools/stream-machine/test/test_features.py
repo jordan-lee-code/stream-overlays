@@ -415,7 +415,7 @@ class Running(AppCase):
         mod("/api/songs/settings", {"clientId": "n" * 32, "limits": {"max_pending_vip": 2}})
         self.assertEqual((self.app.songs.config()["spotify_client_id"], self.app.songs.config()["limits"]), ("s" * 32, {"max_pending_vip": 2}))
 
-    def test_ready_says_what_is_not_open(self):
+    def test_ready_tells_what_is_wrong_from_what_is_only_unused(self):
         ident = self.add("alert-box")
         found = {x["name"]: x["state"] for x in self.ask("/api/ready")[1]["found"]}
-        self.assertEqual((found["Twitch"], found[self.app.instances()[ident]["name"]]), ("bad", "warn"))
+        self.assertEqual((found["Twitch"], found[self.app.instances()[ident]["name"]]), ("bad", "off"))

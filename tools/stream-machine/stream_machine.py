@@ -730,8 +730,11 @@ class App:
             say("Twitch", "warn", "Signed in, and still connecting. " + self.eventsub.detail)
         else:
             missing = [e["name"] for e in self.eventsub.status()["events"] if not e["ok"]]
+            if not self.uses_ads():
+                missing = [name for name in missing if name != "Ad breaks"]
             say("Twitch", "warn" if missing or twitch["problem"] else "good",
-                twitch["problem"] or (f"Not coming through: {', '.join(missing)}." if missing else f"Connected as {twitch['name']}."))
+                twitch["problem"] or (f"Not coming through: {', '.join(missing)}. Signing out and in again on Connections may allow it."
+                                      if missing else f"Connected as {twitch['name']}."))
         songs_now = self.songs.summary()
         if songs_now["on"]:
             say("Song requests", "good" if songs_now["state"] == "connected" else "bad",
@@ -741,13 +744,13 @@ class App:
             if tip["set"]:
                 say(label, "good" if tip["state"] == "connected" else "bad", tip.get("detail") or tip["state"])
         counts = self.hub.open_counts()
-        if not self.instances():
-            say("Overlays", "warn", "None added yet.")
+        # An overlay that is not open is simply not in use today, which is nobody's problem. One running twice over is, since
+        # it can play or count the same thing twice.
         for ident, one in self.instances().items():
             many = counts.get(ident, 0)
-            say(one["name"], "good" if many == 1 else "warn",
+            say(one["name"], "good" if many == 1 else "warn" if many else "off",
                 "Open." if many == 1 else f"Running {many} times over. If it is on a canvas and also a source of its own, or on two canvases, it only needs one."
-                if many else "Not open anywhere. Is its browser source in OBS, and showing?")
+                if many else "Not in use just now.")
         if not self.assets.there():
             say("Files folder", "warn", f"{self.assets.root()} is not there, so sounds and pictures kept in it will not play. See Files.")
         if self.bits.rules():
@@ -756,6 +759,8 @@ class App:
                 say("Bit alerts", "warn", "Amounts are set up, but there is no Bit Alerts overlay to play them. Add it on the Bit alerts page.")
             elif empty:
                 say("Bit alerts", "warn", f"Nothing in the folder for {', '.join(empty)} bits, so a cheer of that many shows nothing.")
+            elif not any(counts.get(ident) for ident in self.bit_sources()):
+                say("Bit alerts", "warn", "The Bit Alerts overlay is not open, so a cheer will not play anything. Is its source in OBS?")
             elif self.bits.held():
                 say("Bit alerts", "warn", "Alerts are held. Press Release on the Bit alerts page or in the dock.")
             else:
@@ -774,18 +779,22 @@ class App:
                 say(name, "warn", problem)
         if ask_obs:
             try:
-                seen = self.obs.look()
-                wanted = [f["name"] for i, f in self.instances().items() if self.url(i) not in seen["addresses"]]
-                say("OBS", "warn" if wanted else "good", f"No browser source for: {', '.join(wanted)}." if wanted
-                    else f"Connected. Showing {seen['current']}.")
+                say("OBS", "good", f"Connected. Showing {self.obs.look()['current']}.")
             except ValueError as error:
-                say("OBS", "warn", str(error))
+                # Only worth a look if OBS has been connected before: plenty of people never link it.
+                say("OBS", "warn" if self.data.logins.get("obs") or self.data.settings.get("obs") else "off", str(error))
         update = self.updates.status()
         if update.get("state") in ("ready", "available"):
             say("Updates", "warn", f"Version {update['latest']} is waiting. Better now than in the middle of a stream.")
         return found
 
     # ---- the dashboard's own window ----------------------------------------------------------------------------------
+
+    def uses_ads(self):
+        """Whether anything here waits on Twitch saying an ad break has begun."""
+        config = self.ads.config()
+        return any(config.get(key) for key in ("warn", "start", "end")) or any(
+            rule["on"] and rule["when"] in ("ad-start", "ad-end") for rule in self.triggers.rules())
 
     def close_choice(self):
         return "quit" if self.data.settings.get("window", {}).get("close") == "quit" else "taskbar"

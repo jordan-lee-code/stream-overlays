@@ -22,7 +22,7 @@
     var el = ui.el, button = ui.button, view = ui.view, p = parts(ui), list = el("div");
     function show(found) {
       list.textContent = "";
-      var order = { bad: 0, warn: 1, good: 2 };
+      var order = { bad: 0, warn: 1, good: 2, off: 3 };
       found.slice().sort(function (a, b) { return order[a.state] - order[b.state]; }).forEach(function (x) {
         list.appendChild(el("div", { "class": "row", style: "padding:6px 0;border-bottom:1px solid var(--rule)" }, [el("span", { "class": "dot " + x.state }), el("strong", { text: x.name }), el("span", { "class": "soft", text: x.detail })]));
       });
