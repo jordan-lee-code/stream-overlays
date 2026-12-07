@@ -99,6 +99,27 @@ class BitAlerts(AppCase):
             self.assertEqual(self.app.assets.add(given, given.encode(), "bitalerts:101").rsplit("/", 1)[1].replace("%C3%A9", "e"), saved)
         self.assertTrue(self.app.assets.add("two bros hot tub.mp4", b"another", "bitalerts:101").endswith("two-bros-hot-tub-2.mp4"))
 
+    def test_a_cheer_with_a_video_is_never_read_out_by_anything_else(self):
+        ident = self.ask("/api/overlays", {"overlay": "bit-alerts"})[1]["id"]
+        self.ask("/api/bitalerts", {"alerts": [{"amount": 101}]})
+        self.put("a.mp4", 101)
+        self.app.speech.find = lambda: ("espeak", "x")
+        self.app.speech.save({"on": True, "bits": 1})
+
+        def cheer(amount):
+            event = {"type": "cheer", "name": "Ann", "amount": amount, "message": "hello there"}
+            self.app.hub.publish("cheer-latest", event)
+            return event
+        self.app.hub.open_counts = lambda: {}
+        self.assertIn("speech", cheer(101), "with no Bit Alerts source open, the Alert Box is all there is")
+        self.app.hub.open_counts = lambda: {ident: 1}
+        for quiet in (True, False):
+            self.ask("/api/bitalerts/options", {"quiet": quiet})
+            self.assertNotIn("speech", cheer(101))
+        self.assertIn("speech", cheer(5), "a cheer with no video of its own is read as usual")
+        self.app.bit_control("hold")
+        self.assertNotIn("speech", cheer(101), "held for a serious moment, so nothing speaks")
+
     def test_a_cheer_is_given_one_at_random_never_the_same_twice_running(self):
         self.ask("/api/bitalerts", {"alerts": [{"amount": 101, "title": "Offer"}, {"amount": 7}, {"amount": 100, "more": True}]})
         for name in ("a.mp4", "b.mp4", "c.mp4"):

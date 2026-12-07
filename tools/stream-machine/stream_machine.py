@@ -143,9 +143,9 @@ class App:
         self.hypetrain.tell = self.tell_trains
         self.speech = speech.Speech(self.data.settings, natural=naturalvoice.Natural(Path(self.data.folder) / "voices"),
                                     pronouns=pronouns.Pronouns())
-        self.hub.dressers.append(self.speech.decorate)
+        self.hub.dressers.append(self.read_alert)
         self.bits = bitalerts.Alerts(self.data.settings, self.assets)
-        self.hub.dressers.append(self.bits.dress)
+        self.hub.dressers.insert(self.hub.dressers.index(self.read_alert), self.bits.dress)     # it decides before anything is read
         self.bits.speak = self.read_cheer
         self.chatbot.voices = self.speech
         self.hub.quiet = self.alert_box_is_quiet
@@ -795,6 +795,14 @@ class App:
 
     def bit_sources(self):
         return [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]
+
+    def read_alert(self, listener, event):
+        """Gives an alert its voice, unless a bit alert has it: one cheer is never read out twice, or read over its video."""
+        if listener == "cheer-latest" and ("alert" in event or event.get("bitHeld")):
+            counts = self.hub.open_counts()
+            if any(counts.get(ident) for ident in self.bit_sources()):
+                return
+        self.speech.decorate(listener, event)
 
     def read_cheer(self, name, message):
         """Where a cheer's message can be heard, when messages are to be read aloud after the video."""
