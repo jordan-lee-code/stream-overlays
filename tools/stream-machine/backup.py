@@ -17,7 +17,8 @@ MARK = "stream-machine-backup.json"
 FILES = ("settings.json", "overlay-memory.json", "events.json", "history.json", "points.json", "tally.json", "hypetrain.json", "dataset.json", "ledger.jsonl", "songs/config.json",
          "songs/blacklist.json", "songs/request-state.json",
          "services/lie/running-order.json", "services/lie/state.json", "services/wheel/wheel-state.json")
-LARGEST = 100 * 1024 * 1024
+LARGEST = 400 * 1024 * 1024       # unpacked, as much as a restore will take
+ASSETS = 300 * 1024 * 1024        # of that, how much the history and then your files may fill
 MOST = 2000
 
 
@@ -55,7 +56,8 @@ def without_keys(settings):
     return json.dumps(data, ensure_ascii=False, indent=1).encode()
 
 
-def make(folder, videos=True):
+def make(folder, videos=True, left=None):
+    """The backup, as bytes. Files that would make it too big to restore are left out, and named in `left`."""
     folder = Path(folder)
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -70,7 +72,8 @@ def make(folder, videos=True):
             root = chosen((folder / "settings.json").read_bytes()) or folder / "assets"
         except OSError:
             root = folder / "assets"
-        held, count = packed.tell(), 0
+        # Counted as they will be unpacked, which is what restoring checks.
+        held, count, skipped = sum(i.file_size for i in archive.infolist()), 0, [] if left is None else left
         for here, folders, files in os.walk(root):
             folders[:] = sorted(f for f in folders if not f.startswith("."))
             for file in sorted(files):
@@ -79,7 +82,8 @@ def make(folder, videos=True):
                 if not asset(name) or path.is_symlink() or (not videos and name.lower().endswith(VIDEO)):
                     continue
                 # A folder of the streamer's own can hold far more than a backup should. What does not fit is left out.
-                if count >= MOST // 2 or held + path.stat().st_size > LARGEST * 3 // 4:
+                if count >= MOST // 2 or held + path.stat().st_size > ASSETS:
+                    skipped.append(name)
                     continue
                 archive.write(path, name)
                 held, count = held + path.stat().st_size, count + 1

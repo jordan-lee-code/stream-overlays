@@ -59,6 +59,16 @@ class Imports:
             self.settings.set(TRIMS, trims)
         return self.trim_of(url)
 
+    def cut(self, url, start, end, cutter):
+        """Stores the file as just the part kept. Its address is the same, and it no longer needs a trim."""
+        self.trim(url, start, end)
+        found = self.trim_of(url)
+        path = self.path(url)
+        if not found:
+            return
+        cutter.cut(path, self.kept.root(), found["start"], found["end"])
+        self.trim(url, 0, 0)
+
     # ---- what has been seen ------------------------------------------------------------------------------------------
 
     def look(self):

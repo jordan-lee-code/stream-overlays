@@ -41,6 +41,7 @@ MEDIA = dict(SOUNDS, **PICTURES)       # no SVG, which can carry a script
 # from the last stream to play one after another when OBS opens.
 CATCH_UP = {"alert-box": 120, "bit-alerts": 120}
 BODY = 2 * 1024 * 1024
+PIECE = 4 * 1024 * 1024        # as much of a video as is read from the disk for one request
 UPLOAD = 60 * 1024 * 1024          # room for a short video alert
 
 
@@ -237,7 +238,7 @@ class Handler(BaseHTTPRequestHandler):
             path = app.assets.find(rest)
             if not path:
                 raise KeyError(rest[-1])
-            return self.media(path.read_bytes(), MEDIA[path.suffix.lower()])
+            return self.media(path, MEDIA[path.suffix.lower()])
         if head == "tangia" and len(rest) == 1:
             status, said = app.extensions.tangia(rest[0], urlsplit(self.path).query)
             return self.page(tangia_page(said, query)) if status == 200 else self.answer(status)
@@ -296,6 +297,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"rows": app.games.order()})
             if rest == ["ducking"]:
                 return self.json(app.ducking.status())
+            if rest == ["media", "cutter"]:
+                return self.json(app.cutter.status())
             if rest == ["media", "new"]:
                 return self.json({"files": app.imports.new()})
             if rest == ["bitalerts"]:
@@ -339,18 +342,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"value": app.data.widgets.get(rest[1])})
         raise KeyError(self.path)
 
-    def media(self, data, kind):
-        """A sound, picture or video. A player that asks for one part of it, to start partway in, is given that part."""
+    def media(self, path, kind):
+        """A sound, picture or video. A player asks for it a part at a time, and only that part is read from the disk."""
+        size = path.stat().st_size
         wanted = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
         if not wanted or not (wanted[1] or wanted[2]):
-            return self.answer(200, data, kind, extra={"Accept-Ranges": "bytes"})
+            return self.answer(200, path.read_bytes(), kind, extra={"Accept-Ranges": "bytes"})
         if wanted[1]:
-            first, last = int(wanted[1]), min(int(wanted[2]) if wanted[2] else len(data) - 1, len(data) - 1)
+            first = int(wanted[1])
+            last = min(int(wanted[2]) if wanted[2] else first + PIECE - 1, size - 1)     # asked for the rest: give a piece
         else:                                              # the last so many bytes
-            first, last = max(0, len(data) - int(wanted[2])), len(data) - 1
+            first, last = max(0, size - int(wanted[2])), size - 1
         if first > last:
-            return self.answer(416, extra={"Content-Range": f"bytes */{len(data)}"})
-        self.answer(206, data[first:last + 1], kind, extra={"Accept-Ranges": "bytes", "Content-Range": f"bytes {first}-{last}/{len(data)}"})
+            return self.answer(416, extra={"Content-Range": f"bytes */{size}"})
+        with open(path, "rb") as found:
+            found.seek(first)
+            data = found.read(last - first + 1)
+        self.answer(206, data, kind, extra={"Accept-Ranges": "bytes", "Content-Range": f"bytes {first}-{last}/{size}"})
 
     def file(self, path):
         kind = mimetypes.types_map.get(path.suffix, "application/octet-stream")
@@ -490,6 +498,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(app.ducking.status())
         if rest == ["media", "trim"]:
             return self.json(app.imports.trim(str(sent.get("url", "")), sent.get("start"), sent.get("end")))
+        if rest == ["media", "cutter"]:
+            app.cutter.install()
+            return self.json(app.cutter.status())
+        if rest == ["media", "cut"]:
+            app.imports.cut(str(sent.get("url", "")), sent.get("start"), sent.get("end"), app.cutter)
+            return self.json({})
         if rest == ["media", "finish"]:
             return self.json(app.imports.finish(str(sent.get("url", "")), str(sent.get("to", "")), str(sent.get("command", ""))))
         if rest == ["bitalerts", "control"]:
@@ -659,7 +673,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError(said)
             return self.json({"number": number})
         if rest == ["backup"]:
-            return self.answer(200, backup.make(app.data.folder), "application/zip")
+            left = []
+            made = backup.make(app.data.folder, left=left)
+            return self.answer(200, made, "application/zip", extra={"X-Left-Out": str(len(left))})
         if len(rest) == 2 and rest[0] == "songs":
             return self.json(self.song_request(rest[1], sent))
         if len(rest) == 2 and rest[0] == "update":

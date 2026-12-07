@@ -131,8 +131,38 @@
     function keep(start, end) {
       api("media/trim", { url: what.url, start: start, end: end }).then(function () {
         if (window.StreamClips) window.StreamClips.load();
-        ui.toast(start || end ? "Trimmed." : "All of it will play."); close();
+        if (start || end) return offerCut(start, end);
+        ui.toast("All of it will play."); close();
       }).catch(ui.failed);
+    }
+    // Having chosen a part, ask whether the file itself should become that part.
+    function offerCut(start, end) {
+      pause();
+      api("media/cutter").then(function (cutter) {
+        var said = el("p", { "class": "soft" }), buttons = el("div", { "class": "row" });
+        panel.textContent = "";
+        panel.appendChild(el("h2", { text: "Store the trimmed version?" }));
+        panel.appendChild(el("p", { text: "The clip is saved either way. Cutting the file as well makes it smaller and lighter to play. The whole original is moved to a hidden .originals folder in your files folder, not deleted." }));
+        panel.appendChild(said);
+        panel.appendChild(buttons);
+        function later() { ui.toast("Trimmed."); close(); }
+        function draw(c) {
+          buttons.textContent = "";
+          if (c.ready) buttons.appendChild(button("Yes, cut the file", function () {
+            said.textContent = "Cutting. A long video can take a little while...";
+            buttons.textContent = "";
+            api("media/cut", { url: what.url, start: start, end: end }).then(function () {
+              if (window.StreamClips) window.StreamClips.load();
+              ui.toast("Stored trimmed."); close();
+            }).catch(function (e) { said.textContent = ""; ui.failed(e); draw(c); });
+          }, "primary"));
+          else if (c.state) { said.textContent = "Downloading FFmpeg... " + Math.round(100 * c.done / (c.total || 1)) + "%"; window.setTimeout(function () { if (!closed) api("media/cutter").then(draw).catch(ui.failed); }, 800); }
+          else if (c.offered && !ui.state().remote) { said.textContent = c.problem || "Cutting needs FFmpeg, which this computer does not have."; buttons.appendChild(button("Download FFmpeg (" + c.offered + " MB)", function () { api("media/cutter", {}).then(draw).catch(ui.failed); })); }
+          else said.textContent = "Cutting needs FFmpeg, which this computer does not have.";
+          buttons.appendChild(button("No, keep the whole file", later, c.ready ? "" : "primary"));
+        }
+        draw(cutter);
+      }).catch(function () { ui.toast("Trimmed."); close(); });
     }
     var panel = el("div", { "class": "picker card", role: "dialog", "aria-modal": "true", "aria-label": "Trim " + what.name, style: "width:min(760px, 94vw);overflow:auto" }, [
       el("h2", { text: "Trim " + what.name + (what.step || "") }),

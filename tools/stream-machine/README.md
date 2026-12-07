@@ -208,6 +208,8 @@ Every sound, picture and video goes through the same wizard, wherever you add it
 1. **Name it.** It is saved in kebab case, such as `Walk-ons/mossy/blow-music.mp3`.
 2. **Trim it,** for sounds and videos. A timeline shows the frames, or how loud it is, with a handle at each end, and the clip plays round to try it. Only the start and stop are kept, so the file stays whole, and everything in the app plays just that part.
 
+After trimming you are asked whether to store the file trimmed too, which makes it smaller and lighter to play. The whole original is moved to a hidden `.originals` folder rather than deleted. This uses FFmpeg: your computer's, or one the app offers to download.
+
 You can also put files straight into your folders with your file manager. With the dashboard open they are noticed within a few seconds and go through the same two steps, and are put to use where you put them:
 
 - a new folder under `Walk-ons` named after somebody's Twitch login gives them a walk-on, and the first track and picture in it become theirs;

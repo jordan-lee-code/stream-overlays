@@ -356,7 +356,8 @@ asection("the website");
     const UPDATER = ['REPO = "jordan-lee-code/stream-overlays"', "https://api.github.com/repos/{REPO}/releases?per_page=30", "https://github.com/{REPO}/releases/download/"];
     // And one more of the same kind: Stream Machine downloads its speech engine, which is another project's, from that
     // project's releases when someone asks for the natural voices. Exactly this line, and nothing of ours.
-    const ENGINE = ['RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"'];
+    const ENGINE = ['RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"',
+      'RELEASES = "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/"'];     // and FFmpeg, likewise
     walk(outDir).filter(f => !/\.png$/.test(f)).forEach(f => {
       let text = fs.readFileSync(f, "utf8");
       if (/tools[\\/](song-requests|stream-machine)[\\/].*\.zip$/.test(f)) UPDATER.concat(ENGINE).forEach(line => { text = text.split(line).join(""); });

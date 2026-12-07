@@ -166,7 +166,10 @@
         } });
         body.appendChild(card("Backup", [soft("Overlays, themes, counts, past streams, sounds, pictures and song settings in one file. Sign-ins are never in it, so you sign in again on a new computer."),
           row([button("Download a backup", function () {
-            fetch("/api/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { if (!r.ok) throw new Error("The backup could not be made."); return r.blob(); })
+            fetch("/api/backup", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { if (!r.ok) throw new Error("The backup could not be made.");
+              var left = parseInt(r.headers.get("X-Left-Out"), 10) || 0;
+              if (left) ui.toast(left + (left === 1 ? " file was" : " files were") + " too big to fit and " + (left === 1 ? "is" : "are") + " not in this backup. Copy your files folder as well.", true);
+              return r.blob(); })
               .then(function (b) { ui.save("stream-machine-backup-" + new Date().toISOString().slice(0, 10) + ".zip", b); }).catch(ui.failed);
           }, "primary"), button("Restore from a backup", function () { file.click(); }), file])]));
         body.appendChild(card("Automatic backups", [autoHost]));

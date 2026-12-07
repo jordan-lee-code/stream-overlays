@@ -63,6 +63,7 @@ import appearance       # noqa: E402
 import media            # noqa: E402
 import ducking          # noqa: E402
 import turns            # noqa: E402
+import cutting          # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
 import twitchtools      # noqa: E402
@@ -164,6 +165,7 @@ class App:
                                        lambda ident: self.canvases.has(ident) or ident in self.instances())
         self.ducking = ducking.Ducking(self.data.settings, lambda: self.songs.spotify())
         self.turns = turns.Turns(self.ducking)
+        self.cutter = cutting.Cutter(Path(self.data.folder) / "tools")
         self.imports = media.Imports(self.data.settings, self.assets, self.walkons, self.chatbot,
                                      lambda amount: self.save_bit_alerts(self.bits.rules() + [{"amount": amount}]),
                                      lambda: [r["amount"] for r in self.bits.rules()], lambda words, area: commandwords.check(self, words, area))
