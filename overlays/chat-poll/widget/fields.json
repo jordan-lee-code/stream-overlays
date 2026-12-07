@@ -184,11 +184,11 @@
   },
   "radius": {
     "type": "number",
-    "label": "Card corner roundness, in em",
-    "value": 0.8,
+    "label": "Card corner roundness, in pixels",
+    "value": 11,
     "min": 0,
-    "max": 4,
-    "step": 0.05,
+    "max": 100,
+    "step": 1,
     "group": "Card"
   },
   "paddingV": {
