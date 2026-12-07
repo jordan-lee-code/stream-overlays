@@ -6,6 +6,21 @@ A StreamElements custom widget: a spinning wheel for giveaways, raffles and forf
 
 It started as a raffle and grew into a wheel that also runs forfeit spins, weighted odds for subscribers, a "Truth or..." question round, and a wheel that spins itself when a goal is reached. It is one self-contained widget in plain JavaScript, with no dependencies and nothing to install.
 
+## Other ways to show a draw
+
+**How a draw is shown**, under the Wheel settings, swaps the wheel for something else. The winner is chosen the same way, with the same odds, whichever you pick.
+
+| Choice | What you see |
+|---|---|
+| Wheel | The spinning wheel, as before |
+| Slot machine | Three reels that stop one after another on the winner |
+| Name reel | One drum of names rolling to a stop |
+| Case opening | A strip of cards sliding past a marker |
+| Name board | Every name at once, with a light hopping between them |
+| Mystery cards | Face down cards shuffle, then one turns over |
+
+The name board shows up to 48 names and the cards up to 12; with more entries the winner is still drawn from all of them.
+
 ## Features
 
 - Giveaway raffle: viewers join with `!enter` or `!join`, their name lands on the wheel with a small toast, and `!wheel spin` draws a winner with a reveal and confetti.

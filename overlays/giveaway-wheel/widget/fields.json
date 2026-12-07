@@ -122,6 +122,20 @@
     "value": "drawn from {n} entries",
     "group": "Wording"
   },
+  "layout": {
+    "type": "dropdown",
+    "label": "How a draw is shown",
+    "value": "wheel",
+    "group": "Wheel",
+    "options": {
+      "wheel": "Wheel",
+      "slots": "Slot machine",
+      "reel": "Name reel",
+      "strip": "Case opening",
+      "board": "Name board",
+      "cards": "Mystery cards"
+    }
+  },
   "wheelShape": {
     "type": "dropdown",
     "label": "Wheel shape",

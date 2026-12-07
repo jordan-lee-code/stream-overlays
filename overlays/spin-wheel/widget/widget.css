@@ -627,3 +627,9 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Another layout takes the wheel's place. */
+#wheel-app.has-layout .wheel-clip, #wheel-app.has-layout .wheel-pointer, #wheel-app.has-layout .wheel-hub { visibility: hidden; }
+#wheel-app.has-layout .wheel-stage { height: var(--d); position: relative; }
+#wheel-app.has-layout.is-empty .wl { visibility: hidden; }
+#wheel-app.has-layout.is-empty .wheel-empty { visibility: visible; }

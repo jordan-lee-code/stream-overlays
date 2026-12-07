@@ -6,6 +6,21 @@ A StreamElements custom widget backed by a service you run. Viewers type `!enter
 
 It is for giveaways that run longer than one stream, or that need rules applied and explained. If you want a wheel with nothing to host, or forfeits and chat questions, use the [Spin Wheel](../spin-wheel).
 
+## Other ways to show a draw
+
+**How a draw is shown**, under the Wheel settings, swaps the wheel for something else. The winner is chosen the same way, with the same odds, whichever you pick.
+
+| Choice | What you see |
+|---|---|
+| Wheel | The spinning wheel, as before |
+| Slot machine | Three reels that stop one after another on the winner |
+| Name reel | One drum of names rolling to a stop |
+| Case opening | A strip of cards sliding past a marker |
+| Name board | Every name at once, with a light hopping between them |
+| Mystery cards | Face down cards shuffle, then one turns over |
+
+The name board shows up to 48 names and the cards up to 12; with more entries the winner is still drawn from all of them.
+
 ## How it works
 
 1. Someone types `!enter`. The service saves them straight away.

@@ -51,7 +51,7 @@ function makeEl(id) {
 const ids = ["wheel-app", "wheel-frame", "wheel-deco", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
   "entry-count", "open-badge", "goal-wrap", "goal-text", "goal-fill", "winner-overlay",
   "winner-eyebrow", "winner-name", "winner-sub", "entry-timer", "lifelines", "entry-toast", "follow-checks",
-  "wheel-font-link"];
+  "wheel-font-link", "wheel-layout"];
 const elements = {}; ids.forEach(id => elements[id] = makeEl(id));
 const document = { getElementById: id => elements[id] || null, createElement: () => makeEl("x"), head: makeEl("head"), body: makeEl("body") };
 
@@ -916,6 +916,16 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
     chat("!enter", { nick: "early" }); chat("!enter", { nick: "early" }); await wait(10);
     ok(entryCount() === "2 entries" && lookups.length === 1, "where repeat entries are allowed, both count from one lookup");
     decapi = () => null;
+  }
+
+  // Every layout draws the same pick the wheel would, and gets there.
+  for (const kind of ["slots", "reel", "strip", "board", "cards", "wheel"]) {
+    load({ layout: kind, spinDuration: 60, winnerDisplayDuration: 5000 }); await wait(10);
+    chat("!enter", { nick: "solo" }); await wait(10);
+    elements["winner-overlay"].hidden = true;
+    chat("!wheel spin", { broadcaster: true }); await wait(250);
+    ok(elements["winner-overlay"].hidden === false && elements["winner-name"].textContent === "solo", kind + ": the draw lands and announces the winner (" + elements["winner-name"].textContent + ")");
+    ok(elements["wheel-app"].classList.contains("has-layout") === (kind !== "wheel"), kind + ": the wheel is only hidden for another layout");
   }
 
   console.log("\n=== " + pass + " passed, " + fail + " failed ===");

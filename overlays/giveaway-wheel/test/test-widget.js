@@ -47,7 +47,7 @@ function makeEl(id) {
 const ids = ["wheel-app", "wheel-frame", "wheel-deco", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
   "entry-count", "open-badge", "goal-wrap", "goal-text", "goal-fill", "winner-overlay",
   "winner-eyebrow", "winner-name", "winner-sub", "follow-checks", "lock-badge", "service-problem", "entry-toast",
-  "wheel-font-link"];
+  "wheel-font-link", "wheel-layout"];
 const elements = {}; ids.forEach(id => elements[id] = makeEl(id));
 const document = { getElementById: id => elements[id] || null, createElement: () => makeEl("x"), head: makeEl("head"), body: makeEl("body") };
 

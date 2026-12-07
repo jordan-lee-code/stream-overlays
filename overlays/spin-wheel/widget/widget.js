@@ -384,6 +384,7 @@
       entrySeconds: Math.max(0, Math.round(num(f.entrySeconds, 0))),
       useChatColors: bool(f.useChatColors, false),
       idleSpin: bool(f.idleSpin, true),
+      layout: /^(slots|reel|strip|board|cards)$/.test(String(f.layout || "")) ? String(f.layout) : "wheel",
       lifelineCount: Math.max(0, Math.round(num(f.lifelineCount, 4))),
       maxQuestionLen: Math.max(20, Math.round(num(f.maxQuestionLen, 200))),
       questionsAnonymous: bool(f.questionsAnonymous, false),
@@ -1195,7 +1196,25 @@
     return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   }
 
+  // The layout chosen in place of the wheel, or nothing for the wheel itself.
+  var layout = null, layoutKind = "wheel";
+  function useLayout() {
+    var host = el.app ? document.getElementById("wheel-layout") : null, kind = cfg.layout;
+    if (!host || kind === layoutKind) return;
+    if (layout) { layout.stop(); host.textContent = ""; layout = null; }
+    layoutKind = kind;
+    host.hidden = kind === "wheel";
+    el.app.classList.toggle("has-layout", kind !== "wheel");
+    if (kind === "wheel") return;
+    if (!document.getElementById("wl-style")) { var style = document.createElement("style"); style.id = "wl-style"; style.textContent = LAYOUT_CSS; document.head.appendChild(style); }
+    layout = makeLayout(kind, host);
+  }
   function drawWheel() {
+    useLayout();
+    if (layout) { var look = el.app._theme || resolvedTheme(); layout.colours(look.bg, look.accent, function (colour) {
+      var pale = luminance(colour) > 0.6;
+      return { text: pale ? look.parts.labelDark : look.parts.labelLight, shadow: pale ? "none" : "0 .08em .2em rgba(0,0,0,.55)" };
+    }); layout.draw(segments); }
     if (!ctx) return;
     var cx = SIZE / 2, cy = SIZE / 2, R = SIZE / 2 - 6;
     ctx.clearRect(0, 0, SIZE, SIZE);
@@ -1345,6 +1364,8 @@
     var winIdx = pickIndex();
     pendingWinner = segments[winIdx];
 
+    if (layout) { layout.spin(segments, winIdx, cfg.spinDuration, playTick, finishSpin); return; }
+
     var spins = 5 + Math.floor(Math.random() * 3);
     var cWin = pendingWinner.mid;
     var align = ((360 - ((rotation + cWin) % 360)) % 360 + 360) % 360;
@@ -1354,6 +1375,7 @@
   }
 
   function endSequence() {
+    if (layout) layout.stop();
     state.spinning = false;
     el.app.classList.remove("is-spinning");
     state.drawsTotal = 1;
@@ -1783,6 +1805,222 @@
   // ---------------------------------------------------------------------------
   // Idle drift: gentle rotation while the wheel is waiting
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // Other ways to show a draw: slot machine, name reel, case opening, name board and mystery cards. The winner is chosen
+  // before any of them moves, exactly as for the wheel, so each only has to arrive at it. Names are only ever shown as words.
+  // ---------------------------------------------------------------------------
+  var LAYOUT_CSS = ".wl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:800;line-height:1.15}" +
+    ".wl[hidden]{display:none}.wl-box{position:relative;width:96%;background:var(--wl-bg);border:.28em solid var(--wl-edge);border-radius:1em;overflow:hidden;box-sizing:border-box}" +
+    ".wl-cell{display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0 .35em;text-align:center;overflow:hidden;text-shadow:0 .08em .2em rgba(0,0,0,.55);color:#fff}" +
+    ".wl-cell span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wl-reels{display:flex;gap:.35em;padding:.35em;height:11em}" +
+    ".wl-window{position:relative;flex:1;min-width:0;overflow:hidden;border-radius:.6em;background:rgba(0,0,0,.35)}.wl-run{position:absolute;left:0;right:0;top:0}" +
+    ".wl-window .wl-cell{height:3.4em;border-bottom:.12em solid rgba(0,0,0,.25)}.wl-line{position:absolute;left:0;right:0;top:50%;height:3.4em;margin-top:-1.7em;border-top:.18em solid #fff;border-bottom:.18em solid #fff;box-shadow:0 0 .9em var(--wl-edge);pointer-events:none}" +
+    ".wl-strip{height:8em}.wl-strip .wl-run{right:auto;display:flex;height:100%;padding:.5em 0;box-sizing:border-box}.wl-strip .wl-cell{flex:0 0 6.4em;width:6.4em;margin:0 .15em;border-radius:.6em}" +
+    ".wl-window.wl-strip .wl-cell{height:100%;border:0}.wl-mark{position:absolute;left:50%;top:0;bottom:0;width:.22em;margin-left:-.11em;background:#fff;box-shadow:0 0 .8em #000;pointer-events:none}" +
+    ".wl-board{display:grid;gap:.3em;padding:.4em;box-sizing:border-box;align-content:center;overflow:hidden;max-height:100%}.wl-board .wl-cell{min-height:2.2em;border-radius:.5em;opacity:.45;transition:transform .08s ease}" +
+    ".wl-board .wl-cell.on{opacity:1;transform:scale(1.08);box-shadow:0 0 0 .16em #fff,0 0 1em var(--wl-edge)}" +
+    ".wl-cards{position:relative;width:96%;height:96%}.wl-card{position:absolute;transition:left .28s ease,top .28s ease,transform .45s ease;transform-style:preserve-3d}" +
+    ".wl-face{position:absolute;inset:0;border-radius:.6em;border:.18em solid var(--wl-edge);backface-visibility:hidden;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0 .2em;overflow:hidden}" +
+    ".wl-back{background:var(--wl-bg);font-size:2em;color:var(--wl-edge)}.wl-front{transform:rotateY(180deg);color:#fff;text-shadow:0 .08em .2em rgba(0,0,0,.55);overflow-wrap:anywhere;text-align:center}" +
+    ".wl-card.flip{transform:rotateY(180deg) scale(1.25);z-index:3}";
+
+  function makeLayout(kind, host) {
+    var frame = 0, spinning = false, serial = 0, ink = null;
+    function node(className, text) {
+      var made = document.createElement("div");
+      made.className = className;
+      if (text !== undefined) { var span = document.createElement("span"); span.textContent = text; made.appendChild(span); }
+      return made;
+    }
+    // A name is written in the colour the wheel would use on that segment, so pale ones can still be read.
+    function paint(made, colour) {
+      made.style.background = colour;
+      if (!ink) return;
+      var found = ink(colour);
+      made.style.color = found.text;
+      made.style.textShadow = found.shadow;
+    }
+    function cell(seg) { var made = node("wl-cell", seg.label); paint(made, seg.color); return made; }
+    function clock() { return window.performance && performance.now ? performance.now() : Date.now(); }
+    function ease(p) { return 1 - Math.pow(1 - p, 3); }
+    function size() {
+      var wide = host.clientWidth || 620;
+      host.style.fontSize = wide / 26 + "px";
+    }
+    function stop() {
+      serial += 1;
+      spinning = false;
+      if (frame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    // Runs `step(p)` from 0 to 1 over `ms`, then `done`.
+    function run(ms, step, done) {
+      var mine = serial, t0 = clock();
+      function tick() {
+        if (mine !== serial) return;
+        var p = Math.min(1, (clock() - t0) / Math.max(1, ms));
+        step(p);
+        if (p < 1) frame = requestAnimationFrame(tick); else { spinning = false; done(); }
+      }
+      frame = requestAnimationFrame(tick);
+    }
+    // A run of names ending a little past the winner, so there is something above and below it when it stops.
+    function sequence(segments, winner, length) {
+      var out = [], i;
+      for (i = 0; i < length; i++) {
+        var pick = Math.floor(Math.random() * segments.length);
+        // The same name twice running reads as a stutter, and beside the winner as a near miss that was not one.
+        if (segments.length > 2) while (segments[pick] === out[i - 1] || (i >= length - 5 && i <= length - 3 && pick === winner)) pick = (pick + 1) % segments.length;
+        out.push(segments[pick]);
+      }
+      out[length - 4] = segments[winner];
+      return { list: out, at: length - 4 };
+    }
+
+    // ---- reels: three for a slot machine, one for a name reel, and sideways for case opening ----------------------------
+    function rollers() { return kind === "slots" ? 3 : 1; }
+    function build(segments, winner) {
+      host.textContent = "";
+      size();
+      var box = node("wl-box"), sideways = kind === "strip", reels = [];
+      var holder = node(sideways ? "wl-window wl-strip" : "wl-reels");
+      box.appendChild(holder);
+      for (var r = 0; r < (sideways ? 1 : rollers()); r++) {
+        var windowNode = sideways ? holder : node("wl-window"), strip = node("wl-run");
+        var found = winner === null ? { list: segments.slice(0, 7), at: Math.min(1, segments.length - 1) } : sequence(segments, winner, 28 + r * 12);
+        while (found.list.length < 7) found.list = found.list.concat(segments);
+        found.list.forEach(function (seg) { strip.appendChild(cell(seg)); });
+        windowNode.appendChild(strip);
+        if (!sideways) { windowNode.appendChild(node("wl-line")); holder.appendChild(windowNode); }
+        reels.push({ strip: strip, at: found.at, view: windowNode });
+      }
+      if (sideways) holder.appendChild(node("wl-mark"));
+      host.appendChild(box);
+      return reels;
+    }
+    function place(reel, index) {
+      var cells = reel.strip.children, sideways = kind === "strip";
+      // Where each name really is, not the first one's size times how far along: rounding would add up down a long reel.
+      function middle(i) {
+        var found = cells[Math.max(0, Math.min(cells.length - 1, i))];
+        var at = sideways ? found.offsetLeft : found.offsetTop, across = sideways ? found.offsetWidth : found.offsetHeight;
+        return at === undefined ? i * 60 + 30 : at + across / 2;
+      }
+      var low = Math.floor(index), part = index - low, at = middle(low) + (middle(low + 1) - middle(low)) * part;
+      var view = sideways ? reel.view.clientWidth || 600 : reel.view.clientHeight || 300;
+      var shift = view / 2 - at;
+      reel.strip.style.transform = sideways ? "translateX(" + shift + "px)" : "translateY(" + shift + "px)";
+    }
+    function spinReels(segments, winner, ms, onTick, done) {
+      var reels = build(segments, winner), left = reels.length;
+      reels.forEach(function (reel, r) {
+        var from = 1, last = from, share = kind === "slots" ? [0.7, 0.85, 1][r] : 1, mine = serial, t0 = clock();
+        place(reel, from);
+        (function tick() {
+          if (mine !== serial) return;
+          var p = Math.min(1, (clock() - t0) / Math.max(1, ms * share)), at = from + (reel.at - from) * ease(p);
+          place(reel, at);
+          if (Math.round(at) !== last) { last = Math.round(at); if (r === reels.length - 1) onTick(); }
+          if (p < 1) { frame = requestAnimationFrame(tick); return; }
+          left -= 1;
+          if (!left) { spinning = false; done(); }
+        }());
+      });
+    }
+
+    // ---- the name board: everybody at once, and a light that hops between them ------------------------------------------
+    function board(segments, winner) {
+      host.textContent = "";
+      size();
+      var shown = segments.slice(0, 48), at = winner;
+      if (winner !== null && winner >= 48) { shown[47] = segments[winner]; at = 47; }
+      var box = node("wl-box"), grid = node("wl-board"), columns = Math.max(1, Math.min(6, Math.ceil(Math.sqrt(shown.length / 1.6))));
+      box.style.maxHeight = "96%";
+      grid.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))";
+      grid.style.fontSize = shown.length > 30 ? ".62em" : shown.length > 16 ? ".78em" : "1em";
+      var cells = shown.map(function (seg) { var made = cell(seg); grid.appendChild(made); return made; });
+      box.appendChild(grid);
+      host.appendChild(box);
+      return { cells: cells, at: at };
+    }
+    function spinBoard(segments, winner, ms, onTick, done) {
+      var made = board(segments, winner), cells = made.cells, count = cells.length;
+      var hops = [], previous = -1;
+      var many = count < 2 ? 1 : 24;
+      for (var i = 0; i < many; i++) {
+        var next = Math.floor(Math.random() * count);
+        if (next === previous && count > 1) next = (next + 1) % count;
+        hops.push(next); previous = next;
+      }
+      hops.push(made.at);
+      var lit = null;
+      run(ms, function (p) {
+        var index = Math.min(hops.length - 1, Math.floor(ease(p) * hops.length));
+        var cellNow = cells[hops[index]];
+        if (cellNow === lit) return;
+        if (lit) lit.classList.remove("on");
+        lit = cellNow; lit.classList.add("on"); onTick();
+      }, done);
+    }
+
+    // ---- mystery cards: face down, shuffled about, then one turned over -------------------------------------------------
+    function deal(segments, winner) {
+      host.textContent = "";
+      size();
+      var count = Math.max(3, Math.min(12, segments.length)), columns = count <= 4 ? 2 : count <= 9 ? 3 : 4, rows = Math.ceil(count / columns);
+      var area = node("wl-cards"), cards = [], spots = [];
+      for (var i = 0; i < count; i++) {
+        spots.push({ left: (i % columns) * (100 / columns) + 2 + "%", top: Math.floor(i / columns) * (100 / rows) + 3 + "%" });
+        var card = node("wl-card"), back = node("wl-face wl-back"), front = node("wl-face wl-front");
+        card.style.width = 100 / columns - 4 + "%"; card.style.height = 100 / rows - 6 + "%";
+        card.style.left = spots[i].left; card.style.top = spots[i].top;
+        back.textContent = "?";
+        card.appendChild(back); card.appendChild(front);
+        area.appendChild(card);
+        cards.push({ node: card, front: front });
+      }
+      host.appendChild(area);
+      return { cards: cards, spots: spots };
+    }
+    function spinCards(segments, winner, ms, onTick, done) {
+      var made = deal(segments, winner), cards = made.cards, spots = made.spots, order = spots.map(function (s, i) { return i; });
+      var shuffles = Math.max(2, Math.min(10, Math.floor(ms * 0.7 / 340))), shuffled = 0, flipped = false;
+      var chosen = Math.floor(Math.random() * cards.length);
+      cards[chosen].front.textContent = segments[winner].label;
+      paint(cards[chosen].front, segments[winner].color);
+      // Driven by the same frames as the other layouts: shuffles for the first part, then one card is turned over.
+      run(ms, function (p) {
+        if (shuffled < shuffles && p >= (shuffled + 1) * 0.7 / (shuffles + 1)) {
+          shuffled += 1;
+          order.sort(function () { return Math.random() - 0.5; });
+          cards.forEach(function (card, i) { card.node.style.left = spots[order[i]].left; card.node.style.top = spots[order[i]].top; });
+          onTick();
+        }
+        if (!flipped && p >= 0.78) { flipped = true; cards[chosen].node.classList.add("flip"); onTick(); }
+      }, done);
+    }
+
+    return {
+      colours: function (back, edge, how) { host.style.setProperty("--wl-bg", back); host.style.setProperty("--wl-edge", edge); ink = how; },
+      // What shows while nothing is being drawn.
+      draw: function (segments) {
+        if (spinning) return;
+        stop();
+        if (!segments.length) { host.textContent = ""; return; }
+        if (kind === "board") board(segments, null);
+        else if (kind === "cards") deal(segments, null);
+        else build(segments, null).forEach(function (reel) { place(reel, reel.at); });
+      },
+      spin: function (segments, winner, ms, onTick, done) {
+        stop();
+        spinning = true;
+        (kind === "board" ? spinBoard : kind === "cards" ? spinCards : spinReels)(segments.slice(), winner, ms, onTick, done);
+      },
+      stop: stop
+    };
+  }
+  // ---- end of the layouts ----
+
   // The drift is handed to the browser as one endless turn, which it can show without drawing the wheel again, so a waiting
   // wheel costs a game next to nothing. Before anything else moves the wheel, the drift is stopped where it has got to.
   var drift = null;
@@ -1794,7 +2032,7 @@
     drift = null;
   }
   function tendDrift() {
-    if (!cfg.idleSpin || state.spinning) return holdDrift();
+    if (!cfg.idleSpin || state.spinning || layout) return holdDrift();
     if (drift) return;
     var turn = el.canvas.animate([{ transform: "rotate(" + rotation + "deg)" }, { transform: "rotate(" + (rotation + 360) + "deg)" }],
       { duration: 360 / IDLE_DEG_PER_MS, iterations: Infinity });
