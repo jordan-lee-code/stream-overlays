@@ -89,10 +89,15 @@
         sourceHost.appendChild(row([url, button("Copy", function () { url.select(); if (navigator.clipboard) navigator.clipboard.writeText(o.url).then(function () { ui.toast("Copied."); }).catch(ui.failed); }),
           button("Its settings", function () { ui.go("overlay", o.id); })]));
         var place = el("select", { "aria-label": "Where the words sit over the video" }, [["top", "Top"], ["middle", "Middle"], ["bottom", "Bottom"]].map(function (x) { return el("option", { value: x[0], text: x[1], selected: x[0] === o.textPlace }); }));
-        place.addEventListener("change", function () {
-          api("overlays/" + o.id, { settings: Object.assign({}, o.settings, { textPlace: place.value }) }).then(function () { o.settings.textPlace = place.value; ui.toast("The words are now at the " + place.value + "."); }).catch(ui.failed);
-        });
-        sourceHost.appendChild(row([el("span", { text: "Words over the video" }), place]));
+        // Each is saved to the overlay as it is changed, and an open source loads again to show it.
+        function keep(change, said) {
+          api("overlays/" + o.id, { settings: Object.assign({}, o.settings, change) }).then(function () { Object.assign(o.settings, change); ui.toast(said); }).catch(ui.failed);
+        }
+        place.addEventListener("change", function () { keep({ textPlace: place.value }, "The words are now at the " + place.value + "."); });
+        var size = el("input", { type: "range", min: 50, max: 250, step: 5, value: o.scale, "aria-label": "Size of the words" }), shown = el("span", { text: o.scale + "%" });
+        size.addEventListener("input", function () { shown.textContent = size.value + "%"; });
+        size.addEventListener("change", function () { keep({ scale: parseInt(size.value, 10) }, "Text size is " + size.value + "%."); });
+        sourceHost.appendChild(row([el("span", { text: "Words over the video" }), place, el("span", { text: "size" }), size, shown]));
         sourceHost.appendChild(soft(o.open ? "Open." : "Not open. Add it in OBS as a browser source over the area you want it in: the frame fits each video inside that area. Tick Control audio via OBS to hear it."));
       });
       listHost.textContent = ""; rows = [];

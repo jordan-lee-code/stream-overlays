@@ -769,8 +769,9 @@ class App:
         found = [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]
         counts = self.hub.open_counts()
         saved = self.data.settings.get("bitalerts", [])
-        places = {i: self.field_data(self.instance(i)).get("textPlace", "bottom") for i in found}
-        return {"recent": self.bits.recent(), "alerts": [dict(r, files=[name for name, _ in bitalerts.inside(self.assets, r["amount"])]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0), "textPlace": places[i],
+        looks = {i: self.field_data(self.instance(i)) for i in found}
+        return {"recent": self.bits.recent(), "alerts": [dict(r, files=[name for name, _ in bitalerts.inside(self.assets, r["amount"])]) for r in saved], "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0), "textPlace": looks[i].get("textPlace", "bottom"),
+                              "scale": looks[i].get("scale", 100),
                               "settings": self.instances()[i].get("settings") or {}} for i in found]}
 
     def save_bit_alerts(self, sent):
