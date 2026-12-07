@@ -1,0 +1,10 @@
+{
+  "title": "Reminder",
+  "description": "Reminders you set from chat, kept by Stream Machine, which stay on screen until cleared.",
+  "category": "info",
+  "base": "reminder",
+  "replay": true,
+  "keep": "reset",
+  "force": {},
+  "without": []
+}

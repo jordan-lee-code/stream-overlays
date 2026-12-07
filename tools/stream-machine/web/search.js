@@ -126,7 +126,8 @@
       if (!s.remote) s.overlays.forEach(function (o) {
         if (o.overlay === "now-playing" || o.overlay === "song-queue") out.push(entry("Move with the music", o.name, "beat pulse dance visualiser equaliser tempo", to("overlay", o.id, byText("Move with the music"))));
       });
-      s.library.concat(s.variants || []).forEach(function (l) {
+      var gone = s.library.filter(function (l) { return l.replaced; }).map(function (l) { return l.name; });
+      s.library.concat(s.variants || []).filter(function (l) { return gone.indexOf(l.of || l.name) === -1; }).forEach(function (l) {
         out.push(entry(l.title, "Add this overlay", l.description, to("add", null, function () { return Array.prototype.filter.call(document.querySelectorAll("#view .card strong"), function (n) { return n.textContent === (l.column ? s.library.filter(function (o) { return o.name === l.of; })[0].title : l.title); }).map(function (n) { return n.parentElement; })[0] || null; })));
       });
       return out.concat(fetched);

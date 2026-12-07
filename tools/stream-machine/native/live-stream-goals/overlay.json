@@ -1,7 +1,7 @@
 {
-  "title": "Live Stream Goals",
-  "description": "Stream Goals drawn from the central record: subs, bits, tips and follows towards their goals.",
-  "category": "live",
+  "title": "Stream Goals",
+  "description": "Stream Goals counted by Stream Machine: subs, bits, tips and follows towards their goals.",
+  "category": "goals",
   "base": "stream-goals",
   "replay": true,
   "keep": "stream",

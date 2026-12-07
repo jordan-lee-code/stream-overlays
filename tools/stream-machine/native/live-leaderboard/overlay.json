@@ -1,7 +1,7 @@
 {
-  "title": "Live Leaderboard",
-  "description": "The Leaderboard drawn from the central record: top gifters, cheerers and tippers.",
-  "category": "live",
+  "title": "Leaderboard",
+  "description": "The Leaderboard counted by Stream Machine: top gifters, cheerers and tippers.",
+  "category": "chat",
   "base": "leaderboard",
   "replay": true,
   "keep": "stream",

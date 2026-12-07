@@ -227,20 +227,22 @@ Slow mode, followers only, subscribers only, emotes only, no repeats, Shield Mod
 
 Five tabs of large buttons: **Live**, **Sounds**, **Overlays**, **Stream** and **Feed**. A switched thing is green when on and red when held or stopped, and says what pressing it will do. **Settings** chooses what appears.
 
-## Live overlays and This stream
+## Counting, and This stream
 
-Most overlays here are the same files you would paste into StreamElements, and each one counts for itself. **Live** overlays are the app's own kind: Stream Machine counts everything once, and they only draw it. Two of them can never disagree, one added halfway through a stream is right straight away, and there is nothing for them to replay or save.
+Wherever an overlay counts or keeps something, Stream Machine does it, and the overlay draws what the app holds. Two of them can never disagree, and one added halfway through a stream is right straight away. Decorative overlays, and those the app already feeds (the Hype Train, Now Playing, Song Queue, alerts, chat and the games), are as they were.
 
-| Live overlay | What it is | Size in OBS |
+| Overlay | What it is | Size in OBS |
 | --- | --- | --- |
-| **Live Bar** | The Unified Bar's cards across the screen | 1920 by 120 |
-| **Live Bar**, added down | The same, stacked for the side of the screen (Live Column) | 480 by 600 |
-| **Live Goals** | The bits goal and sub goal, one above the other | 480 by 300 |
-| **Live Stream Goals**, **Live Sub Goals**, **Live Subathon**, **Live Leaderboard**, **Live Recent Activity**, **Live End Credits**, **Live Rage Bar**, **Live Hype Meter**, **Live Spin Wheel**, **Live Squat Tracker** | Each is the overlay of the same name, fed from the app's central record | As that overlay |
+| **Unified Bar** | The bar's cards across the screen | 1920 by 120 |
+| **Unified Bar**, added down | The same, stacked for the side of the screen | 480 by 600 |
+| **Goals Column** | The bits goal and sub goal, one above the other | 480 by 300 |
+| **Stream Goals**, **Sub Goals**, **Subathon**, **Leaderboard**, **Recent Activity**, **End Credits**, **Rage Bar**, **Hype Meter**, **Spin Wheel**, **Squat Tracker**, **Counter**, **Task List and Schedule**, **Reminder** | Each is the overlay of that name, fed from the app's central record | As that overlay |
 
-Find them at the top of **Add an overlay**, or turn one you already have into its live version with **Make this one live** on its page, which keeps its name, address, settings and look. The three bars have the same Cards board, themes and `!bar` commands as the Unified Bar, and a change made from chat shows on the board.
+The versions that count for themselves, as they do in StreamElements, are no longer offered under **Add an overlay**. Any you already have carry on, and **Make this one live** on its page changes it over, keeping its name, address, settings and look. What it had counted is left behind. The bars have a Cards board, themes and `!bar` commands, and a change made from chat shows on the board.
 
-The app keeps one record of every sub, gift, cheer, tip, raid, follow and redemption, with the commands given in chat and who has spoken (never what ordinary chat said). A live version named after an overlay runs that overlay unchanged: when its source loads it is played its part of the record, quietly, and then follows along. So closing OBS loses nothing, and one added halfway through a stream is complete. Under **Counting** in its settings, each counts **this stream** or **across streams until you start it again**; Live Subathon comes set to the second. The Hype Meter drains all the time and ordinary chat is not recorded, so after reloading it can differ a little from one left open.
+**Chat Poll** still counts for itself: its votes are ordinary chat, which the app never records.
+
+The app keeps one record of every sub, gift, cheer, tip, raid, follow and redemption, with the commands given in chat and who has spoken (never what ordinary chat said). An overlay fed from the record runs unchanged: when its source loads it is played its part of the record, quietly, and then follows along. So closing OBS loses nothing, and one added halfway through a stream is complete. Under **Counting** in its settings, each counts **this stream** or **across streams until you start it again**; Subathon, Counter, Task List and Reminder come set to the second, and what those are built from is never tidied out of the record. The Hype Meter drains all the time and ordinary chat is not recorded, so after reloading it can differ a little from one left open.
 
 The **This stream** page holds their numbers:
 
@@ -248,7 +250,7 @@ The **This stream** page holds their numbers:
 - **Goals for every stream** sets the usual targets, how far each moves on when reached, and whether the bits goal is counted from your Twitch bits goal.
 - **Put a count right** fixes it everywhere at once. You and your moderators can do the same from chat with `!totals bits 2000`, `!totals subs 12`, `!totals bitsgoal 8000`, `!totals subsgoal 20` and `!totals reset`.
 
-The stream reports and `!subs` and `!bits` count the same things, including what arrived while you were getting ready. Live Stream Goals also takes its sub and bit goals, and whether to follow your Twitch bits goal, from **This stream**; its tips and follows goals stay its own. Turning a Stream Goals or a Unified Bar live carries its sub and bit goals there, if you have not set any yet. A count put right there is passed to the bars and Live Stream Goals; the others are corrected with their own commands. Overlays that are not live versions still count for themselves, as they do in StreamElements.
+The stream reports and `!subs` and `!bits` count the same things, including what arrived while you were getting ready. Stream Goals also takes its sub and bit goals, and whether to follow your Twitch bits goal, from **This stream**; its tips and follows goals stay its own. Turning a Stream Goals or a Unified Bar live carries its sub and bit goals there, if you have not set any yet. A count put right there is passed to the bars and Stream Goals; the others are corrected with their own commands. Overlays that are not live versions still count for themselves, as they do in StreamElements.
 
 ## The Unified Bar and Tier 3 Spotlight
 
@@ -256,7 +258,7 @@ Both are ordinary overlays, which also work in StreamElements. The app reads you
 
 The [Unified Bar](../../overlays/unified-bar) has a **Cards** board above its settings for dropping cards and other overlays into its parts. To count bits from your Twitch bits goal, tick that on the bar's page, as for Stream Goals.
 
-The bar's card under **Add an overlay** offers it two ways: across, or down as a column for the side of the screen, which goes into OBS at about 480 by 600. The Live Bar's card does the same.
+The bar's card under **Add an overlay** offers it two ways: across, or down as a column for the side of the screen, which goes into OBS at about 480 by 600. The bar is the app's own, drawn from **This stream**.
 
 ## Files
 

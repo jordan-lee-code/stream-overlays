@@ -19,8 +19,8 @@ CHATTERS = 5000
 
 
 class Ledger:
-    def __init__(self, path, clock=time.time):
-        self.path, self.clock = path, clock
+    def __init__(self, path, clock=time.time, needed=lambda: lambda fact: False):
+        self.path, self.clock, self.needed = path, clock, needed
         self.lock = threading.RLock()
         self.facts, self.n, self.spoke = [], 0, set()
         self.load()
@@ -43,7 +43,13 @@ class Ledger:
 
     def tidy(self):
         oldest = self.clock() - OLDEST
-        self.facts = [f for f in self.facts if f["at"] >= oldest][-MOST:]
+        needed = self.needed()
+        # What a long count is built from stays however old it is, in up to half the room. The newest of the rest fill the
+        # other half and whatever of the first is spare.
+        held = [f for f in self.facts if needed(f)][-(MOST // 2):]
+        numbers = {f["n"] for f in held}
+        rest = [f for f in self.facts if f["n"] not in numbers and f["at"] >= oldest][-(MOST - len(held)):]
+        self.facts = sorted(held + rest, key=lambda f: f["n"])
         spare = self.path.with_name(self.path.name + ".new")
         handle = os.open(spare, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(handle, "w", encoding="utf-8") as out:

@@ -29,6 +29,10 @@ def plain(description):
     return text[:1].upper() + text[1:]
 
 
+IN_APP = {"giveaway-wheel": "A giveaway wheel run by Stream Machine: it collects entries from chat, checks who may enter and draws a winner.",
+          "spot-the-lie": "Two Truths and a Lie, run by Stream Machine: chat votes, and the app reveals the lie from your running order."}
+
+
 class Library:
     def __init__(self, folder):
         self.folder = Path(folder) if folder else None
@@ -108,6 +112,13 @@ class Library:
         return json.loads(self.read(name, "fields.json"))
 
     def describe(self, name):
+        found = self.described(name)
+        # The two games run inside the app, so what their own packages say about hosting a service does not apply here.
+        if name in IN_APP:
+            found.update(description=IN_APP[name], category="games")
+        return found
+
+    def described(self, name):
         made = self.native(name)
         if made:
             return {"name": name, "title": made["title"], "description": made["description"], "category": made["category"], "native": True}

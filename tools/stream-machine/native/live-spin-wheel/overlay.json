@@ -1,7 +1,7 @@
 {
-  "title": "Live Spin Wheel",
-  "description": "The Spin Wheel drawn from the central record, entries and winners and all.",
-  "category": "live",
+  "title": "Spin Wheel",
+  "description": "The Spin Wheel counted by Stream Machine, entries and winners and all.",
+  "category": "chat",
   "base": "spin-wheel",
   "replay": true,
   "keep": "stream",

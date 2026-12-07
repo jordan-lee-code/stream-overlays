@@ -1,7 +1,7 @@
 {
-  "title": "Live Hype Meter",
-  "description": "The Hype Meter drawn from the central record. Ordinary chat only moves it while it is open.",
-  "category": "live",
+  "title": "Hype Meter",
+  "description": "The Hype Meter counted by Stream Machine. Ordinary chat only moves it while it is open.",
+  "category": "goals",
   "base": "hype-meter",
   "replay": true,
   "keep": "stream",

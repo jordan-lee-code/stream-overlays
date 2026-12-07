@@ -1,0 +1,10 @@
+{
+  "title": "Task List and Schedule",
+  "description": "A task list you tick off from chat, kept by Stream Machine, or a weekly schedule written in the settings.",
+  "category": "info",
+  "base": "task-list",
+  "replay": true,
+  "keep": "reset",
+  "force": {},
+  "without": []
+}

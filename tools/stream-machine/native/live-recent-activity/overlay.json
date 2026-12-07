@@ -1,7 +1,7 @@
 {
-  "title": "Live Recent Activity",
-  "description": "Recent Activity drawn from the central record, full from the moment it opens.",
-  "category": "live",
+  "title": "Recent Activity",
+  "description": "Recent Activity counted by Stream Machine, full from the moment it opens.",
+  "category": "chat",
   "base": "recent-activity",
   "replay": true,
   "keep": "stream",

@@ -94,7 +94,8 @@
         var mine = s.overlays.filter(function (o) { return !on[o.id] && !taken[o.name.toLowerCase()]; });
         if (mine.length) adding.appendChild(el("optgroup", { label: "Overlays you have" }, mine.map(function (o) { return el("option", { value: "have:" + o.id, text: o.name }); })));
         // One you already have by the usual name is used again, not made a second time.
-        var fresh = s.library.concat(s.variants || []).filter(function (l) { return !s.overlays.some(function (o) { return o.overlay === (l.of || l.name) && o.name === l.title; }); });
+        var gone = s.library.filter(function (l) { return l.replaced; }).map(function (l) { return l.name; });
+        var fresh = s.library.concat(s.variants || []).filter(function (l) { return gone.indexOf(l.of || l.name) === -1 && !s.overlays.some(function (o) { return o.overlay === (l.of || l.name) && o.name === l.title; }); });
         adding.appendChild(el("optgroup", { label: "A new one" }, fresh.map(function (l) { return el("option", { value: "new:" + l.name, text: l.title }); })));
       }
       function place(ident) {

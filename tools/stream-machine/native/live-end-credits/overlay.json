@@ -1,7 +1,7 @@
 {
-  "title": "Live End Credits",
-  "description": "End Credits drawn from the central record, with everyone from the whole stream.",
-  "category": "live",
+  "title": "End Credits",
+  "description": "End Credits counted by Stream Machine, with everyone from the whole stream.",
+  "category": "start-end",
   "base": "end-credits",
   "replay": true,
   "keep": "stream",

@@ -136,6 +136,31 @@ class LiveVersions(AppCase):
         self.ask("/api/totals", {"goals": {"follow": False}})
         self.assertNotIn(ident, self.app.followers())
 
+    def test_only_what_the_app_does_not_already_cover_is_offered(self):
+        found = self.ask("/api/state")[1]
+        offered = {o["name"] for o in found["library"] if not o["replaced"]}
+        for gone in ("stream-goals", "sub-goals", "unified-bar", "counter", "task-list", "reminder", "subathon"):
+            self.assertNotIn(gone, offered)
+        for kept in ("live-bar", "live-counter", "live-task-list", "live-reminder", "camera", "socials-bar", "alert-box", "chat-poll", "giveaway-wheel"):
+            self.assertIn(kept, offered)
+        self.assertEqual([o["title"] for o in found["library"] if o["title"].startswith("Live ")], [])
+        self.add("stream-goals")                                 # one already added, or restored from a backup, still works
+
+    def test_tidying_never_takes_what_a_long_count_is_built_from(self):
+        counter = self.ask("/api/overlays", {"overlay": "live-counter"})[1]["id"]
+        word = self.app.field_data(self.app.instance(counter))["command"]
+        record = self.app.ledger
+        say = lambda text: record.record("message", {"data": {"text": text, "nick": "me"}})
+        say(word + " +")
+        kept = record.facts[-1]["n"]
+        most, ledger.MOST = ledger.MOST, 20
+        self.addCleanup(setattr, ledger, "MOST", most)
+        for number in range(60):
+            say(f"!other {number}")
+        record.tidy()
+        self.assertEqual(len(record.facts), 20)
+        self.assertEqual(record.facts[0]["n"], kept, "the counter's own command is still there")
+
     def test_every_counting_overlay_has_a_live_version(self):
         bases = {made["base"] for made in self.app.library.natives().values()}
         for name in self.app.library.names():

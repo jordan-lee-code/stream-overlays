@@ -104,11 +104,12 @@
   }
 
   // ---- adding ---------------------------------------------------------------------------------------------------------
-  var CATEGORIES = [["live", "Live: drawn from Stream Machine's own numbers"], ["goals", "Goals and counters"], ["chat", "Chat and viewers"], ["info", "On-screen info"], ["start-end", "Stream start and end"], ["hosted", "Needs your own service"]];
+  var CATEGORIES = [["goals", "Goals and counters"], ["chat", "Chat and viewers"], ["info", "On-screen info"], ["start-end", "Stream start and end"], ["games", "Games"], ["other", "Other"]];
   // Everything there is to add: each overlay, with its other forms straight after it. A column is not a card of its own: it
   // is the second button on the card of the bar it is.
   function offered(s) {
     return s.library.reduce(function (all, o) {
+      if (o.replaced) return all;
       var forms = (s.variants || []).filter(function (v) { return v.of === o.name; });
       var column = forms.filter(function (v) { return v.column; })[0];
       return all.concat([column ? Object.assign({ down: column }, o) : o], forms.filter(function (v) { return !v.column; }));
@@ -125,7 +126,7 @@
     var term = find.value.trim().toLowerCase();
     host.textContent = "";
     CATEGORIES.forEach(function (c) {
-      var some = offered(state).filter(function (o) { return o.category === c[0] || (c[0] === "hosted" && !CATEGORIES.some(function (x) { return x[0] === o.category; })); })
+      var some = offered(state).filter(function (o) { return o.category === c[0] || (c[0] === "other" && !CATEGORIES.some(function (x) { return x[0] === o.category; })); })
         .filter(function (o) { return !term || (o.title + " " + o.description + (o.down ? " " + o.down.title + " " + o.down.description : "")).toLowerCase().indexOf(term) !== -1; });
       if (!some.length) return;
       host.appendChild(el("h3", { text: c[1] }));

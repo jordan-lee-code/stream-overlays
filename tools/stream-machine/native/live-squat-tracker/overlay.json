@@ -1,7 +1,7 @@
 {
-  "title": "Live Squat Tracker",
-  "description": "The Squat Tracker drawn from the central record.",
-  "category": "live",
+  "title": "Squat Tracker",
+  "description": "The Squat Tracker counted by Stream Machine.",
+  "category": "goals",
   "base": "squat-tracker",
   "replay": true,
   "keep": "stream",

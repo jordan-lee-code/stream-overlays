@@ -1,0 +1,10 @@
+{
+  "title": "Counter",
+  "description": "A counter you change from chat, kept by Stream Machine, so a command typed while its source is closed still counts.",
+  "category": "goals",
+  "base": "counter",
+  "replay": true,
+  "keep": "reset",
+  "force": {},
+  "without": []
+}

@@ -74,9 +74,9 @@ QUEUE_FEED = "http://127.0.0.1:8784/queue.json"          # where the Song Queue 
 # the overlay turned to run down, so it is offered on that overlay's own card rather than on one of its own.
 VARIANTS = {"unified-column": {"overlay": "unified-bar", "title": "Unified Column", "column": True, "settings": {"direction": "down"}, "picture": "column.png",
                                "description": "The Unified Bar stood on end: its parts stacked in a column for the side of the screen."},
-            "live-column": {"overlay": "live-bar", "title": "Live Column", "column": True, "settings": {"direction": "down"}, "picture": "column.png",
-                            "description": "The Live Bar stood on end, for the side of the screen."},
-            "live-goals": {"overlay": "live-bar", "title": "Live Goals", "picture": "goals.png",
+            "live-column": {"overlay": "live-bar", "title": "Unified Column", "column": True, "settings": {"direction": "down"}, "picture": "column.png",
+                            "description": "The Unified Bar stood on end, for the side of the screen."},
+            "live-goals": {"overlay": "live-bar", "title": "Goals Column", "picture": "goals.png",
                            "settings": {"direction": "down", "slot1": "bitgoal", "slot2": "subgoal", "slot3": "", "slot4": ""},
                            "description": "This stream's bits goal and sub goal, one above the other."}}
 FOLLOWS = {"stream-goals": "bits", "unified-bar": "bits"}     # the overlays that can count from a goal set on Twitch, and which of their goals it is
@@ -116,7 +116,7 @@ class App:
             self.assets.prepare()
         except OSError:
             pass                                        # the ready check says so, and the app still opens
-        self.ledger = ledger.Ledger(self.data.ledger)
+        self.ledger = ledger.Ledger(self.data.ledger, needed=self.needed_facts)
         self.hub.ledger = self.ledger
         self.dataset = dataset.Dataset(self.data.dataset, self.history, self.goals.current)
         self.dataset.adopted, self.dataset.began, self.dataset.corrected = self.take_in, self.start_over, self.put_right
@@ -1011,6 +1011,30 @@ class App:
 
     # ---- the whole app ---------------------------------------------------------------------------------------------
 
+    def offered(self):
+        """Every overlay, marking those that a version counted by the app has taken the place of. They are no longer offered,
+        though one already added carries on as it was."""
+        return [dict(found, replaced=bool(self.live_form(found["name"]))) for found in self.library.all()]
+
+    def needed_facts(self):
+        """What of the record a count that runs across streams is built from, so that tidying never takes it away."""
+        wanted = []
+        for ident, found in self.replays().items():
+            values = self.field_data(self.instance(ident))
+            if values.get("keepFor") != "reset":
+                continue
+            words = {str(v).strip().lower() for v in values.values() if str(v).strip().startswith("!") and " " not in str(v).strip()}
+            counts = '-latest"' in self.library.read(self.library.base(found["overlay"]), "widget.js")
+            wanted.append((ident, found.get("since", 0), words, counts))
+
+        def needed(fact):
+            first = ""
+            if fact["listener"] == "message":
+                first = (str((fact["event"].get("data") or {}).get("text") or "").split() or [""])[0].lower()
+            return any(fact["at"] >= since and (fact.get("to") == ident or first in words or (counts and fact["listener"] in ledger.COUNTED))
+                       for ident, since, words, counts in wanted)
+        return needed
+
     def variants(self):
         """The other forms an overlay is offered in. Adding one by its name makes that overlay, already set up."""
         return [dict(self.library.describe(v["overlay"]), name=name, title=v["title"], description=v["description"], of=v["overlay"],
@@ -1049,7 +1073,7 @@ class App:
         boards = [{"id": ident, "name": c["name"], "width": c["width"], "height": c["height"], "open": counts.get(ident, 0),
                    "items": [i["overlay"] for i in c["items"]]} for ident, c in self.canvases.all().items()]
         return {"setup": {"offer": fresh}, "games": {name: self.games.config(name)["on"] for name in ("wheel", "lie")},
-                "canvases": boards, "overlays": overlays, "library": self.library.all(), "variants": self.variants(), "twitch": self.account.status(),
+                "canvases": boards, "overlays": overlays, "library": self.offered(), "variants": self.variants(), "twitch": self.account.status(),
                 "events": self.eventsub.status(), "goal": self.goals.status(),
                 "songs": self.songs.summary(), "assets": self.assets.status(), "update": self.updates.status(), "live": self.history.live(),
                 "report": self.unseen_report(), "shortcuts": self.shortcuts(), "startup": self.startup_status(),
