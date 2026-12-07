@@ -57,7 +57,9 @@ class Library:
         found = {}
         for path in sorted(NATIVE.glob("*/overlay.json")):
             meta = json.loads(path.read_text(encoding="utf-8"))
-            if NAME.match(path.parent.name) and (self.folder / meta["base"] / "widget" / "fields.json").is_file():
+            if meta.get("own"):                      # the app's alone, with all its own files, standing on nothing
+                meta["base"] = path.parent.name
+            if NAME.match(path.parent.name) and (meta.get("own") or (self.folder / meta["base"] / "widget" / "fields.json").is_file()):
                 found[path.parent.name] = meta
         return found
 
@@ -96,6 +98,8 @@ class Library:
             raise KeyError(name)
         made = self.native(name)
         if made:
+            if made.get("own"):
+                return (NATIVE / name / file).read_text(encoding="utf-8")
             if file == "widget.js" and not made.get("replay"):
                 return (NATIVE / name / file).read_text(encoding="utf-8")
             text = self.read(made["base"], file)              # a replayed one runs the very script it grew from

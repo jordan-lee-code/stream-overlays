@@ -15,7 +15,7 @@ PICTURE = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 VIDEO = (".mp4", ".webm")
 EVERY = SOUND + PICTURE + VIDEO
 KINDS = {"sound": SOUND + (".webm",), "picture": PICTURE + VIDEO, "any": EVERY}
-TOP = ("Sounds", "Pictures", "Videos", "Walk-ons", "Rewards", "Overlays")
+TOP = ("Sounds", "Pictures", "Videos", "Walk-ons", "Rewards", "Bit alerts", "Overlays")
 NOTE = "Read me.txt"
 WORDS = """Stream Machine looks here for your sounds, pictures and videos.
 
@@ -24,6 +24,7 @@ Pictures    pictures to use anywhere
 Videos      video clips to use anywhere
 Walk-ons    a folder for each person with a walk-on, named after them
 Rewards     what channel point rewards play and show
+Bit alerts  the videos that play for amounts of bits
 Overlays    a folder for each overlay you have given a file of its own
 
 Drop files into any of these yourself and they can be picked in the app straight away.
@@ -82,6 +83,8 @@ class Assets:
             parts = ("Overlays", tidy_name(names(which), "Overlay"))
         elif what in ("sounds", "rewards"):
             parts = (what.title(),)
+        elif what == "bitalerts":
+            parts = ("Bit alerts",)
         else:
             parts = ("Sounds" if suffix in SOUND else "Pictures" if suffix in PICTURE else "Videos",)
         if not self.prepare():

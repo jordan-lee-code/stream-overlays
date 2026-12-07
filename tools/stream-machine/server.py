@@ -37,7 +37,7 @@ PICTURES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".
 MEDIA = dict(SOUNDS, **PICTURES)       # no SVG, which can carry a script
 # How far back an overlay is given what it missed, where the usual twelve hours would be wrong: nobody wants every alert
 # from the last stream to play one after another when OBS opens.
-CATCH_UP = {"alert-box": 120}
+CATCH_UP = {"alert-box": 120, "bit-alerts": 120}
 BODY = 2 * 1024 * 1024
 UPLOAD = 60 * 1024 * 1024          # room for a short video alert
 
@@ -62,7 +62,7 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
               "channel": app.channel()}
     made = app.library.native(name)
     replay = bool(made and made.get("replay"))
-    live = bool(made) and not replay
+    live = bool(made) and not replay and not made.get("own")
     if replay:
         config["fieldData"] = app.forced(name, config["fieldData"])
         if preview:
@@ -289,6 +289,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.games.status())
             if rest == ["games", "order"]:
                 return self.json({"rows": app.games.order()})
+            if rest == ["bitalerts"]:
+                return self.json(app.bit_alerts())
             if rest == ["loyalty"]:
                 return self.json(app.loyalty(query.get("search", [""])[0]))
             if rest == ["speech"]:
@@ -457,6 +459,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"said": app.stream.chat_mode(str(sent.get("mode", "")), sent.get("on") is True)["said"], "modes": app.stream.chat_modes()})
         if rest == ["stream", "clear"]:
             return self.json(app.stream.clear_chat())
+        if rest == ["bitalerts"]:
+            app.save_bit_alerts(sent.get("alerts"))
+            return self.json(app.bit_alerts())
+        if rest == ["bitalerts", "test"]:
+            return self.json({"sent": app.try_bit_alert(sent.get("amount"), sent.get("message", ""))})
         if rest == ["loyalty", "redeems"]:
             rows = redeems.tidy(sent.get("redeems"))
             commandwords.check(app, {r["command"] for r in rows if r["on"]} - {r["command"] for r in app.redeems.rows() if r["on"]}, "redeems")
@@ -764,7 +771,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.app.library.replayed(instance["overlay"]):
             client.replay = lambda: self.app.facts_for(ident)
         else:
-            client.events = not self.app.library.native(instance["overlay"])
+            made = self.app.library.native(instance["overlay"])
+            client.events = not made or bool(made.get("own"))
         client.send({"t": "layout", "canvas": board} if board else {"t": "hello", "rev": instance["rev"]})
         try:
             while True:

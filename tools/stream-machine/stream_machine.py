@@ -30,6 +30,7 @@ import beat             # noqa: E402
 import backup
 import commandwords  # noqa: E402
 import redeems       # noqa: E402
+import bitalerts     # noqa: E402
 import ballot           # noqa: E402
 import canvases         # noqa: E402
 import chatbot          # noqa: E402
@@ -253,6 +254,8 @@ class App:
 
     def forced(self, overlay, values):
         """What a live version's settings must be, whatever was kept: it is the app that says when a count starts again."""
+        if overlay == "bit-alerts":                           # what plays for which amount is set on the Bit alerts page
+            values["rules"] = self.data.settings.get("bitalerts", [])
         made = self.library.replayed(overlay)
         if made:
             values.update(made.get("force") or {})
@@ -752,6 +755,28 @@ class App:
         return {"settings": self.sounds.config(), "sounds": self.sounds.board(), "url": self.stage_url(),
                 "open": self.hub.open_counts().get("stage", 0), "access": list(chatbot.ACCESS)}
 
+    def bit_alerts(self):
+        """What the Bit alerts page shows."""
+        found = [ident for ident, one in self.instances().items() if one.get("overlay") == "bit-alerts"]
+        counts = self.hub.open_counts()
+        return {"alerts": self.data.settings.get("bitalerts", []), "overlays": [{"id": i, "url": self.url(i), "open": counts.get(i, 0)} for i in found]}
+
+    def save_bit_alerts(self, sent):
+        self.data.settings.set("bitalerts", bitalerts.tidy(sent))
+        self.reload(lambda overlay: overlay == "bit-alerts")
+
+    def try_bit_alert(self, amount, message=""):
+        """A pretend cheer for the Bit Alerts overlays alone: it is counted nowhere."""
+        if not isinstance(amount, int) or isinstance(amount, bool) or not 1 <= amount <= 1000000:
+            raise ValueError("Give the number of bits to try.")
+        event = {"type": "cheer", "name": "Test", "amount": amount, "message": str(message)[:400] or f"Cheer{amount} This is a test message."}
+        sent = 0
+        for found in self.bit_alerts()["overlays"]:
+            if found["open"]:
+                self.hub.tell({"t": "event", "listener": "cheer-latest", "event": event}, instance=found["id"])
+                sent += 1
+        return sent
+
     def loyalty(self, search=""):
         """Everything the Loyalty points page shows."""
         return {"points": self.points.status(), "people": self.points.balances(search), "redeems": self.redeems.rows(),
@@ -939,7 +964,7 @@ class App:
 
     def live_form(self, overlay):
         """The live version of an overlay, or None."""
-        return next((name for name, made in self.library.natives().items() if made["base"] == overlay), None)
+        return next((name for name, made in self.library.natives().items() if made["base"] == overlay and name != overlay), None)
 
     # ---- the central record, and the live versions played from it --------------------------------------------------------
 

@@ -1,0 +1,15 @@
+{
+  "showMessage": {"type": "checkbox", "label": "Show what they wrote", "value": true, "group": "What shows"},
+  "showWho": {"type": "checkbox", "label": "Show who cheered and how many bits", "value": true, "group": "What shows"},
+  "bitsWord": {"type": "text", "label": "Word after the amount", "value": "bits", "group": "What shows"},
+  "blurSides": {"type": "checkbox", "label": "Fill any spare space with a blurred copy of the video", "value": true, "group": "What shows"},
+  "longest": {"type": "number", "label": "Longest a video plays for, in seconds", "value": 60, "min": 3, "max": 600, "step": 1, "group": "Timing"},
+  "pictureSeconds": {"type": "number", "label": "How long a picture stays up, in seconds", "value": 8, "min": 2, "max": 120, "step": 1, "group": "Timing"},
+  "volume": {"type": "number", "label": "Volume of the videos", "value": 80, "min": 0, "max": 100, "step": 5, "group": "Timing"},
+  "scale": {"type": "number", "label": "Text size (percent)", "value": 100, "min": 50, "max": 250, "step": 5, "group": "Look"},
+  "fontFamily": {"type": "googleFont", "label": "Font", "value": "Baloo 2", "group": "Look"},
+  "radius": {"type": "number", "label": "Corner roundness, in pixels", "value": 12, "min": 0, "max": 100, "step": 1, "group": "Look"},
+  "cText": {"type": "colorpicker", "label": "Text colour", "value": "#FFFFFF", "group": "Look"},
+  "cAccent": {"type": "colorpicker", "label": "Colour of the amount", "value": "#BF94FF", "group": "Look"},
+  "colorPanel": {"type": "colorpicker", "label": "Colour behind the video", "value": "#12101A", "group": "Look"}
+}

@@ -165,6 +165,12 @@ The **Supporters** page shows who has given what and watched how long. The app c
 
 Counting starts when the app does. **Fill in past bits from Twitch** brings in Twitch's all-time top hundred for bits; Twitch offers nothing like it for subs given. Bits spent in extensions are counted from now on too. A command of your own by one of these words takes its place.
 
+## Bit alerts
+
+Add the **Bit Alerts** overlay, then give amounts of bits their own videos on the **Bit alerts** page: 101 bits plays one, 102 another, and so on. An amount can be exact or "that many or more", and an exact one wins. Each can have a heading and its own volume, and pictures and GIFs work too. The video fills the browser source without being cropped, with a blurred copy behind where there is room to spare, and shows who cheered, how many bits and what they wrote.
+
+Files can be added from the page and are kept in the **Bit alerts** folder of your files. **Try it** plays one without a real cheer, and it counts towards nothing. Cheers play one at a time, and an amount with nothing set shows nothing. Add the source in OBS at the size you want the video and tick **Control audio via OBS** to hear it. If you also run the Alert Box, a cheer sets off both.
+
 ## Loyalty points
 
 Switched on at the top of **Loyalty points**, viewers gather points while you are live, a little more for chatting, and some for subbing. In chat they use `!points`, `!top` and `!givepoints name 50`, and moderators `!addpoints name 50` or `!addpoints everyone 50`. Points stay on your computer.
