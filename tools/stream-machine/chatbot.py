@@ -27,7 +27,7 @@ LONGEST = 450
 ALLOW = "Sign out of Twitch and sign in again, so the bot is allowed to do that."
 SPACING = 1.5                     # seconds between two messages, so a busy moment never runs into Twitch's limits
 DEFAULTS = {"commands": [], "timers": [], "liveOnly": True, "builtinHow": "reply",
-            "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False, first=False, people=[], team=False, skipTeams=[])}
+            "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False, first=False, people=[], team=False, skipTeams=[], teamMessages={})}
 LOGIN = re.compile(r"^[a-z0-9_]{2,25}$")
 MOST_PEOPLE = 300
 
@@ -93,9 +93,11 @@ def tidy_shoutout(given):
     """The shoutout settings as they will be saved."""
     given = given if isinstance(given, dict) else {}
     skipped = given.get("skipTeams") if isinstance(given.get("skipTeams"), list) else []
+    own = given.get("teamMessages") if isinstance(given.get("teamMessages"), dict) else {}
+    messages = {str(name).lower()[:100]: shoutouts.team(words)["message"] for name, words in list(own.items())[:50] if str(words or "").strip()}
     return dict(shoutouts.tidy(given), raid=given.get("raid") is True, command=given.get("command") is True,
                 minViewers=number(given.get("minViewers"), 0, 100000, 2), first=given.get("first") is True, people=names(given.get("people")),
-                team=given.get("team") is True, skipTeams=[str(name).lower()[:100] for name in skipped[:50]])
+                team=given.get("team") is True, skipTeams=[str(name).lower()[:100] for name in skipped[:50]], teamMessages=messages)
 
 
 def tidy(sent):
@@ -510,7 +512,7 @@ class ChatBot:
     def welcome(self, login):
         """A shoutout the app gives by itself: once a stream, however many reasons there are for it."""
         login = str(login).lower()
-        if self.claim(login) and not self.shout(login):
+        if self.claim(login) and not self.shout(login, arriving=True):
             self.unclaim(login)                  # Twitch could not be asked, so their next message tries again
 
     def save_shoutouts(self, given):
@@ -521,14 +523,16 @@ class ChatBot:
     def shoutout_status(self):
         found = self.teams.refresh()
         return {"shoutout": self.config()["shoutout"], "on": self.on(), "problem": self.problem, "signedIn": bool(self.account.saved().get("user_id")),
-                "teams": [{"name": t["name"], "display": t["display"], "members": len(t["logins"])} for t in found], "teamProblem": self.teams.problem}
+                "teams": [{"name": t["name"], "display": t["display"], "members": len(t["logins"])} for t in found], "teamProblem": self.teams.problem, "teamDefault": shoutouts.TEAM}
 
     def raid(self, event):
         shout = self.config()["shoutout"]
         if self.on() and shout["raid"] and int(event.get("viewers") or 0) >= shout["minViewers"]:
             self.shout(str(event.get("from_broadcaster_user_login", "")), viewers=event.get("viewers"))
 
-    def shout(self, login, viewers=""):
+    def shout(self, login, viewers="", arriving=False):
+        """A shoutout. Somebody arriving by chatting gets their stream team's words, if they are a teammate; a raid or !so
+        gets the usual ones."""
         if not re.match(r"^\w{2,25}$", login):
             return
         try:
@@ -540,7 +544,10 @@ class ChatBot:
             return
         self.claim(login.lower())                # so that arriving afterwards does not shout them out a second time
         # Both: an announcement in your own words, and Twitch's shoutout, which only works while live and not too often.
-        words = self.shout_words(found, viewers)
+        shout = self.config()["shoutout"]
+        team = self.teams.team_of(login.lower(), shout["skipTeams"]) if arriving and shout["team"] else None
+        words = (self.shout_words(found, viewers, shoutouts.team(shout["teamMessages"].get(team["name"])), team=team["display"])
+                 if team else self.shout_words(found, viewers))
         if words:
             self.outbox.append(("announce", words))
         self.outbox.append(("shoutout", found.get("id", "")))
@@ -555,20 +562,20 @@ class ChatBot:
             return "", ""
         return str(found.get("game_name", "")), str(found.get("title", ""))
 
-    def shout_words(self, found, viewers="", words=None, game=None):
+    def shout_words(self, found, viewers="", words=None, game=None, team=""):
         title = ""
         if game is None:
             game, title = self.last_doing(found.get("id", ""))
         login = str(found.get("login", ""))
         about = {"name": str(found.get("display_name") or login), "login": login, "game": game, "title": title,
-                 "viewers": str(viewers or "")}
+                 "viewers": str(viewers or ""), "team": team}
         own = self.values(about["name"], "", "", lambda: "")
         return shoutouts.say(words or self.config()["shoutout"], about, own, variables=self.variables())
 
-    def try_shoutout(self, words, login="", game=""):
+    def try_shoutout(self, words, login="", game="", team="", team_message=""):
         """What a shoutout would say, with the words as they are being edited. Nothing is sent. A real channel is looked
         up when one is named without a category to pretend."""
-        words = shoutouts.tidy(words)
+        words = shoutouts.team(team_message) if team else shoutouts.tidy(words)
         login = str(login).strip().lstrip("@").lower()
         found = {"login": login or "alice", "display_name": login or "Alice", "id": ""}
         real = False
@@ -584,7 +591,7 @@ class ChatBot:
         if real:
             game, title = self.last_doing(found["id"])
         about = {"name": str(found.get("display_name") or found["login"]), "login": found["login"], "game": str(game),
-                 "title": title, "viewers": "12"}
+                 "title": title, "viewers": "12", "team": str(team)[:100]}
         own = self.values(about["name"], "", "", lambda: "")
         return {"said": shoutouts.say(words, about, own, variables=trial), "game": str(game), "real": real}
 

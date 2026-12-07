@@ -176,6 +176,30 @@ class Bot(helpers.Case):
         self.set(shoutout={"team": True, "skipTeams": ["manhands"]})
         say("mate")
         self.assertEqual(len(self.account.announced()), 2, "an unticked team is left alone")
+        self.assertEqual(self.account.announced()[0], "Friend is one of our own from MANHANDS! Go and show them some love: https://twitch.tv/friend")
+        self.set(shoutout={"team": True, "teamMessages": {"manhands": "{team} forever, {name}!"}, "message": "see {name}"})
+        self.bot.shout("friend", arriving=True)              # as chatting or a walk-on would, in a stream where they have not had one
+        self.bot.send_waiting()
+        self.assertEqual(self.account.announced()[-1], "MANHANDS forever, Friend!")
+        self.bot.shout("friend", viewers=9)                  # a raid or !so
+        self.bot.send_waiting()
+        self.assertEqual(self.account.announced()[-1], "see Friend")
+        self.set(shoutout={"teamMessages": {"manhands": "{team} forever"}, "message": "see {name}"})
+        self.bot.shout("friend", arriving=True)
+        self.bot.send_waiting()
+        self.assertEqual(self.account.announced()[-1], "see Friend", "with the team option off they are anybody else")
+        self.assertEqual(self.bot.try_shoutout({}, team="MANHANDS", team_message="hi {team} {name}")["said"], "hi MANHANDS Alice")
+
+    def test_a_teammate_who_raids_first_gets_the_raid_shoutout_and_no_second_one(self):
+        usual = self.account.helix
+        self.account.helix = lambda path, method="GET", body=None: (
+            {"data": [{"id": "5", "team_name": "manhands"}] if path.startswith("teams/channel") else [{"users": [{"user_login": "friend"}]}]}
+            if path.startswith("teams") else usual(path, method, body))
+        self.set(shoutout={"raid": True, "team": True, "message": "raid {name}", "teamMessages": {"manhands": "team {name}"}})
+        self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 9})
+        self.bot.arrived({"chatter_user_login": "friend", "chatter_user_id": "7"}, background=False)
+        self.bot.send_waiting()
+        self.assertEqual(self.account.announced(), ["raid Friend"])
 
     def test_a_team_that_cannot_be_looked_up_says_so_and_the_chat_bot_page_leaves_shoutouts_alone(self):
         self.account.error = twitch.TwitchError("no", 500)

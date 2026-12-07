@@ -49,3 +49,7 @@ class Teams:
     def has(self, login, skip=()):
         self.refresh()
         return self.held(login, skip)
+
+    def team_of(self, login, skip=()):
+        """The first team of yours somebody is in, leaving out any you have unticked, or None."""
+        return next((team for team in self.refresh() if login in team["logins"] and team["name"] not in skip), None)

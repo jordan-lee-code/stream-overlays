@@ -103,7 +103,7 @@ It also has timed messages that wait for chat to be talking and, unless you say 
 All of it is on the **Shoutouts** page. Besides raiders, it can shout people out with their first message of a stream, with no entrance or sound:
 
 - **People you name.**
-- **Anyone in your stream team.** The app asks Twitch which teams your channel is in and who is in them, and you can untick a team. A new teammate is picked up within ten minutes.
+- **Anyone in your stream team.** The app asks Twitch which teams your channel is in and who is in them, and you can untick a team. A new teammate is picked up within ten minutes. Each team has a message of its own, with `{team}` for its name, used when one of its members arrives by chatting. A teammate who raids in first gets the raid shoutout instead, and is not shouted out again when they chat; `!so` also uses the usual words.
 
 Arrivals are shouted out once a stream each, while you are live and the chat bot is running, and somebody who has already had one by raiding in, by `!so` or through a walk-on is not given it twice. A big team arriving at once means several announcements, and Twitch limits how often its own `/shoutout` can be given.
 

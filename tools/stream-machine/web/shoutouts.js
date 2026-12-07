@@ -29,6 +29,13 @@
       var mine = d.teams.map(function (t) {
         var one = tick(t.display + " (" + t.members + (t.members === 1 ? " member)" : " members)"), s.skipTeams.indexOf(t.name) === -1);
         one.name = t.name; one.node.style.marginLeft = "26px";
+        one.words = text((s.teamMessages || {})[t.name] || d.teamDefault, "What to say for " + t.display, { "class": "grow", maxlength: "450" });
+        one.said = el("p", { style: "font-weight:700;margin-left:26px" });
+        one.line = row([one.words, button("Try", function () {
+          api("chatbot/shoutout", { team: t.display, teamMessage: one.words.value, game: "Stardew Valley", login: "" })
+            .then(function (r) { one.said.textContent = r.said || "(nothing would be announced)"; }).catch(function (e) { one.said.textContent = e.message; });
+        })]);
+        one.line.style.marginLeft = "26px";
         return one;
       });
       var teamNote = d.teamProblem ? bad(d.teamProblem) : !d.signedIn ? soft("Sign in to Twitch, under Connections, and your teams are listed here.")
@@ -57,7 +64,9 @@
         var listed = mine.map(function (t) { return t.name; });
         var skipped = (s.skipTeams || []).filter(function (n) { return listed.indexOf(n) === -1; })
           .concat(mine.filter(function (t) { return !t.box.checked; }).map(function (t) { return t.name; }));
-        return Object.assign({ raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10), first: first.box.checked,
+        var messages = Object.assign({}, s.teamMessages || {});
+        mine.forEach(function (t) { messages[t.name] = t.words.value === d.teamDefault ? "" : t.words.value; });
+        return Object.assign({ teamMessages: messages, raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10), first: first.box.checked,
           people: arrivals.value, team: team.box.checked, skipTeams: skipped }, words());
       }
       function save() { return button("Save shoutouts", function () { api("shoutouts", { shoutout: everything() }).then(function () { ui.toast("Saved."); }).catch(ui.failed); }, "primary"); }
@@ -66,7 +75,8 @@
       view.appendChild(running.node);
       view.appendChild(row([save()]));
       view.appendChild(card("Who gets one", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), so.node,
-        first.node, arrivals, team.node].concat(mine.map(function (t) { return t.node; }), teamNote ? [teamNote] : [], [
+        first.node, arrivals, team.node].concat(mine.length ? [soft("Each team has words of its own, for when one of its members arrives by chatting. A teammate who raids in gets the raid shoutout instead. Write {team} for the team's name, besides {name}, {login}, {game}, {title} and {viewers}.")] : [],
+        mine.reduce(function (all, t) { return all.concat([t.node, t.line, t.said]); }, []), teamNote ? [teamNote] : [], [
         soft("Arrivals get the same shoutout raiders do, once a stream each, while you are live. Somebody who has already had one, by raiding in, !so or a walk-on, is not given it again. A walk-on's own shoutout is set on the Walk-ons page.")])));
       view.appendChild(card("What it says", [soft("It depends on what they were last doing. Write {name}, {login}, {game}, {title} or {viewers}, and any part from the command builder, such as {random:a|b}."),
         el("h3", { text: "When they were playing a game" }), row([gameWords, button("Try", function () { tryIt("Stardew Valley"); })]),

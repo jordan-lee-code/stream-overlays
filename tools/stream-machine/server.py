@@ -461,7 +461,8 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["chatbot", "preview"]:
             return self.json(app.chatbot.preview(str(sent.get("reply", "")), sent.get("user", ""), sent.get("arg", "")))
         if rest == ["chatbot", "shoutout"]:
-            return self.json(app.chatbot.try_shoutout(sent.get("shoutout") or {}, sent.get("login", ""), sent.get("game", "")))
+            return self.json(app.chatbot.try_shoutout(sent.get("shoutout") or {}, sent.get("login", ""), sent.get("game", ""),
+                                                      str(sent.get("team", "")), sent.get("teamMessage", "")))
         if rest == ["chatbot", "variable"]:
             app.chatbot.set_variable(sent.get("name", ""), sent.get("value", ""))
             return self.json({})
