@@ -202,21 +202,6 @@
       function refreshVariables() { return api("chatbot").then(function (a) { variables = a.found.variables; drawVariables(); }); }
       function change(name, value) { api("chatbot/variable", { name: name, value: value }).then(refreshVariables).catch(ui.failed); }
 
-      // ---- the quote book ------------------------------------------------------------------------------------------------
-      var quoteHost = el("div"), quotes = d.quotes;
-      function drawQuotes() {
-        quoteHost.textContent = "";
-        if (!quotes.length) quoteHost.appendChild(soft("Nothing in the book yet."));
-        quotes.slice().reverse().slice(0, 200).forEach(function (q) {
-          quoteHost.appendChild(row([el("code", { text: "#" + q.n }), el("span", { "class": "grow", text: q.text }),
-            q.by ? el("a", { href: "https://www.twitch.tv/" + encodeURIComponent(q.by.login), target: "_blank", rel: "noopener noreferrer", text: "@" + q.by.name }) : null, el("span", { "class": "soft", text: [q.game, new Date(q.at * 1000).toLocaleDateString()].filter(Boolean).join(", ") }),
-            button("Remove", function () { if (window.confirm("Remove quote " + q.n + "? Those after it move down a number.")) quote({ remove: q.n }); }, "danger")]));
-        });
-        var fresh = text("", "A new quote", { "class": "grow", maxlength: "300" }), by = text("", "Who said it (Twitch name)", { style: "width:220px", maxlength: "26" });
-        quoteHost.appendChild(row([fresh, by, button("Add it", function () { if (fresh.value.trim()) quote({ add: fresh.value, by: by.value }); })]));
-      }
-      function quote(sent) { api("chatbot/quote", sent).then(function () { return api("chatbot"); }).then(function (a) { quotes = a.found.quotes; drawQuotes(); }).catch(ui.failed); }
-
       // ---- subs and bits -------------------------------------------------------------------------------------------------
       var tallyHost = el("div");
       function drawTally(t) {
@@ -311,8 +296,6 @@
         })])]));
       view.appendChild(card("Variables and counters", [soft("Shared by every command: {add:deaths} in one and {var:deaths} in another speak of the same number."), variableHost]));
       drawVariables();
-      view.appendChild(card("Quote book", [soft('!quote says one at random, by number, by a word in it, or by @name for something that person said. Moderators add with !quote add "Hello there" - @name and remove with !quote remove 3.'), quoteHost]));
-      drawQuotes();
       view.appendChild(card("Subs and bits", [soft("Counted from now on, for each person: !subs, !bits or !watchtime for your own, with a name for somebody else's, and !topsubs or !topbits for the top ten. A sub counts for whoever paid for it. Watch time counts while you are live, for whoever is in chat."), tallyHost]));
       view.appendChild(card("Loyalty points", [soft("Kept on this computer. In chat: !points, !top, !givepoints name 50, and for moderators !addpoints name 50. Give a command a cost in its row above."), pointsHost]));
       view.appendChild(card("Reading messages aloud", [soft("Your computer's own voice reads them through the Alert Box, so nothing is sent anywhere. Skipping an alert stops the voice."), speechHost]));
