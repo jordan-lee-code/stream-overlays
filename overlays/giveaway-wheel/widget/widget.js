@@ -869,6 +869,7 @@
     if (winner < 0) { done(); return; }
     var run = link.run;
     state.spinning = true;
+    holdDrift();
     el.app.classList.add("is-spinning");
     updateStatus();
     var target = rotation + ((360 - ((rotation + segments[winner].mid) % 360)) % 360 + 360) % 360 + 360 * (5 + Math.floor(Math.random() * 3));
@@ -1129,10 +1130,28 @@
   // ---------------------------------------------------------------------------
   // Idle drift: gentle rotation while the wheel is waiting
   // ---------------------------------------------------------------------------
+  // The drift is handed to the browser as one endless turn, which it can show without drawing the wheel again, so a waiting
+  // wheel costs a game next to nothing. Before anything else moves the wheel, the drift is stopped where it has got to.
+  var drift = null;
+  function holdDrift() {
+    if (!drift) return;
+    rotation = (drift.from + (Number(drift.turn.currentTime) || 0) * IDLE_DEG_PER_MS) % 360;
+    el.canvas.style.transform = "rotate(" + rotation + "deg)";
+    drift.turn.cancel();
+    drift = null;
+  }
+  function tendDrift() {
+    if (!cfg.idleSpin || state.spinning) return holdDrift();
+    if (drift) return;
+    var turn = el.canvas.animate([{ transform: "rotate(" + rotation + "deg)" }, { transform: "rotate(" + (rotation + 360) + "deg)" }],
+      { duration: 360 / IDLE_DEG_PER_MS, iterations: Infinity });
+    drift = { from: rotation, turn: turn };
+  }
   function startIdle() {
     if (idleStarted) return;
     idleStarted = true;
-    requestAnimationFrame(idleFrame);
+    if (el.canvas && el.canvas.animate) { tendDrift(); setInterval(tendDrift, 250); }
+    else requestAnimationFrame(idleFrame);       // a browser too old for that turns it a step at a time
   }
   function idleFrame(now) {
     if (!idleLast) idleLast = now;
