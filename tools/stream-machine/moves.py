@@ -27,6 +27,8 @@ NAME = re.compile(r"[a-z0-9_-]{1,30}")
 MOST_ROWS = 40
 # Going through a feed: up or left is on to the next scene, down or right back to the one before.
 SWIPES = {"up": 1, "left": 1, "down": -1, "right": -1}
+# The side of the incoming scene that meets the outgoing one. An edge drawn there is carried across by OBS with the scene.
+LEADING = {"up": "top", "down": "bottom", "left": "left", "right": "right"}
 NO_SLIDE = "OBS has no Slide transition yet. In OBS, under Scene Transitions, press + and choose Slide, once."
 # What OBS lets us set on a source's place, and so what is needed to put it back.
 KEPT = ("positionX", "positionY", "rotation", "scaleX", "scaleY", "alignment", "boundsType", "boundsAlignment", "boundsWidth",
@@ -129,6 +131,12 @@ def edges(move, config, places, width, height):
     return [dict(line, at=round(max(0.0, min(1.0, line["at"])), 4)) for line in lines]
 
 
+def outline(place, width, height):
+    """A frame round something small that sits over something else, as shares of the screen."""
+    x, y, wide, high, _ = place
+    return {"box": [round((x - wide / 2) / width, 4), round((y - high / 2) / height, 4), round(wide / width, 4), round(high / height, 4)]}
+
+
 class NotHere(ObsError):
     """The scene OBS is showing has no move by that name, which is only worth saying to somebody who asked for it."""
 
@@ -224,7 +232,9 @@ class Moves:
             wanted = scene if scene in scenes else current
             items = obs.ask("GetSceneItemList", {"sceneName": wanted}).get("sceneItems") or []
             slide = any(t.get("transitionKind") == "slide_transition" for t in obs.ask("GetSceneTransitionList").get("transitions") or [])
-            return {"scenes": scenes, "current": current, "scene": wanted, "slide": slide, "sources": [str(item.get("sourceName", "")) for item in items][::-1]}
+            video = obs.ask("GetVideoSettings")
+            return {"scenes": scenes, "current": current, "scene": wanted, "slide": slide, "width": video.get("baseWidth", 1920),
+                    "height": video.get("baseHeight", 1080), "sources": [str(item.get("sourceName", "")) for item in items][::-1]}
         return self.obs.run(work)
 
     # ---- moving ------------------------------------------------------------------------------------------------------
@@ -354,7 +364,8 @@ class Moves:
             point = (places[small][0], places[small][1], 1, 1, 0)
             obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ids[small], "sceneItemTransform": frame(point, fill)})
             self.over(obs, scene, ids[small], ids[big])
-            self.slide(obs, scene, {small: ids[small]}, {small: point}, places, fill)
+            self.slide(obs, scene, {small: ids[small]}, {small: point}, places, fill,
+                       lambda share: self.show_edge([outline(between(point, places[small], share), width, height)]))
         else:
             self.slide(obs, scene, ids, starts, places, fill, follow)
         return {"scene": scene, "items": found, "places": places, "move": move, "seconds": one["seconds"]}
@@ -418,7 +429,8 @@ class Moves:
                     if seam and seam["move"] in IN_TURN and small is not None and len(found) == 2:
                         big = 1 - small
                         point = (starts[small][0], starts[small][1], 1, 1, 0)
-                        self.slide(obs, scene, {small: ids[small]}, starts, {small: point}, fill)
+                        self.slide(obs, scene, {small: ids[small]}, starts, {small: point}, fill,
+                                   lambda share: self.show_edge([outline(between(starts[small], point, share), *seam["size"])]))
                         self.over(obs, scene, ids[big], ids[small])
                         obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ids[small], "sceneItemTransform": restorable(found[small]["transform"])})
                         self.slide(obs, scene, {big: ids[big]}, starts, ends, fill, follow)
@@ -497,9 +509,14 @@ class Moves:
         try:
             obs.ask("SetCurrentSceneTransitionDuration", {"transitionDuration": config["swipeMs"]})
             obs.ask("SetCurrentSceneTransitionSettings", {"transitionSettings": {"direction": direction}, "overlay": True})
+            self.show_edge([{"lip": LEADING[direction]}])
+            self.sleep(0.12)                                   # so the edge is drawn before the incoming scene is first seen
             obs.ask("SetCurrentProgramScene", {"sceneName": wanted})
-            self.sleep(config["swipeMs"] / 1000 + 0.25)        # changing transition part way would cut this one short
+            self.sleep(config["swipeMs"] / 1000)
+            self.show_edge([])
+            self.sleep(0.25)                                   # changing transition part way would cut this one short
         finally:
+            self.show_edge([])
             if before.get("transitionName") and before["transitionName"] != slide:
                 obs.ask("SetCurrentSceneTransition", {"transitionName": before["transitionName"]})
             if before.get("transitionDuration"):

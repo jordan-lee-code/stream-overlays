@@ -12,10 +12,24 @@
     while (lines.length < shown.length) { var made = document.createElement("div"); made.appendChild(document.createElement("i")); host.appendChild(made); lines.push(made); }
     while (lines.length > shown.length) host.removeChild(lines.pop());
     shown.forEach(function (one, i) {
-      var line = lines[i], at = Number(one.at) || 0;
+      var line = lines[i], at = Number(one.at) || 0, set = line.style;
+      set.left = set.top = set.width = set.height = "";
+      if (one.box) {                                        // a frame round a small picture
+        line.className = "me-box s-" + style;
+        set.left = one.box[0] * 100 + "%"; set.top = one.box[1] * 100 + "%";
+        set.width = one.box[2] * 100 + "%"; set.height = one.box[3] * 100 + "%";
+        line.hidden = one.box[2] < 0.01 || one.box[3] < 0.01;
+        return;
+      }
+      if (one.lip) {                                        // along one side of the whole screen, for a swipe between scenes
+        var flat = one.lip === "top" || one.lip === "bottom";
+        line.className = "me-line s-" + style + " lip-" + one.lip + (flat ? " flat" : "") + (one.lip === "bottom" || one.lip === "right" ? " before" : "");
+        line.hidden = false;
+        return;
+      }
       line.className = "me-line s-" + style + (one.flat ? " flat" : "") + (one.before ? " before" : "");
-      line.style.left = one.flat ? "0" : at * 100 + "%";
-      line.style.top = one.flat ? at * 100 + "%" : "0";
+      set.left = one.flat ? "0" : at * 100 + "%";
+      set.top = one.flat ? at * 100 + "%" : "0";
       line.hidden = at <= 0.002 || at >= 0.998;          // an edge at the very side of the screen has left it
     });
     // Should the app stop talking part way, nothing is left across the screen for ever.

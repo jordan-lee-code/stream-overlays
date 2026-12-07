@@ -32,3 +32,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 .s-shadow.before > i { left: 50%; right: -150%; background: linear-gradient(270deg, transparent, rgba(0, 0, 0, .65)); }
 .s-shadow.flat > i { left: 0; right: 0; top: -150%; bottom: 50%; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .65)); }
 .s-shadow.flat.before > i { top: 50%; bottom: -150%; background: linear-gradient(0deg, transparent, rgba(0, 0, 0, .65)); }
+
+/* Along a side of the screen, wholly inside it. */
+.me-line.lip-left { left: 0; margin-left: 0; }
+.me-line.lip-right { left: auto; right: 0; margin-left: 0; }
+.me-line.lip-top { top: 0; margin-top: 0; }
+.me-line.lip-bottom { top: auto; bottom: 0; margin-top: 0; }
+
+/* A frame round a small picture that sits over a large one. */
+.me-box { position: absolute; box-sizing: border-box; margin: 0; border: calc(var(--wide) * .5) solid var(--one); box-shadow: 0 0 calc(var(--wide) * 1.2) rgba(0, 0, 0, .55); }
+.me-box > i { display: none; }
+.me-box.s-glow { border-color: var(--two); box-shadow: 0 0 var(--wide) var(--one), 0 0 calc(var(--wide) * 2.4) var(--one), inset 0 0 var(--wide) var(--one); }
+.me-box.s-ribbon { border-image: repeating-linear-gradient(45deg, var(--one) 0 calc(var(--wide) * .7), var(--two) calc(var(--wide) * .7) calc(var(--wide) * 1.4)) 24; }
+.me-box.s-film { border-color: #111; border-style: solid; outline: 3px dashed #f4f1e8; outline-offset: calc(var(--wide) * -.35); }
+.me-box.s-torn { border-color: #fbf8f1; }
+.me-box.s-shadow { border-width: 0; box-shadow: 0 0 calc(var(--wide) * 2.5) rgba(0, 0, 0, .8); }

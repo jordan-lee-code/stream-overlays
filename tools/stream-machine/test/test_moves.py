@@ -248,6 +248,29 @@ class Held(helpers.Case):
         self.assertEqual(self.obs.scene, "Gaming", "from outside the feed it starts at the top")
         self.assertIn("swipe up, down", self.made.chat("!move", "swipe sideways", {"moderator"}))
 
+    def test_a_swipe_has_an_edge_on_the_side_that_leads_in(self):
+        for way, side in (("up", "top"), ("down", "bottom"), ("left", "left"), ("right", "right")):
+            seen = []
+            self.made.show_edge = lambda lines: seen.append((list(lines), len(self.obs.swiped)))
+            before = len(self.obs.swiped)
+            self.made.swipe(way)
+            self.assertEqual(seen[0], ([{"lip": side}], before), "drawn before the scene changes")
+            self.assertEqual(seen[-1], ([], before + 1), "and gone once it has")
+
+    def test_picture_in_picture_has_a_frame_round_the_small_one(self):
+        seen = []
+        self.made.show_edge = lambda lines: seen.append(list(lines))
+        self.during("pip")
+        frames = [lines[0]["box"] for lines in seen if lines and "box" in lines[0]]
+        self.assertEqual(len(frames), moves.STEPS)
+        self.assertLess(frames[0][2], frames[-1][2], "it grows with the picture")
+        left, top, wide, high = frames[-1]
+        self.assertAlmostEqual(left + wide + 0.015, 1.0, places=3)
+        self.assertEqual((wide, high), (0.28, 0.28))
+        seen.clear()
+        self.made.put_back(slide=True)
+        self.assertTrue(seen[0][0]["box"] and seen[-1] == [], "it leaves with it, and nothing is left behind")
+
     def test_without_a_slide_transition_it_says_how_to_add_one(self):
         self.obs.transitions = [("Fade", "fade_transition")]
         self.made.swipe("up")

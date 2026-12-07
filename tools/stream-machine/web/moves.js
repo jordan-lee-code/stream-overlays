@@ -147,6 +147,16 @@
       feed.appendChild(el("p", { "class": "soft", text: "Scenes in the feed, in the order OBS lists them:" }));
       feed.appendChild(row(boxes.map(function (b) { return b.node; })));
       feed.appendChild(row([el("span", { text: "Each swipe takes" }), ms, el("span", { text: "milliseconds" })]));
+      var edge = ui.state().overlays.filter(function (o) { return o.overlay === "move-edge"; })[0];
+      feed.appendChild(row([el("span", { "class": "soft", text: "For the divider to ride between two scenes, the Move Edge source has to be in each of them, on top." }),
+        button("Put the edge in these scenes", function () {
+          var scenes = boxes.filter(function (b) { return b.box.checked; }).map(function (b) { return b.name; });
+          if (!window.confirm("Add the Move Edge source, on top, to these OBS scenes: " + scenes.join(", ") + "?")) return;
+          var made = edge ? Promise.resolve(edge.id) : api("overlays", { overlay: "move-edge" }).then(function (r) { return ui.load().then(function () { return r.id; }); });
+          made.then(function (id) {
+            return scenes.reduce(function (done, scene) { return done.then(function () { return api("obs/add", { id: id, scene: scene, width: found.width, height: found.height }); }); }, Promise.resolve());
+          }).then(function () { ui.toast("The edge is in " + scenes.length + " scenes."); look(""); }).catch(ui.failed);
+        })]));
       feed.appendChild(row([["up", "\u2191 Up"], ["down", "\u2193 Down"], ["left", "\u2190 Left"], ["right", "\u2192 Right"]].map(function (way) {
         var b = button(way[1], function () { keep().then(function () { return api("moves/swipe", { direction: way[0] }); }).then(function () { window.setTimeout(function () { look(""); api("moves").then(showState); }, parseInt(ms.value, 10) + 600); }).catch(ui.failed); });
         b.disabled = !found.slide;
