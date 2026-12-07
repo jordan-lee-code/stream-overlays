@@ -183,10 +183,17 @@
   }
   function quiet() { hushed += 1; waiting.length = 0; if (endNow) endNow(); }
 
+  // What is to be played, taken from the message piece by piece, with every address built again.
+  function wanted(m) {
+    return { sound: local(m.sound), picture: local(m.picture), words: String(m.words || ""), walk: m.walk === true, kind: m.kind === "alerts" ? "alerts" : "",
+      volume: Number(m.volume), seconds: Number(m.seconds) || 0, fade: m.fade === true, place: String(m.place || ""), size: Number(m.size) || 0,
+      effect: String(m.effect || ""), layer: String(m.layer || "") };
+  }
+
   function connect() {
     var socket = new WebSocket("ws://" + window.location.host + "/ws?overlay=stage");
     socket.onopen = function () { wait = 1000; socket.send(JSON.stringify({ t: "ready" })); };
-    socket.onmessage = function (e) { var m = JSON.parse(e.data); if (m.t === "hello") { if (seen && m.rev !== seen) window.location.reload(); seen = m.rev; } else if (m.t === "play" && waiting.length < 20) { m.sound = local(m.sound); m.picture = local(m.picture); waiting.push(m); next(); } else if (m.t === "sound") { m.sound = local(m.sound); ping(m); } else if (m.t === "quiet") quiet(); };
+    socket.onmessage = function (e) { var m = JSON.parse(e.data); if (m.t === "hello") { if (seen && m.rev !== seen) window.location.reload(); seen = m.rev; } else if (m.t === "play" && waiting.length < 20) { waiting.push(wanted(m)); next(); } else if (m.t === "sound") ping({ sound: local(m.sound), volume: Number(m.volume), max: Number(m.max) }); else if (m.t === "quiet") quiet(); };
     socket.onclose = function () { window.setTimeout(connect, wait); wait = Math.min(wait * 2, 10000); };
   }
   connect();
