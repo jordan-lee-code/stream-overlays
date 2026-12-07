@@ -295,6 +295,9 @@
       var live = tick("Only while the stream is live", s.liveOnly);
       var raid = tick("Shout out raiders", s.shoutout.raid), so = tick("Let moderators type !so @name", s.shoutout.command);
       var fewest = number(s.shoutout.minViewers, 0, 100000, "Fewest raiders");
+      var first = tick("Shout out these people with their first message of a stream", s.shoutout.first);
+      var arrivals = el("textarea", { rows: "3", style: "width:100%", "aria-label": "Twitch names to shout out as they arrive", placeholder: "Twitch names, with spaces, commas or new lines between" });
+      arrivals.value = (s.shoutout.people || []).join(", ");
       var gameWords = text(s.shoutout.message, "When they were playing a game", { "class": "grow", maxlength: "450" });
       var noWords = text(s.shoutout.noGame, "When there is no category", { "class": "grow", maxlength: "450" });
       var categoryHost = el("div"), categories = [];
@@ -317,7 +320,7 @@
         return { commands: commands.map(function (c) { return { name: c.name.value, reply: c.reply.value, sound: c.sound.value, volume: parseInt(c.volume.value, 10), access: c.access.value, how: c.how.value, cooldown: parseInt(c.cooldown.value, 10), cost: parseInt(c.cost.value, 10) || 0, on: c.on.box.checked, group: c.group }; }),
           timers: timers.map(function (t) { return { text: t.text.value, minutes: parseInt(t.minutes.value, 10), lines: parseInt(t.lines.value, 10), on: t.on.box.checked }; }),
           liveOnly: live.box.checked, builtinHow: builtin.value,
-          shoutout: Object.assign({ raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10) }, shoutWords()) };
+          shoutout: Object.assign({ raid: raid.box.checked, command: so.box.checked, minViewers: parseInt(fewest.value, 10), first: first.box.checked, people: arrivals.value }, shoutWords()) };
       }
       function save() { return api("chatbot", everything()).then(function () { ui.toast("Saved."); }); }
 
@@ -338,6 +341,7 @@
       view.appendChild(card("Reading messages aloud", [soft("Your computer's own voice reads them through the Alert Box, so nothing is sent anywhere. Skipping an alert stops the voice."), speechHost]));
       view.appendChild(card("Timed messages", [live.node, timerHost, row([button("Add a timed message", function () { addTimer({}); })])]));
       view.appendChild(card("Shoutouts", [raid.node, row([el("span", { text: "With at least" }), fewest, el("span", { text: "viewers" })]), so.node,
+        first.node, arrivals, soft("The same shoutout raiders get, once a stream each, while you are live and the chat bot is running. Somebody who has already had one, by raiding in, !so or a walk-on, is not given it again."),
         soft("A shoutout posts your message as an announcement and gives Twitch's own /shoutout as well. When Twitch will not give that one, such as while you are offline or too soon after another, the announcement is made on its own."),
         soft("What it says depends on what they were last doing. Write {name}, {login}, {game}, {title} or {viewers}, and any part from the command builder, such as {random:a|b}."),
         el("h3", { text: "When they were playing a game" }), row([gameWords, button("Try", function () { tryIt("Stardew Valley"); })]),

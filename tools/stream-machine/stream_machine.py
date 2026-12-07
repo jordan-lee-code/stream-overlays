@@ -98,6 +98,7 @@ class App:
         self.history = history.History(self.data.history)
         self.hub.watchers.append(self.history.event)
         self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)
+        self.chatbot.stream = lambda: str(self.history.streams[-1]["started"]) if self.history.live() else ""
         self.points = points.Points(self.data.points, self.data.settings, self.account, self.history.live)
         self.chatbot.points = self.points
         self.tally = tally.Tally(self.data.tally, self.data.settings, self.account, self.history, self.points.watching, self.points.ignored)
@@ -130,7 +131,7 @@ class App:
         self.obs = obs.Obs(self.data.settings, self.data.logins)
         self.actions = actions.Actions(self.data.settings, self.hub, self.obs, self.chatbot.say)
         self.beat = beat.Beat(self.data.settings, self.obs, self.hub, self.instances)
-        self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.say, self.chatbot.shout,
+        self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.say, self.chatbot.welcome,
                                        lambda ident: self.canvases.has(ident) or ident in self.instances())
         self.emotes = emotes.Emotes(self.data.settings, self.account)
         self.eventsub = EventSub(self.account, self.hub, extensions=self.extensions, goals=self.goals, watch=self.heard,

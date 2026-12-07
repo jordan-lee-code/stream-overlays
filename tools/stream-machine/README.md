@@ -98,7 +98,9 @@ The samples include a death counter (`!died`, `!deathcount`, `!deathundo`, `!dea
 
 Parts can sit inside one another. Only your reply is read for them: what a viewer types is put in as plain words, so nobody can make the bot work something out for them.
 
-It also has timed messages that wait for chat to be talking and, unless you say otherwise, for you to be live, and shoutouts for raiders, by `!so @name` or from the dock. A shoutout posts your message as an **announcement** and gives Twitch's own `/shoutout` too; when Twitch will not give that one, such as offline or too soon after another, the announcement is made on its own.
+It also has timed messages that wait for chat to be talking and, unless you say otherwise, for you to be live, and shoutouts for raiders, for people you name as they arrive, by `!so @name` or from the dock. A shoutout posts your message as an **announcement** and gives Twitch's own `/shoutout` too; when Twitch will not give that one, such as offline or too soon after another, the announcement is made on its own.
+
+**Shout out as they arrive:** under **Shoutouts**, list the people you want and each is shouted out with their first message of a stream, just as a raider is, with no entrance or sound. It happens once a stream each, while you are live and the chat bot is running, and somebody who has already had one by raiding in, by `!so` or through a walk-on is not given it twice.
 
 What it says depends on what the other streamer was last doing. A game is named ("They were last playing Stardew Valley!"). Categories that are not games, such as Just Chatting, Pools, Hot Tubs, and Beaches, ASMR, Music, Art or Food & Drink, each have their own words, which you can change, remove or add to, and a channel with no category gets a message that needs none. Messages can use `{name}`, `{login}`, `{game}`, `{title}`, `{viewers}` and any part from the builder, and you can try one against a real channel or a pretend category without sending anything. It writes as your channel. Moderation is left to Twitch's AutoMod and your usual tools.
 
@@ -357,7 +359,6 @@ Twitch describes that goal as counting the bits used on your channel. Whether th
 
 ## Overlays that need something else too
 
-- **Giveaway Wheel** and **Two Truths and a Lie** still use the services you host for them, set in their settings as before.
 - **Song Queue** needs song requests switched on, as above.
 - **Now Playing** with Spotify asks you to sign in again, because the overlay is at a new address.
 

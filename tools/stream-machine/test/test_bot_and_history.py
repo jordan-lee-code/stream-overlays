@@ -99,6 +99,50 @@ class Bot(helpers.Case):
         self.bot.tick()
         self.assertFalse(self.bot.outbox)
 
+    def test_people_on_the_list_are_shouted_out_once_a_stream_as_they_arrive(self):
+        stream = ["one"]
+        self.bot.stream = lambda: stream[0] if self.on[0] else ""
+        straight = self.bot.arrived
+        self.bot.arrived = lambda event: straight(event, background=False)
+        say = lambda who="friend", **more: self.hear("hello", chatter_user_login=who, **more)
+        given = lambda: len(self.account.announced())
+        self.set(shoutout={"people": "@Friend, other\nfriend", "message": "see {name}"})
+        say()
+        self.assertEqual(given(), 0, "it was not switched on")
+        self.set(shoutout={"first": True, "people": "@Friend, other\nfriend", "message": "see {name}"})
+        self.assertEqual(self.bot.config()["shoutout"]["people"], ["friend", "other"])
+        say("somebody")
+        self.on[0] = False
+        say()
+        self.on[0] = True
+        say(source_broadcaster_user_id="999")
+        self.assertEqual(given(), 0)
+        say()
+        say()
+        self.assertEqual(self.account.announced(), ["see Friend"])
+        self.assertTrue(any("chat/shoutouts?" in path for _, path, _ in self.account.calls))
+        stream[0] = "two"
+        say()
+        self.assertEqual(given(), 2, "a new stream starts again")
+        stream[0] = "three"
+        self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 9})      # raid shoutouts are off
+        self.bot.shout("friend")                                                    # as !so or a raid would
+        say()
+        self.bot.welcome("friend")                                                  # as a walk-on would
+        self.bot.send_waiting()
+        self.assertEqual(given(), 3, "somebody already shouted out is not shouted out again")
+
+    def test_a_shoutout_twitch_could_not_be_asked_about_is_tried_again(self):
+        self.set(shoutout={"first": True, "people": ["friend"]})
+        self.account.error = twitch.TwitchError("no", 500)
+        self.bot.arrived({"chatter_user_login": "friend"}, background=False)
+        self.account.error = None
+        self.bot.arrived({"chatter_user_login": "friend", "chatter_user_id": "7"}, background=False)
+        self.bot.send_waiting()
+        self.assertEqual(len(self.account.announced()), 1)
+        with self.assertRaises(ValueError):
+            self.set(shoutout={"people": "not a name!"})
+
     def test_a_raid_is_shouted_out(self):
         self.set(shoutout={"raid": True, "minViewers": 5, "message": "see {name} ({viewers})"})
         self.bot.raid({"from_broadcaster_user_login": "friend", "viewers": 3})

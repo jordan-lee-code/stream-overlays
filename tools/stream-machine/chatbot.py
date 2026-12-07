@@ -26,7 +26,9 @@ LONGEST = 450
 ALLOW = "Sign out of Twitch and sign in again, so the bot is allowed to do that."
 SPACING = 1.5                     # seconds between two messages, so a busy moment never runs into Twitch's limits
 DEFAULTS = {"commands": [], "timers": [], "liveOnly": True, "builtinHow": "reply",
-            "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False)}
+            "shoutout": dict(shoutouts.defaults(), raid=False, minViewers=2, command=False, first=False, people=[])}
+LOGIN = re.compile(r"^[a-z0-9_]{2,25}$")
+MOST_PEOPLE = 300
 
 
 def fill(template, **values):
@@ -70,6 +72,22 @@ def spoken(seconds):
     return " and ".join(parts[:2]) or "less than a minute"
 
 
+def names(given):
+    """The people to shout out as they arrive, as Twitch logins, from a list or from names typed with spaces or commas."""
+    found = []
+    for word in re.split(r"[\s,]+", given) if isinstance(given, str) else given if isinstance(given, list) else []:
+        login = str(word).strip().lstrip("@").lower()
+        if not login:
+            continue
+        if not LOGIN.match(login):
+            raise ValueError(f"{login[:40]} is not a Twitch name.")
+        if login not in found:
+            found.append(login)
+    if len(found) > MOST_PEOPLE:
+        raise ValueError(f"Up to {MOST_PEOPLE} people can be shouted out as they arrive.")
+    return found
+
+
 def tidy(sent):
     """The settings as they will be kept, or a ValueError saying what is wrong with them."""
     if not isinstance(sent, dict):
@@ -111,7 +129,7 @@ def tidy(sent):
         raise ValueError("That is more than the bot can look after.")
     given = sent.get("shoutout") if isinstance(sent.get("shoutout"), dict) else {}
     shout = dict(shoutouts.tidy(given), raid=given.get("raid") is True, command=given.get("command") is True,
-                 minViewers=number(given.get("minViewers"), 0, 100000, 2))
+                 minViewers=number(given.get("minViewers"), 0, 100000, 2), first=given.get("first") is True, people=names(given.get("people")))
     builtin = sent.get("builtinHow", "reply")
     return {"builtinHow": builtin if builtin in HOW else "reply", "commands": commands, "timers": timers, "liveOnly": sent.get("liveOnly") is not False, "shoutout": shout}
 
@@ -129,6 +147,8 @@ class ChatBot:
         self.tally = None              # who has given how many subs and bits, likewise
         self.hypetrain = None          # how the Hype Train stands
         self.sounds = None             # what plays a command's sound
+        self.stream = lambda: "live" if self.live() else ""       # something that names this stream, or nothing while off air
+        self.shouting = threading.RLock()
         self.asked = {}                # what Twitch last said about the stream, and when
         had = int(self.settings.get("chatbot_stocked", 0))
         if had and not self.settings.get("chatbot_styled"):
@@ -303,6 +323,7 @@ class ChatBot:
         self.lines += 1
         if not self.on():
             return
+        self.arrived(event)
         text = str((event.get("message") or {}).get("text", "")).strip()
         word, _, rest = text.partition(" ")
         word, rest = word.lower(), rest.strip()
@@ -429,6 +450,44 @@ class ChatBot:
                  "broadcaster": {"broadcaster"}}
         return ranks[level] is None or bool(badges & ranks[level])
 
+    def arrived(self, event, background=True):
+        """Somebody on the list saying their first thing in a stream is shouted out, as a raider would be."""
+        login = str(event.get("chatter_user_login") or "").lower()
+        if not login or event.get("chatter_user_id") == event.get("broadcaster_user_id"):
+            return
+        shout = self.config()["shoutout"]
+        if not shout["first"] or login not in shout["people"] or not self.stream():
+            return
+        if background:                           # Twitch's events must not wait while Twitch is asked
+            threading.Thread(target=self.welcome, args=(login,), daemon=True).start()
+        else:
+            self.welcome(login)
+
+    def claim(self, login):
+        """Note that somebody has had a shoutout this stream. False when they already had. Off air nothing is noted."""
+        with self.shouting:
+            stream = self.stream()
+            if not stream:
+                return True
+            kept = self.settings.get("shouted", {})
+            had = kept.get("logins", []) if kept.get("stream") == stream else []
+            if login in had:
+                return False
+            self.settings.set("shouted", {"stream": stream, "logins": (had + [login])[-1000:]})
+            return True
+
+    def unclaim(self, login):
+        with self.shouting:
+            kept = self.settings.get("shouted", {})
+            if login in kept.get("logins", []):
+                self.settings.set("shouted", dict(kept, logins=[one for one in kept["logins"] if one != login]))
+
+    def welcome(self, login):
+        """A shoutout the app gives by itself: once a stream, however many reasons there are for it."""
+        login = str(login).lower()
+        if self.claim(login) and not self.shout(login):
+            self.unclaim(login)                  # Twitch could not be asked, so their next message tries again
+
     def raid(self, event):
         shout = self.config()["shoutout"]
         if self.on() and shout["raid"] and int(event.get("viewers") or 0) >= shout["minViewers"]:
@@ -444,12 +503,14 @@ class ChatBot:
             return
         if not found:
             return
+        self.claim(login.lower())                # so that arriving afterwards does not shout them out a second time
         # Both: an announcement in your own words, and Twitch's shoutout, which only works while live and not too often.
         words = self.shout_words(found, viewers)
         if words:
             self.outbox.append(("announce", words))
         self.outbox.append(("shoutout", found.get("id", "")))
         self.waiting.set()
+        return True
 
     def last_doing(self, ident):
         """What a channel was last streaming: its category and title. Both empty when Twitch will not say."""
