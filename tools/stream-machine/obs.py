@@ -44,6 +44,21 @@ class Session:
                     raise ObsError(f"OBS would not do that. {status.get('comment') or status.get('code')}")
                 return reply.get("responseData") or {}
 
+    def batch(self, requests):
+        """Several requests that take effect in the same frame of video, so two sources that move together stay together."""
+        self.asked += 1
+        ident = str(self.asked)
+        self.socket.send(json.dumps({"op": 8, "d": {"requestId": ident, "haltOnFailure": False, "executionType": 1,
+                                                    "requests": [{"requestType": kind, "requestData": data} for kind, data in requests]}}))
+        while True:
+            reply = self.read(9)
+            if reply.get("requestId") == ident:
+                for result in reply.get("results") or []:
+                    status = result.get("requestStatus") or {}
+                    if not status.get("result"):
+                        raise ObsError(f"OBS would not do that. {status.get('comment') or status.get('code')}")
+                return
+
 
 class Obs:
     def __init__(self, settings, logins, connect=ws.connect):

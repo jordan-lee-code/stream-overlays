@@ -3,10 +3,7 @@
  * one off. */
 (function () {
   "use strict";
-  var KINDS = { split: "Split screen", stack: "Stacked", pip: "Picture in picture", squeeze: "TV squeeze", drop: "Drop down",
-    tiny: "Tiny", upside: "Upside down", spin: "Spin" };
-  var ALONE = ["tiny", "upside", "spin"];          // the ones that only move A
-
+  var KINDS = { split: "Split screen", stack: "Stacked", pip: "Picture in picture", squeeze: "TV squeeze" };
   var SPOTS = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
   function spotName(spot) { return spot.replace("-", " "); }
 
@@ -40,11 +37,25 @@
     var state = el("div"), listing = el("div"), setup = el("div"), feed = el("div");
     var data = null, found = null, asked = "", seen = "", choosers = [], dragging = false;
     view.appendChild(el("h2", { text: "Scene moves" }));
-    view.appendChild(soft("OBS slides one source aside to bring in another, then puts everything back where it was. Each scene has its own list of moves, made from the sources in it. It needs OBS connected, on the OBS page."));
+    view.appendChild(soft("OBS slides one source aside to bring in another, and the new layout stays until you ask for something else. Each scene has its own moves, made from the sources in it. It needs OBS connected, on the OBS page."));
     view.appendChild(state);
-    view.appendChild(card("The moves in each scene", [listing]));
-    view.appendChild(card("Swiping between scenes", [feed]));
-    view.appendChild(card("Everywhere", [setup]));
+    var panes = [["This scene", card("Main content, camera and moves", [listing])], ["Switching scenes", card("Swiping between scenes", [feed])],
+      ["Setting moves off", card("From alerts, chat and elsewhere", [setup])]];
+    var tabs = panes.map(function (pane, i) {
+      var tab = button(pane[0], function () { open(i); });
+      tab.setAttribute("role", "tab");
+      return tab;
+    });
+    function open(i) {
+      panes.forEach(function (pane, n) {
+        pane[1].hidden = n !== i;
+        tabs[n].className = n === i ? "primary" : "";
+        tabs[n].setAttribute("aria-selected", n === i);
+      });
+    }
+    view.appendChild(el("div", { "class": "row", role: "tablist", style: "margin-top:12px" }, tabs));
+    panes.forEach(function (pane) { view.appendChild(pane[1]); });
+    open(0);
 
     function showState(d) {
       state.textContent = "";
@@ -79,6 +90,13 @@
       picker.addEventListener("change", function () { look(picker.value === found.current ? "" : picker.value); });
       listing.appendChild(row([el("span", { text: "Scene" }), picker, button("Look again", function () { look(asked); })]));
       listing.appendChild(soft("Sources in " + scene + ": " + (found.sources.join(", ") || "none") + "."));
+      var gone = Object.keys(Object.assign({}, made, data.config.stage)).filter(function (s) { return found.scenes.indexOf(s) === -1; });
+      gone.forEach(function (name) {
+        listing.appendChild(row([el("span", { style: "color:var(--warn)", text: "Settings are saved for " + name + ", which is no longer a scene in OBS." }),
+          button("Use them for " + scene, function () { api("moves", { rename: name, to: scene }).then(function (d) { data = d; showList(); }).catch(ui.failed); }),
+          button("Forget them", function () { api("moves", { forget: name }).then(function (d) { data = d; showList(); }).catch(ui.failed); }, "danger")]));
+      });
+      if (!made[scene]) listing.appendChild(showSetupScene(scene, data.config.stage[scene] || {}));
       showStage(scene, here);
       listing.appendChild(el("h3", { text: "Moves" }));
       var host = el("div");
@@ -103,22 +121,23 @@
         var a = sources(one.a, main ? "Main content (" + main + ")" : "Choose A", "Source A"), b = sources(one.b, "Nothing", "Source B");
         var side = select([["left", "A on the left"], ["right", "A on the right"]], one.side, "Side");
         var corner = select(data.corners.map(function (c) { return [c, "A " + c.replace("-", " ")]; }), one.corner, "Corner");
-        var seconds = el("input", { type: "number", min: 3, max: 600, value: one.seconds || "", placeholder: "stays", "aria-label": "Seconds", style: "width:80px" });
+        var cam = select([["", "stays put"]].concat(SPOTS.map(function (spot) { return [spot, spotName(spot)]; })), one.cam || "", "Camera goes to");
+        var camWrap = labelled("Camera", cam);
         var bWrap = labelled("B", b), node;
         function shape() {
-          bWrap.hidden = ALONE.indexOf(move.value) !== -1;
+          camWrap.hidden = !(data.config.stage[scene] || {}).camera;
           side.hidden = move.value !== "split";
           corner.hidden = move.value !== "pip";
         }
         var held = { read: function () {
-          return { name: name.value, move: move.value, a: a.value, b: b.value, side: side.value, corner: corner.value, seconds: parseInt(seconds.value, 10) || 0 };
+          return { name: name.value, move: move.value, a: a.value, b: b.value, side: side.value, corner: corner.value, cam: cam.value };
         } };
         var tryIt = button("Try", function () { save().then(function () { return api("moves/try", { move: held.read().name.trim().toLowerCase().replace(/ /g, "-") }); }).then(showState).catch(ui.failed); });
         tryIt.disabled = !here;
         node = el("div", { style: "padding:8px 0;border-bottom:1px solid var(--rule)" }, [
-          row([labelled("Name", name), move, labelled("A", a), bWrap, side, corner, labelled("Seconds", seconds), tryIt,
+          row([labelled("Name", name), move, labelled("A", a), bWrap, side, corner, camWrap, tryIt,
             button("Remove", function () { rows.splice(rows.indexOf(held), 1); node.remove(); save().then(showList.bind(null, "")).catch(ui.failed); }, "danger")])]);
-        [name, move, a, b, side, corner, seconds].forEach(function (control) {
+        [name, move, a, b, side, corner, cam].forEach(function (control) {
           control.addEventListener("change", function () { shape(); save().then(showState).catch(ui.failed); });
         });
         shape();
@@ -130,11 +149,33 @@
       listing.appendChild(row([button("Add a move", function () {
         var names = rows.map(function (r) { return r.read().name; }), name = "split", n = 2;
         while (names.indexOf(name) !== -1) name = "split" + n++;
-        add({ name: name, move: "split", a: "", b: "", side: "left", corner: data.corners[0], seconds: 0 });
+        add({ name: name, move: "split", a: "", b: "", side: "left", corner: data.corners[0], cam: "" });
         save().then(function () { showList(); }).catch(ui.failed);
       }, "primary")]));
-      listing.appendChild(soft(here ? "Changes are kept as you make them. A move stays until you ask for another or put the scene back; give it seconds only if it should undo itself. Try really makes the move, so use it before you are live." :
+      listing.appendChild(soft(here ? "Changes are kept as you make them. A move stays until you ask for another or put the scene back. Try really makes the move, so use it before you are live." :
         "Changes are kept as you make them. To try these, switch OBS to " + scene + " and press Look again."));
+    }
+
+    // One go for a new scene: its main content, the usual moves between that and a second source, and the two overlays that
+    // go with them.
+    function showSetupScene(scene, stage) {
+      var host = el("div");
+      var main = select([["", "Main content"]].concat(found.sources.map(function (s) { return [s, s]; })), stage.main, "Set up: main content");
+      var other = select([["", "Second source"]].concat(found.sources.map(function (s) { return [s, s]; })), "", "Set up: second source");
+      host.appendChild(soft("Start here for a new scene. This adds split, stacked, picture in picture and TV squeeze between the two, and puts the Move Edge overlay on top and the Background underneath."));
+      host.appendChild(row([labelled("Main content", main), labelled("Brings in", other), button("Set up this scene", function () {
+        if (!main.value || !other.value || main.value === other.value) { ui.toast("Choose two different sources first.", true); return; }
+        function overlay(kind) {
+          var have = ui.state().overlays.filter(function (o) { return o.overlay === kind; })[0];
+          return have ? Promise.resolve(have.id) : api("overlays", { overlay: kind }).then(function (r) {
+            return ui.dressNew(r.id).then(function () { return ui.load(); }).then(function () { return r.id; });
+          });
+        }
+        overlay("move-edge").then(function (edge) {
+          return overlay("background").then(function (back) { return api("moves/setup", { scene: scene, main: main.value, other: other.value, edge: edge, background: back }); });
+        }).then(function (d) { data = d; ui.toast(scene + " is set up."); look(asked); }).catch(ui.failed);
+      }, "primary")]));
+      return host;
     }
 
     // A small picture of the screen: the main content filling it, and the camera to drag to any of nine spots.
@@ -280,14 +321,10 @@
       var config = data.config;
       setup.textContent = "";
       function tick(label, on) { var box = el("input", { type: "checkbox", checked: on }); return { box: box, node: el("label", { "class": "row" }, [box, el("span", { text: label })]) }; }
-      var fill = tick("Trim each picture to fill its space, so there are no black bars", config.fill);
       var bits = chooser(ui, config.bits), clips = chooser(ui, config.clips);
       choosers = [bits, clips];
       var on = tick("You and moderators can type a command in chat", config.on);
-      var pointer = tick("Show a pointer carrying the camera (needs the Move Edge overlay)", config.pointer);
       var word = el("input", { type: "text", value: config.word, "aria-label": "Chat word", style: "width:120px" });
-      setup.appendChild(fill.node);
-      setup.appendChild(pointer.node);
       setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a bit alert plays" }), bits]));
       setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a clip shoutout plays" }), clips]));
       setup.appendChild(soft("Those make the move of that name in whichever scene is showing, for as long as the alert or clip plays, then return it to how it was. A scene without one stays as it is."));
@@ -299,7 +336,7 @@
         edged ? null : button("Add the edge", function () { api("overlays", { overlay: "move-edge" }).then(function (r) { return ui.dressNew(r.id); }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put it in OBS from its page, as large as the canvas."); ui.go("moves"); }).catch(ui.failed); })]));
       setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
       setup.appendChild(row([button("Save", function () {
-        api("moves", { fill: fill.box.checked, pointer: pointer.box.checked, bits: bits.value, clips: clips.value, on: on.box.checked, word: word.value })
+        api("moves", { bits: bits.value, clips: clips.value, on: on.box.checked, word: word.value })
           .then(function (r) { data = r; ui.toast("Saved."); showState(r); showSetup(); }).catch(ui.failed);
       }, "primary")]));
     }

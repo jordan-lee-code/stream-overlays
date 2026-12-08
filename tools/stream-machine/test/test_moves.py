@@ -23,9 +23,14 @@ class PretendObs:
     def __init__(self):
         self.items = [item(1, "Media", 0, width=640.0, height=360.0), item(2, "Game", 1),
                       item(3, "Camera", 2, positionX=1800.0, positionY=900.0, width=400.0, height=225.0, scaleX=-0.5, alignment=0)]
-        self.away, self.sent = False, []
+        self.away, self.sent, self.batches = False, [], []
         self.scene, self.swiped = "Gaming", []
         self.transitions, self.transition, self.duration, self.direction = [("Fade", "fade_transition"), ("Slide", "slide_transition")], "Fade", 300, ""
+
+    def batch(self, requests):
+        self.batches.append([kind for kind, _ in requests])
+        for kind, data in requests:
+            self.ask(kind, data)
 
     def run(self, work):
         """Through the app's own handling of what goes wrong, so a message is tested as it will really arrive."""
@@ -95,6 +100,27 @@ class PretendObs:
                                                                                if k not in ("boundsWidth", "boundsHeight", "cropToBounds")}) for i in self.items}
 
 
+class Batches(unittest.TestCase):
+    """What is really sent to OBS for sources that must move in the same frame."""
+
+    def session(self, ok):
+        socket = helpers.FakeSocket([{"op": 5, "d": {}}, {"op": 9, "d": {"requestId": "1", "results": [
+            {"requestStatus": {"result": True}}, {"requestStatus": {"result": ok, "comment": "no such item"}}]}}])
+        return socket, obs.Session(socket)
+
+    def test_one_batch_carried_out_by_the_frame(self):
+        socket, session = self.session(True)
+        session.batch([("SetSceneItemTransform", {"sceneItemId": 1}), ("SetSceneItemTransform", {"sceneItemId": 2})])
+        import json
+        sent = json.loads(socket.sent[0]) if isinstance(socket.sent[0], str) else socket.sent[0]
+        self.assertEqual((sent["op"], sent["d"]["executionType"], [r["requestData"]["sceneItemId"] for r in sent["d"]["requests"]]), (8, 1, [1, 2]))
+
+    def test_a_refusal_inside_it_is_not_passed_over(self):
+        _, session = self.session(False)
+        with self.assertRaisesRegex(obs.ObsError, "no such item"):
+            session.batch([("SetSceneItemTransform", {}), ("SetSceneItemTransform", {})])
+
+
 class Held(helpers.Case):
     def setUp(self):
         super().setUp()
@@ -108,11 +134,11 @@ class Held(helpers.Case):
         """One move of each kind for a scene, between the game and the video, with any of them altered."""
         self.made.save({"scene": scene, "rows": [dict({"name": move, "move": move, "a": "Game", "b": "Media"}, **changed) for move in moves.MOVES]})
 
-    def during(self, move, fill=True, **changed):
+    def during(self, move, **changed):
         """Makes the move and stops short of undoing it."""
         if changed:
             self.lists(**changed)
-        return self.obs.run(lambda obs: self.made.go(obs, move, dict(self.made.config(), fill=fill)))
+        return self.obs.run(lambda obs: self.made.go(obs, move, self.made.config()))
 
     def test_every_move_puts_the_scene_back_as_it_was(self):
         before = self.obs.places()
@@ -131,14 +157,11 @@ class Held(helpers.Case):
         self.during("split", side="right")
         self.assertEqual((self.obs.find(2)["sceneItemTransform"]["positionX"], self.obs.find(2)["sceneItemTransform"]["cropToBounds"]), (1440.0, True))
 
-    def test_pictures_are_trimmed_to_fill_unless_asked_not_to(self):
+    def test_pictures_are_trimmed_to_fill(self):
         self.during("split")
         for ident in (1, 2):
             found = self.obs.find(ident)["sceneItemTransform"]
             self.assertEqual((found["boundsType"], found["cropToBounds"]), ("OBS_BOUNDS_SCALE_OUTER", True))
-        self.made.put_back()
-        self.during("split", fill=False)
-        self.assertEqual(self.obs.find(1)["sceneItemTransform"]["boundsType"], "OBS_BOUNDS_SCALE_INNER")
 
     def test_the_new_picture_is_pulled_in_against_the_edge_of_the_old(self):
         seen = []
@@ -342,12 +365,75 @@ class Held(helpers.Case):
         with self.assertRaisesRegex(ValueError, "two different"):
             self.stage_up(camera="Game")
 
+    def test_two_sources_moving_together_are_moved_in_the_same_frame(self):
+        self.during("split")
+        self.assertEqual(self.obs.batches, [["SetSceneItemTransform"] * 2] * moves.STEPS)
+
+    def test_a_slow_obs_skips_ahead_instead_of_taking_longer(self):
+        ticks = [0.0]
+        self.made.clock = lambda: ticks[0]
+        self.made.sleep = lambda seconds: ticks.__setitem__(0, ticks[0] + max(seconds, 0.1))      # each answer takes a tenth
+        self.during("split")
+        self.assertLess(len(self.obs.batches), 10)
+        self.assertLess(ticks[0], moves.SLIDE + 0.25, "not 36 steps of a tenth each")
+        self.assertEqual(self.obs.find(2)["sceneItemTransform"]["positionX"], 480.0, "and it still arrives")
+
+    def test_a_scene_gone_from_obs_does_not_stop_the_others_being_put_back(self):
+        before = self.obs.places()
+        self.made.start("split")
+        self.made.remember("Old name", {"name": "split", "items": [], "seam": None})
+        self.made.remember("Gaming", self.made.layouts()["Gaming"])
+        self.assertTrue(self.made.put_back())
+        self.assertEqual((self.obs.places(), self.made.layouts()), (before, {}))
+        self.assertIn("Old name is no longer a scene", self.made.problem)
+
+    def test_what_you_moved_by_hand_is_left_where_you_put_it(self):
+        before = self.obs.places()
+        self.made.start("split")
+        self.obs.find(1)["sceneItemTransform"].update(positionX=321.0, positionY=123.0)
+        self.made.back()
+        self.assertEqual(self.obs.find(1)["sceneItemTransform"]["positionX"], 321.0)
+        self.assertEqual(self.obs.places()["Game"], before["Game"], "the rest still goes back")
+        self.assertIn("Media in Gaming had been moved by hand", self.made.problem)
+
+    def test_a_hand_moved_source_is_where_it_goes_back_to_after_the_next_move(self):
+        self.made.start("split")
+        self.obs.find(2)["sceneItemTransform"].update(positionX=700.0)
+        self.made.start("stack")
+        self.made.back()
+        self.assertEqual(self.obs.find(2)["sceneItemTransform"]["positionX"], 700.0)
+
+    def test_a_move_can_send_the_camera_somewhere_and_back_returns_it(self):
+        self.stage_up()
+        before = self.obs.places()
+        self.lists(cam="top-right")
+        self.made.start("split")
+        x, y = moves.rect(self.obs.find(3)["sceneItemTransform"])[:2]
+        self.assertEqual((x, round(y, 1)), (1651.2, 163.8))
+        self.assertGreater(self.obs.find(3)["sceneItemIndex"], self.obs.find(1)["sceneItemIndex"])
+        self.made.start("pip")
+        self.made.back()
+        self.assertEqual((self.obs.places(), self.made.problem), (before, ""))
+
+    def test_one_go_sets_a_scene_up(self):
+        self.made.save({"scene": "Gaming", "rows": []})
+        self.made.setup("Gaming", "Game", "Media")
+        self.assertEqual([(r["name"], r["a"], r["b"]) for r in self.made.config()["scenes"]["Gaming"]], [(m, "", "Media") for m in moves.MOVES])
+        self.made.setup("Gaming", "Game", "Media")
+        self.assertEqual(len(self.made.config()["scenes"]["Gaming"]), len(moves.MOVES), "nothing is added twice")
+        with self.assertRaisesRegex(ValueError, "two different"):
+            self.made.setup("Gaming", "Game", "Game")
+        self.made.save({"rename": "Gaming", "to": "Playing"})
+        self.assertEqual((list(self.made.config()["scenes"]), self.made.stage("Playing")["main"]), (["Playing"], "Game"))
+        self.made.save({"forget": "Playing"})
+        self.assertEqual(self.made.config()["scenes"], {})
+
     def test_if_obs_goes_away_the_note_is_kept_and_used_later(self):
         before = self.obs.places()
-        self.during("tiny")
+        self.during("squeeze")
         self.obs.away = True
         self.assertFalse(self.made.put_back())
-        self.assertIn("not been put back", self.made.problem)
+        self.assertIn("put back yet", self.made.problem)
         again = moves.Moves(self.made.settings, Document(self.where / "moves.json"), self.obs, sleep=lambda s: None, background=False)
         self.obs.away = False
         self.assertTrue(again.put_back())
@@ -365,7 +451,7 @@ class Held(helpers.Case):
 
     def test_one_layout_goes_straight_to_the_next_and_back_is_still_the_start(self):
         before = self.obs.places()
-        for move in ("split", "stack", "pip", "squeeze", "drop", "tiny", "upside", "split", "pip", "split"):
+        for move in ("split", "stack", "pip", "squeeze", "split", "pip", "split"):
             self.made.start(move)
             self.assertEqual((self.made.status()["moved"], self.made.problem), ({"Gaming": move}, ""), move)
         self.assertEqual(self.obs.find(2)["sceneItemTransform"]["positionX"], 480.0)
@@ -390,9 +476,10 @@ class Held(helpers.Case):
     def test_what_the_new_layout_does_not_use_is_put_back(self):
         before = self.obs.places()
         self.made.start("split")
-        self.made.start("tiny")
+        self.lists(b="Camera")
+        self.made.start("split")
         self.assertEqual(self.obs.places()["Media"], before["Media"])
-        self.assertEqual([one["name"] for one in self.made.layouts()["Gaming"]["items"]], ["Game"])
+        self.assertEqual([one["name"] for one in self.made.layouts()["Gaming"]["items"]], ["Game", "Camera"])
 
     def test_a_timed_move_returns_to_the_layout_before_it(self):
         self.made.start("split")

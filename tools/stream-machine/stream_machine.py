@@ -709,6 +709,16 @@ class App:
     def stage_url(self):
         return f"http://127.0.0.1:{self.port}/stage"
 
+    def setup_scene(self, scene, main, other, edge, background):
+        """Gets a scene ready for moves in one go: its list, and the edge and background overlays as sources in it."""
+        size = self.moves.sources(scene)
+        self.moves.setup(scene, main, other)
+        for ident in (background, edge):
+            if ident:
+                self.add_to_obs(ident, scene, size["width"], size["height"])
+        if background:
+            self.moves.lower(scene, f"SM {self.instance(background)['name']}")
+
     def add_to_obs(self, ident, scene, width, height):
         if self.canvases.has(str(ident)):
             name, url = f"SM {self.canvases.get(ident)['name']}", self.canvas_url(ident)

@@ -603,6 +603,9 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["moves", "fill"]:
             app.moves.fill_screen()
             return self.json(app.moves.status())
+        if rest == ["moves", "setup"]:
+            app.setup_scene(str(sent.get("scene", "")), str(sent.get("main", "")), str(sent.get("other", "")), sent.get("edge"), sent.get("background"))
+            return self.json(app.moves.status())
         if rest == ["moves", "swipe"]:
             app.moves.swipe(str(sent.get("direction", "")))
             return self.json(app.moves.status())

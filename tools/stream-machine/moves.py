@@ -18,10 +18,6 @@ MOVES = {
     "stack": "Stacked: A on top, B underneath",
     "pip": "Picture in picture: B full screen, A in a corner",
     "squeeze": "TV squeeze: A shrinks, with B as the backdrop around it",
-    "drop": "Drop down: A slides down to show B as a banner above it",
-    "tiny": "Chat's mischief: A goes tiny",
-    "upside": "Chat's mischief: A turns upside down",
-    "spin": "Chat's mischief: A spins",
 }
 CORNERS = ("bottom-right", "bottom-left", "top-right", "top-left")
 NAME = re.compile(r"[a-z0-9_-]{1,30}")
@@ -39,7 +35,7 @@ NO_SLIDE = "OBS has no Slide transition yet. In OBS, under Scene Transitions, pr
 KEPT = ("positionX", "positionY", "rotation", "scaleX", "scaleY", "alignment", "boundsType", "boundsAlignment", "boundsWidth",
         "boundsHeight", "cropLeft", "cropRight", "cropTop", "cropBottom", "cropToBounds")
 SLIDE = 0.6                  # seconds to get there, and to get back
-STEPS = 24
+STEPS = 36                   # one for each frame at 60 a second
 LONGEST = 600
 
 
@@ -69,6 +65,20 @@ def restorable(transform):
     return kept
 
 
+def touched(now, placed):
+    """Whether something is somewhere other than where a layout left it, which means a person has moved it since."""
+    return bool(placed) and (any(abs(a - b) > 2 for a, b in zip(now[:4], placed[:4])) or abs(now[4] - placed[4]) > 1)
+
+
+def together(obs, requests):
+    """Does them in one frame where the connection can, and one after another where it cannot."""
+    if len(requests) > 1 and hasattr(obs, "batch"):
+        obs.batch(requests)
+    else:
+        for kind, data in requests:
+            obs.ask(kind, data)
+
+
 def between(start, end, share):
     eased = share * share * (3 - 2 * share)
     return tuple(a + (b - a) * eased for a, b in zip(start, end))
@@ -81,7 +91,7 @@ def corner(where, width, height):
     return (x, y, wide, high, 0)
 
 
-def plan(move, config, width, height, now):
+def plan(move, config, width, height):
     """What goes where: {"a": place, "b": place}, and who is lifted above whom."""
     whole, mid = (width / 2, height / 2, width, height, 0), (width / 2, height / 2)
     flip = config["side"] == "right"
@@ -92,17 +102,7 @@ def plan(move, config, width, height, now):
         return {"a": (mid[0], height * 0.25, width, height / 2, 0), "b": (mid[0], height * 0.75, width, height / 2, 0)}, None
     if move == "pip":
         return {"b": whole, "a": corner(config["corner"], width, height)}, ("a", "b")
-    if move == "squeeze":
-        return {"a": (width * 0.39, height * 0.39, width * 0.78, height * 0.78, 0), "b": whole}, ("a", "b")
-    if move == "drop":
-        x, y, wide, high, turn = now["a"]
-        return {"a": (x, y + height * 0.18, wide, high, turn), "b": (mid[0], height * 0.09, width, height * 0.18, 0)}, None
-    x, y, wide, high, turn = now["a"]
-    if move == "tiny":
-        return {"a": (mid[0], mid[1], width * 0.22, height * 0.22, turn)}, None
-    if move == "upside":
-        return {"a": (x, y, wide, high, turn + 180)}, None
-    return {"a": (x, y, wide * 0.7, high * 0.7, turn)}, None
+    return {"a": (width * 0.39, height * 0.39, width * 0.78, height * 0.78, 0), "b": whole}, ("a", "b")
 
 
 def entry(move, config, width, height):
@@ -111,8 +111,7 @@ def entry(move, config, width, height):
     return {"split": (width * (-0.25 if flip else 1.25), height / 2, width / 2, height, 0),
             "stack": (width / 2, height * 1.25, width, height / 2, 0),
             "pip": (width * 1.5, height / 2, width, height, 0),
-            "squeeze": (width / 2, height / 2, width, height, 0),      # a backdrop: it is there already as the game shrinks
-            "drop": (width / 2, -height * 0.09, width, height * 0.18, 0)}.get(move)
+            "squeeze": (width / 2, height / 2, width, height, 0)}.get(move)   # a backdrop: there already as A shrinks
 
 
 def edges(move, config, places, width, height):
@@ -131,8 +130,6 @@ def edges(move, config, places, width, height):
             lines.append({"flat": False, "before": False, "at": (x - wide / 2) / width})
         elif move == "stack":
             lines.append({"flat": True, "before": False, "at": (y - high / 2) / height})
-        elif move == "drop":
-            lines.append({"flat": True, "before": True, "at": (y + high / 2) / height})
     return [dict(line, at=round(max(0.0, min(1.0, line["at"])), 4)) for line in lines]
 
 
@@ -176,11 +173,8 @@ def row(sent):
     name = str(sent.get("name") or sent["move"]).strip().lower().replace(" ", "-")
     if not NAME.fullmatch(name) or name in ("back", "cam") or name.startswith(("swipe", "cam-")):
         raise ValueError(f"{name} cannot be a name. Use letters, numbers and hyphens, and not the words back, swipe or cam.")
-    seconds = sent.get("seconds") or 0
-    if not isinstance(seconds, int) or seconds and not 3 <= seconds <= LONGEST:
-        raise ValueError(f"{name}: give from 3 to {LONGEST} seconds, or leave it empty for the move to stay.")
     return {"name": name, "move": sent["move"], "a": str(sent.get("a", "")).strip()[:200], "b": str(sent.get("b", "")).strip()[:200],
-            "seconds": seconds, "side": "right" if sent.get("side") == "right" else "left",
+            "cam": sent["cam"] if sent.get("cam") in SPOTS else "", "side": "right" if sent.get("side") == "right" else "left",
             "corner": sent["corner"] if sent.get("corner") in CORNERS else CORNERS[0]}
 
 
@@ -192,6 +186,7 @@ class Moves:
         self.one = threading.RLock()                 # one thing moving at a time
         self.playing = None                          # (name, the event that ends it), for a move with an end to it
         self.replaced = set()                        # ends belonging to moves something else has taken over from
+        self.clock = time.monotonic
         self.showing = ""                            # the scene last moved or swiped to
         self.with_ticket = {}
         self.problem = ""
@@ -200,8 +195,7 @@ class Moves:
     # ---- settings ----------------------------------------------------------------------------------------------------
 
     def config(self):
-        usual = {"on": False, "word": "!move", "fill": True, "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500,
-                 "stage": {}, "pointer": True}
+        usual = {"on": False, "word": "!move", "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500, "stage": {}}
         return dict(usual, **self.settings.get("moves", {}))
 
     def names(self, config=None):
@@ -238,9 +232,16 @@ class Moves:
             if twice:
                 raise ValueError(f"Two moves in {scene} are called {twice}.")
             kept["scenes"] = {name: list_ for name, list_ in dict(kept["scenes"], **{scene: made}).items() if list_}
-        for key in ("on", "fill", "pointer"):
-            if key in sent:
-                kept[key] = sent[key] is True
+        if "on" in sent:
+            kept["on"] = sent["on"] is True
+        if "forget" in sent or "rename" in sent:       # for a scene since renamed or removed in OBS
+            old, new = str(sent.get("rename") or sent.get("forget"))[:200], str(sent.get("to", ""))[:200]
+            for key in ("scenes", "stage"):
+                held = dict(kept[key])
+                found = held.pop(old, None)
+                if found and "rename" in sent and new and new not in held:
+                    held[new] = found
+                kept[key] = held
         if "word" in sent:
             word = str(sent["word"]).strip().lower()[:30]
             if not word.startswith("!") or len(word) < 2 or " " in word:
@@ -354,19 +355,16 @@ class Moves:
                         if ended.wait(0.2):
                             return
                 try:
+                    self.problem = ""
                     found = self.obs.run(lambda obs: self.go(obs, name, config))
                 finally:
                     if queue and self.turns:
                         self.turns.done(who)
-                self.problem = ""
-                hold = LONGEST if going_with else seconds or found["seconds"]
-                if found["move"] != "spin" and not hold:
+                hold = LONGEST if going_with else seconds
+                if not hold:
                     return
                 self.playing = (name, ended)
-            if found["move"] == "spin":                      # a spin is something that happens, not a place to be
-                self.obs.run(lambda obs: self.spin(obs, found, min(hold or 6, 12), ended))
-            else:
-                ended.wait(max(3, min(LONGEST, int(hold))))
+            ended.wait(max(3, min(LONGEST, int(hold))))
             with self.one:
                 if ended in self.replaced:
                     return
@@ -423,21 +421,31 @@ class Moves:
         move, config = one["move"], dict(config, side=one["side"], corner=one["corner"])
         old = self.layouts().get(scene) or {}
         first = {item["id"]: item for item in old.get("items", [])}       # how each was before any move
+        placed = old.get("placed") or {}
+        self.bring_camera(obs, scene, one, config, found)
+        # Anything moved by hand since the last layout is where it belongs now, and that is what it goes back to.
+        for ident in list(first):
+            live = obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident})["sceneItemTransform"] if str(ident) in placed else None
+            if live and touched(rect(live), placed[str(ident)]):
+                del first[ident]
         shown = {found[part]["id"]: found[part]["enabled"] for part in found}
         current = {part: rect(found[part]["transform"]) for part in found}
         for part in found:
             if found[part]["id"] in first:
                 found[part] = dict(first[found[part]["id"]], part=part)
-        now = {part: rect(found[part]["transform"]) for part in found}
-        planned, lift = plan(move, config, width, height, now)
+        planned, lift = plan(move, config, width, height)
         places = {part: place for part, place in planned.items() if part in found}
+        if "cam" in found:
+            aspect = current["cam"][3] / current["cam"][2] if current["cam"][2] else 9 / 16
+            wide = width * self.stage(scene, config)["size"] / 100
+            places["cam"] = spot_place(one["cam"], width, height, wide, wide * aspect)
         ids = {part: found[part]["id"] for part in places}
         leaving = [item for ident, item in first.items() if ident not in ids.values()]
         coming = entry(move, config, width, height)
         already = "b" in places and ids["b"] in first and shown[ids["b"]]
         if coming and "b" in places:
             found["b"]["from"] = list(coming)
-        fill = config["fill"]
+        fill = True                          # trimmed to fill, so there are no black bars
         # The seam is worked out even with nothing chosen to fill the space, so the edge still leads the way.
         seam = {"move": move, "side": config["side"], "size": [width, height],
                 "from": list(current["b"] if already else coming) if coming else None,
@@ -466,7 +474,11 @@ class Moves:
             ends[key] = tuple(item["from"]) if item.get("from") else rect(item["transform"])
         for item in sorted(first.values(), key=lambda item: item["index"]):      # the last layout's lifting is undone
             obs.ask("SetSceneItemIndex", {"sceneName": scene, "sceneItemId": item["id"], "sceneItemIndex": item["index"]})
-        self.keep_on_top(obs, scene, config, ids.values())
+        self.keep_on_top(obs, scene, config, [ids[part] for part in ids if part != "cam"])
+        if "cam" in ids:
+            for part in ("a", "b"):
+                if part in ids:
+                    self.over(obs, scene, ids["cam"], ids[part])
         follow = lambda share: self.seam_at(seam, share)
         if move in IN_TURN and lift and lift[0] in places and lift[1] in places:
             small, big = lift
@@ -482,9 +494,20 @@ class Moves:
                 self.over(obs, scene, ids[lift[0]], ids[lift[1]])
             self.slide(obs, scene, ids, starts, ends, fill, follow)
         self.leave(obs, scene, leaving)
-        self.remember(scene, kept)
-        return {"scene": scene, "items": found, "places": places, "move": move, "seconds": one["seconds"],
+        self.remember(scene, dict(kept, placed={str(ids[part]): list(places[part]) for part in places}))
+        return {"scene": scene, "items": found, "places": places, "move": move,
                 "previous": old.get("name", "") if old.get("name") != one["name"] else ""}
+
+    def bring_camera(self, obs, scene, one, config, found):
+        """Adds the camera to what a move acts on, where the move says which spot it should go to."""
+        name = self.stage(scene, config)["camera"]
+        if not one["cam"] or not name or name in (one["a"], one["b"]):
+            return
+        item = next((i for i in obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or [] if i.get("sourceName") == name), None)
+        if item:
+            transform = obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["sceneItemId"]})["sceneItemTransform"]
+            found["cam"] = {"part": "cam", "id": item["sceneItemId"], "name": name, "transform": transform,
+                            "index": item.get("sceneItemIndex", 0), "enabled": item.get("sceneItemEnabled", True)}
 
     def leave(self, obs, scene, items):
         """Puts sources exactly as they were before any move touched them."""
@@ -529,6 +552,23 @@ class Moves:
         else:
             work()
 
+    def setup(self, scene, main, other):
+        """Names a scene's main content and gives it the usual moves between that and another source."""
+        if not main or not other or main == other:
+            raise ValueError("Choose two different sources: the main content, and what the moves bring in.")
+        self.save({"scene": scene, "stage": {"main": main}})
+        rows = self.config()["scenes"].get(scene, [])
+        have = {one["name"] for one in rows}
+        self.save({"scene": scene, "rows": rows + [{"name": move, "move": move, "a": "", "b": other} for move in MOVES if move not in have]})
+
+    def lower(self, scene, name):
+        """Puts a source at the very bottom of a scene, under everything else."""
+        def work(obs):
+            item = next((i for i in obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or [] if i.get("sourceName") == name), None)
+            if item:
+                obs.ask("SetSceneItemIndex", {"sceneName": scene, "sceneItemId": item["sceneItemId"], "sceneItemIndex": 0})
+        self.obs.run(work)
+
     def part_of_stage(self, obs, config, part):
         scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
         name = self.stage(scene, config)[part]
@@ -566,7 +606,7 @@ class Moves:
         crop = bool(transform.get("cropToBounds"))
         for step in range(1, LIFT + CARRY + DROP + 1):
             place, held = carried(start, end, step)
-            self.show_edge([{"grab": outline(place, width, height)["box"], "turn": round(place[4], 2), "held": held, "pointer": config["pointer"]}])
+            self.show_edge([{"grab": outline(place, width, height)["box"], "turn": round(place[4], 2), "held": held}])
             obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident, "sceneItemTransform": frame(place, crop)})
             self.sleep(0.025)
         obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident, "sceneItemTransform": frame(end, crop)})
@@ -581,7 +621,7 @@ class Moves:
         self.let_go(scene, ident)
         whole = (width / 2, height / 2, width, height, 0)
         start = rect(transform)
-        self.slide(obs, scene, {"main": ident}, {"main": start if start[2] and start[3] else whole}, {"main": whole}, config["fill"])
+        self.slide(obs, scene, {"main": ident}, {"main": start if start[2] and start[3] else whole}, {"main": whole}, True)
         self.keep_on_top(obs, scene, config, [ident])
 
     def over(self, obs, scene, above, below):
@@ -600,49 +640,64 @@ class Moves:
         self.show_edge(edges(seam["move"], seam, places, *seam["size"]))
 
     def slide(self, obs, scene, ids, starts, ends, fill=False, each=None):
+        """Moves them there together. Each step is one request OBS carries out within a single frame, and steps are paced by
+        the clock, so a slow answer makes it skip ahead instead of taking longer."""
+        began = self.clock()
         for step in range(1, STEPS + 1):
+            if step < STEPS and self.clock() - began > SLIDE * (step + 1) / STEPS:
+                continue
             # The edge is told first: a browser source takes a frame or two longer to draw than OBS takes to move its sources.
             if each:
                 each(step / STEPS)
-            for part, ident in ids.items():
-                place = between(starts[part], ends[part], step / STEPS)
-                obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident, "sceneItemTransform": frame(place, fill)})
-            self.sleep(SLIDE / STEPS)
-
-    def spin(self, obs, found, seconds, ended):
-        x, y, wide, high, turn = found["places"]["a"]
-        steps = int(seconds / 0.025)
-        for step in range(1, steps + 1):
-            if ended.is_set():
-                return
-            obs.ask("SetSceneItemTransform", {"sceneName": found["scene"], "sceneItemId": found["items"]["a"]["id"],
-                                              "sceneItemTransform": {"rotation": turn + (step * 0.025 * 180) % 360}})
-            self.sleep(0.025)
+            together(obs, [("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident, "sceneItemTransform":
+                                                      frame(between(starts[part], ends[part], step / STEPS), fill)}) for part, ident in ids.items()])
+            self.sleep(max(0.0, began + SLIDE * step / STEPS - self.clock()))
 
     def put_back(self, scene="", slide=False):
-        """Returns one scene, or every moved scene, to how it was. False if OBS would not answer, and the note is kept."""
+        """Returns one scene, or every moved scene, to how it was. A scene that has gone from OBS is forgotten. False if
+        anything could not be done, and what it needs is kept."""
         with self.one:
-            for name in [scene] if scene else list(self.layouts()):
-                kept = self.layouts().get(name)
-                if not kept:
+            wanted = [name for name in ([scene] if scene else list(self.layouts())) if name in self.layouts()]
+            if not wanted:
+                return True
+            try:
+                there = self.obs.run(lambda obs: [s.get("sceneName") for s in obs.ask("GetSceneList").get("scenes") or []])
+            except ValueError as error:
+                self.show_edge([])
+                self.problem = f"Nothing has been put back yet. {error}"
+                return False
+            told, done = [], True
+            for name in wanted:
+                kept = self.layouts()[name]
+                if name not in there:
+                    self.remember(name, None)
+                    told.append(f"{name} is no longer a scene in OBS, so there was nothing to put back there.")
                     continue
                 try:
-                    self.obs.run(lambda obs: self.restore(obs, name, kept, slide))
+                    left = self.obs.run(lambda obs: self.restore(obs, name, kept, slide))
                 except ValueError as error:
-                    self.show_edge([])
-                    self.problem = f"The scene {name} has not been put back yet. {error}"
-                    return False
+                    told.append(f"{name} has not been put back yet. {error}")
+                    done = False
+                    continue
+                if left:
+                    told.append(f"{', '.join(left)} in {name} had been moved by hand since, so was left where you put it.")
                 self.remember(name, None)
                 self.showing = name
-                self.show_edge([])
-            self.problem = ""
-            return True
+            self.show_edge([])
+            self.problem = " ".join(told)
+            return done
 
     def restore(self, obs, scene, kept, slide):
         here = {i.get("sceneItemId"): str(i.get("sourceName", "")) for i in
                 obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []}
         found = [one for one in kept["items"] if here.get(one["id"]) == one["name"]]     # one since removed is left alone
-        seam = kept.get("seam")
+        seam, placed, left = kept.get("seam"), kept.get("placed") or {}, []
+        for one in list(found):
+            if str(one["id"]) in placed:
+                live = obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": one["id"]})["sceneItemTransform"]
+                if touched(rect(live), placed[str(one["id"])]):
+                    found.remove(one)
+                    left.append(one["name"])
         if slide and found:
             ids, starts = {}, {}
             for number, one in enumerate(found):
@@ -655,17 +710,18 @@ class Moves:
             back = seam and dict(seam, **{"from": list(entry(seam["move"], seam, *seam["size"]) or seam["to"] or ()) or None})
             follow = lambda share: self.seam_at(back, 1 - share)
             small = next((n for n, one in enumerate(found) if one.get("part") == "a"), None)
-            if seam and seam["move"] in IN_TURN and small is not None and len(found) == 2:
-                big = 1 - small
+            big = next((n for n, one in enumerate(found) if one.get("part") == "b"), None)
+            if seam and seam["move"] in IN_TURN and small is not None and big is not None:
                 point = (starts[small][0], starts[small][1], 1, 1, 0)
                 self.slide(obs, scene, {small: ids[small]}, starts, {small: point}, fill,
                            lambda share: self.show_edge([outline(between(starts[small], point, share), *seam["size"])]))
                 self.over(obs, scene, ids[big], ids[small])
                 obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ids[small], "sceneItemTransform": restorable(found[small]["transform"])})
-                self.slide(obs, scene, {big: ids[big]}, starts, ends, fill, follow)
+                self.slide(obs, scene, {number: ident for number, ident in ids.items() if number != small}, starts, ends, fill, follow)
             else:
                 self.slide(obs, scene, ids, starts, ends, fill, follow)
         self.leave(obs, scene, found)
+        return left
 
     def back(self, every=False):
         """Put the scene showing, or every moved scene, back to how it was."""
