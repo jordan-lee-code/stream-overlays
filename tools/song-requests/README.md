@@ -32,7 +32,7 @@ From the repository root, `npm test` runs the bot's tests with everything else. 
 
 The **Queue** tab shows the song playing and the songs waiting, with who asked for each and roughly when it plays, the same as the stream overlay shows. It is the tab the app opens on once setup is complete, and the app takes you there when the bot connects, unless you have already chosen a tab. Select one or more songs and press **Remove selected** (or the Delete key), and **Skip this song** moves on from the one playing. A song you queued yourself can be removed too.
 
-Spotify cannot take a song out of its queue, so the bot marks a removed song and skips it the moment it starts, which is also how a viewer's `!sremove` and a blocked song work. The queue only shows while the bot is running. The app asks the bot for it every few seconds while the tab is showing, and leaves the bot a small file for each removal, which the bot picks up within a second or so and deletes.
+Spotify cannot take a song out of its queue, so the bot marks a removed song and skips it the moment it starts, which is also how `!sremove`, a moderator's `!sdrop` and a blocked song work. The queue only shows while the bot is running. The app asks the bot for it every few seconds while the tab is showing, and leaves the bot a small file for each removal, which the bot picks up within a second or so and deletes.
 
 ## Starting the bot
 
@@ -84,6 +84,7 @@ The broadcaster can use every command. Subscribers includes T1, T2, T3, and foun
 | `!next` | Mods, VIPs, subs, followers | Shows the next track, excluding tracks marked for skipping |
 | `!snext` | Mods | Skips the current track |
 | `!sremove` | Mods, VIPs, subs | Marks the user's most recent pending request to be skipped |
+| `!sdrop <@name or queue number>` | Mods | Removes someone else's song: that person's most recent pending request, or the song at that number in `!queue` |
 | `!pos` | Mods, VIPs, subs, followers | Shows the user's request positions in Spotify's visible queue |
 | `!queue` | Mods, VIPs, subs, followers | Shows the first five tracks, excluding tracks marked for skipping |
 | `!svol [0–100]` | Mods | Shows or sets the active device's volume when supported |
