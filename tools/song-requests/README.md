@@ -74,6 +74,8 @@ A value the app does not understand is ignored, the default is used instead, and
 
 ## Chat commands
 
+Type `help` after any command, such as `!sr help`, and the bot explains it to anyone allowed to use that command. To request a song actually called Help, include the artist, as in `!sr The Beatles - Help!`.
+
 The broadcaster can use every command. Subscribers includes T1, T2, T3, and founders with a subscriber badge. A follower can use follower commands even without a sub or VIP badge.
 
 | Command | Access | Behaviour |
@@ -84,7 +86,7 @@ The broadcaster can use every command. Subscribers includes T1, T2, T3, and foun
 | `!next` | Mods, VIPs, subs, followers | Shows the next track, excluding tracks marked for skipping |
 | `!snext` | Mods | Skips the current track |
 | `!sremove` | Mods, VIPs, subs | Marks the user's most recent pending request to be skipped |
-| `!sdrop <@name or queue number>` | Mods | Removes someone else's song: that person's most recent pending request, or the song at that number in `!queue` |
+| `!sdrop <@name, number, link or song name>` | Mods | Removes someone else's song: that person's most recent pending request, the song at that number in `!queue`, or the one matching a link or part of its name. If several songs match, it lists them and removes none |
 | `!pos` | Mods, VIPs, subs, followers | Shows the user's request positions in Spotify's visible queue |
 | `!queue` | Mods, VIPs, subs, followers | Shows the first five tracks, excluding tracks marked for skipping |
 | `!svol [0–100]` | Mods | Shows or sets the active device's volume when supported |
@@ -94,6 +96,7 @@ The broadcaster can use every command. Subscribers includes T1, T2, T3, and foun
 | `!playlist` | Everyone | Shows the current playlist's link and its name when Spotify makes the metadata available |
 | `!sblock [link or Artist - Title]` | Mods | Blocks a song from being requested. With nothing after it, blocks the song that is playing and skips it |
 | `!sunblock <link or part of the name>` | Mods | Lets a blocked song be requested again |
+| `!scommands` | Everyone | Lists the commands the person asking can use |
 
 ## Limits and blocked songs
 

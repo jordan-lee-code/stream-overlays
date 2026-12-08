@@ -262,11 +262,93 @@ class DropTests(BotCase):
 
     def test_nothing_is_removed_when_there_is_no_match(self):
         bot = self.queued()
-        self.assertIn("no pending request", self.say(bot, "9", "!sdrop nobody", mod="1"))
+        self.assertIn("no pending request", self.say(bot, "9", "!sdrop @nobody", mod="1"))
+        self.assertIn("nothing waiting matches", self.say(bot, "9", "!sdrop nobody", mod="1"))
         self.assertIn("no song at number", self.say(bot, "9", "!sdrop 0", mod="1"))
         self.assertIn("no song at number", self.say(bot, "9", "!sdrop 4", mod="1"))
         self.assertIn("followed by", self.say(bot, "9", "!sdrop", mod="1"))
         self.assertEqual(self.skipped(bot), [False, False, False])
+
+
+class DropBySongTests(BotCase):
+    def setUp(self):
+        super().setUp()
+        self.spotify_queue = FakeSpotify()
+        self.spotify_queue.queue = [track(1, "Kesha", "Animals"), track(2, "Adele", "Hello"),
+                                    track(3, "The Beatles", "Hello Goodbye"), track(4, "Beyonc\u00e9", "Halo"),
+                                    track(5, "\u7c73\u6d25\u7384\u5e2b", "\u611f\u96fb")]
+        self.dropper = self.bot(self.spotify_queue)
+
+    def drop(self, what):
+        answer = self.say(self.dropper, "9", "!sdrop " + what, mod="1")
+        return answer, [int(row["uri"][-22:]) for row in self.dropper.state["requests"] if row.get("skip")]
+
+    def test_part_of_a_name_removes_the_one_song_it_fits(self):
+        self.assertEqual(self.drop("anim")[1], [1])
+
+    def test_an_exact_title_wins_over_a_longer_one(self):
+        self.assertEqual(self.drop("hello")[1], [2])
+
+    def test_a_name_that_fits_several_songs_removes_none(self):
+        answer, removed = self.drop("hel")
+        self.assertIn("2. Adele - Hello", answer)
+        self.assertIn("3. The Beatles", answer)
+        self.assertEqual(removed, [])
+
+    def test_accents_are_forgiven_and_other_alphabets_still_match(self):
+        self.assertEqual(self.drop("beyonce halo")[1], [4])
+        self.assertEqual(self.drop("\u611f\u96fb")[1], [4, 5])
+
+    def test_punctuation_alone_matches_nothing(self):
+        self.assertEqual(self.drop("???")[1], [])
+
+    def test_a_spotify_link_removes_that_track(self):
+        self.assertEqual(self.drop(f"https://open.spotify.com/track/{3:022d}?si=x")[1], [3])
+
+    def test_a_link_to_a_song_that_is_not_waiting_removes_nothing(self):
+        answer, removed = self.drop(f"https://open.spotify.com/track/{77:022d}")
+        self.assertIn("nothing waiting matches", answer)
+        self.assertEqual(removed, [])
+
+    def test_a_link_from_another_service_is_matched_by_artist_and_title(self):
+        self.dropper.youtube_info = lambda _video: {"title": "Kesha - Animals (Official Video)", "author_name": "Kesha"}
+        self.assertEqual(self.drop("https://youtu.be/abcdefghijk")[1], [1])
+
+    def test_a_link_we_cannot_read_says_so(self):
+        answer, removed = self.drop("https://tidal.com/track/1")
+        self.assertIn("can't read", answer)
+        self.assertEqual(removed, [])
+
+
+class HelpTests(BotCase):
+    def test_a_viewer_is_only_told_about_commands_they_can_use(self):
+        answer = self.say(self.bot(), "7", "!scommands")
+        self.assertIn("!sr", answer)
+        self.assertNotIn("!sdrop", answer)
+        self.assertNotIn("!sremove", answer)
+
+    def test_a_mod_is_told_about_every_command(self):
+        answer = self.say(self.bot(), "9", "!scommands", mod="1")
+        for command in sr.PERMISSIONS:
+            self.assertIn(command, answer)
+
+    def test_every_command_explains_itself_and_does_nothing_else(self):
+        spotify = FakeSpotify()
+        bot = self.bot(spotify)
+        for command in sr.PERMISSIONS:
+            answer = self.say(bot, "9", command + " HELP", mod="1")
+            self.assertIn(command, answer)
+            self.assertTrue(answer.startswith("@viewer9 "))
+        self.assertEqual((spotify.queue, bot.state["requests"], bot.state["enabled"]), ([], [], True))
+
+    def test_help_is_only_for_people_allowed_to_use_the_command(self):
+        self.assertIn("permission", self.say(self.bot(), "7", "!sdrop help"))
+
+    def test_asking_for_help_does_not_hold_up_the_next_request(self):
+        bot = self.bot()
+        tags = {"user-id": "7", "badges": ""}
+        bot.handle(tags, "viewer7", "!sr help")
+        self.assertIn("added", bot.handle(tags, "viewer7", "!sr a song"))
 
 
 class HelperTests(unittest.TestCase):
