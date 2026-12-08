@@ -36,7 +36,7 @@ HELIX = "https://api.twitch.tv/helix"
 LOG = logging.getLogger("song-requests")
 PERMISSIONS = {
     "!sr": "follower", "!pick": "everyone", "!song": "everyone", "!next": "follower",
-    "!snext": "mod", "!sremove": "supporter", "!pos": "follower",
+    "!snext": "mod", "!sremove": "supporter", "!sdrop": "mod", "!pos": "follower",
     "!queue": "follower", "!svol": "mod", "!splay": "mod",
     "!spause": "mod", "!togglesr": "mod", "!playlist": "everyone",
     "!sblock": "mod", "!sunblock": "mod",
@@ -70,6 +70,9 @@ REPLIES = {
     "!snext": {"skipped": "/me @{user} skipped the current song."},
     "!sremove": {"removed": "/me @{user} your previous request ({song}) will be skipped.",
                  "empty": "@{user} you don't have a pending request to remove."},
+    "!sdrop": {"removed": "/me @{user} removed {song}, so it will be skipped.",
+               "no_request": "@{user} {target} has no pending request to remove.",
+               "no_position": "@{user} there's no song at number {number} in the queue."},
     "!pos": {"positions": "/me @{user} {positions}",
              "empty": "/me @{user} you have no requests visible in Spotify's upcoming queue."},
     "!queue": {"queue": "/me {queue}", "empty": "/me The queue is empty."},
@@ -1139,7 +1142,7 @@ class Bot:
                 return self.reply(command, "link_only", user=user, url=link)
             return self.reply(command, "playing", user=user, name=playlist.get("name", "Playlist"), url=link)
 
-        current, upcoming = self.playback_queue(fresh=command == "!sremove")
+        current, upcoming = self.playback_queue(fresh=command in {"!sremove", "!sdrop"})
         self.reconcile(current, upcoming)
         records = self.state["requests"]
         if command == "!song":
@@ -1157,9 +1160,11 @@ class Bot:
             self.persist()
             self.skip_check = 0
             return self.reply(command, "removed", user=user, song=record["label"])
-        mine = {row["uri"] for row in records if row["user_id"] == user_id and not row.get("skip")}
         skipped = {row["uri"] for row in records if row.get("skip")}
         visible = [item for item in upcoming if item["uri"] not in skipped]
+        if command == "!sdrop":
+            return self.drop(user, argument, visible)
+        mine = {row["uri"] for row in records if row["user_id"] == user_id and not row.get("skip")}
         if command == "!next":
             if visible:
                 return self.reply(command, "next", user=user, song=track_label(visible[0]))
@@ -1171,6 +1176,28 @@ class Bot:
                               positions=" | ".join(positions))
         summary = " | ".join(f"{i}. {track_label(track)}" for i, track in enumerate(visible[:5], 1))
         return self.reply(command, "queue" if summary else "empty", queue=summary)
+
+    def drop(self, user, argument, visible):
+        """Remove someone else's song. A number is a place in the list !queue shows, and anything else is a name, which
+        takes that person's most recent request, the same one their own !sremove would."""
+        if not argument:
+            name = self.commands["!sdrop"]["name"]
+            raise ChatError(f"Use {name} followed by @name or the song's number in the queue.")
+        if re.fullmatch(r"[0-9]{1,3}", argument):
+            number = int(argument)
+            if not 1 <= number <= len(visible):
+                return self.reply("!sdrop", "no_position", user=user, number=number)
+            uri, label = visible[number - 1]["uri"], track_label(visible[number - 1])
+        else:
+            target = argument.split()[0].lstrip("@")
+            record = next((row for row in reversed(self.state["requests"])
+                           if row["user"].casefold() == target.casefold()
+                           and not row.get("started") and not row.get("skip")), None)
+            if not record:
+                return self.reply("!sdrop", "no_request", user=user, target=target)
+            uri, label = record["uri"], record["label"]
+        self.remove_song(uri, label)
+        return self.reply("!sdrop", "removed", user=user, song=label)
 
     def remove_song(self, uri, label=""):
         """Take a song out of the queue. Spotify has no way to remove one, so it is marked, and skipped the moment it starts, which
@@ -1185,7 +1212,7 @@ class Bot:
         self.skip_check = 0
         self.feed_built = 0.0
         self.cache.pop("queue", None)
-        LOG.info("Removed from the queue from the app: %s", label or uri)
+        LOG.info("Removed from the queue: %s", label or uri)
 
     def skip_song(self):
         self.sp("/me/player/next", "POST")

@@ -227,6 +227,48 @@ class ChoiceTests(BotCase):
         self.assertTrue(self.say(self.bot(), "7", "!pick 1"))
 
 
+class DropTests(BotCase):
+    def queued(self):
+        bot = self.bot()
+        self.accepted(bot, "7", 2)
+        self.accepted(bot, "8", 1)
+        return bot
+
+    def skipped(self, bot):
+        return [bool(row.get("skip")) for row in bot.state["requests"]]
+
+    def test_a_mod_removes_the_named_persons_latest_request(self):
+        bot = self.queued()
+        self.assertIn("removed", self.say(bot, "9", "!sdrop @Viewer7", mod="1"))
+        self.assertEqual(self.skipped(bot), [False, True, False])
+
+    def test_the_broadcaster_removes_a_song_by_its_number(self):
+        bot = self.queued()
+        self.assertIn("removed", self.say(bot, CHANNEL_ID, "!sdrop 3"))
+        self.assertEqual(self.skipped(bot), [False, False, True])
+
+    def test_a_song_nobody_requested_can_be_removed_by_its_number(self):
+        spotify = FakeSpotify()
+        spotify.queue.append(track(5))
+        bot = self.bot(spotify)
+        self.say(bot, "9", "!sdrop 1", mod="1")
+        self.assertEqual([(row["uri"], row["skip"]) for row in bot.state["requests"]], [(track(5)["uri"], True)])
+
+    def test_viewers_vips_and_subs_cannot_use_it(self):
+        bot = self.queued()
+        for badges in ("", "vip/1", "subscriber/1"):
+            self.assertIn("permission", self.say(bot, "8", "!sdrop viewer7", badges=badges))
+        self.assertEqual(self.skipped(bot), [False, False, False])
+
+    def test_nothing_is_removed_when_there_is_no_match(self):
+        bot = self.queued()
+        self.assertIn("no pending request", self.say(bot, "9", "!sdrop nobody", mod="1"))
+        self.assertIn("no song at number", self.say(bot, "9", "!sdrop 0", mod="1"))
+        self.assertIn("no song at number", self.say(bot, "9", "!sdrop 4", mod="1"))
+        self.assertIn("followed by", self.say(bot, "9", "!sdrop", mod="1"))
+        self.assertEqual(self.skipped(bot), [False, False, False])
+
+
 class HelperTests(unittest.TestCase):
     def test_spotify_track_links(self):
         ident = "3439OLNIeD3y68kVuoZUO5"

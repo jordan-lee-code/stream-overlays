@@ -33,7 +33,7 @@ LEVELS = dict(zip(ACCESS, (
 )))
 LABELS = {
     "!sr": "Request a song", "!pick": "Choose a search result", "!song": "Current song", "!next": "Next in queue",
-    "!snext": "Skip current song", "!sremove": "Remove own request",
+    "!snext": "Skip current song", "!sremove": "Remove own request", "!sdrop": "Remove someone's song",
     "!pos": "Request positions", "!queue": "Show queue", "!svol": "Spotify volume",
     "!splay": "Resume playback", "!spause": "Pause playback", "!togglesr": "Toggle requests",
     "!playlist": "Current playlist", "!sblock": "Block a song", "!sunblock": "Unblock a song",
