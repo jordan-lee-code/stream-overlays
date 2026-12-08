@@ -37,6 +37,7 @@ LABELS = {
     "!pos": "Request positions", "!queue": "Show queue", "!svol": "Spotify volume",
     "!splay": "Resume playback", "!spause": "Pause playback", "!togglesr": "Toggle requests",
     "!playlist": "Current playlist", "!sblock": "Block a song", "!sunblock": "Unblock a song",
+    "!scommands": "List commands",
 }
 
 
@@ -311,6 +312,51 @@ class Banner(tk.Canvas):
             pass
 
 
+class Scroller(ttk.Frame):
+    """A part of the window that scrolls when there is more in it than fits. Put widgets in .body."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        canvas = self.canvas = tk.Canvas(self, height=1, bg=ttk.Style().lookup("TFrame", "background"),
+                                         highlightthickness=0, yscrollincrement=20)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(self, orient="vertical", command=canvas.yview)
+        scroll.grid(row=0, column=1, sticky="ns", padx=(6, 0))
+        canvas.configure(yscrollcommand=scroll.set)
+        self.body = ttk.Frame(canvas)
+        self.inner = canvas.create_window(0, 0, window=self.body, anchor="nw")
+        canvas.bind("<Configure>", self.fit)
+        self.body.bind("<Configure>", self.fit)
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            canvas.bind_all(sequence, self.wheel, add="+")
+
+    def fit(self, _event=None):
+        canvas = self.canvas
+        canvas.itemconfigure(self.inner, width=canvas.winfo_width())
+        canvas.configure(scrollregion=(0, 0, canvas.winfo_width(), max(self.body.winfo_reqheight(), canvas.winfo_height())))
+
+    def wheel(self, event):
+        if str(event.widget).startswith(str(self) + "."):
+            self.canvas.yview_scroll(-3 if event.num == 4 or event.delta > 0 else 3, "units")
+
+    def follow_focus(self, widget=None):
+        """Keep whatever has the keyboard on screen when someone moves through with the Tab key."""
+        for child in (widget or self.body).winfo_children():
+            child.bind("<FocusIn>", self.reveal, add="+")
+            self.follow_focus(child)
+
+    def reveal(self, event):
+        canvas = self.canvas
+        top = event.widget.winfo_rooty() - self.body.winfo_rooty()
+        bottom, first = top + event.widget.winfo_height(), canvas.canvasy(0)
+        if top < first:
+            canvas.yview_moveto(top / self.body.winfo_reqheight())
+        elif bottom > first + canvas.winfo_height():
+            canvas.yview_moveto((bottom - canvas.winfo_height()) / self.body.winfo_reqheight())
+
+
 class ControlPanel:
     def __init__(self, window):
         self.window = window
@@ -378,6 +424,11 @@ class ControlPanel:
         RoundButton(toolbar, text="Copy log", command=self.copy_log).pack(side="left", padx=6)
         Label(toolbar, textvariable=self.status).pack(side="left", padx=8)
 
+        # Packed from the bottom and before the tabs, so a tall tab can never squeeze the log away.
+        self.log = tk.Text(frame, height=7, wrap="word", state="disabled", font=("Consolas", 9), bg=FIELD,
+                           fg=TEXT, insertbackground=TEXT, relief="flat", highlightthickness=0, padx=8, pady=6)
+        self.log.pack(side="bottom", fill="x")
+        Label(frame, textvariable=self.note, wraplength=700).pack(side="bottom", anchor="w", pady=(8, 4))
         tabs = ttk.Notebook(frame)
         tabs.pack(fill="both", expand=True)
         self.tabs = tabs
@@ -392,16 +443,18 @@ class ControlPanel:
         tabs.add(commands, text="Commands")
         tabs.add(blocked, text="Blocked songs")
         self.build_queue(queue_tab)
-        self.build_setup(setup)
-        self.build_startup(setup)
-        self.build_limits(limits)
+        page = Scroller(setup)
+        page.pack(fill="both", expand=True)
+        self.build_setup(page.body)
+        self.build_startup(page.body)
+        page.follow_focus()
+        numbers = Scroller(limits)
+        numbers.pack(fill="both", expand=True)
+        self.build_limits(numbers.body)
+        numbers.follow_focus()
         self.build_commands(commands)
         self.build_blocked(blocked)
 
-        Label(frame, textvariable=self.note, wraplength=700).pack(anchor="w", pady=(8, 4))
-        self.log = tk.Text(frame, height=7, wrap="word", state="disabled", font=("Consolas", 9), bg=FIELD,
-                           fg=TEXT, insertbackground=TEXT, relief="flat", highlightthickness=0, padx=8, pady=6)
-        self.log.pack(fill="x")
         self.log.tag_configure("warn", foreground=COLOURS["problem"])
         self.log.tag_configure("good", foreground=COLOURS["accent"])
         self.window.after(100, self.poll_child)
@@ -910,8 +963,10 @@ class ControlPanel:
         ttk.Combobox(editor, state="readonly", values=list(LEVELS.values()), textvariable=self.access).grid(
             row=2, column=1, sticky="ew", pady=3)
         ttk.Checkbutton(editor, text="enabled", variable=self.enabled).grid(row=3, column=1, sticky="w")
-        self.replies_frame = ttk.Frame(editor)
-        self.replies_frame.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 3))
+        editor.rowconfigure(4, weight=1)
+        self.replies = Scroller(editor)
+        self.replies.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=(6, 3))
+        self.replies_frame = self.replies.body
         self.replies_frame.columnconfigure(1, weight=1)
         actions = ttk.Frame(parent)
         actions.grid(row=1, column=0, columnspan=2, sticky="w", pady=(8, 0))
@@ -956,15 +1011,18 @@ class ControlPanel:
         for child in self.replies_frame.winfo_children():
             child.destroy()
         self.reply_vars = {}
+        self.replies.canvas.yview_moveto(0)
         for index, (name, default) in enumerate(REPLIES[key].items()):
             row = index * 2
             value = tk.StringVar(value=data["replies"][name])
             self.reply_vars[name] = value
             Label(self.replies_frame, text=name.replace("_", " ").capitalize()).grid(row=row, column=0, sticky="w", padx=(0, 8))
-            ttk.Entry(self.replies_frame, textvariable=value).grid(row=row, column=1, sticky="ew")
+            entry = ttk.Entry(self.replies_frame, textvariable=value)
+            entry.grid(row=row, column=1, sticky="ew")
             fields = ", ".join("{" + field + "}" for field in reply_fields(default))
             if fields:
                 Label(self.replies_frame, text=fields).grid(row=row + 1, column=1, sticky="w", pady=(0, 5))
+        self.replies.follow_focus()
 
     def reset_command(self):
         self.commands[self.selected] = copy.deepcopy(command_settings({})[self.selected])

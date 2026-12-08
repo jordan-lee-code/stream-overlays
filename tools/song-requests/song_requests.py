@@ -39,7 +39,7 @@ PERMISSIONS = {
     "!snext": "mod", "!sremove": "supporter", "!sdrop": "mod", "!pos": "follower",
     "!queue": "follower", "!svol": "mod", "!splay": "mod",
     "!spause": "mod", "!togglesr": "mod", "!playlist": "everyone",
-    "!sblock": "mod", "!sunblock": "mod",
+    "!sblock": "mod", "!sunblock": "mod", "!scommands": "everyone",
 }
 REPLIES = {
     "!sr": {"added": "/me {song} requested by @{user} has been added to the queue.",
@@ -72,7 +72,9 @@ REPLIES = {
                  "empty": "@{user} you don't have a pending request to remove."},
     "!sdrop": {"removed": "/me @{user} removed {song}, so it will be skipped.",
                "no_request": "@{user} {target} has no pending request to remove.",
-               "no_position": "@{user} there's no song at number {number} in the queue."},
+               "no_position": "@{user} there's no song at number {number} in the queue.",
+               "no_match": "@{user} nothing waiting matches {target}.",
+               "several": "@{user} that matches {matches}. Use the number or more of the name."},
     "!pos": {"positions": "/me @{user} {positions}",
              "empty": "/me @{user} you have no requests visible in Spotify's upcoming queue."},
     "!queue": {"queue": "/me {queue}", "empty": "/me The queue is empty."},
@@ -89,7 +91,29 @@ REPLIES = {
                 "empty": "@{user} use it with a track link or Artist - Title, or while a song is playing."},
     "!sunblock": {"removed": "/me {song} can be requested again.",
                   "missing": "@{user} I couldn't find that song in the blocked list."},
+    "!scommands": {"list": "@{user} you can use {commands}. Type help after any of them to see what it does."},
 }
+HELP = {
+    "!sr": "{name} followed by a music link or Artist - Title adds a song to the queue.",
+    "!pick": "{name} followed by a number chooses one of the songs the bot offered you.",
+    "!song": "{name} shows the song playing now.",
+    "!next": "{name} shows the next song.",
+    "!snext": "{name} skips the song playing now.",
+    "!sremove": "{name} removes your most recent request that is still waiting.",
+    "!sdrop": "{name} followed by @name, a queue number, a song link or part of its name removes that song.",
+    "!pos": "{name} shows where your requests are in the queue.",
+    "!queue": "{name} shows the next few songs.",
+    "!svol": "{name} shows the volume, and {name} followed by 0 to 100 sets it.",
+    "!splay": "{name} resumes the music.",
+    "!spause": "{name} pauses the music.",
+    "!togglesr": "{name} turns song requests on or off.",
+    "!playlist": "{name} shows the playlist that is playing.",
+    "!sblock": "{name} blocks the song playing now, or the link or Artist - Title after it.",
+    "!sunblock": "{name} followed by a link or part of the name lets a blocked song be requested again.",
+    "!scommands": "{name} lists the commands you can use.",
+}
+for _command, _text in HELP.items():
+    REPLIES[_command]["help"] = "@{user} " + _text
 LIMITS = {
     "max_pending_requests": ("Most requests waiting per viewer (0 = no limit)", 3, 0, 50),
     "max_pending_vip": ("Most requests waiting per VIP (0 = no limit)", 5, 0, 50),
@@ -1077,7 +1101,8 @@ class Bot:
             command, argument = "!sr", message.strip()
         if command not in PERMISSIONS or not self.commands[command]["enabled"]:
             return
-        limiter = (user_id, command)
+        helping = not reward and argument.casefold() == "help"
+        limiter = (user_id, command, helping)  # asking for help must not hold up the request that follows it
         now = time.monotonic()
         if not reward:
             if now - self.cooldown.get(limiter, float("-inf")) < (8 if command == "!sr" else 2):
@@ -1091,6 +1116,12 @@ class Bot:
                 return self.reply("!sr", "too_new", user=user, minutes=self.limits["min_follow_minutes"])
             if not allowed:
                 return f"@{user} you don't have permission to use {self.commands[command]['name']}."
+        if helping:
+            return self.reply(command, "help", user=user, name=self.commands[command]["name"])
+        if command == "!scommands":
+            names = [row["name"] for row in self.commands.values()
+                     if row["enabled"] and self.permissions(tags, row["access"])]
+            return self.reply(command, "list", user=user, commands=", ".join(names))
         if command == "!sr":
             return self.add(user, user_id, argument, limit=self.allowance(tags, reward))
         if command == "!pick":
@@ -1178,24 +1209,66 @@ class Bot:
         return self.reply(command, "queue" if summary else "empty", queue=summary)
 
     def drop(self, user, argument, visible):
-        """Remove someone else's song. A number is a place in the list !queue shows, and anything else is a name, which
-        takes that person's most recent request, the same one their own !sremove would."""
+        """Remove someone else's song, found by its number in the list !queue shows, by who asked for it, by its link or by
+        part of its name. A name that fits several songs removes none of them, because guessing could take out the wrong one."""
         if not argument:
             name = self.commands["!sdrop"]["name"]
-            raise ChatError(f"Use {name} followed by @name or the song's number in the queue.")
+            raise ChatError(f"Use {name} followed by @name, a queue number, a song link or part of the song's name.")
         if re.fullmatch(r"[0-9]{1,3}", argument):
             number = int(argument)
             if not 1 <= number <= len(visible):
                 return self.reply("!sdrop", "no_position", user=user, number=number)
-            uri, label = visible[number - 1]["uri"], track_label(visible[number - 1])
-        else:
-            target = argument.split()[0].lstrip("@")
-            record = next((row for row in reversed(self.state["requests"])
-                           if row["user"].casefold() == target.casefold()
-                           and not row.get("started") and not row.get("skip")), None)
-            if not record:
-                return self.reply("!sdrop", "no_request", user=user, target=target)
-            uri, label = record["uri"], record["label"]
+            return self.dropped(user, visible[number - 1]["uri"], track_label(visible[number - 1]))
+        waiting = [row for row in self.state["requests"] if not row.get("started") and not row.get("skip")]
+        mention = argument.startswith("@")
+        target = argument.split()[0].lstrip("@") if mention else argument
+        record = next((row for row in reversed(waiting) if row["user"].casefold() == target.casefold()), None)
+        if record:
+            return self.dropped(user, record["uri"], record["label"])
+        if mention:
+            return self.reply("!sdrop", "no_request", user=user, target=target)
+        songs = {item["uri"]: track_label(item) for item in visible}
+        for row in waiting:  # Spotify only lists the next few songs, so a request further back is added from our own record
+            songs.setdefault(row["uri"], row["label"])
+        matches, target = self.match_songs(argument, songs)
+        if not matches:
+            return self.reply("!sdrop", "no_match", user=user, target=short(target))
+        if len(matches) > 1:
+            numbers = {item["uri"]: number for number, item in enumerate(visible, 1)}
+            shown = " | ".join((f"{numbers[uri]}. " if uri in numbers else "") + short(songs[uri]) for uri in matches[:3])
+            return self.reply("!sdrop", "several", user=user, matches=shown)
+        return self.dropped(user, matches[0], songs[matches[0]])
+
+    def match_songs(self, argument, songs):
+        """(the queued songs that fit a link or part of a name, what to call the thing that was looked for)."""
+        link = external_link(argument)
+        if link and link[0] == "short":
+            link = external_link(resolve_short(argument))
+        if link:
+            service, ident = link
+            if service in {"unsupported", "short"}:
+                raise ChatError("I can't read that link. Try the song's name or its number in the queue.")
+            info = self.cached(("link", service, ident), 3600, lambda: self.link_info(service, ident))
+            heard = link_query(service, info)[1]
+            said = f" {plain(heard)} "
+
+            def named(label):
+                artist, _, title = label.partition(" - ")
+                return all(part and f" {part} " in said for part in (plain(artist), base_title(title)))
+
+            return [uri for uri, label in songs.items() if named(label)], heard
+        ident = track_id(argument)
+        if ident:
+            return [uri for uri in songs if uri == "spotify:track:" + ident], "that link"
+        key = song_key(argument)
+        # Accents and apostrophes are forgiven, but plain() drops other alphabets entirely, so it is only used without them.
+        loose = "" if any(char.isalpha() and ord(char) > 0x2FF for char in argument) else plain(argument)
+        matches = [uri for uri, label in songs.items()
+                   if key in song_key(label) or (loose and f" {loose} " in f" {plain(label)} ")]
+        exact = [uri for uri in matches if key in (song_key(songs[uri]), song_key(songs[uri].partition(" - ")[2]))]
+        return exact or matches, argument
+
+    def dropped(self, user, uri, label):
         self.remove_song(uri, label)
         return self.reply("!sdrop", "removed", user=user, song=label)
 
