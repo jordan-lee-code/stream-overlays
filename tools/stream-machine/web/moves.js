@@ -7,6 +7,9 @@
     tiny: "Tiny", upside: "Upside down", spin: "Spin" };
   var ALONE = ["tiny", "upside", "spin"];          // the ones that only move A
 
+  var SPOTS = ["top-left", "top", "top-right", "left", "middle", "right", "bottom-left", "bottom", "bottom-right"];
+  function spotName(spot) { return spot.replace("-", " "); }
+
   // A drop down of the moves by name, for the other pages that can set one off.
   function chooser(ui, chosen, none) {
     var el = ui.el, list = el("select", { "aria-label": "Scene move" });
@@ -15,12 +18,13 @@
       list.textContent = "";
       list.appendChild(el("option", { value: "", text: none || "No scene move" }));
       names.forEach(function (name) { list.appendChild(el("option", { value: name, text: name })); });
+      SPOTS.forEach(function (spot) { list.appendChild(el("option", { value: "cam-" + spot, text: "Camera to the " + spotName(spot) })); });
       ["up", "down", "left", "right"].forEach(function (way) { list.appendChild(el("option", { value: "swipe-" + way, text: "Swipe scene " + way })); });
       list.value = value;
     }
     list.offer = fill;
     fill(chosen ? [chosen] : []);
-    ui.api("moves").then(function (d) { fill(chosen && chosen.indexOf("swipe-") !== 0 && d.names.indexOf(chosen) === -1 ? d.names.concat(chosen) : d.names); }).catch(function () {});
+    ui.api("moves").then(function (d) { fill(chosen && !/^(swipe|cam)-/.test(chosen) && d.names.indexOf(chosen) === -1 ? d.names.concat(chosen) : d.names); }).catch(function () {});
     return list;
   }
 
@@ -34,7 +38,7 @@
       return el("select", { "aria-label": label }, values.map(function (v) { return el("option", { value: v[0], text: v[1], selected: v[0] === chosen }); }));
     }
     var state = el("div"), listing = el("div"), setup = el("div"), feed = el("div");
-    var data = null, found = null, asked = "", seen = "", choosers = [];
+    var data = null, found = null, asked = "", seen = "", choosers = [], dragging = false;
     view.appendChild(el("h2", { text: "Scene moves" }));
     view.appendChild(soft("OBS slides one source aside to bring in another, then puts everything back where it was. Each scene has its own list of moves, made from the sources in it. It needs OBS connected, on the OBS page."));
     view.appendChild(state);
@@ -75,6 +79,8 @@
       picker.addEventListener("change", function () { look(picker.value === found.current ? "" : picker.value); });
       listing.appendChild(row([el("span", { text: "Scene" }), picker, button("Look again", function () { look(asked); })]));
       listing.appendChild(soft("Sources in " + scene + ": " + (found.sources.join(", ") || "none") + "."));
+      showStage(scene, here);
+      listing.appendChild(el("h3", { text: "Moves" }));
       var host = el("div");
       listing.appendChild(host);
 
@@ -85,6 +91,7 @@
           return d;
         });
       }
+      var main = (data.config.stage[scene] || {}).main;
       function sources(chosen, none, label) {
         var values = [["", none]].concat(found.sources.map(function (s) { return [s, s]; }));
         if (chosen && found.sources.indexOf(chosen) === -1) values.push([chosen, chosen + " (not in this scene)"]);
@@ -93,7 +100,7 @@
       function add(one) {
         var name = el("input", { type: "text", value: one.name, "aria-label": "Name", style: "width:120px", maxlength: 30 });
         var move = select(Object.keys(KINDS).map(function (k) { return [k, KINDS[k]]; }), one.move, "Kind of move");
-        var a = sources(one.a, "Choose A", "Source A"), b = sources(one.b, "Nothing", "Source B");
+        var a = sources(one.a, main ? "Main content (" + main + ")" : "Choose A", "Source A"), b = sources(one.b, "Nothing", "Source B");
         var side = select([["left", "A on the left"], ["right", "A on the right"]], one.side, "Side");
         var corner = select(data.corners.map(function (c) { return [c, "A " + c.replace("-", " ")]; }), one.corner, "Corner");
         var seconds = el("input", { type: "number", min: 3, max: 600, value: one.seconds || "", placeholder: "stays", "aria-label": "Seconds", style: "width:80px" });
@@ -128,6 +135,107 @@
       }, "primary")]));
       listing.appendChild(soft(here ? "Changes are kept as you make them. A move stays until you ask for another or put the scene back; give it seconds only if it should undo itself. Try really makes the move, so use it before you are live." :
         "Changes are kept as you make them. To try these, switch OBS to " + scene + " and press Look again."));
+    }
+
+    // A small picture of the screen: the main content filling it, and the camera to drag to any of nine spots.
+    function board(stage, here, drop) {
+      var at = { "top-left": [0, 0], top: [1, 0], "top-right": [2, 0], left: [0, 1], middle: [1, 1], right: [2, 1], "bottom-left": [0, 2], bottom: [1, 2], "bottom-right": [2, 2] };
+      var wide = Math.max(18, Math.min(40, stage.size)), gap = 2;
+      var screen = el("div", { role: "group", "aria-label": "Where the camera sits", style: "position:relative;width:min(480px,100%);aspect-ratio:" + found.width + "/" + found.height +
+        ";background:var(--rule);border-radius:10px;overflow:hidden;touch-action:none;user-select:none" + (here ? "" : ";opacity:.55") });
+      screen.appendChild(el("div", { "class": "soft", style: "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none", text: stage.main || "Main content" }));
+      function place(node, spot) {
+        node.style.left = [gap, 50 - wide / 2, 100 - wide - gap][at[spot][0]] + "%";
+        node.style.top = [gap * 16 / 9, 50 - wide / 2, 100 - wide - gap * 16 / 9][at[spot][1]] + "%";
+      }
+      function zone(spot) {
+        var z = el("button", { type: "button", "aria-label": "Camera to the " + spotName(spot), title: spotName(spot),
+          style: "position:absolute;width:" + wide + "%;height:" + wide + "%;border:1px dashed var(--soft);background:transparent;border-radius:6px;padding:0;min-width:0" });
+        place(z, spot);
+        z.disabled = !here;
+        z.addEventListener("click", function () { settle(spot); });
+        screen.appendChild(z);
+        return z;
+      }
+      var zones = SPOTS.map(zone);
+      var tile = el("div", { text: stage.camera, style: "position:absolute;width:" + wide + "%;height:" + wide + "%;box-sizing:border-box;border:2px solid var(--accent, #bf94ff);border-radius:6px;background:var(--card, #1d1930);" +
+        "display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;cursor:" + (here ? "grab" : "default") +
+        ";box-shadow:0 2px 6px rgba(0,0,0,.4);transition:left .35s cubic-bezier(.3,1.4,.5,1),top .35s cubic-bezier(.3,1.4,.5,1),transform .15s ease,box-shadow .15s ease" });
+      place(tile, stage.spot);
+      screen.appendChild(tile);
+      function lift(up) {
+        tile.style.transform = up ? "scale(1.12) rotate(-2deg)" : "";
+        tile.style.boxShadow = up ? "0 14px 26px rgba(0,0,0,.6)" : "0 2px 6px rgba(0,0,0,.4)";
+        tile.style.cursor = up ? "grabbing" : "grab";
+      }
+      function settle(spot) {
+        stage.spot = spot;
+        lift(false);
+        place(tile, spot);
+        drop(spot);
+      }
+      function nearest(x, y) { return SPOTS[Math.min(2, Math.floor(y * 3)) * 3 + Math.min(2, Math.floor(x * 3))]; }
+      var held = null;
+      tile.addEventListener("pointerdown", function (e) {
+        if (!here) return;
+        var box = tile.getBoundingClientRect();
+        held = { dx: e.clientX - box.left, dy: e.clientY - box.top };
+        dragging = true;
+        tile.setPointerCapture(e.pointerId);
+        tile.style.transition = "transform .15s ease, box-shadow .15s ease";
+        lift(true);
+        e.preventDefault();
+      });
+      function over(e) {
+        var r = screen.getBoundingClientRect();
+        return nearest(Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(0.999, (e.clientY - r.top) / r.height)));
+      }
+      tile.addEventListener("pointermove", function (e) {
+        if (!held) return;
+        var r = screen.getBoundingClientRect();
+        tile.style.left = (e.clientX - held.dx - r.left) / r.width * 100 + "%";
+        tile.style.top = (e.clientY - held.dy - r.top) / r.height * 100 + "%";
+        var spot = over(e);
+        zones.forEach(function (z, i) { z.style.background = SPOTS[i] === spot ? "rgba(191,148,255,.28)" : "transparent"; });
+      });
+      function release(e, cancelled) {
+        if (!held) return;
+        held = null;
+        dragging = false;
+        tile.style.transition = "left .35s cubic-bezier(.3,1.4,.5,1),top .35s cubic-bezier(.3,1.4,.5,1),transform .15s ease,box-shadow .15s ease";
+        zones.forEach(function (z) { z.style.background = "transparent"; });
+        if (cancelled) { lift(false); place(tile, stage.spot); } else settle(over(e));
+      }
+      tile.addEventListener("pointerup", function (e) { release(e, false); });
+      tile.addEventListener("pointercancel", function (e) { release(e, true); });
+      return screen;
+    }
+
+    function showStage(scene, here) {
+      var stage = Object.assign({ main: "", camera: "", size: 25, spot: "bottom-right" }, data.config.stage[scene]);
+      function pick(chosen, none, label) {
+        var values = [["", none]].concat(found.sources.map(function (s) { return [s, s]; }));
+        if (chosen && found.sources.indexOf(chosen) === -1) values.push([chosen, chosen + " (not in this scene)"]);
+        return select(values, chosen, label);
+      }
+      var main = pick(stage.main, "Choose it", "Main content"), camera = pick(stage.camera, "No camera", "Camera");
+      var size = el("input", { type: "number", min: 8, max: 60, value: stage.size, "aria-label": "Camera size", style: "width:70px" });
+      function keep() {
+        return api("moves", { scene: scene, stage: { main: main.value, camera: camera.value, size: parseInt(size.value, 10) } })
+          .then(function (d) { data = d; showList(); }).catch(function (e) { ui.failed(e); showList(); });
+      }
+      [main, camera, size].forEach(function (c) { c.addEventListener("change", keep); });
+      listing.appendChild(el("h3", { text: "What this scene is built round" }));
+      var fill = button("Fill the screen with it", function () { api("moves/fill", {}).then(showState).catch(ui.failed); });
+      fill.disabled = !here || !stage.main;
+      listing.appendChild(row([labelled("Main content", main), fill]));
+      listing.appendChild(row([labelled("Camera", camera), labelled("Size, percent of the width", size)]));
+      if (!stage.camera) return;
+      listing.appendChild(soft(here ? "Drag the camera to any of the nine spots, or click one. On stream it is picked up, carried there and dropped." :
+        "To move the camera, switch OBS to " + scene + " and press Look again."));
+      listing.appendChild(board(stage, here, function (spot) {
+        api("moves/camera", { spot: spot }).then(function (d) { showState(d); window.setTimeout(function () { api("moves").then(function (r) { data = r; showState(r); }); }, 1500); }).catch(ui.failed);
+      }));
     }
 
     function showFeed() {
@@ -176,8 +284,10 @@
       var bits = chooser(ui, config.bits), clips = chooser(ui, config.clips);
       choosers = [bits, clips];
       var on = tick("You and moderators can type a command in chat", config.on);
+      var pointer = tick("Show a pointer carrying the camera (needs the Move Edge overlay)", config.pointer);
       var word = el("input", { type: "text", value: config.word, "aria-label": "Chat word", style: "width:120px" });
       setup.appendChild(fill.node);
+      setup.appendChild(pointer.node);
       setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a bit alert plays" }), bits]));
       setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a clip shoutout plays" }), clips]));
       setup.appendChild(soft("Those make the move of that name in whichever scene is showing, for as long as the alert or clip plays, then return it to how it was. A scene without one stays as it is."));
@@ -189,7 +299,7 @@
         edged ? null : button("Add the edge", function () { api("overlays", { overlay: "move-edge" }).then(function (r) { return ui.dressNew(r.id); }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put it in OBS from its page, as large as the canvas."); ui.go("moves"); }).catch(ui.failed); })]));
       setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
       setup.appendChild(row([button("Save", function () {
-        api("moves", { fill: fill.box.checked, bits: bits.value, clips: clips.value, on: on.box.checked, word: word.value })
+        api("moves", { fill: fill.box.checked, pointer: pointer.box.checked, bits: bits.value, clips: clips.value, on: on.box.checked, word: word.value })
           .then(function (r) { data = r; ui.toast("Saved."); showState(r); showSetup(); }).catch(ui.failed);
       }, "primary")]));
     }
@@ -201,9 +311,9 @@
     // Follows OBS: a source added or the scene changed shows up by itself, but never while a box is being filled in.
     ui.onRefresh(function () {
       api("moves").then(showState).catch(function () {});
-      if (!data || listing.contains(document.activeElement)) return;
+      if (!data || dragging || listing.contains(document.activeElement)) return;
       api("moves/sources" + (asked ? "?scene=" + encodeURIComponent(asked) : "")).then(function (d) {
-        if (JSON.stringify(d) !== seen && !listing.contains(document.activeElement)) { found = d; seen = JSON.stringify(d); showList(); }
+        if (JSON.stringify(d) !== seen && !dragging && !listing.contains(document.activeElement)) { found = d; seen = JSON.stringify(d); showList(); }
       }).catch(function () {});
     });
   }

@@ -43,7 +43,15 @@
     while (lines.length > shown.length) host.removeChild(lines.pop());
     shown.forEach(function (one, i) {
       var line = lines[i], at = Number(one.at) || 0, set = line.style;
-      set.left = set.top = set.width = set.height = "";
+      set.left = set.top = set.width = set.height = set.transform = "";
+      if (one.grab) {                                       // something being carried: lifted off the screen, with a pointer
+        line.className = "me-grab" + (one.held ? " held" : "") + (one.pointer === false ? " alone" : "");
+        set.left = one.grab[0] * 100 + "%"; set.top = one.grab[1] * 100 + "%";
+        set.width = one.grab[2] * 100 + "%"; set.height = one.grab[3] * 100 + "%";
+        set.transform = "rotate(" + (Number(one.turn) || 0) + "deg)";
+        line.hidden = false;
+        return;
+      }
       if (one.box) {                                        // a frame round a small picture
         line.className = "me-box s-" + style;
         set.left = one.box[0] * 100 + "%"; set.top = one.box[1] * 100 + "%";

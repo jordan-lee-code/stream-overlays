@@ -278,6 +278,70 @@ class Held(helpers.Case):
         self.assertEqual((self.obs.scene, self.obs.swiped), ("Gaming", []))
         self.assertFalse(self.made.sources()["slide"])
 
+    def stage_up(self, **more):
+        self.made.save({"scene": "Gaming", "stage": dict({"main": "Game", "camera": "Camera"}, **more)})
+
+    def test_the_camera_drops_into_any_of_the_nine_spots_and_stays(self):
+        self.stage_up(size=25)
+        for spot, (across, down) in moves.SPOTS.items():
+            self.made.camera(spot)
+            x, y, wide, high, turn = moves.rect(self.obs.find(3)["sceneItemTransform"])
+            self.assertEqual((wide, round(high), turn), (480.0, 270, 0), spot)
+            self.assertEqual((x, round(y, 1)), ((268.8, 960.0, 1651.2)[across], (163.8, 540.0, 916.2)[down]), spot)
+            self.assertEqual((self.made.stage("Gaming")["spot"], self.made.problem), (spot, ""))
+        self.assertEqual(self.obs.find(3)["sceneItemTransform"]["scaleX"], -0.5, "a flipped camera stays flipped")
+
+    def test_it_is_picked_up_carried_and_dropped(self):
+        self.stage_up()
+        edge, places = [], []
+        self.made.show_edge = lambda lines: edge.append(lines[0] if lines else None)
+        ask = self.obs.ask
+
+        def watch(kind, data=None):
+            if kind == "SetSceneItemTransform":
+                places.append(dict(data["sceneItemTransform"]))
+            return ask(kind, data)
+        self.obs.ask = watch
+        self.made.camera("top-left")
+        self.assertEqual([bool(e["held"]) for e in edge[:-1]], [True] * (moves.LIFT + moves.CARRY) + [False] * moves.DROP)
+        self.assertIsNone(edge[-1], "and the pointer lets go")
+        widths = [p["boundsWidth"] for p in places]
+        self.assertGreater(widths[moves.LIFT - 1], widths[0], "bigger as it is lifted")
+        self.assertLess(min(widths[-moves.DROP:]), widths[-1], "and a small bounce as it lands")
+        self.assertLess(min(p["rotation"] for p in places), -2, "leaning the way it goes")
+        self.assertEqual(places[-1]["rotation"], 0)
+
+    def test_a_move_with_no_a_of_its_own_moves_the_main_content_and_the_camera_stays_on_top(self):
+        self.stage_up()
+        self.obs.ask("SetSceneItemIndex", {"sceneItemId": 3, "sceneItemIndex": 0})
+        self.made.save({"scene": "Gaming", "rows": [{"name": "split", "move": "split", "a": "", "b": "Media"}]})
+        self.made.start("split")
+        self.assertEqual(self.made.problem, "")
+        self.assertEqual(self.obs.find(2)["sceneItemTransform"]["positionX"], 480.0)
+        self.assertGreater(self.obs.find(3)["sceneItemIndex"], max(self.obs.find(1)["sceneItemIndex"], self.obs.find(2)["sceneItemIndex"]))
+
+    def test_a_camera_placed_by_hand_is_not_put_back_by_a_layout(self):
+        self.stage_up()
+        self.during("split", a="Camera", b="Media")
+        self.made.camera("top")
+        where = self.obs.find(3)["sceneItemTransform"]["positionY"]
+        self.made.back()
+        self.assertEqual(self.obs.find(3)["sceneItemTransform"]["positionY"], where)
+
+    def test_the_main_content_can_fill_the_screen_and_chat_can_place_the_camera(self):
+        self.stage_up()
+        self.obs.find(2)["sceneItemTransform"].update(width=960.0, height=540.0)
+        self.made.fill_screen()
+        self.assertEqual(moves.rect(self.obs.find(2)["sceneItemTransform"])[:4], (960.0, 540.0, 1920, 1080))
+        self.made.save({"on": True})
+        self.assertEqual(self.made.chat("!move", "cam bottom left", {"moderator"}), "")
+        self.assertEqual(self.made.stage("Gaming")["spot"], "bottom-left")
+        self.assertEqual(self.made.chat("!move", "cam center", {"broadcaster"}), "")
+        self.assertEqual(self.made.stage("Gaming")["spot"], "middle")
+        self.assertIn("one of", self.made.chat("!move", "cam sideways", {"broadcaster"}))
+        with self.assertRaisesRegex(ValueError, "two different"):
+            self.stage_up(camera="Game")
+
     def test_if_obs_goes_away_the_note_is_kept_and_used_later(self):
         before = self.obs.places()
         self.during("tiny")

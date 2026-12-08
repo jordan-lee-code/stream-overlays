@@ -597,6 +597,12 @@ class Handler(BaseHTTPRequestHandler):
             app.moves.check(str(sent.get("move", "")))
             app.moves.start(str(sent.get("move", "")))
             return self.json(app.moves.status())
+        if rest == ["moves", "camera"]:
+            app.moves.camera(str(sent.get("spot", "")))
+            return self.json(app.moves.status())
+        if rest == ["moves", "fill"]:
+            app.moves.fill_screen()
+            return self.json(app.moves.status())
         if rest == ["moves", "swipe"]:
             app.moves.swipe(str(sent.get("direction", "")))
             return self.json(app.moves.status())

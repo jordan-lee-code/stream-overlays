@@ -4,6 +4,7 @@ moves, each with a name, so the same name can bring in something different from 
 
 Where everything was before the first move in a scene is written down before anything moves, and kept until the scene is
 put back, however many layouts come in between and even if the app or OBS is closed."""
+import math
 import re
 import threading
 import time
@@ -29,6 +30,10 @@ MOST_ROWS = 40
 SWIPES = {"up": 1, "left": 1, "down": -1, "right": -1}
 # The side of the incoming scene that meets the outgoing one. An edge drawn there is carried across by OBS with the scene.
 LEADING = {"up": "top", "down": "bottom", "left": "left", "right": "right"}
+# Where the camera can sit: the corners, the middle of each side, and the middle. As (across, down), 0 to 2.
+SPOTS = {"top-left": (0, 0), "top": (1, 0), "top-right": (2, 0), "left": (0, 1), "middle": (1, 1), "right": (2, 1),
+         "bottom-left": (0, 2), "bottom": (1, 2), "bottom-right": (2, 2)}
+LIFT, CARRY, DROP = 6, 22, 8          # steps to pick the camera up, carry it, and let it settle
 NO_SLIDE = "OBS has no Slide transition yet. In OBS, under Scene Transitions, press + and choose Slide, once."
 # What OBS lets us set on a source's place, and so what is needed to put it back.
 KEPT = ("positionX", "positionY", "rotation", "scaleX", "scaleY", "alignment", "boundsType", "boundsAlignment", "boundsWidth",
@@ -137,6 +142,29 @@ def outline(place, width, height):
     return {"box": [round((x - wide / 2) / width, 4), round((y - high / 2) / height, 4), round(wide / width, 4), round(high / height, 4)]}
 
 
+def spot_place(spot, width, height, wide, high):
+    """Where a picture of this size sits for one of the nine spots, a small gap in from the edges."""
+    across, down = SPOTS[spot]
+    gap = width * 0.015
+    return ((wide / 2 + gap, width / 2, width - wide / 2 - gap)[across], (high / 2 + gap, height / 2, height - high / 2 - gap)[down], wide, high, 0)
+
+
+def carried(start, end, step):
+    """The camera at one step of being picked up, carried and dropped: a little larger while held, leaning into the way it
+    goes, and settling with a small bounce."""
+    if step <= LIFT:
+        grow = 1 + 0.08 * (step / LIFT)
+        return (start[0], start[1], start[2] * grow, start[3] * grow, 0), True
+    if step <= LIFT + CARRY:
+        share = (step - LIFT) / CARRY
+        x, y, wide, high, _ = between((start[0], start[1], start[2] * 1.08, start[3] * 1.08, 0), (end[0], end[1], end[2] * 1.08, end[3] * 1.08, 0), share)
+        lean = 4 * math.sin(math.pi * share) * (1 if end[0] > start[0] + 1 else -1 if end[0] < start[0] - 1 else 0)
+        return (x, y, wide, high, lean), True
+    share = (step - LIFT - CARRY) / DROP
+    grow = 1 + 0.08 * (1 - share) - 0.07 * math.sin(math.pi * share)
+    return (end[0], end[1], end[2] * grow, end[3] * grow, 0), False
+
+
 class NotHere(ObsError):
     """The scene OBS is showing has no move by that name, which is only worth saying to somebody who asked for it."""
 
@@ -146,8 +174,8 @@ def row(sent):
     if not isinstance(sent, dict) or sent.get("move") not in MOVES:
         raise ValueError("Choose what kind of move each one is.")
     name = str(sent.get("name") or sent["move"]).strip().lower().replace(" ", "-")
-    if not NAME.fullmatch(name) or name == "back" or name.startswith("swipe"):
-        raise ValueError(f"{name} cannot be a name. Use letters, numbers and hyphens, and not the words back or swipe.")
+    if not NAME.fullmatch(name) or name in ("back", "cam") or name.startswith(("swipe", "cam-")):
+        raise ValueError(f"{name} cannot be a name. Use letters, numbers and hyphens, and not the words back, swipe or cam.")
     seconds = sent.get("seconds") or 0
     if not isinstance(seconds, int) or seconds and not 3 <= seconds <= LONGEST:
         raise ValueError(f"{name}: give from 3 to {LONGEST} seconds, or leave it empty for the move to stay.")
@@ -172,16 +200,36 @@ class Moves:
     # ---- settings ----------------------------------------------------------------------------------------------------
 
     def config(self):
-        usual = {"on": False, "word": "!move", "fill": True, "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500}
+        usual = {"on": False, "word": "!move", "fill": True, "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500,
+                 "stage": {}, "pointer": True}
         return dict(usual, **self.settings.get("moves", {}))
 
     def names(self, config=None):
         """Every name any scene has given a move, for the places that set one off."""
         return sorted({one["name"] for rows in (config or self.config())["scenes"].values() for one in rows})
 
+    def stage(self, scene, config=None):
+        """What a scene is built round: its main content, its camera, how big that is and where it was last put."""
+        return dict({"main": "", "camera": "", "size": 25, "spot": "bottom-right"}, **(config or self.config())["stage"].get(scene, {}))
+
     def save(self, sent):
         kept = self.config()
-        if "scene" in sent:                            # one scene's whole list
+        if "scene" in sent and "stage" in sent:
+            scene, given = str(sent["scene"])[:200], sent["stage"]
+            if not scene or not isinstance(given, dict):
+                raise ValueError("Those are not the settings for a scene.")
+            made = self.stage(scene, kept)
+            for key in ("main", "camera"):
+                if key in given:
+                    made[key] = str(given[key]).strip()[:200]
+            if "size" in given:
+                if not isinstance(given["size"], int) or not 8 <= given["size"] <= 60:
+                    raise ValueError("The camera is from 8 to 60 percent of the screen's width.")
+                made["size"] = given["size"]
+            if made["main"] and made["main"] == made["camera"]:
+                raise ValueError("The main content and the camera are two different sources.")
+            kept["stage"] = dict(kept["stage"], **{scene: made})
+        if "scene" in sent and "rows" in sent:         # one scene's whole list
             scene, rows = str(sent["scene"])[:200], sent.get("rows")
             if not scene or not isinstance(rows, list) or len(rows) > MOST_ROWS:
                 raise ValueError("Those are not the moves for a scene.")
@@ -190,7 +238,7 @@ class Moves:
             if twice:
                 raise ValueError(f"Two moves in {scene} are called {twice}.")
             kept["scenes"] = {name: list_ for name, list_ in dict(kept["scenes"], **{scene: made}).items() if list_}
-        for key in ("on", "fill"):
+        for key in ("on", "fill", "pointer"):
             if key in sent:
                 kept[key] = sent[key] is True
         if "word" in sent:
@@ -209,7 +257,7 @@ class Moves:
         for key in ("bits", "clips"):
             if key in sent:
                 name = str(sent[key]).strip().lower()
-                if name and name not in self.names(kept) and name[6:] not in SWIPES:
+                if name and name not in self.names(kept) and name[6:] not in SWIPES and name[4:] not in SPOTS:
                     raise ValueError(f"There is no move called {name}.")
                 kept[key] = name
         self.settings.set("moves", kept)
@@ -217,6 +265,7 @@ class Moves:
     def status(self):
         playing, config = self.playing, self.config()
         return {"config": config, "kinds": [{"id": key, "label": label} for key, label in MOVES.items()], "names": self.names(config),
+                "spots": list(SPOTS), "cameras": any(one.get("camera") for one in config["stage"].values()),
                 "corners": list(CORNERS), "playing": playing[0] if playing else "", "problem": self.problem,
                 "moved": {scene: kept["name"] for scene, kept in self.layouts().items()}}
 
@@ -271,6 +320,8 @@ class Moves:
         config = self.config()
         if name.startswith("swipe-") and name[6:] in SWIPES:
             return self.swipe(name[6:])
+        if name.startswith("cam-") and name[4:] in SPOTS:
+            return self.camera(name[4:])
         if name not in self.names(config) and name not in MOVES:
             raise ValueError(f"No move is called {name}. Add one on the Scene moves page.")
         if self.playing and until is None:
@@ -345,8 +396,9 @@ class Moves:
         one = next((r for r in rows if r["name"] == name), None) or next((r for r in rows if r["move"] == name), None)
         if not one:
             raise NotHere(f"The scene {scene} has no move called {name}.")
+        one = dict(one, a=one["a"] or self.stage(scene, config)["main"])        # with no A of its own, it moves the main content
         if not one["a"]:
-            raise ObsError(f"{one['name']} in {scene} has no source A yet.")
+            raise ObsError(f"{one['name']} in {scene} has no source A, and the scene has no main content chosen.")
         if one["a"] == one["b"]:
             raise ObsError(f"{one['name']} in {scene} has the same source as A and B.")
         video = obs.ask("GetVideoSettings")
@@ -414,6 +466,7 @@ class Moves:
             ends[key] = tuple(item["from"]) if item.get("from") else rect(item["transform"])
         for item in sorted(first.values(), key=lambda item: item["index"]):      # the last layout's lifting is undone
             obs.ask("SetSceneItemIndex", {"sceneName": scene, "sceneItemId": item["id"], "sceneItemIndex": item["index"]})
+        self.keep_on_top(obs, scene, config, ids.values())
         follow = lambda share: self.seam_at(seam, share)
         if move in IN_TURN and lift and lift[0] in places and lift[1] in places:
             small, big = lift
@@ -441,6 +494,95 @@ class Moves:
             obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["id"], "sceneItemTransform": restorable(item["transform"])})
         for item in sorted(items, key=lambda item: item["index"]):
             obs.ask("SetSceneItemIndex", {"sceneName": scene, "sceneItemId": item["id"], "sceneItemIndex": item["index"]})
+
+    def keep_on_top(self, obs, scene, config, moving):
+        """The camera decorates whatever else is going on, so it is lifted over what a layout is about to move."""
+        name = self.stage(scene, config)["camera"]
+        found = next((i for i in obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or [] if i.get("sourceName") == name), None)
+        if found and found["sceneItemId"] not in moving:
+            for ident in moving:
+                self.over(obs, scene, found["sceneItemId"], ident)
+
+    # ---- the camera and the main content -----------------------------------------------------------------------------
+
+    def camera(self, spot):
+        """Picks the camera up and drops it at one of the nine spots. It stays there."""
+        if spot not in SPOTS:
+            raise ValueError(f"The camera can go to: {', '.join(SPOTS)}.")
+        self.in_background(lambda obs: self.carry(obs, spot, self.config()))
+
+    def fill_screen(self):
+        """Makes the scene's main content fill the screen, for everything else to sit round."""
+        self.in_background(lambda obs: self.fill_main(obs, self.config()))
+
+    def in_background(self, job):
+        def work():
+            with self.one:
+                try:
+                    self.obs.run(job)
+                    self.problem = ""
+                except ValueError as error:
+                    self.show_edge([])
+                    self.problem = str(error)
+        if self.background:
+            threading.Thread(target=work, daemon=True).start()
+        else:
+            work()
+
+    def part_of_stage(self, obs, config, part):
+        scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
+        name = self.stage(scene, config)[part]
+        words = "camera" if part == "camera" else "main content"
+        if not name:
+            raise NotHere(f"The scene {scene} has no {words} chosen.")
+        item = next((i for i in obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or [] if i.get("sourceName") == name), None)
+        if not item:
+            raise ObsError(f"{name} is not in the scene {scene}.")
+        transform = obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["sceneItemId"]})["sceneItemTransform"]
+        if not transform.get("sourceWidth", 1):
+            raise ObsError(f"{name} has no picture yet. Open what it captures, or check it in OBS, and try again.")
+        video = obs.ask("GetVideoSettings")
+        return scene, item["sceneItemId"], transform, video.get("baseWidth", 1920), video.get("baseHeight", 1080)
+
+    def let_go(self, scene, ident):
+        """A source placed by hand is where it belongs now, so no layout puts it back anywhere else."""
+        kept = self.layouts().get(scene)
+        if kept:
+            kept["items"] = [item for item in kept["items"] if item["id"] != ident]
+            self.remember(scene, kept if kept["items"] else None)
+
+    def carry(self, obs, spot, config):
+        scene, ident, transform, width, height = self.part_of_stage(obs, config, "camera")
+        stage = self.stage(scene, config)
+        start = rect(transform)
+        shape = start[3] / start[2] if start[2] and start[3] else transform.get("sourceHeight", 9) / max(1, transform.get("sourceWidth", 16))
+        wide = width * stage["size"] / 100
+        end = spot_place(spot, width, height, wide, wide * shape)
+        main = next((i for i in obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or [] if i.get("sourceName") == stage["main"]), None)
+        if main:
+            self.over(obs, scene, ident, main["sceneItemId"])
+        self.let_go(scene, ident)
+        self.showing = scene
+        crop = bool(transform.get("cropToBounds"))
+        for step in range(1, LIFT + CARRY + DROP + 1):
+            place, held = carried(start, end, step)
+            self.show_edge([{"grab": outline(place, width, height)["box"], "turn": round(place[4], 2), "held": held, "pointer": config["pointer"]}])
+            obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident, "sceneItemTransform": frame(place, crop)})
+            self.sleep(0.025)
+        obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident, "sceneItemTransform": frame(end, crop)})
+        self.sleep(0.2)
+        self.show_edge([])
+        kept = self.config()
+        kept["stage"] = dict(kept["stage"], **{scene: dict(self.stage(scene, kept), spot=spot)})
+        self.settings.set("moves", kept)
+
+    def fill_main(self, obs, config):
+        scene, ident, transform, width, height = self.part_of_stage(obs, config, "main")
+        self.let_go(scene, ident)
+        whole = (width / 2, height / 2, width, height, 0)
+        start = rect(transform)
+        self.slide(obs, scene, {"main": ident}, {"main": start if start[2] and start[3] else whole}, {"main": whole}, config["fill"])
+        self.keep_on_top(obs, scene, config, [ident])
 
     def over(self, obs, scene, above, below):
         """Lifts one source over another, if it is not over it already."""
@@ -635,6 +777,12 @@ class Moves:
             return ""
         if parts[0] == "back":
             self.back()
+            return ""
+        if parts[0] == "cam":
+            spot = "-".join(parts[1:]).replace("centre", "middle").replace("center", "middle")
+            if spot not in SPOTS:
+                return f"{word} cam and one of: {', '.join(SPOTS)}."
+            self.camera(spot)
             return ""
         if parts[0] == "swipe":
             if len(parts) < 2 or parts[1] not in SWIPES:

@@ -47,3 +47,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 .me-box.s-film { border-color: #111; border-style: solid; outline: 3px dashed #f4f1e8; outline-offset: calc(var(--wide) * -.35); }
 .me-box.s-torn { border-color: #fbf8f1; }
 .me-box.s-shadow { border-width: 0; box-shadow: 0 0 calc(var(--wide) * 2.5) rgba(0, 0, 0, .8); }
+
+/* A source being picked up, carried and dropped: a frame and a shadow that deepen while it is held, and a pointer that has
+   hold of it. */
+.me-grab { position: absolute; box-sizing: border-box; border: calc(var(--wide) * .35) solid var(--one); box-shadow: 0 .4vh 1.2vh rgba(0, 0, 0, .4); }
+.me-grab > i { position: absolute; inset: auto; left: 50%; top: 50%; width: 4.2vmin; height: 5.4vmin; background: var(--one); clip-path: polygon(0 0, 100% 66%, 58% 70%, 80% 96%, 60% 100%, 40% 74%, 0 100%); filter: drop-shadow(0 0 3px var(--two)) drop-shadow(0 .4vh .5vh rgba(0, 0, 0, .6)); }
+.me-grab.held { box-shadow: 0 2.2vh 4.5vh rgba(0, 0, 0, .65); }
+.me-grab.held > i { transform: scale(.88); }
+.me-grab.alone > i { display: none; }

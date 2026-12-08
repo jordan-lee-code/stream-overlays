@@ -961,6 +961,8 @@ class App:
                    ("next-player", "Next player in the viewer queue"), ("skip-song", "Skip the song"), ("snooze-ad", "Snooze the next ad")]
         if self.moves.names():
             actions += [("move-back", "Put the scene back")] + [("move:" + name, "Scene move: " + name) for name in self.moves.names()]
+        if any(one.get("camera") for one in self.moves.config()["stage"].values()):
+            actions += [("move:cam-" + spot, "Camera to the " + spot.replace("-", " ")) for spot in moves.SPOTS]
         if self.moves.config()["feed"]:
             actions += [("move:swipe-" + way, "Swipe to the " + ("next" if step > 0 else "previous") + " scene, " + way) for way, step in moves.SWIPES.items()]
         return actions + [("sound:" + s["name"], f"Play the sound {s['name']}") for s in self.sounds.board() if s["on"]]
