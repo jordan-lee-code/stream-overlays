@@ -28,15 +28,24 @@ If another program already uses port 8784, add `"feed_port": 8790` (or any free 
 
 ## Stream Deck buttons
 
-The **Stream Deck** tab gives you five buttons for your Stream Deck, to control Spotify through the bot: previous song, play and pause, next song, volume down and volume up. Their pictures are drawn from the app's theme, so they match it, and a change to `theme.json` changes them.
+The **Stream Deck** tab gives you five buttons for your Stream Deck, to control Spotify through the bot: previous song, play and pause, next song, volume down and volume up. Stream Deck has to be on the same computer as the bot, and the bot has to be running.
 
-1. Press **Save pictures** and choose a folder.
+**The plugin** is the best way to have them. Press **Install plugin** and Stream Deck asks whether to add it, or press **Save plugin file** and open the file yourself. Its five actions then appear in Stream Deck's list under **Song Requests**, ready to drag onto keys. It needs Stream Deck 6.4 or newer.
+
+- The volume keys show Spotify's volume, such as `60%`, and update after each press. The bot learns the volume with one read of Spotify's player when the keys appear, and from then on from what it sets.
+- While Spotify has the bot waiting, every key gets a red circle and shows the minutes left, such as `33m`, and goes back by itself when the wait ends. A press during the wait does nothing and the key shows a warning.
+- The plugin asks the bot for its status every few seconds. That is answered from what the bot already holds, so it costs Spotify nothing. A key press asks Spotify once or twice.
+- It holds the bot's address and a secret, so nothing is typed in. If you press **Make new addresses**, install the plugin again.
+
+**Without the plugin**, use a Website action for each button. Their pictures never change, and the red circle only shows on this tab.
+
+1. Press **Save pictures** and choose a folder. The pictures are drawn from the app's theme, so a change to `theme.json` changes them.
 2. In Stream Deck, drag a **Website** action (in the System group) onto a key, press **Copy address** beside that button in the app and paste it in, and tick **GET request in background**.
 3. Click the key's picture, choose **Set from file**, and pick its picture from the folder.
 
-The bot has to be running, and each button's address holds a secret that only this computer knows. A web page cannot press a button even if it has the address, and an address with the wrong secret does nothing. If one gets out, press **Make new addresses** and paste them in again. The buttons use the queue feed's port, so they do not work if `feed_port` is `0`.
+Each button's address, and the plugin, hold a secret that only this computer knows. A web page cannot press a button even if it has the address, and an address with the wrong secret does nothing. If one gets out, press **Make new addresses**. The buttons use the queue feed's port, so they do not work if `feed_port` is `0`.
 
-Each press goes through the same Spotify wait as everything else, so none is sent while Spotify has the bot waiting, and the log says why. While it waits, the pictures on the Stream Deck tab get a red circle and a red note says how long is left. The keys on the Stream Deck itself cannot change picture without a plugin, so they stay as they are, and a press during a wait is answered with the time left but shows nothing on the key. Previous, next, play and volume use one Spotify request, and play and pause use one too, or two for the first press after a pause. Volume changes by 10 percent a press, which the **Limits** tab can change. A Stream Deck plugin that shows the song or the volume asks Spotify every few seconds on its own, and those requests are not counted in the bot's log. If your Spotify limit keeps being hit, try without such a plugin. Spotify's own "previous" goes back to the start of the song when you are more than a few seconds in.
+Each press goes through the same Spotify wait as everything else, so none is sent while Spotify has the bot waiting, and the log says why. Previous, next, play and volume use one Spotify request, and play and pause use one too, or two for the first press after a pause. Volume changes by 10 percent a press, which the **Limits** tab can change. Spotify's own "previous" goes back to the start of the song when you are more than a few seconds in. A different Stream Deck plugin that shows the song or the volume asks Spotify every few seconds on its own, and those requests are not counted in the bot's log, so if your Spotify limit keeps being hit, try without such a plugin.
 
 ## Running the tests
 
