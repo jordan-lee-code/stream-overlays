@@ -176,6 +176,7 @@ LIMIT_HELP = {
     "max_pending_requests": "How many songs one viewer can have waiting at once. Mods, the broadcaster and Channel Points redeemers are never limited.",
     "max_pending_vip": "The same, for VIPs. Use 0 for no limit.",
     "min_follow_minutes": "How long someone must have followed before they can use the request command. Subs, VIPs and mods are exempt. 0 turns it off.",
+    "background_budget": "If the bot has asked Spotify this many times in the last 30 seconds, the queue view waits a moment so chat commands and buttons come first. 0 turns this off.",
     "volume_step": "How much each press of a Stream Deck volume button changes Spotify's volume.",
     "max_spotify_wait_minutes": "If Spotify asks the bot to slow down, the bot waits as long as Spotify says, however long that is. This is how long it waits when Spotify does not say, and the wait doubles each time it happens again, up to an hour.",
     "search_choices": "How many songs to offer when someone types a song name. 0 queues the best match without asking.",
@@ -769,7 +770,7 @@ class ControlPanel:
     def queue_tick(self):
         """While the bot runs and the queue is showing, ask it for the queue. Every question makes the bot ask Spotify, which
         limits how often it can be asked, so this is slow, pauses while the window is minimised and starts at once on opening the tab."""
-        self.window.after(15000, self.queue_tick)
+        self.window.after(20000, self.queue_tick)
         if self.window.state() != "iconic":
             self.queue_poll()
 

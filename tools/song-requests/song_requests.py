@@ -37,7 +37,9 @@ TWITCH_REDIRECT = "http://localhost:8783/callback"
 SPOTIFY = "https://api.spotify.com/v1"
 HELIX = "https://api.twitch.tv/helix"
 LOG = logging.getLogger("song-requests")
-FEED_EVERY = 15          # seconds between rebuilds of the queue the app shows, each of which asks Spotify twice
+FEED_EVERY = 20          # seconds between rebuilds of the queue the app shows, each of which asks Spotify for the queue
+QUEUE_TTL = 10           # seconds a read of Spotify's queue or player is reused by chat commands and the queue view
+BUDGET_WINDOW = 30       # seconds the busy check for the queue view looks back over
 FEED_IDLE = 60           # seconds without the app asking after which the bot stops asking Spotify for it
 LONGEST_WAIT = 86400     # the longest Spotify can make the bot wait, however long it asks for
 CONTROLS = ("previous", "next", "play", "pause", "playpause", "volume-up", "volume-down")   # what a Stream Deck button can ask for
@@ -131,6 +133,7 @@ LIMITS = {
     "search_choices": ("Options offered for a typed search (0 = queue the best match)", 3, 0, 5),
     "auto_queue": ("Queue without asking when the match is certain (1 = yes, 0 = always ask)", 1, 0, 1),
     "volume_step": ("Volume change for each Stream Deck volume button press (percent)", 10, 1, 50),
+    "background_budget": ("Spotify requests in 30 seconds above which the queue view waits (0 = never)", 12, 0, 300),
 }
 ACCESS = ("everyone", "follower", "supporter", "mod", "broadcaster")
 
@@ -640,6 +643,7 @@ class Bot:
         self.feed_reader, self.feed_problem, self.feed_reading = "", None, False
         self.rate_strikes, self.waiting_out = 0, False   # rate limits in a row, and whether a wait is being served
         self.controls, self.poke, self.volume_known = queue.Queue(), (lambda: None), None   # button presses, a way to wake the chat thread
+        self.player_state, self.feed_paused = None, False   # the player as last read and when, and whether the queue view is waiting
         self.sent, self.sent_since = collections.Counter(), time.monotonic()
         self.recent = collections.deque(maxlen=3000)   # (when, what) for every request in the last five minutes
         self.config_path = ROOT / "config.json"
@@ -780,6 +784,13 @@ class Bot:
         if path.startswith("/me/player") and method != "GET":
             self.cache.pop("playback", None)
             self.cache.pop("queue", None)
+            if path.endswith(("/play", "/pause")):
+                self.note_player(is_playing=path.endswith("/play"))
+            elif path.endswith("/volume"):
+                held = (self.player_state or (0, {}))[1]
+                self.note_player(device={**(held.get("device") or {}), "volume_percent": (kwargs.get("query") or {}).get("volume_percent")})
+            elif not path.endswith("/queue"):
+                self.player_state = None             # next and previous change the song, so what is held is no longer true
         return result
 
     def is_staff(self, tags):
@@ -830,12 +841,42 @@ class Bot:
     def playback(self, fresh=False):
         if fresh:
             self.cache.pop("playback", None)
-        return self.cached("playback", 5, lambda: self.sp("/me/player"))
+
+        def fetch():
+            value = self.sp("/me/player")
+            self.player_state = (time.monotonic(), value)
+            return value
+        return self.cached("playback", QUEUE_TTL, fetch)
+
+    def moved_on(self, held):
+        """The player as it was read, with the progress moved on by the clock when a song is playing."""
+        taken, playback = held
+        if not playback.get("is_playing"):
+            return playback
+        return {**playback, "progress_ms": int((playback.get("progress_ms") or 0) + (time.monotonic() - taken) * 1000)}
+
+    def player(self, max_age=30, expect=None):
+        """The player, without asking Spotify again when it was read recently. How far into the song it is comes from the clock, which
+        is close enough for a wait estimate or a queue view, and a new read is made when the song has changed, should have ended, or the
+        last read is too old. expect is the song the queue says is playing."""
+        held = self.player_state
+        if held and time.monotonic() - held[0] < max_age:
+            playback = self.moved_on(held)
+            item = playback.get("item") or {}
+            ended = item.get("duration_ms") and playback.get("progress_ms", 0) >= item["duration_ms"]
+            if (expect is None or item.get("uri") == expect) and not ended:
+                return playback
+        return self.playback(fresh=True)
+
+    def note_player(self, **changes):
+        """Something this bot just did, such as pausing, changes the player, so what is held is updated without asking Spotify."""
+        if self.player_state:
+            self.player_state = (time.monotonic(), {**self.moved_on(self.player_state), **changes})
 
     def playback_queue(self, fresh=False):
         if fresh:
             self.cache.pop("queue", None)
-        data = self.cached("queue", 4, lambda: self.sp("/me/player/queue"))
+        data = self.cached("queue", QUEUE_TTL, lambda: self.sp("/me/player/queue"))
         current = data.get("currently_playing") or {}
         upcoming = [track for track in data.get("queue", []) if track and track.get("uri")]
         return current, upcoming
@@ -1011,7 +1052,7 @@ class Bot:
             raise ChatError("I couldn't find a playable Spotify track for that request.")
         if self.is_blocked(track):
             return self.reply("!sr", "blocked", user=user)
-        current, upcoming = self.playback_queue(fresh=True)
+        current, upcoming = self.playback_queue()     # a read from the last few seconds will do, because every add clears it
         self.reconcile(current, upcoming)
         if len(self.state["requests"]) >= 50:
             raise ChatError("The request queue is full. Try again after a few tracks play.")
@@ -1032,21 +1073,17 @@ class Bot:
         })
         self.persist()
         reply = self.reply("!sr", "added", song=name, user=user)
-        wait = self.estimate_wait(uri)
+        wait = self.estimate_wait(uri, current, upcoming)
         note = self.reply("!sr", "eta", eta=format_wait(wait)) if wait is not None else ""
         return f"{reply} {note}" if note.strip() else reply
 
-    def estimate_wait(self, uri):
-        """Seconds until this track plays, or None when it can't be worked out. Never raises, because the
-        song is already queued and the viewer should still hear that."""
+    def estimate_wait(self, uri, current, upcoming):
+        """Seconds until this track plays, or None when it can't be worked out. Never raises, because the song is already queued
+        and the viewer should still hear that. It uses the queue as it was just before the add, so it costs Spotify nothing: Spotify
+        puts an added song after the ones people queued before it and ahead of the playlist's own, so what is ahead of it is everything
+        in that list up to the last song someone requested."""
         try:
-            for attempt in range(3):
-                current, upcoming = self.playback_queue(fresh=True)
-                index = next((number for number, item in enumerate(upcoming) if item["uri"] == uri), None)
-                if index is not None:
-                    break
-                time.sleep(0.5)  # Spotify's queue list can trail the add by a moment
-            playback = self.playback(fresh=True)
+            playback = self.player(max_age=60, expect=current.get("uri"))
             item = playback.get("item") or current
             if not item:
                 LOG.info("No wait given: Spotify isn't reporting a current song.")
@@ -1055,13 +1092,9 @@ class Bot:
                 LOG.info("No wait given: playback is paused.")
                 return None
             skipped = {row["uri"] for row in self.state["requests"] if row.get("skip")}
-            if index is None:
-                requested = {row["uri"] for row in self.state["requests"]}
-                ahead_tracks = [track for track in upcoming if track["uri"] in requested]
-                LOG.info("The new song isn't in Spotify's queue list yet, so the wait counts the requests ahead of it.")
-            else:
-                ahead_tracks = upcoming[:index]
-            ahead_tracks = [track for track in ahead_tracks if track["uri"] not in skipped and track["uri"] != uri]
+            requested = {row["uri"] for row in self.state["requests"] if not row.get("started") and row["uri"] != uri}
+            last = max((number for number, track in enumerate(upcoming) if track["uri"] in requested), default=-1)
+            ahead_tracks = [track for track in upcoming[:last + 1] if track["uri"] not in skipped and track["uri"] != uri]
             remaining = max(0, item.get("duration_ms", 0) - (playback.get("progress_ms") or 0))
             ahead = sum(track.get("duration_ms", 0) for track in ahead_tracks)
             LOG.info("Wait estimate: %ss left on this song, %s songs ahead, %ss in all.",
@@ -1075,7 +1108,7 @@ class Bot:
         """What an overlay shows: the song playing and the ones queued, with who asked for each and how long
         until it plays. Only the chat thread calls this, so Spotify is never used by two threads at once."""
         current, upcoming = self.playback_queue()
-        playback = self.playback()
+        playback = self.player(max_age=60, expect=current.get("uri"))
         self.reconcile(current, upcoming)
         records = self.state["requests"]
         skipped = {row["uri"] for row in records if row.get("skip")}
@@ -1103,6 +1136,15 @@ class Bot:
             wait += track.get("duration_ms", 0) / 1000
         return {"ok": True, "updated": round(time.time()), "now": now, "queue": rows[:25]}
 
+    def requests_lately(self):
+        now = time.monotonic()
+        return sum(1 for when, _ in self.recent if when >= now - BUDGET_WINDOW)
+
+    def busy(self):
+        """True when the bot has made so many Spotify requests lately that the queue view should wait. Chat and the buttons never do."""
+        limit = self.limits["background_budget"]
+        return bool(limit) and self.requests_lately() >= limit
+
     def refresh_feed(self):
         """Keep the queue the app shows fresh, but only while the app is asking, so a closed app costs Spotify nothing."""
         if self.feed_asked is None:
@@ -1117,6 +1159,16 @@ class Bot:
             else:
                 LOG.info("Nothing has read the queue feed for %s seconds, so Spotify is no longer asked for it.", FEED_IDLE)
         if not reading or moment - self.feed_built < FEED_EVERY:
+            return
+        busy = self.busy()
+        if busy != self.feed_paused:
+            self.feed_paused = busy
+            if busy:
+                LOG.info("The queue view is waiting, because the bot has made %s Spotify requests in %s seconds and chat comes first.",
+                         self.requests_lately(), BUDGET_WINDOW)
+            else:
+                LOG.info("The queue view is refreshing again.")
+        if busy:
             return
         self.feed_built = moment
         try:
@@ -1438,7 +1490,7 @@ class Bot:
             self.feed_built = float("-inf")
             return "Skipped to the next song." if action == "next" else "Went back."
         if action == "playpause":
-            action = "pause" if self.playback(fresh=True).get("is_playing") else "play"
+            action = "pause" if self.player(max_age=10).get("is_playing") else "play"
         if action in {"play", "pause"}:
             self.sp("/me/player/" + action, "PUT")
             return "Playing." if action == "play" else "Paused."
@@ -1446,7 +1498,7 @@ class Bot:
         if self.volume_known and time.monotonic() - self.volume_known[1] < VOLUME_MEMORY:
             volume = self.volume_known[0]
         else:
-            volume = (self.playback(fresh=True).get("device") or {}).get("volume_percent")
+            volume = (self.player(max_age=10).get("device") or {}).get("volume_percent")
             if volume is None:
                 raise ChatError("Spotify hasn't reported a volume for the current device.")
         wanted = max(0, min(100, volume + step))

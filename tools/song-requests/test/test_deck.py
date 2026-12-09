@@ -67,6 +67,14 @@ class ButtonTests(ControlCase):
         bot.control("playpause")
         self.assertEqual(self.spotify.sent()[-1][1], "/me/player/play")
 
+    def test_a_second_play_pause_press_costs_one_request(self):
+        bot = self.deck(Recording(playing=True))
+        bot.control("playpause")
+        bot.control("playpause")
+        bot.control("playpause")
+        self.assertEqual([call[1] for call in self.spotify.sent()], ["/me/player/pause", "/me/player/play", "/me/player/pause"])
+        self.assertEqual(len([call for call in self.spotify.calls if call[:2] == ("GET", "/me/player")]), 1)
+
     def test_volume_moves_by_the_step_and_stays_between_0_and_100(self):
         bot = self.deck(Recording(volume=95), volume_step=10)
         self.assertEqual(bot.control("volume-up"), "Volume 100%.")
