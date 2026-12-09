@@ -47,6 +47,8 @@ CONTROLS = ("previous", "next", "play", "pause", "playpause", "volume-up", "volu
 VOLUME_SHOWN = 1800      # seconds the last volume the bot knew is still shown on the Stream Deck keys
 CONTROL_TOKEN = re.compile(r"[A-Za-z0-9_-]{24,64}")   # the secret in a button's address, so a web page cannot press it
 VOLUME_SETTLE = 1.0      # seconds after the last tap on a volume button before the bot sends the volume it has reached, so many taps cost one request
+FADE_MIN = 20            # the smallest volume change, in points, that is faded in steps instead of made at once
+FADE_GAP = 0.3           # seconds between the steps of a fade
 VOLUME_MEMORY = 15       # seconds the bot trusts the volume it set itself, so pressing volume up again does not ask Spotify first
 PERMISSIONS = {
     "!sr": "follower", "!pick": "everyone", "!song": "everyone", "!next": "follower",
@@ -136,6 +138,8 @@ LIMITS = {
     "max_spotify_wait_minutes": ("Wait after a Spotify rate limit that gives no time (minutes)", 5, 1, 60),
     "search_choices": ("Options offered for a typed search (0 = queue the best match)", 3, 0, 5),
     "auto_queue": ("Queue without asking when the match is certain (1 = yes, 0 = always ask)", 1, 0, 1),
+    "volume_fade_steps": ("Steps in a volume fade for a change of 20 or more (1 = no fade)", 4, 1, 10),
+    "volume_fade_curve": ("Shape of a volume fade (1 = smooth curve, 0 = straight line)", 1, 0, 1),
     "volume_step": ("Volume change for each Stream Deck volume button press (percent)", 10, 1, 50),
     "local_control": ("Use Spotify on this computer for play, pause, skip and the song playing (1 = yes, 0 = no, Windows only)", 1, 0, 1),
     "background_budget": ("Spotify requests in 30 seconds above which the queue view waits (0 = never)", 12, 0, 300),
@@ -650,6 +654,7 @@ class Bot:
         self.controls, self.poke, self.volume_known = queue.Queue(), (lambda: None), None   # button presses, a way to wake the chat thread
         self.last_volume = None                             # the volume Spotify last reported or was last set to, and when
         self.player_state, self.feed_paused = None, False   # the player as last read and when, and whether the queue view is waiting
+        self.fading, self.volume_at = collections.deque(), None   # steps of a fade still to send as (when, volume), and the volume last sent
         self.volume_pending = None                          # (volume reached, volume it began from, taps, when to send) while buttons are being tapped
         self.local_said, self.local_gone = None, False
         self.local, self.local_refused, self.local_used = None, 0, collections.Counter()   # Spotify on this computer, if any, and how it has gone
@@ -799,7 +804,7 @@ class Bot:
             if path.endswith(("/play", "/pause")):
                 self.note_player(is_playing=path.endswith("/play"))
             elif path.endswith("/volume"):
-                self.last_volume = (int((kwargs.get("query") or {}).get("volume_percent", 0)), time.monotonic())
+                self.last_volume = self.volume_at = (int((kwargs.get("query") or {}).get("volume_percent", 0)), time.monotonic())
                 held = (self.player_state or (0, {}))[1]
                 self.note_player(device={**(held.get("device") or {}), "volume_percent": (kwargs.get("query") or {}).get("volume_percent")})
             elif not path.endswith("/queue"):
@@ -1393,7 +1398,13 @@ class Bot:
                     raise ChatError(f"Use {self.commands[command]['name']} with a volume from 0 to 100.")
                 volume = int(argument)
                 self.volume_pending = None          # a volume typed in chat is the newest word on it
-                self.sp("/me/player/volume", "PUT", query={"volume_percent": volume})
+                began = None
+                if self.limits["volume_fade_steps"] > 1:
+                    began = self.fading[-1][1] if self.fading else (self.volume_at[0] if self.volume_at and time.monotonic() - self.volume_at[1] < VOLUME_MEMORY else None)
+                    if began is None:
+                        began = (self.player(max_age=30).get("device") or {}).get("volume_percent")
+                self.change_volume(volume, began)
+                self.volume_known = self.last_volume = (volume, time.monotonic())
                 return self.reply(command, "set", volume=volume)
             volume = (self.playback().get("device") or {}).get("volume_percent")
             return self.reply(command, "current" if volume is not None else "unavailable", volume=volume)
@@ -1616,6 +1627,10 @@ class Bot:
         pending = self.volume_pending
         if pending:
             volume = pending[0]                     # tapping on from where the last tap got to
+        elif self.fading and self.volume_at:
+            volume = self.fading[-1][1]             # a fade is on its way, so tapping on from where it was going
+            pending = (volume, self.volume_at[0], 0, 0)    # and the new run begins from where the fade had reached
+            self.fading.clear()
         elif self.volume_known and time.monotonic() - self.volume_known[1] < VOLUME_MEMORY:
             volume = self.volume_known[0]
         else:
@@ -1643,13 +1658,52 @@ class Bot:
             LOG.info("Volume buttons tapped %s times and came back to %s%%, so Spotify wasn't asked.", taps, wanted)
             return
         try:
-            self.sp("/me/player/volume", "PUT", query={"volume_percent": wanted})
+            requests = self.change_volume(wanted, began)
         except (ChatError, ApiError, OSError) as error:
             LOG.warning("Volume taps reached %s%% but Spotify didn't take it: %s", wanted, error)
             self.last_volume = self.volume_known = None     # the keys stop showing a volume that was never set
             return
-        self.volume_known = (wanted, time.monotonic())
-        LOG.info("Volume taps settled: %s tap(s) took it from %s%% to %s%% in one Spotify request.", taps, began, wanted)
+        self.volume_known = self.last_volume = (wanted, time.monotonic())    # the keys show where it is going, not each step of the way
+        LOG.info("Volume taps settled: %s tap(s) took it from %s%% to %s%% in %s Spotify request(s).", taps, began, wanted, requests)
+
+    def change_volume(self, wanted, began):
+        """Set Spotify's volume, at once for a small change and in steps, a moment apart, for a big one so it is not jarring. The first
+        step is sent now, which is where a rate limit or a refusal shows, and the rest follow from the chat thread. Returns how many
+        requests it will take."""
+        steps = self.limits["volume_fade_steps"]
+        self.fading.clear()
+        if began is None or steps < 2 or abs(wanted - began) < FADE_MIN:
+            self.sp("/me/player/volume", "PUT", query={"volume_percent": wanted})
+            return 1
+        levels = []
+        for number in range(1, steps + 1):
+            along = number / steps
+            if self.limits["volume_fade_curve"]:
+                along = along * along * (3 - 2 * along)         # eases in and lands gently, so the steps are small at both ends
+            level = round(began + (wanted - began) * along)
+            if not levels or levels[-1] != level:
+                levels.append(level)
+        self.sp("/me/player/volume", "PUT", query={"volume_percent": levels[0]})
+        now = time.monotonic()
+        for number, level in enumerate(levels[1:], 1):
+            self.fading.append((now + FADE_GAP * number, level))
+            timer = threading.Timer(FADE_GAP * number + 0.05, self.poke)
+            timer.daemon = True
+            timer.start()
+        return len(levels)
+
+    def run_fade(self, force=False):
+        """Send the steps of a fade that are due. Called by the chat thread."""
+        while self.fading and (force or time.monotonic() >= self.fading[0][0]):
+            _, level = self.fading.popleft()
+            try:
+                self.sp("/me/player/volume", "PUT", query={"volume_percent": level})
+                self.last_volume = (self.fading[-1][1] if self.fading else level, time.monotonic())
+            except (ChatError, ApiError, OSError) as error:
+                LOG.warning("A volume fade stopped at %s%% because Spotify didn't take the next step: %s", (self.volume_at or (level,))[0], error)
+                self.fading.clear()
+                self.last_volume = self.volume_known = None
+                return
 
     def check_removals(self):
         if time.monotonic() < self.skip_check or time.time() < self.blocked_until:
@@ -1833,6 +1887,7 @@ def serve_chat(bot):
             try:
                 bot.run_controls()
                 bot.send_volume()
+                bot.run_fade()
             except Exception as error:
                 LOG.warning("Couldn't do what a Stream Deck button asked: %s", error)
             try:

@@ -99,7 +99,7 @@ class ButtonTests(ControlCase):
             bot.control("volume-up")
 
     def test_the_step_can_be_changed(self):
-        bot = self.deck(Recording(volume=50), volume_step=25)
+        bot = self.deck(Recording(volume=50), volume_step=25, volume_fade_steps=1)
         bot.control("volume-down")
         bot.send_volume(force=True)
         self.assertEqual(self.spotify.sent()[-1][2], 25)
@@ -110,7 +110,7 @@ class ButtonTests(ControlCase):
 
 class TapTests(ControlCase):
     def test_many_taps_cost_one_request_and_it_is_sent_once_they_stop(self):
-        bot = self.deck(Recording(volume=90), volume_step=10)
+        bot = self.deck(Recording(volume=90), volume_step=10, volume_fade_steps=1)
         for _ in range(5):
             bot.control("volume-down")
         bot.send_volume()
@@ -120,7 +120,7 @@ class TapTests(ControlCase):
         self.assertEqual(len([call for call in self.spotify.calls if call[:2] == ("GET", "/me/player")]), 1)
 
     def test_it_waits_for_a_quiet_moment_after_the_last_tap(self):
-        bot = self.deck(Recording(volume=50), volume_step=10)
+        bot = self.deck(Recording(volume=50), volume_step=10, volume_fade_steps=1)
         clock = [100.0]
         with unittest.mock.patch.object(sr.time, "monotonic", lambda: clock[0]):
             bot.control("volume-up")
@@ -166,7 +166,7 @@ class TapTests(ControlCase):
         self.assertEqual(len([call for call in self.spotify.calls if call[:2] == ("GET", "/me/player")]), 1)
 
     def test_a_volume_typed_in_chat_replaces_the_taps(self):
-        bot = self.deck(Recording(volume=50), volume_step=10)
+        bot = self.deck(Recording(volume=50), volume_step=10, volume_fade_steps=1)
         bot.control("volume-up")
         self.say(bot, "9", "!svol 20", mod="1")
         bot.send_volume(force=True)
@@ -181,6 +181,133 @@ class TapTests(ControlCase):
         self.assertEqual(self.spotify.sent(), [])
         self.assertIsNone(bot.deck_status()["volume"])
         self.assertIsNone(bot.volume_pending)
+
+
+class FadeTests(ControlCase):
+    def settle(self, bot):
+        bot.send_volume(force=True)
+        bot.run_fade(force=True)
+
+    def levels(self):
+        return [call[2] for call in self.spotify.sent()]
+
+    def test_a_big_change_is_made_in_steps(self):
+        bot = self.deck(Recording(volume=90), volume_step=10, volume_fade_steps=4, volume_fade_curve=0)
+        for _ in range(5):
+            bot.control("volume-down")
+        bot.send_volume(force=True)
+        self.assertEqual(self.levels(), [78], "only the first step goes at once")
+        bot.run_fade(force=True)
+        self.assertEqual(self.levels(), [78, 65, 52, 40])
+        self.assertEqual(self.spotify.volume, 40)
+
+    def test_the_steps_wait_for_their_moment(self):
+        bot = self.deck(Recording(volume=90), volume_step=10, volume_fade_steps=4, volume_fade_curve=0)
+        clock = [100.0]
+        with unittest.mock.patch.object(sr.time, "monotonic", lambda: clock[0]):
+            for _ in range(5):
+                bot.control("volume-down")
+            bot.send_volume(force=True)
+            bot.run_fade()
+            self.assertEqual(len(self.levels()), 1)
+            clock[0] += sr.FADE_GAP + 0.01
+            bot.run_fade()
+            self.assertEqual(len(self.levels()), 2)
+            clock[0] += sr.FADE_GAP * 3
+            bot.run_fade()
+        self.assertEqual(self.levels(), [78, 65, 52, 40])
+
+    def test_a_small_change_is_made_at_once(self):
+        bot = self.deck(Recording(volume=50), volume_step=10, volume_fade_steps=4, volume_fade_curve=0)
+        bot.control("volume-up")
+        self.settle(bot)
+        self.assertEqual(self.levels(), [60])
+
+    def test_a_fade_of_one_step_is_no_fade(self):
+        bot = self.deck(Recording(volume=90), volume_step=50, volume_fade_steps=1)
+        bot.control("volume-down")
+        self.settle(bot)
+        self.assertEqual(self.levels(), [40])
+
+    def test_the_keys_show_where_the_fade_is_going_not_each_step(self):
+        bot = self.deck(Recording(volume=90), volume_step=10, volume_fade_steps=4, volume_fade_curve=0)
+        for _ in range(5):
+            bot.control("volume-down")
+        bot.send_volume(force=True)
+        self.assertEqual(bot.deck_status()["volume"], 40)
+        bot.run_fade(force=True)
+        self.assertEqual(bot.deck_status()["volume"], 40)
+
+    def test_tapping_during_a_fade_carries_on_from_where_it_had_got_to(self):
+        bot = self.deck(Recording(volume=90), volume_step=10, volume_fade_steps=4, volume_fade_curve=0)
+        for _ in range(5):
+            bot.control("volume-down")
+        bot.send_volume(force=True)                    # 78 sent, 65, 52 and 40 still to come
+        bot.control("volume-down")                     # the key said 40, so this is 30
+        self.assertEqual(list(bot.fading), [])
+        self.assertEqual(bot.volume_pending[:2], (30, 78))
+        self.settle(bot)
+        self.assertEqual(self.levels()[0], 78)
+        self.assertEqual(self.spotify.volume, 30)
+
+    def test_a_volume_typed_in_chat_fades_too_and_says_so_at_once(self):
+        bot = self.deck(Recording(volume=80), volume_fade_steps=4, volume_fade_curve=0)
+        self.assertIn("20%", self.say(bot, "9", "!svol 20", mod="1"))
+        self.assertEqual(len(self.levels()), 1)
+        bot.run_fade(force=True)
+        self.assertEqual(self.levels(), [65, 50, 35, 20])
+
+    def test_a_chat_volume_cancels_a_fade_on_its_way(self):
+        bot = self.deck(Recording(volume=90), volume_step=10, volume_fade_steps=4, volume_fade_curve=0)
+        for _ in range(5):
+            bot.control("volume-down")
+        bot.send_volume(force=True)
+        self.say(bot, "9", "!svol 85", mod="1")
+        bot.run_fade(force=True)
+        self.assertEqual(self.spotify.volume, 85)
+
+    def test_a_fade_stops_if_spotify_stops_taking_the_steps(self):
+        bot = self.deck(Recording(volume=90), volume_step=10, volume_fade_steps=4, volume_fade_curve=0)
+        for _ in range(5):
+            bot.control("volume-down")
+        bot.send_volume(force=True)
+        bot.blocked_until = time.time() + 600
+        with self.assertLogs("song-requests", "WARNING"):
+            bot.run_fade(force=True)
+        self.assertEqual(len(bot.fading), 0)
+        self.assertEqual(len(self.levels()), 1)
+        self.assertIsNone(bot.deck_status()["volume"])
+
+    def test_the_setting_is_checked(self):
+        self.assertEqual(sr.limit_settings({})["volume_fade_steps"], 4)
+        for bad in (0, 11):
+            with self.assertRaises(ValueError):
+                sr.limit_settings({"limits": {"volume_fade_steps": bad}})
+
+
+    def test_the_curve_starts_and_finishes_gently(self):
+        bot = self.deck(Recording(volume=90), volume_step=10, volume_fade_steps=4, volume_fade_curve=1)
+        for _ in range(5):
+            bot.control("volume-down")
+        self.settle(bot)
+        levels = self.levels()
+        self.assertEqual(levels, [82, 65, 48, 40])
+        gaps = [abs(b - a) for a, b in zip([90] + levels, levels)]
+        self.assertLess(gaps[0], gaps[1])
+        self.assertLess(gaps[-1], gaps[-2])
+
+    def test_the_curve_works_upwards_and_in_chat_and_never_overshoots(self):
+        bot = self.deck(Recording(volume=20), volume_fade_steps=6, volume_fade_curve=1)
+        self.say(bot, "9", "!svol 90", mod="1")
+        bot.run_fade(force=True)
+        levels = self.levels()
+        self.assertEqual(levels[-1], 90)
+        self.assertTrue(all(20 <= a <= b <= 90 for a, b in zip(levels, levels[1:])), levels)
+
+    def test_the_curve_can_be_turned_off_and_is_on_by_default(self):
+        self.assertEqual(sr.limit_settings({})["volume_fade_curve"], 1)
+        with self.assertRaises(ValueError):
+            sr.limit_settings({"limits": {"volume_fade_curve": 2}})
 
 
 class AddressTests(ControlCase):
