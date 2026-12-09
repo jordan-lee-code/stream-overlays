@@ -55,6 +55,8 @@ Only the Spotify session is touched, never another player or the keyboard's medi
 
 Volume, searching and the queue are not available this way, so they still use the web service, and so does everything on Linux and Mac. The **Limits** tab has a setting to turn this off. The bot starts one small PowerShell helper with no window for it, and the log says when it is in use. Reading the song from Windows is matched to Spotify's by title and artist, since Windows gives no link.
 
+The way of reaching Spotify through Windows' media session was learned from MANHANDS' open source Glass Local Now Playing and Glass Spotify Controls packages, which a friend generously shared, and `local_player.py` is written fresh for this bot. Thank you, MANHANDS.
+
 ## Running the tests
 
 From the repository root, `npm test` runs the bot's tests with everything else. To run only them, use `node scripts/test-all.js song-requests`, or `python3 tools/song-requests/test/run.py` if you don't have Node. They use small fakes for Spotify and Twitch, so they need no accounts, no network and none of your own files.
