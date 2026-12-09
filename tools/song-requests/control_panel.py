@@ -26,7 +26,7 @@ import deck_icons
 import launcher
 import updater
 from song_requests import (ACCESS, BLACKLIST, CONTROL_TOKEN, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
-                           limit_settings, protect_files, auto_start_ready, feed_port, fetch_queue, send_command, create_shortcut, remove_shortcuts, where_names,
+                           limit_settings, protect_files, auto_start_ready, saved_wait, format_wait, feed_port, fetch_queue, send_command, create_shortcut, remove_shortcuts, where_names,
                            read_blacklist, read_json, reply_fields, save_json)
 
 
@@ -646,32 +646,63 @@ class ControlPanel:
             "2. In Stream Deck, drag a Website action (in the System group) onto a key, copy that button's address from below "
             "into it, and tick GET request in background.\n"
             "3. Click the key's picture and choose its file from the folder.")).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
-        self.deck_addresses = {}
-        self.deck_images = []
-        for number, (kind, title, _) in enumerate(deck_icons.BUTTONS, 1):
-            try:
-                picture = tk.PhotoImage(data=base64.b64encode(deck_icons.render(kind, THEME["colours"], 144))).subsample(2, 2)
-                self.deck_images.append(picture)             # keep a reference, or Tk drops it
-                Label(parent, image=picture).grid(row=number, column=0, padx=(0, 12), pady=4)
-            except tk.TclError:
-                Label(parent, text="").grid(row=number, column=0)
+        self.deck_warning = tk.StringVar()
+        self.deck_banner = Label(parent, textvariable=self.deck_warning, wraplength=700, foreground=THEME["colours"]["red"],
+                                 font=(FAMILY, 10, "bold"))
+        self.deck_banner.grid(row=1, column=0, columnspan=4, sticky="w", pady=(0, 8))
+        self.deck_banner.grid_remove()
+        self.deck_addresses, self.deck_pictures, self.deck_labels, self.deck_limited = {}, {}, {}, False
+        for number, (kind, title, _) in enumerate(deck_icons.BUTTONS, 2):
+            self.deck_labels[kind] = Label(parent)
+            self.deck_labels[kind].grid(row=number, column=0, padx=(0, 12), pady=4)
+            self.show_deck_picture(kind)
             Label(parent, text=title).grid(row=number, column=1, sticky="w", padx=(0, 12))
             address = self.deck_addresses[kind] = tk.StringVar()
             ttk.Entry(parent, textvariable=address, state="readonly").grid(row=number, column=2, sticky="ew", padx=(0, 8))
             RoundButton(parent, text="Copy address", command=lambda var=address: self.copy_address(var)).grid(row=number, column=3)
         actions = ttk.Frame(parent)
-        actions.grid(row=7, column=0, columnspan=4, sticky="w", pady=(12, 4))
+        actions.grid(row=8, column=0, columnspan=4, sticky="w", pady=(12, 4))
         RoundButton(actions, text="Save pictures", command=self.save_deck_pictures, primary=True).pack(side="left")
         RoundButton(actions, text="Make new addresses", command=self.renew_deck_addresses).pack(side="left", padx=6)
         self.deck_note = SentenceVar()
         Label(parent, textvariable=self.deck_note, wraplength=700, foreground=MUTED).grid(
-            row=8, column=0, columnspan=4, sticky="w", pady=(4, 0))
+            row=9, column=0, columnspan=4, sticky="w", pady=(4, 0))
         Label(parent, wraplength=700, foreground=MUTED, text=(
             "Anyone on this computer who has an address can press its button, so keep them to yourself. If one gets out, make new "
             "addresses and paste them in again. Each press asks Spotify once, or twice for play and pause, and for the first press "
             "of a volume button, so a Stream Deck plugin that asks Spotify for the song every few seconds uses far more.")).grid(
-            row=9, column=0, columnspan=4, sticky="w", pady=(8, 0))
+            row=10, column=0, columnspan=4, sticky="w", pady=(8, 0))
         self.refresh_deck()
+        self.deck_tick()
+
+    def show_deck_picture(self, kind):
+        """The button's picture on this tab, with a red circle while Spotify has the bot waiting. Each is drawn the first time it is needed."""
+        key = (kind, self.deck_limited)
+        if key not in self.deck_pictures:
+            try:
+                data = deck_icons.render(kind, THEME["colours"], 144, limited=self.deck_limited)
+                self.deck_pictures[key] = tk.PhotoImage(data=base64.b64encode(data)).subsample(2, 2)
+            except tk.TclError:
+                self.deck_pictures[key] = None
+        if self.deck_pictures[key]:
+            self.deck_labels[kind].configure(image=self.deck_pictures[key])
+
+    def deck_tick(self):
+        """Every few seconds, look at the wait the bot has saved, which is a small file on this computer and costs Spotify nothing."""
+        self.window.after(3000, self.deck_tick)
+        left = saved_wait()
+        note = deck_icons.limited_note(left, format_wait)
+        if self.deck_warning.get() != note:
+            self.deck_warning.set(note)
+        changed = bool(left) != self.deck_limited
+        if note:
+            self.deck_banner.grid()
+        else:
+            self.deck_banner.grid_remove()
+        if changed:
+            self.deck_limited = bool(left)
+            for kind in self.deck_labels:
+                self.show_deck_picture(kind)
 
     def deck_token(self, renew=False):
         token = self.config.get("control_token")

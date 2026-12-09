@@ -225,6 +225,20 @@ class PictureTests(unittest.TestCase):
         middle = rows[72][38 * 4:38 * 4 + 4]            # inside the triangle
         self.assertEqual(tuple(middle[:3]), (255, 0, 0))
 
+    def test_the_limited_picture_has_a_red_circle_and_a_dimmer_shape(self):
+        colours = {**self.COLOURS, "red": "#ff0000"}
+        _, _, normal = decode(deck_icons.render("next", colours, 144))
+        _, _, limited = decode(deck_icons.render("next", colours, 144, limited=True))
+        corner = limited[29][115 * 4:115 * 4 + 4]               # where the circle's middle is, at 80 by 20 percent
+        self.assertEqual(tuple(corner[:3]), (255, 0, 0))
+        self.assertNotEqual(tuple(normal[29][115 * 4:115 * 4 + 3]), (255, 0, 0))
+        self.assertLess(limited[72][50 * 4], normal[72][50 * 4])  # a point on the shape is dimmer
+        self.assertNotEqual(deck_icons.render("next", colours, 72), deck_icons.render("next", colours, 72, limited=True))
+
+    def test_the_note_is_only_there_during_a_wait(self):
+        self.assertEqual(deck_icons.limited_note(0, str), "")
+        self.assertIn("33 minutes", deck_icons.limited_note(2000, lambda seconds: "33 minutes"))
+
     def test_a_bad_colour_falls_back_instead_of_failing(self):
         self.assertTrue(deck_icons.render("next", {"field": "nope", "green": None}, 72))
 

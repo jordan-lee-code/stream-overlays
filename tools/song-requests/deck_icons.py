@@ -80,14 +80,24 @@ def png(width, height, rows):
             + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def render(kind, colours, size=144):
-    """One button as PNG bytes: a dark rounded tile with a soft glow in the theme's green, and a white shape in the middle."""
+def limited_note(seconds_left, say_wait):
+    """What the app says while Spotify has the bot waiting, or nothing when it is not. say_wait turns seconds into words."""
+    if not seconds_left:
+        return ""
+    return (f"Spotify has the bot waiting {say_wait(seconds_left)}. The buttons do nothing until then, and the bot answers each press "
+            "with the time left.")
+
+
+def render(kind, colours, size=144, limited=False):
+    """One button as PNG bytes: a dark rounded tile with a soft glow in the theme's green, and a white shape in the middle.
+    When limited, the shape is dimmed and a red circle sits in the corner, for while Spotify has the bot waiting."""
     if kind not in SHAPES:
         raise ValueError("Unknown button: " + str(kind))
     field = colour(colours.get("field"), (34, 34, 34))
     track = colour(colours.get("track"), (68, 68, 68))
     green = colour(colours.get("green"), (95, 211, 141))
     text = colour(colours.get("text"), (255, 255, 255))
+    red = colour(colours.get("red"), (255, 107, 107))
     fill = mix(field, (0, 0, 0), 0.3)
     edge = mix(field, track, 0.6)
     glyph = glyph_coverage(kind, size)
@@ -107,7 +117,11 @@ def render(kind, colours, size=144):
             for sx, sy in sparkles:
                 if abs(u - sx) * size < 1.3 and abs(v - sy) * size < 1.3:
                     base = mix(base, green, 0.5)
-            pixel = mix(base, text, clamp(glyph[y][x]))
+            pixel = mix(base, text, clamp(glyph[y][x]) * (0.45 if limited else 1))
+            if limited:
+                away = math.hypot(cx - size * 0.8, cy - size * 0.2)
+                pixel = mix(pixel, (0, 0, 0), clamp(size * 0.15 + 0.5 - away) * 0.85)    # a dark edge, so the circle stands out
+                pixel = mix(pixel, red, clamp(size * 0.12 + 0.5 - away))
             row += bytes((round(pixel[0]), round(pixel[1]), round(pixel[2]), round(outer * 255)))
         rows.append(row)
     return png(size, size, rows)
