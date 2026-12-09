@@ -264,6 +264,20 @@ class Handler(BaseHTTPRequestHandler):
                 raise KeyError(self.path)
             app.do_shortcut(rest[1])
             return self.json({"done": True})
+        if head == "control" and len(rest) == 2:
+            # A Stream Deck key made by the plugin. It holds the secret the app made, and only this computer is answered.
+            self.ours()
+            found = app.songs.press(rest[0], rest[1])
+            if found is None:
+                raise KeyError(self.path)
+            status, said, late = found
+            return self.answer(status, json.dumps(said).encode(), "application/json", extra=dict(late, **{"Cache-Control": "no-store"}))
+        if head == "deck" and rest in (["plugin"], ["pictures"]):
+            base = f"http://127.0.0.1:{self.server.server_address[1]}"
+            plugin = rest == ["plugin"]
+            data = app.deck_plugin(base) if plugin else app.deck_pictures()
+            name = "StreamMachine.streamDeckPlugin" if plugin else "StreamMachine-deck-buttons.zip"
+            return self.answer(200, data, "application/octet-stream", extra={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
         if head == "custom" and len(rest) == 1:
             page = app.custom_page(rest[0], query.get("preview") == ["1"]).encode()
             return self.answer(200, page, "text/html; charset=utf-8", extra={"Content-Security-Policy": custom.SANDBOX, "Referrer-Policy": "no-referrer"})
@@ -368,6 +382,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"now": app.ads.status(), "config": dict(app.ads.config(), botOn=app.chatbot.on())})
             if rest == ["shortcuts"]:
                 return self.json(app.shortcut_page())
+            if rest == ["deck"]:
+                return self.json(app.songs.deck_page(f"http://127.0.0.1:{self.server.server_address[1]}"))
             if rest == ["moves"]:
                 return self.json(app.moves.status())
             if rest == ["moves", "sources"]:

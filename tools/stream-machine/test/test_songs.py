@@ -1,5 +1,6 @@
 """Song requests inside the app: the song bot's own code, run with the app's Twitch sign-in against a pretend chat and Spotify."""
 import json
+import os
 import queue
 import threading
 import time
@@ -130,6 +131,82 @@ class InTheApp(AppCase):
         running.join(8)
         self.assertFalse(running.is_alive(), "the bot carried on after being turned off")
         self.assertIsNone(self.app.songs.bot)
+
+    def connected(self):
+        """A bot running, signed in to the pretend chat, with what a Stream Deck key asks it to do swapped for a note of what it was."""
+        self.ready()
+        threading.Thread(target=self.app.songs.run_once, daemon=True).start()
+        self.assertTrue(until(lambda: any(s.startswith("JOIN #streamer") for s in self.line.sent)))
+        self.line.say(":tmi.twitch.tv 001 streamer :Welcome")
+        self.assertTrue(until(lambda: self.app.songs.state == "connected"))
+        done = []
+        self.app.songs.bot.control = lambda action: done.append(action) or f"Did {action}."
+        self.addCleanup(lambda: self.ask("/api/songs/settings", {"on": False}))
+        return done, self.app.songs.control_token()
+
+    def test_a_stream_deck_key_is_answered_through_the_running_bot(self):
+        done, token = self.connected()
+        status, said = self.ask(f"/control/{token}/status")
+        self.assertEqual((status, said["ok"], said["waiting"], said["volume"]), (200, True, 0, None))
+        status, said = self.ask(f"/control/{token}/volume-up")
+        self.assertEqual((status, said["ok"], said["message"], done), (200, True, "Did volume-up.", ["volume-up"]))
+
+    def test_a_key_with_the_wrong_secret_or_an_unknown_action_gets_nothing(self):
+        done, token = self.connected()
+        self.assertEqual(self.ask("/control/" + "x" * 32 + "/next")[0], 404)
+        self.assertEqual(self.ask(f"/control/{token}/explode")[0], 404)
+        self.assertEqual(self.ask(f"/control/{token}/next", headers={"Origin": "http://elsewhere.example"})[0], 403)
+        self.assertEqual(done, [])
+
+    def test_the_keys_say_so_when_the_bot_is_not_running_and_when_spotify_has_it_waiting(self):
+        token = self.app.songs.control_token()
+        status, said = self.ask(f"/control/{token}/playpause")
+        self.assertEqual((status, said["ok"], said["message"]), (503, False, "The song bot is not running."))
+        self.assertEqual(self.ask(f"/control/{token}/status")[0], 200, "and a key can still ask how it should look")
+        done, token = self.connected()
+        self.app.songs.bot.blocked_until = time.time() + 300
+        status, said = self.ask(f"/control/{token}/status")
+        self.assertTrue(299 <= said["waiting"] <= 300 and status == 200)
+        found = {x["name"]: x for x in self.ask("/api/ready")[1]["found"]}
+        self.assertEqual(found["Song requests"]["state"], "warn")
+        self.assertIn("waiting", found["Song requests"]["detail"])
+        self.assertTrue(self.app.songs.summary()["waiting"] > 290)
+
+    def test_the_secret_is_made_once_and_kept_private(self):
+        first = self.app.songs.control_token()
+        self.assertEqual(self.app.songs.control_token(), first)
+        self.assertEqual(self.app.songs.config()["control_token"], first)
+        if os.name != "nt":
+            self.assertEqual((self.app.songs.folder / "config.json").stat().st_mode & 0o077, 0, "only its owner can read it")
+
+    def test_the_plugin_and_the_button_pictures_come_from_the_app(self):
+        import io
+        import zipfile
+        token = self.app.songs.control_token()
+        status, raw = self.ask("/deck/plugin")
+        self.assertEqual(status, 200)
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            names = archive.namelist()
+            kept = json.loads(archive.read("uk.co.lee-it.songrequests.sdPlugin/bin/config.json"))
+            manifest = json.loads(archive.read("uk.co.lee-it.songrequests.sdPlugin/manifest.json"))
+        self.assertEqual(kept, {"base": f"http://127.0.0.1:{self.app.port}", "token": token})
+        self.assertEqual(manifest["Name"], "Stream Machine")
+        self.assertIn("uk.co.lee-it.songrequests.sdPlugin/imgs/keys/playpause.png", names)
+        status, raw = self.ask("/deck/pictures")
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            self.assertEqual(sorted(archive.namelist()), sorted(f"{k}.png" for k in ("previous", "playpause", "next", "volume-down", "volume-up")))
+            self.assertTrue(archive.read("next.png").startswith(b"\x89PNG"))
+        page = self.ask("/api/deck")[1]
+        self.assertEqual([b["kind"] for b in page["buttons"]], ["previous", "playpause", "next", "volume-down", "volume-up"])
+        self.assertTrue(all(b["address"].startswith(f"http://127.0.0.1:{self.app.port}/control/{token}/") for b in page["buttons"]))
+
+    def test_the_song_keys_are_shortcuts_too_once_requests_are_on(self):
+        names = lambda: [a["id"] for a in self.ask("/api/shortcuts")[1]["actions"]]
+        self.assertFalse([n for n in names() if n.startswith("song-")])
+        done, _ = self.connected()
+        self.assertEqual([n for n in names() if n.startswith("song-")], ["song-previous", "song-playpause", "song-next", "song-volume-down", "song-volume-up"])
+        self.app.do_shortcut("song-next")
+        self.assertEqual(done, ["next"])
 
     def test_a_sign_in_from_before_song_requests_is_asked_to_sign_in_again(self):
         self.ready()

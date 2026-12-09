@@ -48,6 +48,33 @@
         api("shortcuts", { keys: sent }).then(function () { ui.toast("Saved."); window.setTimeout(load, 800); }).catch(ui.failed);
       }, "primary")]));
       host.appendChild(keys);
+      songKeys();
+    }
+    // Saves a file the app makes, as the page's other downloads do.
+    function download(path) {
+      var link = el("a", { href: path, download: "" });
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+    // The song request keys: a plugin that shows the volume and a red circle on the keys themselves, or pictures and addresses for
+    // keys made by hand.
+    function songKeys() {
+      api("deck").then(function (d) {
+        var card = el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: "Song request keys for a Stream Deck" }),
+          soft("Five keys for the music: previous song, play and pause, next song, volume down and volume up. The plugin is the way the keys can show things: the volume on the volume keys, and a red circle while Spotify has the bot waiting."),
+          el("div", { "class": "row", style: "margin-top:8px;flex-wrap:wrap" }, [
+            button("Make the Stream Deck plugin", function () { download("/deck/plugin"); }, "primary"),
+            button("Save the button pictures", function () { download("/deck/pictures"); })]),
+          soft("Open the plugin file on the computer that has the Stream Deck, and its five actions appear under Song Requests. It carries this app's address and secret, so it only works on this computer, and making it again replaces the one made by the song request bot's own window.")]);
+        if (d.note) card.appendChild(el("p", { style: "color:var(--warn)", text: d.note }));
+        if (!d.running) card.appendChild(soft("The song bot is not running at the moment, so the keys will say so until it is."));
+        card.appendChild(el("h3", { text: "Or press them from a Website action" }));
+        d.buttons.forEach(function (b) {
+          card.appendChild(el("div", { "class": "row", style: "margin-top:6px" }, [el("span", { "class": "grow", text: b.title }), button("Copy address", function () { ui.copyText(b.address); })]));
+        });
+        host.insertBefore(card, host.children[1] || null);
+      }).catch(function () { /* the song bot is not part of this copy, or is off, so there is nothing to make */ });
     }
     function load() { api("shortcuts").then(draw).catch(ui.failed); }
     load();

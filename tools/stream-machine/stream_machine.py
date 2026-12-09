@@ -749,8 +749,12 @@ class App:
                                       if missing else f"Connected as {twitch['name']}."))
         songs_now = self.songs.summary()
         if songs_now["on"]:
-            say("Song requests", "good" if songs_now["state"] == "connected" else "bad",
-                "Listening to chat." if songs_now["state"] == "connected" else songs_now["detail"] or songs_now["state"])
+            if songs_now["state"] == "connected" and songs_now["waiting"]:
+                say("Song requests", "warn", f"Spotify has the bot waiting {self.songs.sr.format_wait(songs_now['waiting'])}, so song requests and the "
+                    "Stream Deck buttons do nothing until then.")
+            else:
+                say("Song requests", "good" if songs_now["state"] == "connected" else "bad",
+                    "Listening to chat." if songs_now["state"] == "connected" else songs_now["detail"] or songs_now["state"])
         for key, label in (("streamelements", "StreamElements tips"), ("streamlabs", "Streamlabs tips")):
             tip = self.tips[key].status()
             if tip["set"]:
@@ -969,6 +973,8 @@ class App:
         actions = [("stop", "Stop everything"), ("skip-bits", "Skip the bit alert that is playing"), ("hold-bits", "Hold or release bit alerts"),
                    ("hold-alerts", "Hold or release the Alert Box"), ("clip", "Make a clip"), ("marker", "Mark this moment"),
                    ("next-player", "Next player in the viewer queue"), ("skip-song", "Skip the song"), ("snooze-ad", "Snooze the next ad")]
+        if self.songs.on():
+            actions += [("song-" + kind, title) for kind, title, _ in importlib.import_module("deck_icons").BUTTONS]
         if self.moves.names():
             actions += [("move-back", "Put the scene back")] + [("move:" + name, "Scene move: " + name) for name in self.moves.names()]
         if any(one.get("camera") for one in self.moves.config()["stage"].values()):
@@ -996,12 +1002,30 @@ class App:
             self.songs.queue_action("skip")
         elif action == "snooze-ad":
             self.ads.snooze()
+        elif action.startswith("song-"):
+            self.songs.press(self.songs.control_token(), action[5:])
         elif action == "move-back":
             self.moves.back()
         elif action.startswith("move:"):
             self.moves.start(action.split(":", 1)[1])
         else:
             self.sounds.press(action.split(":", 1)[1])
+
+    def deck_colours(self):
+        """The Stream Deck button pictures' colours, from the app's own, so the keys look like what they work."""
+        shown = self.colours()
+
+        def mix(hex_colour, towards, share):
+            a, b = [int(hex_colour[i:i + 2], 16) for i in (1, 3, 5)], [int(towards[i:i + 2], 16) for i in (1, 3, 5)]
+            return "#" + "".join(f"{round(x + (y - x) * share):02x}" for x, y in zip(a, b))
+        return {"field": mix(shown["primary"], "#000000", 0.7), "track": mix(shown["primary"], "#000000", 0.4), "green": shown["accent"],
+                "text": "#ffffff", "red": "#ff6b6b"}
+
+    def deck_plugin(self, base):
+        return self.songs.plugin_file(base, self.deck_colours())
+
+    def deck_pictures(self):
+        return self.songs.pictures_file(self.deck_colours())
 
     def shortcut_page(self):
         key = self.hotkeys.key()
