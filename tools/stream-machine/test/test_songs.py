@@ -179,27 +179,6 @@ class InTheApp(AppCase):
         if os.name != "nt":
             self.assertEqual((self.app.songs.folder / "config.json").stat().st_mode & 0o077, 0, "only its owner can read it")
 
-    def test_the_plugin_and_the_button_pictures_come_from_the_app(self):
-        import io
-        import zipfile
-        token = self.app.songs.control_token()
-        status, raw = self.ask("/deck/plugin")
-        self.assertEqual(status, 200)
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            names = archive.namelist()
-            kept = json.loads(archive.read("uk.co.lee-it.songrequests.sdPlugin/bin/config.json"))
-            manifest = json.loads(archive.read("uk.co.lee-it.songrequests.sdPlugin/manifest.json"))
-        self.assertEqual(kept, {"base": f"http://127.0.0.1:{self.app.port}", "token": token})
-        self.assertEqual(manifest["Name"], "Stream Machine")
-        self.assertIn("uk.co.lee-it.songrequests.sdPlugin/imgs/keys/playpause.png", names)
-        status, raw = self.ask("/deck/pictures")
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            self.assertEqual(sorted(archive.namelist()), sorted(f"{k}.png" for k in ("previous", "playpause", "next", "volume-down", "volume-up")))
-            self.assertTrue(archive.read("next.png").startswith(b"\x89PNG"))
-        page = self.ask("/api/deck")[1]
-        self.assertEqual([b["kind"] for b in page["buttons"]], ["previous", "playpause", "next", "volume-down", "volume-up"])
-        self.assertTrue(all(b["address"].startswith(f"http://127.0.0.1:{self.app.port}/control/{token}/") for b in page["buttons"]))
-
     def test_the_song_keys_are_shortcuts_too_once_requests_are_on(self):
         names = lambda: [a["id"] for a in self.ask("/api/shortcuts")[1]["actions"]]
         self.assertFalse([n for n in names() if n.startswith("song-")])

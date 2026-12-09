@@ -17,6 +17,7 @@ import subprocess
 import time
 import sys
 import threading
+import urllib.parse
 import urllib.request
 import webbrowser
 from pathlib import Path
@@ -57,6 +58,7 @@ import server           # noqa: E402
 import startup          # noqa: E402
 import tally            # noqa: E402
 import themes           # noqa: E402
+import deck             # noqa: E402
 import speech           # noqa: E402
 import naturalvoice     # noqa: E402
 import pronouns         # noqa: E402
@@ -1011,21 +1013,53 @@ class App:
         else:
             self.sounds.press(action.split(":", 1)[1])
 
-    def deck_colours(self):
-        """The Stream Deck button pictures' colours, from the app's own, so the keys look like what they work."""
-        shown = self.colours()
+    def deck_keys(self):
+        return deck.buttons(self.shortcut_actions())
 
-        def mix(hex_colour, towards, share):
-            a, b = [int(hex_colour[i:i + 2], 16) for i in (1, 3, 5)], [int(towards[i:i + 2], 16) for i in (1, 3, 5)]
-            return "#" + "".join(f"{round(x + (y - x) * share):02x}" for x, y in zip(a, b))
-        return {"field": mix(shown["primary"], "#000000", 0.7), "track": mix(shown["primary"], "#000000", 0.4), "green": shown["accent"],
-                "text": "#ffffff", "red": "#ff6b6b"}
+    def deck_look(self):
+        """What the Stream Deck pictures are drawn from: the chosen overlay theme's colours, and the shape and options."""
+        chosen = self.data.settings.get("deck", {})
+        return deck.look(chosen, self.themes.all().get(chosen.get("theme", "")), self.colours())
+
+    def deck_icons(self):
+        icons = importlib.import_module("deck_icons")
+        deck.register(icons)
+        return icons
 
     def deck_plugin(self, base):
-        return self.songs.plugin_file(base, self.deck_colours())
+        self.songs.need()
+        script = deck.plugin_script(importlib.import_module("deck_plugin").PLUGIN_JS)
+        return deck.build(self.deck_keys(), self.deck_look(), self.deck_icons(), base, self.songs.control_token(), self.hotkeys.key(), script)
 
     def deck_pictures(self):
-        return self.songs.pictures_file(self.deck_colours())
+        self.songs.need()
+        return deck.pictures(self.deck_keys(), self.deck_look(), self.deck_icons())
+
+    def deck_picture(self, name):
+        """One key's picture, for the page to show as it will look on the deck."""
+        for key in self.deck_keys():
+            if key["slug"] == name:
+                return deck.picture(self.deck_icons(), key["glyph"], self.deck_look(), 96, group=key["group"])
+        raise KeyError(name)
+
+    def deck_page(self, base):
+        chosen = self.data.settings.get("deck", {})
+        found = dict(self.deck_look())
+        hotkey = self.hotkeys.key()
+        return {"keys": [dict(k, address=f"{base}/key/{hotkey}/{urllib.parse.quote(k['id'], safe='')}") for k in self.deck_keys()],
+                "groups": [{"id": g, "name": n} for g, n in deck.GROUPS],
+                "settings": {"theme": chosen.get("theme", "") if chosen.get("theme", "") in self.themes.all() else "", "shape": found["shape"],
+                             "groups": found["groups"], "labels": found["labels"]},
+                "themes": sorted(self.themes.all()), "shapes": list(deck.SHAPES_ALLOWED), "waiting": self.songs.waiting(),
+                "running": self.songs.summary()["state"] == "connected", "song": self.songs.on()}
+
+    def deck_save(self, sent):
+        theme, shape = str(sent.get("theme") or ""), str(sent.get("shape") or "rounded")
+        if theme and theme not in self.themes.all():
+            raise ValueError("That theme is not one of yours.")
+        if shape not in deck.SHAPES_ALLOWED:
+            raise ValueError("That is not a key shape.")
+        self.data.settings.set("deck", {"theme": theme, "shape": shape, "groups": sent.get("groups") is True, "labels": sent.get("labels") is not False})
 
     def shortcut_page(self):
         key = self.hotkeys.key()

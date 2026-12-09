@@ -57,24 +57,52 @@
       link.click();
       link.remove();
     }
-    // The song request keys: a plugin that shows the volume and a red circle on the keys themselves, or pictures and addresses for
-    // keys made by hand.
+    // The Stream Deck keys: one for nearly everything the app can do, drawn in the colours of an overlay theme.
     function songKeys() {
-      api("deck").then(function (d) {
-        var card = el("div", { "class": "card", style: "margin-top:12px" }, [el("h2", { text: "Song request keys for a Stream Deck" }),
-          soft("Five keys for the music: previous song, play and pause, next song, volume down and volume up. The plugin is the way the keys can show things: the volume on the volume keys, and a red circle while Spotify has the bot waiting."),
-          el("div", { "class": "row", style: "margin-top:8px;flex-wrap:wrap" }, [
-            button("Make the Stream Deck plugin", function () { download("/deck/plugin"); }, "primary"),
-            button("Save the button pictures", function () { download("/deck/pictures"); })]),
-          soft("Open the plugin file on the computer that has the Stream Deck, and its five actions appear under Song Requests. It carries this app's address and secret, so it only works on this computer, and making it again replaces the one made by the song request bot's own window.")]);
-        if (d.note) card.appendChild(el("p", { style: "color:var(--warn)", text: d.note }));
-        if (!d.running) card.appendChild(soft("The song bot is not running at the moment, so the keys will say so until it is."));
-        card.appendChild(el("h3", { text: "Or press them from a Website action" }));
-        d.buttons.forEach(function (b) {
-          card.appendChild(el("div", { "class": "row", style: "margin-top:6px" }, [el("span", { "class": "grow", text: b.title }), button("Copy address", function () { ui.copyText(b.address); })]));
+      api("deck").then(function (d) { drawDeck(d); }).catch(function () { /* nothing to offer */ });
+    }
+    function drawDeck(d) {
+      var old = host.querySelector(".deck-card");
+      var card = el("div", { "class": "card deck-card", style: "margin-top:12px" }, [el("h2", { text: "Stream Deck keys" }),
+        soft("A key for nearly everything here: alerts, clips, the song, scene moves, camera spots, swipes and your sounds. They are drawn in the colours of one of your overlay themes, so the deck looks like the stream.")]);
+      var settings = d.settings;
+      function field(label, node) { return el("label", { style: "display:flex;gap:6px;align-items:center" }, [el("span", { text: label }), node]); }
+      var theme = el("select", { "aria-label": "Overlay theme for the keys" }, [el("option", { value: "", text: "The app's own colours" })].concat(
+        d.themes.map(function (name) { return el("option", { value: name, text: name }); })));
+      theme.value = settings.theme;
+      var shape = el("select", { "aria-label": "Key shape" }, d.shapes.map(function (name) { return el("option", { value: name, text: name }); }));
+      shape.value = settings.shape;
+      var groups = el("input", { type: "checkbox" });
+      groups.checked = settings.groups;
+      var labels = el("input", { type: "checkbox" });
+      labels.checked = settings.labels;
+      function save() {
+        api("deck", { theme: theme.value, shape: shape.value, groups: groups.checked, labels: labels.checked }).then(drawDeck).catch(ui.failed);
+      }
+      [theme, shape, groups, labels].forEach(function (node) { node.addEventListener("change", save); });
+      card.appendChild(el("div", { "class": "row", style: "margin-top:8px;flex-wrap:wrap;gap:14px" }, [field("Theme", theme), field("Shape", shape),
+        field("A colour for each kind of key", groups), field("Names on the keys", labels)]));
+      card.appendChild(soft("A theme that only picks a style preset, and names no colours of its own, gives the app's colours instead."));
+      card.appendChild(el("div", { "class": "row", style: "margin-top:10px;flex-wrap:wrap" }, [
+        button("Make the Stream Deck plugin", function () { download("/deck/plugin"); }, "primary"),
+        button("Save the button pictures", function () { download("/deck/pictures"); })]));
+      card.appendChild(soft("Open the plugin file on the computer that has the Stream Deck, and every key appears under Stream Machine. It carries this app's address and secret, so it only works on this computer. Make it again after you add a scene move or a sound, or change the theme, to bring the keys up to date. The pictures and addresses below are for keys made by hand with a Website action."));
+      if (d.song && d.waiting) card.appendChild(el("p", { style: "color:var(--warn)", text: "Spotify has the bot waiting, so the music keys do nothing until it is over." }));
+      else if (d.song && !d.running) card.appendChild(soft("The song bot is not running at the moment, so the music keys will say so until it is."));
+      d.groups.forEach(function (group) {
+        var mine = d.keys.filter(function (k) { return k.group === group.id; });
+        if (!mine.length) return;
+        card.appendChild(el("h3", { text: group.name }));
+        var grid = el("div", { style: "display:flex;flex-wrap:wrap;gap:12px;margin-top:6px" });
+        mine.forEach(function (k) {
+          grid.appendChild(el("div", { style: "width:104px;text-align:center" }, [
+            el("img", { src: "/deck/icon/" + encodeURIComponent(k.slug) + ".png?" + Date.now(), width: "72", height: "72", alt: k.title, title: k.title }),
+            el("div", { "class": "soft", style: "font-size:12px", text: k.title }),
+            button("Copy address", function () { ui.copyText(k.address); })]));
         });
-        host.insertBefore(card, host.children[1] || null);
-      }).catch(function () { /* the song bot is not part of this copy, or is off, so there is nothing to make */ });
+        card.appendChild(grid);
+      });
+      if (old) old.replaceWith(card); else host.insertBefore(card, host.children[1] || null);
     }
     function load() { api("shortcuts").then(draw).catch(ui.failed); }
     load();

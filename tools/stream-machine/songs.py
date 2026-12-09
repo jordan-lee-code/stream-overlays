@@ -6,7 +6,6 @@ dashboard does what the bot's own window did."""
 import collections
 import hmac
 import importlib
-import io
 import json
 import logging
 import logging.handlers
@@ -14,11 +13,9 @@ import queue
 import re
 import secrets
 import sys
-import tempfile
 import threading
 import time
 import urllib.parse
-import zipfile
 from pathlib import Path
 
 import selfupdate
@@ -559,29 +556,6 @@ class Songs:
         status, text = bot.request_control(action)
         late = {"Retry-After": str(max(1, int(bot.blocked_until - time.time())))} if status == 429 and bot.blocked_until > time.time() else {}
         return status, dict({"ok": status == 200, "message": text}, **bot.deck_status()), late
-
-    def deck_page(self, base):
-        sr = self.need()
-        token = self.control_token()
-        deck_icons = importlib.import_module("deck_icons")
-        return {"waiting": self.waiting(), "running": self.state == "connected",
-                "buttons": [{"kind": kind, "title": title, "address": f"{base}/control/{token}/{action}"} for kind, title, action in deck_icons.BUTTONS],
-                "note": deck_icons.limited_note(self.waiting(), sr.format_wait)}
-
-    def plugin_file(self, base, colours):
-        """The Stream Deck plugin, as the bytes of a file to open on the computer that has the Stream Deck."""
-        self.need()
-        return importlib.import_module("deck_plugin").build(base, self.control_token(), colours, "Stream Machine")
-
-    def pictures_file(self, colours):
-        """The five buttons' pictures, in one zip, for keys made by hand with a Website action."""
-        self.need()
-        icons = importlib.import_module("deck_icons")
-        out = io.BytesIO()
-        with tempfile.TemporaryDirectory() as folder, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
-            for path in icons.write_icons(folder, colours):
-                archive.write(path, path.name)
-        return out.getvalue()
 
     def everything(self):
         sr = self.need()

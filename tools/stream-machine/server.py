@@ -272,6 +272,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise KeyError(self.path)
             status, said, late = found
             return self.answer(status, json.dumps(said).encode(), "application/json", extra=dict(late, **{"Cache-Control": "no-store"}))
+        if head == "deck" and len(rest) == 2 and rest[0] == "icon" and rest[1].endswith(".png"):
+            return self.answer(200, app.deck_picture(rest[1][:-4]), "image/png", extra={"Cache-Control": "no-store"})
         if head == "deck" and rest in (["plugin"], ["pictures"]):
             base = f"http://127.0.0.1:{self.server.server_address[1]}"
             plugin = rest == ["plugin"]
@@ -383,7 +385,7 @@ class Handler(BaseHTTPRequestHandler):
             if rest == ["shortcuts"]:
                 return self.json(app.shortcut_page())
             if rest == ["deck"]:
-                return self.json(app.songs.deck_page(f"http://127.0.0.1:{self.server.server_address[1]}"))
+                return self.json(app.deck_page(f"http://127.0.0.1:{self.server.server_address[1]}"))
             if rest == ["moves"]:
                 return self.json(app.moves.status())
             if rest == ["moves", "sources"]:
@@ -644,6 +646,9 @@ class Handler(BaseHTTPRequestHandler):
         if rest == ["ads", "snooze"]:
             app.ads.snooze()
             return self.json(app.ads.status())
+        if rest == ["deck"]:
+            app.deck_save(sent)
+            return self.json(app.deck_page(f"http://127.0.0.1:{self.server.server_address[1]}"))
         if rest == ["shortcuts"]:
             keys = sent.get("keys") if isinstance(sent.get("keys"), dict) else {}
             app.hotkeys.save({k: v for k, v in keys.items() if k in dict(app.shortcut_actions())})
