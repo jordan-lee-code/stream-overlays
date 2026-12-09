@@ -2,6 +2,7 @@ import argparse
 import base64
 import hashlib
 import collections
+import hmac
 import json
 import os
 import logging
@@ -39,6 +40,9 @@ LOG = logging.getLogger("song-requests")
 FEED_EVERY = 15          # seconds between rebuilds of the queue the app shows, each of which asks Spotify twice
 FEED_IDLE = 60           # seconds without the app asking after which the bot stops asking Spotify for it
 LONGEST_WAIT = 86400     # the longest Spotify can make the bot wait, however long it asks for
+CONTROLS = ("previous", "next", "play", "pause", "playpause", "volume-up", "volume-down")   # what a Stream Deck button can ask for
+CONTROL_TOKEN = re.compile(r"[A-Za-z0-9_-]{24,64}")   # the secret in a button's address, so a web page cannot press it
+VOLUME_MEMORY = 15       # seconds the bot trusts the volume it set itself, so pressing volume up again does not ask Spotify first
 PERMISSIONS = {
     "!sr": "follower", "!pick": "everyone", "!song": "everyone", "!next": "follower",
     "!snext": "mod", "!sremove": "supporter", "!sdrop": "mod", "!pos": "follower",
@@ -126,6 +130,7 @@ LIMITS = {
     "max_spotify_wait_minutes": ("Wait after a Spotify rate limit that gives no time (minutes)", 5, 1, 60),
     "search_choices": ("Options offered for a typed search (0 = queue the best match)", 3, 0, 5),
     "auto_queue": ("Queue without asking when the match is certain (1 = yes, 0 = always ask)", 1, 0, 1),
+    "volume_step": ("Volume change for each Stream Deck volume button press (percent)", 10, 1, 50),
 }
 ACCESS = ("everyone", "follower", "supporter", "mod", "broadcaster")
 
@@ -634,6 +639,7 @@ class Bot:
         self.feed, self.feed_asked, self.feed_built = {"ok": False, "now": None, "queue": []}, None, float("-inf")
         self.feed_reader, self.feed_problem, self.feed_reading = "", None, False
         self.rate_strikes, self.waiting_out = 0, False   # rate limits in a row, and whether a wait is being served
+        self.controls, self.poke, self.volume_known = queue.Queue(), (lambda: None), None   # button presses, a way to wake the chat thread
         self.sent, self.sent_since = collections.Counter(), time.monotonic()
         self.recent = collections.deque(maxlen=3000)   # (when, what) for every request in the last five minutes
         self.config_path = ROOT / "config.json"
@@ -661,7 +667,7 @@ class Bot:
         except (ValueError, OSError) as error:
             LOG.warning("Settings changed but weren't applied, so the bot kept the old ones: %s", error)
             return
-        self.config = {**self.config, **{key: config[key] for key in ("reward_id", "limits", "commands") if key in config}}
+        self.config = {**self.config, **{key: config[key] for key in ("reward_id", "limits", "commands", "control_token") if key in config}}
         self.limits, self.commands = limits, commands
         self.chat_commands = {row["name"]: key for key, row in commands.items() if row["enabled"]}
         LOG.info("Settings reloaded from config.json: %s", ", ".join(f"{key}={value}" for key, value in limits.items()))
@@ -1393,6 +1399,62 @@ class Bot:
                 label = command.get("label")
                 self.remove_song(uri, label[:200] if isinstance(label, str) else "")
 
+    def control_token(self):
+        token = self.config.get("control_token")
+        return token if isinstance(token, str) and CONTROL_TOKEN.fullmatch(token) else None
+
+    def request_control(self, action, timeout=8):
+        """Called from the feed's thread for a Stream Deck button. Spotify is only ever used by the chat thread, so the press is
+        handed over and this waits for the answer. Returns the HTTP status to send back and a sentence about what happened."""
+        if self.controls.qsize() >= 10:
+            return 429, "Too many button presses are waiting."
+        job = {"event": threading.Event(), "status": 200, "message": ""}
+        self.controls.put((action, job))
+        self.poke()
+        if not job["event"].wait(timeout):
+            return 504, "The bot was busy and did not get to that press."
+        return job["status"], job["message"]
+
+    def run_controls(self):
+        while True:
+            try:
+                action, job = self.controls.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                job["message"] = self.control(action)
+            except ChatError as error:
+                job["status"], job["message"] = (429 if time.time() < self.blocked_until else 502), str(error)
+            except (ApiError, OSError, ValueError) as error:
+                LOG.warning("Stream Deck button %s failed: %s", action, error, exc_info=True)
+                job["status"], job["message"] = 502, "Spotify didn't take that."
+            LOG.info("Stream Deck button %s -> %s %s", action, job["status"], job["message"])
+            job["event"].set()
+
+    def control(self, action):
+        """Do what a Stream Deck button asked, through the same Spotify wait as everything else."""
+        if action in {"next", "previous"}:
+            self.sp("/me/player/" + action, "POST")
+            self.feed_built = float("-inf")
+            return "Skipped to the next song." if action == "next" else "Went back."
+        if action == "playpause":
+            action = "pause" if self.playback(fresh=True).get("is_playing") else "play"
+        if action in {"play", "pause"}:
+            self.sp("/me/player/" + action, "PUT")
+            return "Playing." if action == "play" else "Paused."
+        step = self.limits["volume_step"] * (1 if action == "volume-up" else -1)
+        if self.volume_known and time.monotonic() - self.volume_known[1] < VOLUME_MEMORY:
+            volume = self.volume_known[0]
+        else:
+            volume = (self.playback(fresh=True).get("device") or {}).get("volume_percent")
+            if volume is None:
+                raise ChatError("Spotify hasn't reported a volume for the current device.")
+        wanted = max(0, min(100, volume + step))
+        if wanted != volume:
+            self.sp("/me/player/volume", "PUT", query={"volume_percent": wanted})
+        self.volume_known = (wanted, time.monotonic())
+        return f"Volume {wanted}%."
+
     def check_removals(self):
         if time.monotonic() < self.skip_check or time.time() < self.blocked_until:
             return
@@ -1445,15 +1507,40 @@ def start_feed(bot, port):
     """Serve /queue.json on this computer only, for the app's Queue tab. Returns the server, or None
     when it is turned off or the port is taken, because chat requests matter more than the tab."""
     class Feed(BaseHTTPRequestHandler):
-        refused = float("-inf")  # monotonic time can be small just after a computer starts, so never start from 0
+        refused = refused_press = float("-inf")  # monotonic time can be small just after a computer starts, so never start from 0
 
         def headers_out(self, status, length=0):
             self.send_response(status)
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(length))
 
+        def answer(self, status, text, extra=()):
+            body = json.dumps({"ok": status == 200, "message": text}).encode("utf-8")
+            self.headers_out(status, len(body))
+            for name, value in extra:
+                self.send_header(name, value)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def control(self, parts):
+            """A Stream Deck button: /control/<the secret in the button's address>/<what to do>."""
+            token = bot.control_token()
+            if not token or len(parts) != 4 or not hmac.compare_digest(parts[2].encode(), token.encode()) or parts[3] not in CONTROLS:
+                if time.monotonic() - Feed.refused_press > 60:
+                    Feed.refused_press = time.monotonic()
+                    LOG.warning("A button press was refused because its address was wrong or its action unknown (%s). "
+                                "Copy the addresses again from the Stream Deck tab.", "no secret set yet" if not token else parts[-1][:20])
+                self.headers_out(404)
+                self.end_headers()
+                return
+            status, text = bot.request_control(parts[3])
+            self.answer(status, text, [("Retry-After", str(max(1, int(bot.blocked_until - time.time()))))] if status == 429 and bot.blocked_until > time.time() else [])
+
         def do_GET(self):
-            if self.path.split("?")[0] != "/queue.json":
+            path = self.path.split("?")[0]
+            parts = path.split("/")
+            if path != "/queue.json" and not (len(parts) > 1 and parts[1] == "control"):
                 self.headers_out(404)
                 self.end_headers()
                 return
@@ -1465,6 +1552,9 @@ def start_feed(bot, port):
                                 self.headers.get("User-Agent", "unknown")[:80], self.headers.get("Origin") or self.headers.get("Host"))
                 self.headers_out(403)
                 self.end_headers()
+                return
+            if parts[1] == "control":
+                self.control(parts)
                 return
             now = time.monotonic()
             if bot.feed_asked is None or now - bot.feed_asked > FEED_IDLE:
@@ -1517,6 +1607,13 @@ def serve_chat(bot):
     channel = "#" + identity["login"]
     events = queue.Queue(maxsize=100)
 
+    def wake():
+        try:
+            events.put_nowait(None)         # nothing to say, only to end the one second wait so a button press is done at once
+        except queue.Full:
+            pass
+    bot.poke = wake
+
     def handle_events():
         while True:
             try:
@@ -1527,6 +1624,10 @@ def serve_chat(bot):
                 bot.reload_settings()
             except Exception as error:
                 LOG.warning("Couldn't reload settings: %s", error)
+            try:
+                bot.run_controls()
+            except Exception as error:
+                LOG.warning("Couldn't do what a Stream Deck button asked: %s", error)
             try:
                 bot.run_commands()
             except Exception as error:

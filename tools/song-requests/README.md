@@ -26,6 +26,18 @@ The bot only asks Spotify for the queue while the app is asking, which is about 
 
 If another program already uses port 8784, add `"feed_port": 8790` (or any free port) to `config.json`, or `"feed_port": 0` to turn the feed off, which also turns the Queue tab off. Restart the bot after changing it. Chat requests are never affected if the feed cannot start.
 
+## Stream Deck buttons
+
+The **Stream Deck** tab gives you five buttons for your Stream Deck, to control Spotify through the bot: previous song, play and pause, next song, volume down and volume up. Their pictures are drawn from the app's theme, so they match it, and a change to `theme.json` changes them.
+
+1. Press **Save pictures** and choose a folder.
+2. In Stream Deck, drag a **Website** action (in the System group) onto a key, press **Copy address** beside that button in the app and paste it in, and tick **GET request in background**.
+3. Click the key's picture, choose **Set from file**, and pick its picture from the folder.
+
+The bot has to be running, and each button's address holds a secret that only this computer knows. A web page cannot press a button even if it has the address, and an address with the wrong secret does nothing. If one gets out, press **Make new addresses** and paste them in again. The buttons use the queue feed's port, so they do not work if `feed_port` is `0`.
+
+Each press goes through the same Spotify wait as everything else, so none is sent while Spotify has the bot waiting, and the log says why. Previous, next and play use one Spotify request, play and pause two, and volume one, or two for the first press after a pause. Volume changes by 10 percent a press, which the **Limits** tab can change. A Stream Deck plugin that shows the song or the volume asks Spotify every few seconds on its own, and those requests are not counted in the bot's log. If your Spotify limit keeps being hit, try without such a plugin. Spotify's own "previous" goes back to the start of the song when you are more than a few seconds in.
+
 ## Running the tests
 
 From the repository root, `npm test` runs the bot's tests with everything else. To run only them, use `node scripts/test-all.js song-requests`, or `python3 tools/song-requests/test/run.py` if you don't have Node. They use small fakes for Spotify and Twitch, so they need no accounts, no network and none of your own files.
@@ -145,7 +157,7 @@ Album, playlist and artist links get "Send a link to a single song". The bot onl
 - Requests go directly into Spotify's queue. Spotify has no Web API endpoint to delete an individual queued track, so `!sremove` marks it for auto-skip once Spotify reports it playing. You may hear part of the track, especially after a manual skip or if Spotify throttles the bot. The bot checks playback in the background only while a skip is pending. Keep it running for those skips.
 - An existing queue entry, including a track already playing, blocks duplicates so that the bot can match requests to tracks. Spotify reports a limited upcoming queue and identifies tracks by URI, so manual changes can affect positions and requester attribution.
 - The bot caches repeated searches and recent playback reads. It waits after a Spotify 429 using the Retry-After header when provided. Spotify Development Mode apps registered to the same developer account share the same quota, including old apps that are still running.
-- To control play/pause or next/previous from Stream Deck without using the Spotify Web API, use Elgato's **System → Multimedia** actions. Windows chooses the media session.
+- To control play/pause or next/previous from Stream Deck without using the Spotify Web API at all, use Elgato's **System → Multimedia** actions. Windows chooses the media session, and the volume it changes is the computer's, not Spotify's. For buttons that control Spotify itself, see **Stream Deck buttons** above.
 - Use music you have permission to broadcast on Twitch. This bot controls your Spotify player's queue.
 
 

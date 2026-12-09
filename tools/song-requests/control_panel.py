@@ -1,27 +1,31 @@
+import base64
 import copy
 import ctypes
 import json
 import os
 import queue
+import secrets
 import subprocess
 import sys
 import re
 import threading
 import time
 import webbrowser
+from pathlib import Path
 
 try:
     import tkinter as tk
-    from tkinter import font as tkfont, messagebox, ttk
+    from tkinter import filedialog, font as tkfont, messagebox, ttk
 except ImportError:
     sys.exit("This Python has no Tkinter, which the control panel needs.\n"
              "Windows: run the Python installer again, choose Modify, and tick \"tcl/tk and IDLE\".\n"
              "Linux: sudo apt install python3-tk\n"
              "macOS: install Python from https://www.python.org/downloads/macos/")
 
+import deck_icons
 import launcher
 import updater
-from song_requests import (ACCESS, BLACKLIST, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
+from song_requests import (ACCESS, BLACKLIST, CONTROL_TOKEN, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
                            limit_settings, protect_files, auto_start_ready, feed_port, fetch_queue, send_command, create_shortcut, remove_shortcuts, where_names,
                            read_blacklist, read_json, reply_fields, save_json)
 
@@ -172,6 +176,7 @@ LIMIT_HELP = {
     "max_pending_requests": "How many songs one viewer can have waiting at once. Mods, the broadcaster and Channel Points redeemers are never limited.",
     "max_pending_vip": "The same, for VIPs. Use 0 for no limit.",
     "min_follow_minutes": "How long someone must have followed before they can use the request command. Subs, VIPs and mods are exempt. 0 turns it off.",
+    "volume_step": "How much each press of a Stream Deck volume button changes Spotify's volume.",
     "max_spotify_wait_minutes": "If Spotify asks the bot to slow down, the bot waits as long as Spotify says, however long that is. This is how long it waits when Spotify does not say, and the wait doubles each time it happens again, up to an hour.",
     "search_choices": "How many songs to offer when someone types a song name. 0 queues the best match without asking.",
     "auto_queue": "1 queues without asking when the match is certain. 0 always asks.",
@@ -442,6 +447,8 @@ class ControlPanel:
         tabs.add(limits, text="Limits")
         tabs.add(commands, text="Commands")
         tabs.add(blocked, text="Blocked songs")
+        deck = Scroller(tabs)
+        tabs.add(deck, text="Stream Deck")
         self.build_queue(queue_tab)
         page = Scroller(setup)
         page.pack(fill="both", expand=True)
@@ -454,6 +461,8 @@ class ControlPanel:
         numbers.follow_focus()
         self.build_commands(commands)
         self.build_blocked(blocked)
+        self.build_deck(deck.body)
+        deck.follow_focus()
 
         self.log.tag_configure("warn", foreground=COLOURS["problem"])
         self.log.tag_configure("good", foreground=COLOURS["accent"])
@@ -628,7 +637,92 @@ class ControlPanel:
               wraplength=700, foreground=MUTED).grid(row=4, column=0, sticky="w", pady=(8, 0))
         self.queue_now.set(style_text("Start the bot to see the queue."))
 
+    def build_deck(self, parent):
+        parent.columnconfigure(2, weight=1)
+        Label(parent, wraplength=700, justify="left", text=(
+            "Five buttons for your Stream Deck that control Spotify through this bot: previous, play and pause, next, volume down "
+            "and volume up. They only work while the bot is running.\n\n"
+            "1. Press Save pictures and choose a folder. The pictures match this app.\n"
+            "2. In Stream Deck, drag a Website action (in the System group) onto a key, copy that button's address from below "
+            "into it, and tick GET request in background.\n"
+            "3. Click the key's picture and choose its file from the folder.")).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
+        self.deck_addresses = {}
+        self.deck_images = []
+        for number, (kind, title, _) in enumerate(deck_icons.BUTTONS, 1):
+            try:
+                picture = tk.PhotoImage(data=base64.b64encode(deck_icons.render(kind, THEME["colours"], 144))).subsample(2, 2)
+                self.deck_images.append(picture)             # keep a reference, or Tk drops it
+                Label(parent, image=picture).grid(row=number, column=0, padx=(0, 12), pady=4)
+            except tk.TclError:
+                Label(parent, text="").grid(row=number, column=0)
+            Label(parent, text=title).grid(row=number, column=1, sticky="w", padx=(0, 12))
+            address = self.deck_addresses[kind] = tk.StringVar()
+            ttk.Entry(parent, textvariable=address, state="readonly").grid(row=number, column=2, sticky="ew", padx=(0, 8))
+            RoundButton(parent, text="Copy address", command=lambda var=address: self.copy_address(var)).grid(row=number, column=3)
+        actions = ttk.Frame(parent)
+        actions.grid(row=7, column=0, columnspan=4, sticky="w", pady=(12, 4))
+        RoundButton(actions, text="Save pictures", command=self.save_deck_pictures, primary=True).pack(side="left")
+        RoundButton(actions, text="Make new addresses", command=self.renew_deck_addresses).pack(side="left", padx=6)
+        self.deck_note = SentenceVar()
+        Label(parent, textvariable=self.deck_note, wraplength=700, foreground=MUTED).grid(
+            row=8, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        Label(parent, wraplength=700, foreground=MUTED, text=(
+            "Anyone on this computer who has an address can press its button, so keep them to yourself. If one gets out, make new "
+            "addresses and paste them in again. Each press asks Spotify once, or twice for play and pause, and for the first press "
+            "of a volume button, so a Stream Deck plugin that asks Spotify for the song every few seconds uses far more.")).grid(
+            row=9, column=0, columnspan=4, sticky="w", pady=(8, 0))
+        self.refresh_deck()
+
+    def deck_token(self, renew=False):
+        token = self.config.get("control_token")
+        if renew or not (isinstance(token, str) and CONTROL_TOKEN.fullmatch(token)):
+            token = secrets.token_urlsafe(24)
+            save_json(CONFIG_PATH, {**read_json(CONFIG_PATH, {}), "control_token": token}, private=True)  # read afresh, so nothing saved meanwhile is lost
+            self.config = {**self.config, "control_token": token}
+        return token
+
+    def refresh_deck(self):
+        port = feed_port(self.config)
+        try:
+            token = self.deck_token()
+        except OSError as error:
+            self.deck_note.set(f"Couldn't make the addresses: {error}")
+            return
+        for kind, _, action in deck_icons.BUTTONS:
+            self.deck_addresses[kind].set(f"http://127.0.0.1:{port}/control/{token}/{action}" if port else "")
+        self.deck_note.set("" if port else "The queue feed is turned off (feed_port is 0 in config.json), and the buttons use it, so they can't work.")
+
+    def renew_deck_addresses(self):
+        if messagebox.askyesno("Make new addresses", "The buttons you have already set up will stop working until you paste the new "
+                               "addresses into them. Make new addresses?"):
+            try:
+                self.deck_token(renew=True)
+            except OSError as error:
+                messagebox.showerror("Couldn't make new addresses", str(error))
+                return
+            self.refresh_deck()
+            self.note.set("New addresses made. The running bot uses them within a second.")
+
+    def copy_address(self, var):
+        if var.get():
+            self.window.clipboard_clear()
+            self.window.clipboard_append(var.get())
+            self.note.set("Address copied. Paste it into the Website action in Stream Deck.")
+
+    def save_deck_pictures(self):
+        folder = filedialog.askdirectory(title="Choose where to save the button pictures", initialdir=str(Path.home()))
+        if not folder:
+            return
+        try:
+            written = deck_icons.write_icons(folder, THEME["colours"])
+        except OSError as error:
+            messagebox.showerror("Couldn't save the pictures", str(error))
+            return
+        self.note.set(f"Saved {len(written)} pictures to {folder}.")
+
     def tab_changed(self, _event=None):
+        if self.tabs.tab(self.tabs.select(), "text") == "Stream Deck":
+            self.refresh_deck()          # the address holds the queue feed's port, which may have changed in config.json
         if not self.switching:
             self.person_chose_tab = True
         if self.tabs.index(self.tabs.select()) == 0:
