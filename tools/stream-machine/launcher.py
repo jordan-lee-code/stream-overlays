@@ -17,6 +17,14 @@ import selfupdate  # noqa: E402
 RESTART = 75       # the app closed itself so that it can be opened again
 
 
+def let_go_of_inherited():
+    """Closes whatever was left open by whatever started this. OBS, running its start-with-OBS script, hands on everything it has
+    open, WebSocket listener included, and a copy of a listening socket that outlives its owner keeps the port from being used
+    by the next OBS. Nothing here is needed from it."""
+    if os.name != "nt":
+        os.closerange(3, 1 << 16)
+
+
 def python_for_app(here=None, which=shutil.which, run=subprocess.call):
     """The Python to run the app with. The taskbar entry needs Tkinter, and a shortcut may have been made with a Python
     that has none while another on the same computer does."""
@@ -59,6 +67,7 @@ def main(arguments=(), run=run_app, root=HERE, updates=selfupdate):
 
 
 if __name__ == "__main__":
+    let_go_of_inherited()
     try:
         sys.exit(main(sys.argv[1:]))
     except KeyboardInterrupt:

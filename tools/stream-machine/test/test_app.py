@@ -10,9 +10,15 @@ import stream_machine
 import ws
 
 
+def refuse_obs(*arguments, **more):
+    raise ConnectionRefusedError("tests do not talk to a real OBS")
+
+
 class AppCase(helpers.Case):
     def setUp(self):
         self.app = stream_machine.App(self.folder(), library.find_folder(), 0, 0)
+        # Nothing here may reach a real OBS on the computer running the tests, which may be busy, or may be somebody's live stream.
+        self.app.obs.connect = refuse_obs
         for server in (self.app.web, self.app.public):
             threading.Thread(target=server.serve_forever, args=(0.05,), daemon=True).start()
             self.addCleanup(server.server_close)

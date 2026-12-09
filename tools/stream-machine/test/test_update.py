@@ -4,6 +4,10 @@ import io
 import zipfile
 
 import helpers
+from pathlib import Path
+
+import os
+
 import launcher
 import selfupdate as up
 
