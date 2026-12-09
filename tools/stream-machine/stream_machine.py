@@ -1017,8 +1017,19 @@ class App:
         else:
             self.sounds.press(action.split(":", 1)[1])
 
+    def deck_every(self):
+        """Every key there could be, in the order chosen, with the names chosen, and whether each is hidden."""
+        chosen = self.data.settings.get("buttons", {})
+        order, hide, names = chosen.get("order", []), set(chosen.get("hide", [])), chosen.get("label", {})
+        keys = [dict(k, auto=k["label"], hidden=k["id"] in hide) for k in deck.buttons(self.shortcut_actions())]
+        for k in keys:
+            k["label"] = str(names.get(k["id"]) or k["auto"])[:14]
+        keys.sort(key=lambda k: order.index(k["id"]) if k["id"] in order else len(order))
+        return keys
+
     def deck_keys(self):
-        return deck.buttons(self.shortcut_actions())
+        """The keys that are on show: on the dock, in the plugin and in the pictures."""
+        return [k for k in self.deck_every() if not k["hidden"]]
 
     def deck_look(self):
         """What the Stream Deck pictures are drawn from: the chosen overlay theme's colours, and the shape and options."""
@@ -1042,7 +1053,7 @@ class App:
     def deck_picture(self, name):
         """One key's picture, for the page to show as it will look on the deck."""
         limited = name.endswith("-limited")
-        for key in deck.plugin_keys(self.deck_keys()) + self.deck_keys():
+        for key in deck.plugin_keys(self.deck_keys()) + self.deck_every():
             if key["slug"] == (name[:-8] if limited else name) and (key["song"] or not limited):
                 return deck.picture(self.deck_icons(), key["glyph"], self.deck_look(), 96, limited, group=key["group"])
         raise KeyError(name)
@@ -1056,7 +1067,7 @@ class App:
         chosen = self.data.settings.get("deck", {})
         found = dict(self.deck_look())
         hotkey = self.hotkeys.key()
-        return {"keys": [dict(k, address=f"{base}/key/{hotkey}/{urllib.parse.quote(k['id'], safe='')}") for k in self.deck_keys()],
+        return {"keys": [dict(k, address=f"{base}/key/{hotkey}/{urllib.parse.quote(k['id'], safe='')}") for k in self.deck_every()],
                 "groups": [{"id": g, "name": n} for g, n in deck.GROUPS],
                 "settings": {"theme": chosen.get("theme", "") if chosen.get("theme", "") in self.themes.all() else "", "shape": found["shape"],
                              "groups": found["groups"], "labels": found["labels"]},
@@ -1064,12 +1075,23 @@ class App:
                 "running": self.songs.summary()["state"] == "connected", "song": self.songs.on()}
 
     def deck_save(self, sent):
-        theme, shape = str(sent.get("theme") or ""), str(sent.get("shape") or "rounded")
+        now = self.data.settings.get("deck", {})
+        theme, shape = str(sent.get("theme", now.get("theme", "")) or ""), str(sent.get("shape", now.get("shape", "rounded")) or "rounded")
         if theme and theme not in self.themes.all():
             raise ValueError("That theme is not one of yours.")
         if shape not in deck.SHAPES_ALLOWED:
             raise ValueError("That is not a key shape.")
-        self.data.settings.set("deck", {"theme": theme, "shape": shape, "groups": sent.get("groups") is True, "labels": sent.get("labels") is not False})
+        self.data.settings.set("deck", {"theme": theme, "shape": shape, "groups": sent.get("groups", now.get("groups", False)) is True,
+                                        "labels": sent.get("labels", now.get("labels", True)) is not False})
+        if "buttons" in sent:
+            given = sent["buttons"]
+            ids = lambda value: isinstance(value, list) and len(value) <= 300 and all(isinstance(one, str) and 0 < len(one) <= 200 for one in value)
+            if not isinstance(given, dict) or not ids(given.get("order", [])) or not ids(given.get("hide", [])) or not (
+                    isinstance(given.get("label", {}), dict) and len(given.get("label", {})) <= 300 and
+                    all(isinstance(k, str) and isinstance(v, str) for k, v in given.get("label", {}).items())):
+                raise ValueError("Those are not choices about the buttons.")
+            self.data.settings.set("buttons", {"order": given.get("order", []), "hide": given.get("hide", []),
+                                               "label": {k[:200]: v.strip()[:14] for k, v in given.get("label", {}).items() if v.strip()}})
 
     def shortcut_page(self):
         key = self.hotkeys.key()

@@ -64,6 +64,8 @@ class PretendObs:
             return {"sceneItems": copy.deepcopy(sorted(self.items, key=lambda i: i["sceneItemIndex"]))}
         if kind == "GetSceneItemTransform":
             return {"sceneItemTransform": copy.deepcopy(self.find(data["sceneItemId"])["sceneItemTransform"])}
+        if kind == "GetSourceScreenshot":
+            return {"imageData": "data:image/jpeg;base64,/9j/4AAQ" if data["sourceName"] == "Gaming" else "not a picture"}
         if kind == "GetInputList":
             return {"inputs": [{"inputName": "SM Bit Alerts"}, {"inputName": "SM Raid"}, {"inputName": "Some other page"}]}
         if kind == "GetInputSettings":
@@ -615,6 +617,12 @@ class Held(helpers.Case):
             self.made.save({"copyStage": {"from": "Gaming", "to": "Break"}})
         with self.assertRaises(ValueError):
             self.made.save({"scene": "Gaming", "stage": {"dodgers": ["Game"]}})
+
+    def test_a_scenes_picture_comes_from_obs_and_only_a_real_one_is_passed_on(self):
+        self.assertEqual(self.made.preview("Gaming"), "data:image/jpeg;base64,/9j/4AAQ")
+        self.assertEqual(self.made.preview("Chatting"), "", "whatever else OBS sends is not shown")
+        with self.assertRaisesRegex(ValueError, "no scene called"):
+            self.made.preview("Nowhere")
 
     def test_overlays_the_camera_keeps_clear_of_are_kept_and_checked(self):
         self.made.save({"keepClear": ["b", "a", "a"]})

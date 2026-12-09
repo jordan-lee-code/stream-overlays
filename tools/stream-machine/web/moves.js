@@ -184,7 +184,14 @@
       var wide = Math.max(18, Math.min(40, stage.size)), gap = 2;
       var screen = el("div", { role: "group", "aria-label": "Where the camera sits", style: "position:relative;width:min(480px,100%);aspect-ratio:" + found.width + "/" + found.height +
         ";background:var(--rule);border-radius:10px;overflow:hidden;touch-action:none;user-select:none" + (here ? "" : ";opacity:.55") });
-      screen.appendChild(el("div", { "class": "soft", style: "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none", text: stage.main || "Main content" }));
+      var behind = el("div", { "class": "soft", style: "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none", text: stage.main || "Main content" });
+      screen.appendChild(behind);
+      // The scene as OBS draws it now, behind the spots, so they are placed on the real picture.
+      api("moves/preview?scene=" + encodeURIComponent(found.scene)).then(function (r) {
+        if (!r.image) return;
+        screen.style.background = "var(--rule) center / cover no-repeat url(" + r.image + ")";
+        behind.hidden = true;
+      }).catch(function () { /* the plain board is still there */ });
       function place(node, spot) {
         node.style.left = [gap, 50 - wide / 2, 100 - wide - gap][at[spot][0]] + "%";
         node.style.top = [gap * 16 / 9, 50 - wide / 2, 100 - wide - gap * 16 / 9][at[spot][1]] + "%";

@@ -394,6 +394,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.deck_page(f"http://127.0.0.1:{self.server.server_address[1]}"))
             if rest == ["moves"]:
                 return self.json(app.moves.status())
+            if rest == ["moves", "preview"]:
+                return self.json({"image": app.moves.preview(str((query.get("scene") or [""])[0])[:200])})
             if rest == ["moves", "sources"]:
                 return self.json(app.moves.sources(str((query.get("scene") or [""])[0])))
             if rest == ["lobby"]:

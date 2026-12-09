@@ -319,6 +319,17 @@ class Moves:
                     "height": video.get("baseHeight", 1080), "sources": [str(item.get("sourceName", "")) for item in items][::-1]}
         return self.obs.run(work)
 
+    def preview(self, scene):
+        """A small picture of a scene as OBS draws it, for the page to show behind the camera's nine spots."""
+        def work(obs):
+            found = obs.ask("GetSceneList").get("scenes", [])
+            if scene not in [s["sceneName"] for s in found]:
+                raise NotHere(f"OBS has no scene called {scene}.")
+            data = obs.ask("GetSourceScreenshot", {"sourceName": scene, "imageFormat": "jpg", "imageWidth": 480, "imageHeight": 270,
+                                                   "imageCompressionQuality": 55}).get("imageData", "")
+            return data if isinstance(data, str) and data.startswith("data:image/jpeg;base64,") and len(data) < 400_000 else ""
+        return self.obs.run(work)
+
     # ---- what is moved -----------------------------------------------------------------------------------------------
 
     def layouts(self):

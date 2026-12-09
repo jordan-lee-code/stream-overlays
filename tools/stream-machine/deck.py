@@ -149,7 +149,7 @@ def filled(keys):
 
 def signature(shown, assigned):
     import hashlib
-    return hashlib.sha1(repr((shown, sorted((s, v["id"], v["label"]) for s, v in assigned.items()))).encode()).hexdigest()[:12]
+    return hashlib.sha256(repr((shown, sorted((s, v["id"], v["label"]) for s, v in assigned.items()))).encode()).hexdigest()[:12]
 
 
 # ---- the look ----------------------------------------------------------------------------------------------------------------

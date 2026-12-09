@@ -89,15 +89,36 @@
       card.appendChild(soft("Open the plugin file on the computer that has the Stream Deck, and every key appears under Stream Machine. It carries this app's address and secret, so it only works on this computer. Your scene moves and sounds appear on numbered Scene move and Sound keys that the app fills in as you add them, and a new theme repaints the keys, so the plugin does not need making again. The pictures and addresses below are for keys made by hand with a Website action."));
       if (d.song && d.waiting) card.appendChild(el("p", { style: "color:var(--warn)", text: "Spotify has the bot waiting, so the music keys do nothing until it is over." }));
       else if (d.song && !d.running) card.appendChild(soft("The song bot is not running at the moment, so the music keys will say so until it is."));
+      // Which keys show, what each is called and the order, for the dock, the plugin and the pictures alike.
+      function keep(list) {
+        var label = {};
+        list.forEach(function (k) { if (k.label !== k.auto) label[k.id] = k.label; });
+        api("deck", { buttons: { order: list.map(function (k) { return k.id; }), hide: list.filter(function (k) { return k.hidden; }).map(function (k) { return k.id; }), label: label } })
+          .then(drawDeck).catch(ui.failed);
+      }
       d.groups.forEach(function (group) {
         var mine = d.keys.filter(function (k) { return k.group === group.id; });
         if (!mine.length) return;
         card.appendChild(el("h3", { text: group.name }));
         var grid = el("div", { style: "display:flex;flex-wrap:wrap;gap:12px;margin-top:6px" });
-        mine.forEach(function (k) {
-          grid.appendChild(el("div", { style: "width:104px;text-align:center" }, [
+        mine.forEach(function (k, at) {
+          function move(by) {
+            var list = d.keys.slice(), from = list.indexOf(k), to = list.indexOf(mine[at + by]);
+            list.splice(from, 1); list.splice(to, 0, k);
+            keep(list);
+          }
+          var name = el("input", { type: "text", value: k.label, maxlength: "14", "aria-label": "Name for " + k.title, style: "width:96px" });
+          name.addEventListener("change", function () { k.label = name.value.trim() || k.auto; keep(d.keys); });
+          var show = el("input", { type: "checkbox", checked: !k.hidden, "aria-label": "Show " + k.title });
+          show.addEventListener("change", function () { k.hidden = !show.checked; keep(d.keys); });
+          var left = button("\u25C0", function () { move(-1); }), right = button("\u25B6", function () { move(1); });
+          left.disabled = at === 0; right.disabled = at === mine.length - 1;
+          left.setAttribute("aria-label", "Earlier"); right.setAttribute("aria-label", "Later");
+          grid.appendChild(el("div", { style: "width:120px;text-align:center" + (k.hidden ? ";opacity:.45" : "") }, [
             el("img", { src: "/deck/icon/" + encodeURIComponent(k.slug) + ".png?" + Date.now(), width: "72", height: "72", alt: k.title, title: k.title }),
-            el("div", { "class": "soft", style: "font-size:12px", text: k.title }),
+            el("div", { "class": "soft", style: "font-size:12px", text: k.title }), name,
+            el("label", { "class": "row", style: "justify-content:center" }, [show, el("span", { text: "Show" })]),
+            el("div", { "class": "row", style: "justify-content:center" }, [left, right]),
             button("Copy address", function () { ui.copyText(k.address); })]));
         });
         card.appendChild(grid);

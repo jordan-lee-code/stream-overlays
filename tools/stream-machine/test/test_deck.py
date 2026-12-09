@@ -156,3 +156,37 @@ class KeepingClear(AppCase):
         self.ask("/api/moves", {"keepClear": [ident]})
         self.assertTrue(asked()["keepClear"])
         self.assertNotIn("keepClear", json.loads(re.search(r"window\.__streamMachine = (\{.*?\});</script>", self.ask(f"/o/{ident}?preview=1")[1].decode(), re.S).group(1)))
+
+
+class TheButtons(AppCase):
+    def keys(self):
+        return self.ask("/api/deck")[1]["keys"]
+
+    def test_hiding_renaming_and_ordering_apply_to_the_dock_and_the_plugin_but_not_the_list(self):
+        self.app.themes.add("Neon", THEME)
+        self.ask("/api/deck", {"theme": "Neon", "shape": "circle"})
+        ids = [k["id"] for k in self.keys()]
+        self.assertTrue({"clip", "marker", "stop"} <= set(ids))
+        wanted = ["marker"] + [i for i in ids if i != "marker"]
+        saved = self.ask("/api/deck", {"buttons": {"order": wanted, "hide": ["stop"], "label": {"clip": "Clip it!", "marker": "  "}}})[1]
+        self.assertEqual(saved["settings"]["theme"], "Neon", "a save about the buttons leaves the theme alone")
+        self.assertEqual(saved["settings"]["shape"], "circle")
+        every = {k["id"]: k for k in saved["keys"]}
+        self.assertTrue(every["stop"]["hidden"], "still in the list, so it can be shown again")
+        self.assertEqual((every["clip"]["label"], every["clip"]["auto"]), ("Clip it!", "Clip"))
+        self.assertEqual(every["marker"]["label"], every["marker"]["auto"], "a blank name is the usual one")
+        self.assertEqual(saved["keys"][0]["id"], "marker")
+        dock = [k["id"] for k in self.ask("/api/control")[1]["found"]["deck"]]
+        self.assertNotIn("stop", dock)
+        self.assertEqual(dock[0], "marker")
+        self.assertEqual(self.ask("/deck/icon/stop.png")[0], 200, "its picture is still there for the list")
+        status, raw = self.ask("/deck/plugin")
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            manifest = json.loads(archive.read(deck.FOLDER + "/manifest.json"))
+        names = [a["Name"] for a in manifest["Actions"]]
+        self.assertNotIn("Stop everything", names)
+        self.assertEqual([a for a in manifest["Actions"] if a["Name"] == "Make a clip"][0]["States"][0]["Title"], "Clip it!")
+
+    def test_choices_that_are_not_choices_are_refused(self):
+        for bad in ("x", {"order": "marker"}, {"hide": [1]}, {"label": {"clip": 5}}, {"order": ["a"] * 301}):
+            self.assertEqual(self.ask("/api/deck", {"buttons": bad})[0], 400, bad)
