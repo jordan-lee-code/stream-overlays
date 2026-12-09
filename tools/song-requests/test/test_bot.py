@@ -228,6 +228,30 @@ class ChoiceTests(BotCase):
         self.assertTrue(self.say(self.bot(), "7", "!pick 1"))
 
 
+class FeedWaitTests(BotCase):
+    def test_a_wait_counting_down_is_logged_once(self):
+        bot = self.bot()
+        bot.feed_asked = time.monotonic()
+        with self.assertLogs("song-requests", "WARNING") as seen:
+            for minutes in (4, 3, 2):
+                bot.blocked_until = time.time() + minutes * 60
+                bot.feed_built = float("-inf")
+                bot.refresh_feed()
+        self.assertEqual(len([line for line in seen.output if "couldn't be refreshed" in line]), 1)
+        self.assertIn("2 minutes", bot.feed["problem"])    # the app still shows the time that is left
+
+    def test_a_different_problem_is_logged_again(self):
+        bot = self.bot()
+        bot.feed_asked = time.monotonic()
+        with self.assertLogs("song-requests", "WARNING") as seen, unittest.mock.patch("time.sleep"):
+            bot.blocked_until = time.time() + 240
+            bot.refresh_feed()
+            bot.blocked_until, bot.feed_built = 0, float("-inf")
+            self.spotify.api = lambda *a, **k: (_ for _ in ()).throw(sr.ApiError(503))
+            bot.refresh_feed()
+        self.assertEqual(len([line for line in seen.output if "couldn't be refreshed" in line]), 2)
+
+
 class RateLimitTests(BotCase):
     BODY = {"error": {"status": 429, "message": "Too many requests", "reason": "QUOTA_EXCEEDED"}}
 
