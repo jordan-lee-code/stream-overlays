@@ -188,10 +188,12 @@ class Moves:
         self.playing = None                          # (name, the event that ends it), for a move with an end to it
         self.replaced = set()                        # ends belonging to moves something else has taken over from
         self.clock = time.monotonic
-        self.aside = None                            # the camera while it is out of an alert's way: where it was, and where it went
+        self.aside = {}                              # each source while it is out of an alert's way: where it was, and where it went
         self.coming_back = None                      # a timer, so that alerts that follow one another do not make it dart about
         self.claims = {}                             # card url -> (where it is, as shares of its overlay, when the claim lapses)
         self.lapse = None                            # a timer for the first claim to lapse
+        if background:
+            threading.Thread(target=self.watch_sources, daemon=True).start()
         self.showing = ""                            # the scene last moved or swiped to
         self.with_ticket = {}
         self.problem = ""
@@ -200,7 +202,7 @@ class Moves:
     # ---- settings ----------------------------------------------------------------------------------------------------
 
     def config(self):
-        usual = {"on": False, "word": "!move", "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500, "stage": {}, "keepClear": [], "dodge": True}
+        usual = {"on": False, "word": "!move", "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500, "stage": {}, "keepClear": [], "keepClearSources": [], "dodge": True}
         return dict(usual, **self.settings.get("moves", {}))
 
     def names(self, config=None):
@@ -209,7 +211,7 @@ class Moves:
 
     def stage(self, scene, config=None):
         """What a scene is built round: its main content, its camera, how big that is and where it was last put."""
-        return dict({"main": "", "camera": "", "size": 25, "spot": "bottom-right"}, **(config or self.config())["stage"].get(scene, {}))
+        return dict({"main": "", "camera": "", "size": 25, "spot": "bottom-right", "dodgers": []}, **(config or self.config())["stage"].get(scene, {}))
 
     def save(self, sent):
         kept = self.config()
@@ -221,6 +223,13 @@ class Moves:
             for key in ("main", "camera"):
                 if key in given:
                     made[key] = str(given[key]).strip()[:200]
+            if "dodgers" in given:                       # other sources that also step out of the way, as the camera does
+                names = given["dodgers"]
+                if not isinstance(names, list) or len(names) > 8 or not all(isinstance(one, str) and 0 < len(one) <= 200 for one in names):
+                    raise ValueError("Those are not sources.")
+                made["dodgers"] = list(dict.fromkeys(names))
+            if made["main"] in made["dodgers"] or made["camera"] in made["dodgers"]:
+                raise ValueError("The main content and the camera are not among the others that move.")
             if "size" in given:
                 if not isinstance(given["size"], int) or not 8 <= given["size"] <= 60:
                     raise ValueError("The camera is from 8 to 60 percent of the screen's width.")
@@ -240,6 +249,21 @@ class Moves:
         for key in ("on", "dodge"):
             if key in sent:
                 kept[key] = sent[key] is True
+        if "keepClearSources" in sent:                 # sources in OBS the camera keeps clear of whenever they are showing
+            given = sent["keepClearSources"]
+            if not isinstance(given, list) or len(given) > 20 or not all(isinstance(one, str) and 0 < len(one) <= 200 for one in given):
+                raise ValueError("Those are not sources.")
+            kept["keepClearSources"] = list(dict.fromkeys(given))
+        if "copyStage" in sent:                        # one scene's camera rules, for other scenes to use too
+            given = sent["copyStage"]
+            if not isinstance(given, dict) or not isinstance(given.get("to"), list) or len(given["to"]) > 100:
+                raise ValueError("Choose the scene to copy from and the scenes to copy to.")
+            mine = self.stage(str(given.get("from", ""))[:200], kept)
+            for scene in {str(one)[:200] for one in given["to"] if one}:
+                copied = dict(self.stage(scene, kept), **{key: mine[key] for key in ("camera", "size", "spot", "dodgers")})
+                if copied["main"] and copied["main"] in [copied["camera"]] + copied["dodgers"]:
+                    copied["main"] = ""             # that scene's main content is the very source this one has as its camera
+                kept["stage"] = dict(kept["stage"], **{scene: copied})
         if "keepClear" in sent:                        # overlays whose shown parts the camera keeps out of the way of
             given = sent["keepClear"]
             if not isinstance(given, list) or len(given) > 60 or not all(isinstance(one, str) and 0 < len(one) <= 80 for one in given):
@@ -614,7 +638,7 @@ class Moves:
             self.over(obs, scene, ident, main["sceneItemId"])
         self.let_go(scene, ident)
         self.showing = scene
-        self.aside = None                            # put there by hand: nothing is to be given back
+        self.aside.pop(ident, None)                  # put there by hand: nothing is to be given back
         self.glide(obs, scene, ident, transform, start, end, width, height)
         kept = self.config()
         kept["stage"] = dict(kept["stage"], **{scene: dict(self.stage(scene, kept), spot=spot)})
@@ -634,7 +658,7 @@ class Moves:
 
     # ---- stepping out of an alert's way ------------------------------------------------------------------------------
 
-    def dodge(self, url, shares):
+    def dodge(self, url, shares, ttl=CLAIM_FOR):
         """An overlay is showing a card at `shares` of its own size, or has finished with it (None). Every card showing is a claim on
         part of the screen, and a claim lapses unless the overlay says again that it is still there, so a card that was never taken
         down, because OBS refreshed its source, cannot keep the camera away. If the camera is under a claim it is shunted to the nearest
@@ -645,14 +669,26 @@ class Moves:
         with self.lock:
             held = self.claims.get(url)
             if shares is not None and held and held[0] == list(shares) and held[1] > now:
-                self.claims[url] = (held[0], now + CLAIM_FOR)    # still the same card, so no more than a longer wait
+                self.claims[url] = (held[0], now + ttl)          # still the same card, so no more than a longer wait
                 self.watch_claims()
                 return
             if shares is None:
                 self.claims.pop(url, None)
             else:
-                self.claims[url] = (list(shares), now + CLAIM_FOR)
+                self.claims[url] = (list(shares), now + ttl)
         self.settle()
+
+    def claim(self, name, rect, seconds=30):
+        """Another program says part of the screen is taken, as shares of the whole canvas, for a number of seconds, or says it is free (None)."""
+        name = str(name or "").strip()[:40]
+        if not name:
+            raise ValueError("Name what is taking the space.")
+        if rect is not None and not (isinstance(rect, list) and len(rect) == 4 and all(isinstance(n, (int, float)) and not isinstance(n, bool) and 0 <= n <= 1 for n in rect)):
+            raise ValueError("That is not a part of the screen: give left, top, width and height as shares of it, from 0 to 1.")
+        if not isinstance(seconds, (int, float)) or isinstance(seconds, bool) or not 1 <= seconds <= 600:
+            raise ValueError("A claim lasts from 1 to 600 seconds.")
+        self.dodge("ext:" + name, rect, seconds)
+
 
     def settle(self):
         """Does what the claims now ask: out of the way of every card showing, or back where it was when there are none."""
@@ -684,62 +720,111 @@ class Moves:
         timer.daemon = True
         timer.start()
 
-    def cards_on_screen(self, obs, scene, claims):
-        """Where each card is on the canvas, for the overlays among them that are showing in the scene that is showing."""
+    def cards_now(self, obs, scene, claims, config):
+        """Everything the camera is to keep clear of, as places on the canvas: the cards overlays have claimed that are showing in the scene
+        that is showing, the claims other programs have made, and the sources in OBS it was told to keep clear of whenever they show."""
+        video = obs.ask("GetVideoSettings")
+        width, height = video.get("baseWidth", 1920), video.get("baseHeight", 1080)
+        items = obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []
+        found = [(shares[0] * width, shares[1] * height, shares[2] * width, shares[3] * height) for url, shares in claims.items() if url.startswith("ext:")]
         urls = {}
-        for one in obs.ask("GetInputList", {"inputKind": "browser_source"}).get("inputs") or []:
-            url = (obs.ask("GetInputSettings", {"inputName": one["inputName"]}).get("inputSettings") or {}).get("url")
-            if url in claims:
-                urls[one["inputName"]] = url
-        if not urls:
-            return []
-        found = []
-        for item in obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []:
-            if item.get("sourceName") in urls and item.get("sceneItemEnabled", True):
-                shares = claims[urls[item["sourceName"]]]
-                x, y, wide, high, _ = rect(obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["sceneItemId"]})["sceneItemTransform"])
-                left, top = x - wide / 2, y - high / 2
+        if any(not url.startswith("ext:") for url in claims):
+            for one in obs.ask("GetInputList", {"inputKind": "browser_source"}).get("inputs") or []:
+                url = (obs.ask("GetInputSettings", {"inputName": one["inputName"]}).get("inputSettings") or {}).get("url")
+                if url in claims:
+                    urls[one["inputName"]] = url
+        for item in items:
+            if not item.get("sceneItemEnabled", True):
+                continue
+            name = item.get("sourceName")
+            if name not in urls and name not in config["keepClearSources"]:
+                continue
+            x, y, wide, high, _ = rect(obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["sceneItemId"]})["sceneItemTransform"])
+            left, top = x - wide / 2, y - high / 2
+            if name in urls:
+                shares = claims[urls[name]]
                 found.append((left + shares[0] * wide, top + shares[1] * high, shares[2] * wide, shares[3] * high))
-        return found
+            else:
+                found.append((left, top, wide, high))
+        return found, items, width, height
 
-    def step_aside(self, obs, claims, config):
+    def step_aside(self, obs, claims, config, seen=None):
         scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
-        if not self.stage(scene, config)["camera"]:
+        stage = self.stage(scene, config)
+        movers = [name for name in [stage["camera"]] + list(stage["dodgers"]) if name]
+        if not movers:
             return
-        cards = self.cards_on_screen(obs, scene, claims)
+        cards, items, width, height = seen or self.cards_now(obs, scene, claims, config)
         if not cards:
             return
-        _, ident, transform, width, height = self.part_of_stage(obs, config, "camera")
-        now = rect(transform)
         gap = width * 0.012
+        taken = list(cards)
 
         def covers(place):
             return sum(max(0, min(place[0] + place[2] / 2, card[0] + card[2] + gap) - max(place[0] - place[2] / 2, card[0] - gap)) *
-                       max(0, min(place[1] + place[3] / 2, card[1] + card[3] + gap) - max(place[1] - place[3] / 2, card[1] - gap)) for card in cards)
-        if not covers(now):
+                       max(0, min(place[1] + place[3] / 2, card[1] + card[3] + gap) - max(place[1] - place[3] / 2, card[1] - gap)) for card in taken)
+        for name in movers:
+            item = next((i for i in items if i.get("sourceName") == name), None)
+            if not item:
+                continue
+            ident = item["sceneItemId"]
+            transform = obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident})["sceneItemTransform"]
+            if not transform.get("sourceWidth", 1):
+                continue
+            now = rect(transform)
+            if covers(now):
+                shape = now[3] / now[2] if now[2] else 9 / 16
+                options = [spot_place(spot, width, height, now[2], now[2] * shape) for spot in SPOTS]
+                end = min(options, key=lambda place: (covers(place) > 0, covers(place), math.hypot(place[0] - now[0], place[1] - now[1])))
+                origin = self.aside[ident]["from"] if ident in self.aside else now
+                self.showing = scene
+                self.glide(obs, scene, ident, transform, now, end, width, height)
+                self.aside[ident] = {"scene": scene, "id": ident, "from": origin, "placed": end}
+                now = end
+            taken.append((now[0] - now[2] / 2, now[1] - now[3] / 2, now[2], now[3]))     # the next to move keeps clear of this one too
+
+    def poll(self, obs):
+        """For the sources the camera keeps clear of whenever they show, which say nothing themselves: look, and move or return it."""
+        config = self.config()
+        if not config["dodge"] or not config["keepClearSources"]:
             return
-        shape = now[3] / now[2] if now[2] else 9 / 16
-        options = [spot_place(spot, width, height, now[2], now[2] * shape) for spot in SPOTS]
-        end = min(options, key=lambda place: (covers(place) > 0, covers(place), math.hypot(place[0] - now[0], place[1] - now[1])))
-        origin = self.aside["from"] if self.aside and self.aside["id"] == ident else now
-        self.showing = scene
-        self.glide(obs, scene, ident, transform, now, end, width, height)
-        self.aside = {"scene": scene, "id": ident, "from": origin, "placed": end}
+        now = self.clock()
+        with self.lock:
+            live = {url: claim[0] for url, claim in self.claims.items() if claim[1] > now}
+        scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
+        seen = self.cards_now(obs, scene, live, config)
+        if seen[0]:
+            self.step_aside(obs, live, config, seen)
+        elif self.aside and not live and not self.coming_back:
+            self.step_back(obs)
+
+    def watch_sources(self):
+        """A quiet look every couple of seconds, only while there are sources to keep clear of. It never reports that OBS is away."""
+        while True:
+            time.sleep(2)
+            try:
+                config = self.config()
+                if config["dodge"] and config["keepClearSources"]:
+                    with self.one:
+                        self.obs.run(self.poll)
+            except (ValueError, OSError):
+                pass
 
     def step_back(self, obs):
-        gone, self.aside = self.aside, None
+        gone, self.aside = self.aside, {}
         if not gone:
             return
         scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
-        live = obs.ask("GetSceneItemTransform", {"sceneName": gone["scene"], "sceneItemId": gone["id"]})["sceneItemTransform"]
-        if touched(rect(live), gone["placed"]):
-            return                                   # somebody has put it somewhere since, and that is where it stays
         video = obs.ask("GetVideoSettings")
-        if scene != gone["scene"]:                   # not on screen, so there is nothing to show
-            obs.ask("SetSceneItemTransform", {"sceneName": gone["scene"], "sceneItemId": gone["id"], "sceneItemTransform": frame(gone["from"], bool(live.get("cropToBounds")))})
-            return
-        self.showing = scene
-        self.glide(obs, scene, gone["id"], live, rect(live), tuple(gone["from"]), video.get("baseWidth", 1920), video.get("baseHeight", 1080))
+        for one in gone.values():
+            live = obs.ask("GetSceneItemTransform", {"sceneName": one["scene"], "sceneItemId": one["id"]})["sceneItemTransform"]
+            if touched(rect(live), one["placed"]):
+                continue                                 # somebody has put it somewhere since, and that is where it stays
+            if scene != one["scene"]:                    # not on screen, so there is nothing to show
+                obs.ask("SetSceneItemTransform", {"sceneName": one["scene"], "sceneItemId": one["id"], "sceneItemTransform": frame(one["from"], bool(live.get("cropToBounds")))})
+                continue
+            self.showing = scene
+            self.glide(obs, scene, one["id"], live, rect(live), tuple(one["from"]), video.get("baseWidth", 1920), video.get("baseHeight", 1080))
 
     def fill_main(self, obs, config):
         scene, ident, transform, width, height = self.part_of_stage(obs, config, "main")

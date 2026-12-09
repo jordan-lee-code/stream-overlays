@@ -553,6 +553,69 @@ class Held(helpers.Case):
         self.made.settle()
         self.assertEqual(self.made.claims, {})
 
+    def overlap(self, one, two):
+        a, b = moves.rect(one), moves.rect(two)
+        return max(0, min(a[0] + a[2] / 2, b[0] + b[2] / 2) - max(a[0] - a[2] / 2, b[0] - b[2] / 2)) * \
+            max(0, min(a[1] + a[3] / 2, b[1] + b[3] / 2) - max(a[1] - a[3] / 2, b[1] - b[3] / 2))
+
+    def test_other_sources_step_aside_too_and_never_onto_each_other(self):
+        url = self.alert_up()
+        self.obs.items.append(item(6, "Chat", 5, positionX=1400.0, positionY=900.0, width=300.0, height=200.0, alignment=0, sourceWidth=300, sourceHeight=200))
+        self.stage_up(dodgers=["Chat"])
+        before = [moves.rect(self.obs.find(i)["sceneItemTransform"]) for i in (3, 6)]
+        self.made.dodge(url, [0.55, 0.5, 0.4, 0.45])
+        camera, chat = (self.obs.find(i)["sceneItemTransform"] for i in (3, 6))
+        card = (0.55 * 1920, 0.5 * 1080, 0.4 * 1920, 0.45 * 1080)
+        for moved in (camera, chat):
+            x, y, wide, high, _ = moves.rect(moved)
+            self.assertTrue(x + wide / 2 <= card[0] or y + high / 2 <= card[1] or x - wide / 2 >= card[0] + card[2] or y - high / 2 >= card[1] + card[3])
+        self.assertNotEqual((moves.rect(camera)[:2], moves.rect(chat)[:2]), (before[0][:2], before[1][:2]))
+        self.assertNotEqual(moves.rect(chat)[:2], before[1][:2], "the second one moved as well as the camera")
+        self.assertEqual(self.overlap(camera, chat), 0, "not one on top of the other")
+        self.made.dodge(url, None)
+        self.assertEqual([moves.rect(self.obs.find(i)["sceneItemTransform"])[:4] for i in (3, 6)], [b[:4] for b in before])
+
+    def test_a_source_in_obs_can_be_one_the_camera_keeps_clear_of_whenever_it_shows(self):
+        self.obs.items.append(item(7, "Poll", 6, positionX=1650.0, positionY=900.0, width=500.0, height=300.0, alignment=0, sourceWidth=500, sourceHeight=300))
+        self.stage_up()
+        start = self.where_camera()
+        self.made.poll(self.obs)
+        self.assertEqual(self.where_camera(), start, "nothing is told to keep clear of yet")
+        self.made.save({"keepClearSources": ["Poll", "Poll"]})
+        self.assertEqual(self.made.config()["keepClearSources"], ["Poll"])
+        self.made.poll(self.obs)
+        self.assertNotEqual(self.where_camera()[:2], start[:2])
+        self.assertEqual(self.overlap(self.obs.find(3)["sceneItemTransform"], self.obs.find(7)["sceneItemTransform"]), 0)
+        self.obs.find(7)["sceneItemEnabled"] = False
+        self.made.poll(self.obs)
+        self.assertEqual(self.where_camera()[:4], start[:4], "and back when it goes")
+        with self.assertRaises(ValueError):
+            self.made.save({"keepClearSources": "Poll"})
+
+    def test_another_program_can_claim_part_of_the_screen(self):
+        self.stage_up()
+        start = self.where_camera()
+        self.made.claim("streamer.bot", [0.55, 0.5, 0.4, 0.45], 30)
+        self.assertNotEqual(self.where_camera()[:2], start[:2])
+        self.made.claim("streamer.bot", None)
+        self.assertEqual(self.where_camera()[:4], start[:4])
+        for bad in (("", [0, 0, 1, 1], 5), ("x", [0, 0, 1], 5), ("x", [0, 0, 1, 2], 5), ("x", [0, 0, 1, 1], 0), ("x", [0, 0, 1, 1], True)):
+            with self.assertRaises(ValueError):
+                self.made.claim(*bad)
+
+    def test_one_scenes_camera_rules_can_be_copied_to_others(self):
+        self.made.save({"scene": "Gaming", "stage": {"main": "Game", "camera": "Camera", "size": 30, "dodgers": ["Chat"]}})
+        self.made.save({"scene": "Chatting", "stage": {"main": "Camera"}})
+        self.made.save({"copyStage": {"from": "Gaming", "to": ["Chatting", "Break"]}})
+        chatting, rest = self.made.stage("Chatting"), self.made.stage("Break")
+        self.assertEqual((chatting["camera"], chatting["size"], chatting["dodgers"]), ("Camera", 30, ["Chat"]))
+        self.assertEqual(chatting["main"], "", "its main content was the very source that is now the camera")
+        self.assertEqual((rest["camera"], rest["main"]), ("Camera", ""))
+        with self.assertRaises(ValueError):
+            self.made.save({"copyStage": {"from": "Gaming", "to": "Break"}})
+        with self.assertRaises(ValueError):
+            self.made.save({"scene": "Gaming", "stage": {"dodgers": ["Game"]}})
+
     def test_overlays_the_camera_keeps_clear_of_are_kept_and_checked(self):
         self.made.save({"keepClear": ["b", "a", "a"]})
         self.assertEqual(self.made.config()["keepClear"], ["a", "b"])

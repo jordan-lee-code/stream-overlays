@@ -593,6 +593,10 @@ class Handler(BaseHTTPRequestHandler):
                 app.turns.done(sent.get("id", ""))
                 return self.json({})
             return self.json({"go": app.turns.ask(sent.get("id", ""), sent.get("kind", ""), sent.get("key", ""))})
+        if rest == ["claim"]:
+            # Another program, such as Streamer.bot, says part of the screen is taken, and the camera keeps clear of it.
+            app.moves.claim(sent.get("name"), sent.get("rect"), sent.get("seconds", 30))
+            return self.json({})
         if rest == ["avoid"]:
             rect = sent.get("rect")
             if rect is not None and not (isinstance(rect, list) and len(rect) == 4 and all(isinstance(n, (int, float)) and not isinstance(n, bool) and 0 <= n <= 1 for n in rect)):

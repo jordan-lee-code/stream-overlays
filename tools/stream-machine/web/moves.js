@@ -272,6 +272,33 @@
       listing.appendChild(row([labelled("Main content", main), fill]));
       listing.appendChild(row([labelled("Camera", camera), labelled("Size, percent of the width", size)]));
       if (!stage.camera) return;
+      var others = found.sources.filter(function (s) { return s !== stage.main && s !== stage.camera; });
+      if (others.length || (stage.dodgers || []).length) {
+        var chosen = {};
+        var boxes = (stage.dodgers || []).concat(others.filter(function (s) { return (stage.dodgers || []).indexOf(s) < 0; })).map(function (s) {
+          var box = el("input", { type: "checkbox", checked: (stage.dodgers || []).indexOf(s) >= 0 });
+          chosen[s] = box;
+          box.addEventListener("change", function () {
+            api("moves", { scene: scene, stage: { dodgers: Object.keys(chosen).filter(function (n) { return chosen[n].checked; }) } })
+              .then(function (d) { data = d; ui.toast("Saved."); }).catch(function (e) { ui.failed(e); box.checked = !box.checked; });
+          });
+          return el("label", { "class": "row" }, [box, el("span", { text: s })]);
+        });
+        listing.appendChild(el("details", {}, [el("summary", { text: "Other sources that step out of the way too" })].concat(
+          [soft("Each moves to the nearest spot that is free, as the camera does, and never onto another.")], boxes)));
+      }
+      var others2 = found.scenes.filter(function (s) { return s !== scene; });
+      if (others2.length) {
+        var copyTo = {};
+        listing.appendChild(el("details", {}, [el("summary", { text: "Use this scene's camera rules in other scenes" }),
+          soft("Copies the camera, its size and spot, and the sources that step aside. Each scene keeps its own main content.")].concat(
+          others2.map(function (s) { copyTo[s] = el("input", { type: "checkbox" }); return el("label", { "class": "row" }, [copyTo[s], el("span", { text: s })]); }),
+          [button("Copy to the ticked scenes", function () {
+            var to = Object.keys(copyTo).filter(function (s) { return copyTo[s].checked; });
+            if (!to.length) return ui.toast("Tick a scene first.");
+            api("moves", { copyStage: { from: scene, to: to } }).then(function (d) { data = d; ui.toast("Copied to " + to.length + (to.length === 1 ? " scene." : " scenes.")); }).catch(ui.failed);
+          })])));
+      }
       listing.appendChild(soft(here ? "Drag the camera to any of the nine spots, or click one. On stream it is picked up, carried there and dropped." :
         "To move the camera, switch OBS to " + scene + " and press Look again."));
       listing.appendChild(board(stage, here, function (spot) {
@@ -331,6 +358,14 @@
       setup.appendChild(soft("Those make the move of that name in whichever scene is showing, for as long as the alert or clip plays, then return it to how it was. A scene without one stays as it is."));
       setup.appendChild(dodge.node);
       setup.appendChild(soft("This works for bit alerts, clip shoutouts and raid welcomes, and the Alert Box, wherever their source is in the scene showing."));
+      var passive = {};
+      setup.appendChild(el("h3", { text: "Keep the camera clear of sources in OBS" }));
+      setup.appendChild(soft("Whenever one of these is showing in the scene, the camera stays out of its way, with nothing else needing to be set up. It is looked at every couple of seconds."));
+      (config.keepClearSources || []).concat((found ? found.sources : []).filter(function (s) { return (config.keepClearSources || []).indexOf(s) < 0; })).forEach(function (s) {
+        passive[s] = tick(s, (config.keepClearSources || []).indexOf(s) >= 0);
+        setup.appendChild(passive[s].node);
+      });
+      setup.appendChild(soft("Other programs, such as Streamer.bot, can claim part of the screen too: send a POST to /api/claim on this app with name, rect (left, top, width and height as shares of the screen, 0 to 1) and seconds, and send rect as null to release it."));
       var others = ui.state().overlays.filter(function (o) { return ["alert-box", "bit-alerts", "raid-welcome", "clip-shoutout", "move-edge", "background", "transitions"].indexOf(o.overlay) < 0; });
       var clear = {};
       if (others.length) {
@@ -350,7 +385,7 @@
       setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
       setup.appendChild(row([button("Save", function () {
         api("moves", { bits: bits.value, clips: clips.value, on: on.box.checked, dodge: dodge.box.checked, word: word.value,
-          keepClear: Object.keys(clear).filter(function (id) { return clear[id].box.checked; }).concat((config.keepClear || []).filter(function (id) { return !clear[id]; })) })
+          keepClearSources: Object.keys(passive).filter(function (s) { return passive[s].box.checked; }), keepClear: Object.keys(clear).filter(function (id) { return clear[id].box.checked; }).concat((config.keepClear || []).filter(function (id) { return !clear[id]; })) })
           .then(function (r) { data = r; ui.toast("Saved."); showState(r); showSetup(); }).catch(ui.failed);
       }, "primary")]));
     }
