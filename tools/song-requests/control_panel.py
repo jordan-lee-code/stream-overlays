@@ -179,6 +179,7 @@ LIMIT_HELP = {
     "max_pending_vip": "The same, for VIPs. Use 0 for no limit.",
     "min_follow_minutes": "How long someone must have followed before they can use the request command. Subs, VIPs and mods are exempt. 0 turns it off.",
     "background_budget": "If the bot has asked Spotify this many times in the last 30 seconds, the queue view waits a moment so chat commands and buttons come first. 0 turns this off.",
+    "local_control": "On Windows, 1 has the bot press play, pause, next and previous in the Spotify app on the same computer, and read the song playing from it, instead of asking Spotify's web service, which costs nothing against Spotify's limits and keeps working through one. Volume, searching and the queue still use the web service. 0 uses the web service for everything. It does nothing on Linux or Mac.",
     "volume_step": "How much each press of a Stream Deck volume button changes Spotify's volume.",
     "max_spotify_wait_minutes": "If Spotify asks the bot to slow down, the bot waits as long as Spotify says, however long that is. This is how long it waits when Spotify does not say, and the wait doubles each time it happens again, up to an hour.",
     "search_choices": "How many songs to offer when someone types a song name. 0 queues the best match without asking.",

@@ -28,6 +28,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
+import local_player
 import updater
 
 ROOT = Path(__file__).resolve().parent
@@ -49,7 +50,7 @@ VOLUME_MEMORY = 15       # seconds the bot trusts the volume it set itself, so p
 PERMISSIONS = {
     "!sr": "follower", "!pick": "everyone", "!song": "everyone", "!next": "follower",
     "!snext": "mod", "!sremove": "supporter", "!sdrop": "mod", "!pos": "follower",
-    "!queue": "follower", "!svol": "mod", "!splay": "mod",
+    "!queue": "follower", "!svol": "everyone", "!splay": "mod",
     "!spause": "mod", "!togglesr": "mod", "!playlist": "everyone",
     "!sblock": "mod", "!sunblock": "mod", "!scommands": "everyone",
 }
@@ -92,6 +93,7 @@ REPLIES = {
     "!queue": {"queue": "/me {queue}", "empty": "/me The queue is empty."},
     "!svol": {"current": "/me Spotify volume at {volume}%",
               "set": "/me Spotify volume set to {volume}%",
+              "denied": "@{user} only moderators and the broadcaster can change the volume.",
               "unavailable": "Spotify hasn't reported a volume for the current device."},
     "!splay": {"resumed": "/me Playback resumed."},
     "!spause": {"paused": "/me Playback stopped."},
@@ -115,7 +117,7 @@ HELP = {
     "!sdrop": "{name} followed by @name, a queue number, a song link or part of its name removes that song.",
     "!pos": "{name} shows where your requests are in the queue.",
     "!queue": "{name} shows the next few songs.",
-    "!svol": "{name} shows the volume, and {name} followed by 0 to 100 sets it.",
+    "!svol": "{name} shows the volume, and a moderator can follow it with 0 to 100 to set it.",
     "!splay": "{name} resumes the music.",
     "!spause": "{name} pauses the music.",
     "!togglesr": "{name} turns song requests on or off.",
@@ -134,6 +136,7 @@ LIMITS = {
     "search_choices": ("Options offered for a typed search (0 = queue the best match)", 3, 0, 5),
     "auto_queue": ("Queue without asking when the match is certain (1 = yes, 0 = always ask)", 1, 0, 1),
     "volume_step": ("Volume change for each Stream Deck volume button press (percent)", 10, 1, 50),
+    "local_control": ("Use Spotify on this computer for play, pause, skip and the song playing (1 = yes, 0 = no, Windows only)", 1, 0, 1),
     "background_budget": ("Spotify requests in 30 seconds above which the queue view waits (0 = never)", 12, 0, 300),
 }
 ACCESS = ("everyone", "follower", "supporter", "mod", "broadcaster")
@@ -646,6 +649,8 @@ class Bot:
         self.controls, self.poke, self.volume_known = queue.Queue(), (lambda: None), None   # button presses, a way to wake the chat thread
         self.last_volume = None                             # the volume Spotify last reported or was last set to, and when
         self.player_state, self.feed_paused = None, False   # the player as last read and when, and whether the queue view is waiting
+        self.local_said, self.local_gone = None, False
+        self.local, self.local_refused, self.local_used = None, 0, collections.Counter()   # Spotify on this computer, if any, and how it has gone
         self.sent, self.sent_since = collections.Counter(), time.monotonic()
         self.recent = collections.deque(maxlen=3000)   # (when, what) for every request in the last five minutes
         self.config_path = ROOT / "config.json"
@@ -713,7 +718,10 @@ class Bot:
             if self.sent:
                 LOG.info("Spotify was asked %s times in the last minute: %s.", sum(self.sent.values()),
                          ", ".join(f"{label} x{count}" for label, count in self.sent.most_common()))
-            self.sent, self.sent_since = collections.Counter(), now
+            if self.local_used:
+                LOG.info("Spotify on this computer answered %s times in the last minute, at no cost to Spotify's web service: %s.",
+                         sum(self.local_used.values()), ", ".join(f"{label} x{count}" for label, count in self.local_used.most_common()))
+            self.sent, self.sent_since, self.local_used = collections.Counter(), now, collections.Counter()
         label = method + " " + re.sub(r"/[A-Za-z0-9]{22}", "/<id>", path)
         self.sent[label] += 1
         self.recent.append((now, label))
@@ -841,6 +849,73 @@ class Bot:
                 return "new"
         return True
 
+    def local_ready(self):
+        """Whether Spotify on this computer is to be used: the setting is on, this is Windows, and it has not been given up on."""
+        if not self.limits["local_control"] or self.local_gone:
+            return False
+        if self.local is None and local_player.available():
+            self.local = local_player.LocalSpotify()
+        return self.local is not None
+
+    def local_gave_up(self, why):
+        self.local_refused += 1
+        LOG.info("Spotify on this computer didn't take that (%s), so Spotify's web service is used.", why)
+        if self.local_refused >= 3:
+            LOG.warning("Spotify on this computer has not taken %s presses in a row, so the bot stops using it until it is restarted.",
+                        self.local_refused)
+            self.local, self.local_gone = None, True
+
+    def local_song(self):
+        """The song Spotify on this computer says it is playing, or None when that cannot be had. Asking costs Spotify's web service nothing."""
+        if not self.local_ready():
+            return None
+        try:
+            song = self.local.song()
+        except local_player.LocalError as error:
+            self.local_problem(error)
+            return None
+        self.local_used["song"] += 1
+        self.local_said = None
+        return song
+
+    def local_problem(self, error):
+        problem = str(error)
+        if problem != getattr(self, "local_said", None):
+            LOG.warning("Spotify on this computer couldn't be read, so the web service is used: %s", error)
+            self.local_said = problem
+
+    def press(self, action, method):
+        """Play, pause, skip or go back, through Spotify on this computer when it is on this computer and open, because that costs
+        Spotify's web service nothing and works through a rate limit, and through the web service otherwise. Returns "play" or "pause"
+        for a toggle. A skip is never sent a second way when it is not known whether the first reached Spotify, because that would
+        skip two songs."""
+        if self.local_ready():
+            try:
+                did = self.local.command({"play": "play", "pause": "pause", "toggle": "toggle", "next": "next", "previous": "previous"}[action])
+            except local_player.LocalError as error:
+                if error.uncertain and action in {"next", "previous"}:
+                    LOG.warning("Spotify on this computer didn't confirm %s: %s", action, error)
+                    raise ChatError("Spotify didn't confirm that, so the bot didn't send it again. Check the player.") from None
+                self.local_problem(error)
+                did = None
+            else:
+                if did:
+                    self.local_refused = 0
+                    self.local_used[action] += 1
+                    LOG.info("Spotify on this computer: %s -> ok", did)
+                    self.cache.pop("playback", None)
+                    self.cache.pop("queue", None)
+                    if did in {"play", "pause"}:
+                        self.note_player(is_playing=did == "play")
+                    else:
+                        self.player_state = None
+                    return did
+                self.local_gave_up(action)
+        if action == "toggle":
+            action = "pause" if self.player(max_age=10).get("is_playing") else "play"
+        self.sp("/me/player/" + action, method)
+        return action
+
     def playback(self, fresh=False):
         if fresh:
             self.cache.pop("playback", None)
@@ -865,6 +940,12 @@ class Bot:
         is close enough for a wait estimate or a queue view, and a new read is made when the song has changed, should have ended, or the
         last read is too old. expect is the song the queue says is playing."""
         held = self.player_state
+        if held:
+            playback = self.local_view(held, expect)
+            if playback is False:                    # Windows says the song has changed or ended, however recently Spotify was asked
+                return self.playback(fresh=True)
+            if playback:
+                return playback
         if held and time.monotonic() - held[0] < max_age:
             playback = self.moved_on(held)
             item = playback.get("item") or {}
@@ -872,6 +953,23 @@ class Bot:
             if (expect is None or item.get("uri") == expect) and not ended:
                 return playback
         return self.playback(fresh=True)
+
+    def local_view(self, held, expect):
+        """The player as it was last read from Spotify, made current by Spotify on this computer, which says whether it is playing and
+        how far into the song it is. It is only used while Windows says it is still the same song, so no age limit applies, and
+        Spotify's web service is asked again only when the song has changed. None when that cannot be said, and False when it has
+        changed or ended, so that it must be read."""
+        song = self.local_song()
+        item = held[1].get("item") or {}
+        if not song:
+            return None
+        if not local_player.same_song(song, item) or (expect is not None and item.get("uri") != expect):
+            return False
+        if item.get("duration_ms") and song["position_ms"] >= item["duration_ms"]:
+            return False
+        playback = {**held[1], "is_playing": song["playing"], "progress_ms": song["position_ms"]}
+        self.player_state = (time.monotonic(), playback)
+        return playback
 
     def note_player(self, **changes):
         """Something this bot just did, such as pausing, changes the player, so what is held is updated without asking Spotify."""
@@ -1216,7 +1314,7 @@ class Bot:
                 record["skip"] = True
         self.persist()
         if current.get("uri") == track["uri"]:
-            self.sp("/me/player/next", "POST")
+            self.press("next", "POST")
         return self.reply(command, "blocked", user=user, song=label)
 
     def reward(self, method, **kwargs):
@@ -1283,10 +1381,12 @@ class Bot:
                 "!splay": ("play", "PUT", "resumed"),
                 "!spause": ("pause", "PUT", "paused"),
             }[command]
-            self.sp("/me/player/" + path, method)
+            self.press(path, method)
             return self.reply(command, key, user=user)
         if command == "!svol":
             if argument:
+                if not self.permissions(tags, "mod", command):
+                    return self.reply(command, "denied", user=user)
                 if not re.fullmatch(r"[0-9]{1,3}", argument) or int(argument) > 100:
                     raise ChatError(f"Use {self.commands[command]['name']} with a volume from 0 to 100.")
                 volume = int(argument)
@@ -1424,9 +1524,7 @@ class Bot:
         LOG.info("Removed from the queue: %s", label or uri)
 
     def skip_song(self):
-        self.sp("/me/player/next", "POST")
-        self.cache.pop("playback", None)
-        self.cache.pop("queue", None)
+        self.press("next", "POST")
         self.feed_built = float("-inf")
         LOG.info("Skipped the current song from the app.")
 
@@ -1503,13 +1601,11 @@ class Bot:
             self.last_volume = (volume, time.monotonic())
             return f"Volume {volume}%."
         if action in {"next", "previous"}:
-            self.sp("/me/player/" + action, "POST")
+            self.press(action, "POST")
             self.feed_built = float("-inf")
             return "Skipped to the next song." if action == "next" else "Went back."
-        if action == "playpause":
-            action = "pause" if self.player(max_age=10).get("is_playing") else "play"
-        if action in {"play", "pause"}:
-            self.sp("/me/player/" + action, "PUT")
+        if action in {"playpause", "play", "pause"}:
+            action = self.press({"playpause": "toggle"}.get(action, action), "PUT")
             return "Playing." if action == "play" else "Paused."
         step = self.limits["volume_step"] * (1 if action == "volume-up" else -1)
         if self.volume_known and time.monotonic() - self.volume_known[1] < VOLUME_MEMORY:
@@ -1531,13 +1627,13 @@ class Bot:
         if not pending:
             return
         self.skip_check = time.monotonic() + 25
-        playback = self.playback(fresh=True)
+        playback = self.player(max_age=0)           # Spotify is asked unless this computer says it is still the same song
         item = playback.get("item") or {}
         if not playback.get("is_playing") or not item:
             return
         match = next((row for row in pending if row["uri"] == item.get("uri")), None)
         if match:
-            self.sp("/me/player/next", "POST")
+            self.press("next", "POST")
             self.state["requests"].remove(match)
             self.persist()
             self.skip_check = time.monotonic() + 2
@@ -1674,6 +1770,13 @@ def serve_chat(bot):
              sum(1 for row in bot.state["requests"] if not row.get("started")))
     if bot.blocked_until > time.time():
         LOG.warning("Spotify had asked the bot to wait, and it still has %s to go.", format_wait(bot.blocked_until - time.time()))
+    if local_player.available() and bot.limits["local_control"]:
+        LOG.info("Spotify on this computer will be used for play, pause, skip and the song playing, and Spotify's web service for the rest.")
+        if bot.local_ready():
+            threading.Thread(target=bot.local.get_ready, daemon=True, name="local-spotify-start").start()
+    else:
+        LOG.info("Spotify's web service is used for everything%s.",
+                 "" if local_player.available() else ", because Spotify on this computer can only be used on Windows")
     start_feed(bot, feed_port(bot.config))
     identity = bot.identity
     channel = "#" + identity["login"]
