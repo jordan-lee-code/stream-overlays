@@ -1620,9 +1620,19 @@ def serve_chat(bot):
         retry = min(60, 2 * retry)
 
 
+def saved_wait():
+    """Seconds left of a wait the bot is serving because Spotify rate-limited it, 0 when there is none. The bot keeps it in its
+    state file, and this only reads it, because the bot is a separate program that may be writing that file."""
+    try:
+        return max(0.0, float(read_json(ROOT / "request-state.json", {}).get("blocked_until", 0)) - time.time())
+    except (ValueError, TypeError, OSError, AttributeError):
+        return 0.0
+
+
 def block_links(spotify, links):
     """Add pasted Spotify track links to the blocked list. Needs only the Spotify sign-in, so the app can
-    run it while the bot is running, and the bot reads the list afresh for every request."""
+    run it while the bot is running, and the bot reads the list afresh for every request. It stops asking Spotify
+    while the bot is waiting out a rate limit, and when Spotify rate-limits it, because those requests count too."""
     rows = read_blacklist()
     for link in links:
         try:
@@ -1630,9 +1640,23 @@ def block_links(spotify, links):
         except ChatError:
             print(f"Not a Spotify track link: {link.strip()[:80]}")
             continue
+        left = saved_wait()
+        if left:
+            print(f"Spotify has asked the bot to wait {format_wait(left)}, so the rest weren't looked up. Try again after that.")
+            LOG.warning("Blocking links stopped: Spotify has asked for a wait and %s is left.", format_wait(left))
+            break
         try:
             track = spotify.api(f"{SPOTIFY}/tracks/{ident}")
-        except (ApiError, OSError) as error:
+        except ApiError as error:
+            if error.status == 429:
+                told = retry_after(error.headers) or 60
+                print(f"Spotify is rate-limiting requests, so the rest weren't looked up. Try again in {format_wait(told)}.")
+                LOG.warning("Blocking links stopped: Spotify rate-limited the lookup and asked for %s.",
+                            f"{told}s" if retry_after(error.headers) else "no particular time")
+                break
+            print(f"Spotify couldn't look that one up ({error}).")
+            continue
+        except OSError as error:
             print(f"Spotify couldn't look that one up ({error}).")
             continue
         label = track_label(track)

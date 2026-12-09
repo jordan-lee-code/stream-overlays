@@ -201,6 +201,61 @@ class BlockedSongTests(BotCase):
         self.assertIn("Already blocked", printed.getvalue())
 
 
+class BlockLinksWaitTests(BotCase):
+    def links(self, *numbers):
+        return [f"https://open.spotify.com/track/{number:022d}" for number in numbers]
+
+    def block(self, spotify, links):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed), self.assertLogs("song-requests", "WARNING") as seen:
+            sr.LOG.warning("(keeps assertLogs happy when nothing is logged)")
+            sr.block_links(spotify, links)
+        return printed.getvalue(), "\n".join(seen.output)
+
+    def wait(self, seconds):
+        (self.folder / "request-state.json").write_text(json.dumps({"blocked_until": time.time() + seconds}))
+
+    def test_nothing_is_looked_up_while_the_bot_is_waiting(self):
+        looked = []
+        spotify = FakeSpotify()
+        spotify.api = lambda url, **_k: looked.append(url) or {}
+        self.wait(2000)
+        said, log = self.block(spotify, self.links(1, 2))
+        self.assertEqual(looked, [])
+        self.assertEqual(sr.read_blacklist(), [])
+        self.assertIn("33 minutes", said)
+        self.assertIn("Blocking links stopped", log)
+
+    def test_a_finished_wait_does_not_stop_it(self):
+        self.wait(-5)
+        said, _ = self.block(FakeSpotify(), self.links(1))
+        self.assertIn("Blocked:", said)
+        self.assertEqual(len(sr.read_blacklist()), 1)
+
+    def test_no_state_file_or_a_broken_one_does_not_stop_it(self):
+        self.assertEqual(sr.saved_wait(), 0.0)
+        (self.folder / "request-state.json").write_text("{not json")
+        self.assertEqual(sr.saved_wait(), 0.0)
+        (self.folder / "request-state.json").write_text(json.dumps({"blocked_until": "soon"}))
+        self.assertEqual(sr.saved_wait(), 0.0)
+
+    def test_a_rate_limit_while_blocking_stops_the_rest_and_keeps_what_was_done(self):
+        spotify = FakeSpotify()
+        real, calls = spotify.api, []
+
+        def api(url, **kwargs):
+            calls.append(url)
+            if len(calls) == 2:
+                raise sr.ApiError(429, {"Retry-After": "600"}, {})
+            return real(url, **kwargs)
+        spotify.api = api
+        said, log = self.block(spotify, self.links(1, 2, 3))
+        self.assertEqual(len(calls), 2)                    # the third link was never asked about
+        self.assertEqual(len(sr.read_blacklist()), 1)      # and the first one is kept
+        self.assertIn("10 minutes", said)
+        self.assertIn("600s", log)
+
+
 class ChoiceTests(BotCase):
     def test_a_vague_name_offers_choices_and_pick_queues_the_one_chosen(self):
         spotify = FakeSpotify([track(1, "A", "Animals"), track(2, "B", "Animals (Remix)"), track(3, "C", "Animal")])

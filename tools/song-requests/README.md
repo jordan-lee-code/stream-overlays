@@ -155,4 +155,4 @@ The light at the top right of the app is green when the bot is connected and hea
 
 ## Blocking songs from the app
 
-On the **Blocked songs** tab, paste one or more Spotify track links and press enter (or **Block pasted link**). The song is blocked straight away, even while the bot is running. **Remove selected** undoes it.
+On the **Blocked songs** tab, paste one or more Spotify track links and press enter (or **Block pasted link**). The song is blocked straight away, even while the bot is running, unless Spotify has asked the bot to wait, when nothing is looked up until the wait is over. **Remove selected** undoes it.
