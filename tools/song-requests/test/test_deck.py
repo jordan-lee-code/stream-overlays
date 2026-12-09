@@ -224,6 +224,13 @@ class PictureTests(unittest.TestCase):
         self.assertEqual(rows[0][3], 0)
         self.assertEqual(rows[72][72 * 4 + 3], 255)
 
+    def test_there_are_no_dots_on_the_tile(self):
+        _, _, rows = decode(deck_icons.render("next", {**self.COLOURS, "green": "#00ff00"}, 144))
+        for u, v in ((0.2, 0.18), (0.78, 0.82), (0.9, 0.35), (0.12, 0.7), (0.55, 0.9)):    # where the dots used to be
+            x, y = int(u * 144), int(v * 144)
+            here, beside = rows[y][x * 4:x * 4 + 3], rows[y][(x + 4) * 4:(x + 4) * 4 + 3]
+            self.assertTrue(all(abs(a - b) <= 8 for a, b in zip(here, beside)), (u, v, tuple(here), tuple(beside)))
+
     def test_each_button_draws_something_different(self):
         pictures = {kind: deck_icons.render(kind, self.COLOURS, 72) for kind, _, _ in deck_icons.BUTTONS}
         self.assertEqual(len(set(pictures.values())), len(pictures))

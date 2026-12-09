@@ -102,7 +102,6 @@ def render(kind, colours, size=144, limited=False):
     edge = mix(field, track, 0.6)
     glyph = glyph_coverage(kind, size)
     radius, border, half = size * 0.2, max(2.0, size * 0.025), size / 2
-    sparkles = [(0.2, 0.18), (0.78, 0.82), (0.9, 0.35), (0.12, 0.7), (0.55, 0.9)]   # the same few every time
     rows = []
     for y in range(size):
         row = bytearray()
@@ -114,9 +113,6 @@ def render(kind, colours, size=144, limited=False):
             u, v = cx / size, cy / size
             glow = max(0.0, 1 - math.hypot(u - 0.1, v - 0.95) / 0.85) ** 2 + max(0.0, 1 - math.hypot(u - 0.95, v - 0.05) / 0.7) ** 2
             base = mix(edge, mix(fill, green, clamp(glow * 0.3)), inner)
-            for sx, sy in sparkles:
-                if abs(u - sx) * size < 1.3 and abs(v - sy) * size < 1.3:
-                    base = mix(base, green, 0.5)
             pixel = mix(base, text, clamp(glyph[y][x]) * (0.45 if limited else 1))
             if limited:
                 away = math.hypot(cx - size * 0.8, cy - size * 0.2)
