@@ -8,6 +8,7 @@ import secrets
 import subprocess
 import sys
 import re
+import tempfile
 import threading
 import time
 import webbrowser
@@ -23,6 +24,7 @@ except ImportError:
              "macOS: install Python from https://www.python.org/downloads/macos/")
 
 import deck_icons
+import deck_plugin
 import launcher
 import updater
 from song_requests import (ACCESS, BLACKLIST, CONTROL_TOKEN, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
@@ -316,6 +318,16 @@ class Banner(tk.Canvas):
             self.after(60, self.tick)
         except tk.TclError:
             pass
+
+
+def open_file(path):
+    """Open a file with whatever the computer uses for it, which for a Stream Deck plugin is Stream Deck."""
+    if os.name == "nt":
+        os.startfile(str(path))
+    elif sys.platform == "darwin":
+        subprocess.run(["open", str(path)], check=True)
+    else:
+        subprocess.run(["xdg-open", str(path)], check=True)
 
 
 class Scroller(ttk.Frame):
@@ -641,19 +653,29 @@ class ControlPanel:
     def build_deck(self, parent):
         parent.columnconfigure(2, weight=1)
         Label(parent, wraplength=700, justify="left", text=(
-            "Five buttons for your Stream Deck that control Spotify through this bot: previous, play and pause, next, volume down "
-            "and volume up. They only work while the bot is running.\n\n"
-            "1. Press Save pictures below and choose a folder. The pictures match this app.\n"
-            "2. In Stream Deck, drag a Website action (in the System group) onto a key, copy that button's address from below "
-            "into it, and tick GET request in background.\n"
-            "3. Click the key's picture and choose its file from the folder.")).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
+            "Five buttons for your Stream Deck that control Spotify through this bot: previous, play and pause, next, volume down and "
+            "volume up. They only work while the bot is running, and Stream Deck has to be on this computer.\n\n"
+            "The plugin is the best way to have them. Press Install plugin and Stream Deck asks to add it. Its five actions then appear in "
+            "the list under " + THEME["name"] + ", ready to drag onto keys. The volume keys show the volume, and every key gets a red circle and "
+            "the minutes left while Spotify has the bot waiting. It needs Stream Deck 6.4 or newer.")).grid(
+            row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
+        plugin = ttk.Frame(parent)
+        plugin.grid(row=1, column=0, columnspan=4, sticky="w", pady=(0, 10))
+        RoundButton(plugin, text="Install plugin", command=self.install_deck_plugin, primary=True).pack(side="left")
+        RoundButton(plugin, text="Save plugin file", command=self.save_deck_plugin).pack(side="left", padx=6)
         self.deck_warning = tk.StringVar()
         self.deck_banner = Label(parent, textvariable=self.deck_warning, wraplength=700, foreground=THEME["colours"]["red"],
                                  font=(FAMILY, 10, "bold"))
         self.deck_banner.grid(row=2, column=0, columnspan=4, sticky="w", pady=(0, 8))
         self.deck_banner.grid_remove()
+        Label(parent, wraplength=700, justify="left", foreground=MUTED, text=(
+            "Or without the plugin, with a Website action for each button. The keys then show a picture that never changes.\n"
+            "1. Press Save pictures and choose a folder.\n"
+            "2. In Stream Deck, drag a Website action (in the System group) onto a key, copy that button's address into it, and tick "
+            "GET request in background.\n"
+            "3. Click the key's picture and choose its file from the folder.")).grid(row=3, column=0, columnspan=4, sticky="w", pady=(0, 8))
         self.deck_addresses, self.deck_pictures, self.deck_labels, self.deck_limited = {}, {}, {}, False
-        for number, (kind, title, _) in enumerate(deck_icons.BUTTONS, 3):
+        for number, (kind, title, _) in enumerate(deck_icons.BUTTONS, 4):
             self.deck_labels[kind] = Label(parent)
             self.deck_labels[kind].grid(row=number, column=0, padx=(0, 12), pady=4)
             self.show_deck_picture(kind)
@@ -662,17 +684,17 @@ class ControlPanel:
             ttk.Entry(parent, textvariable=address, state="readonly").grid(row=number, column=2, sticky="ew", padx=(0, 8))
             RoundButton(parent, text="Copy address", command=lambda var=address: self.copy_address(var)).grid(row=number, column=3)
         actions = ttk.Frame(parent)
-        actions.grid(row=1, column=0, columnspan=4, sticky="w", pady=(0, 10))
-        RoundButton(actions, text="Save pictures", command=self.save_deck_pictures, primary=True).pack(side="left")
+        actions.grid(row=9, column=0, columnspan=4, sticky="w", pady=(12, 4))
+        RoundButton(actions, text="Save pictures", command=self.save_deck_pictures).pack(side="left")
         RoundButton(actions, text="Make new addresses", command=self.renew_deck_addresses).pack(side="left", padx=6)
         self.deck_note = SentenceVar()
         Label(parent, textvariable=self.deck_note, wraplength=700, foreground=MUTED).grid(
-            row=8, column=0, columnspan=4, sticky="w", pady=(4, 0))
+            row=10, column=0, columnspan=4, sticky="w", pady=(4, 0))
         Label(parent, wraplength=700, foreground=MUTED, text=(
-            "Anyone on this computer who has an address can press its button, so keep them to yourself. If one gets out, make new "
-            "addresses and paste them in again. Each press asks Spotify once, or twice for play and pause, and for the first press "
-            "of a volume button, so a Stream Deck plugin that asks Spotify for the song every few seconds uses far more.")).grid(
-            row=9, column=0, columnspan=4, sticky="w", pady=(8, 0))
+            "The plugin and the addresses hold a secret that only this computer knows, so a web page cannot press a button. If one gets out, "
+            "make new addresses, then install the plugin again and paste the new addresses into any Website actions. The plugin asks the bot "
+            "for its status every few seconds, which costs Spotify nothing, and a press asks Spotify once or twice.")).grid(
+            row=11, column=0, columnspan=4, sticky="w", pady=(8, 0))
         self.refresh_deck()
         self.deck_tick()
 
@@ -751,6 +773,59 @@ class ControlPanel:
             messagebox.showerror("Couldn't save the pictures", str(error))
             return
         self.note.set(f"Saved {len(written)} pictures to {folder}.")
+
+    def make_plugin(self, then):
+        """Make the Stream Deck plugin file, on another thread because drawing its pictures takes a few seconds, and give it to then."""
+        port = feed_port(self.config)
+        if not port:
+            messagebox.showinfo("Queue feed is off", "The plugin talks to the bot through the queue feed, which is turned off "
+                                "(feed_port is 0 in config.json), so it cannot work until that is changed.")
+            return
+        try:
+            token = self.deck_token()
+        except OSError as error:
+            messagebox.showerror("Couldn't make the plugin", str(error))
+            return
+        self.note.set("Making the plugin...")
+
+        def work():
+            try:
+                data = deck_plugin.build(f"http://127.0.0.1:{port}", token, THEME["colours"], THEME["name"])
+            except Exception as error:      # anything, so the note does not stay on "Making the plugin..." for ever
+                self.window.after(0, lambda: (self.note.set(""), messagebox.showerror("Couldn't make the plugin", str(error))))
+                return
+            self.window.after(0, lambda: then(data))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def install_deck_plugin(self):
+        """Make the plugin and open it, which is how Stream Deck is asked to install it."""
+        def open_it(data):
+            path = Path(tempfile.mkdtemp(prefix="song-requests-")) / "SongRequests.streamDeckPlugin"
+            try:
+                path.write_bytes(data)
+                open_file(path)
+            except (OSError, subprocess.SubprocessError) as error:
+                messagebox.showerror("Couldn't open the plugin", f"{error}\n\nOpen this file on the computer with Stream Deck:\n{path}")
+                return
+            self.note.set("Stream Deck should now ask to install the plugin. If it does not, open " + str(path))
+        self.make_plugin(open_it)
+
+    def save_deck_plugin(self):
+        path = filedialog.asksaveasfilename(title="Save the Stream Deck plugin", defaultextension=".streamDeckPlugin",
+                                            initialfile="SongRequests.streamDeckPlugin", initialdir=str(Path.home()),
+                                            filetypes=[("Stream Deck plugin", "*.streamDeckPlugin")])
+        if not path:
+            return
+
+        def save(data):
+            try:
+                Path(path).write_bytes(data)
+            except OSError as error:
+                messagebox.showerror("Couldn't save the plugin", str(error))
+                return
+            self.note.set(f"Saved the plugin to {path}. Open it to install it in Stream Deck.")
+        self.make_plugin(save)
 
     def tab_changed(self, _event=None):
         if self.tabs.tab(self.tabs.select(), "text") == "Stream Deck":

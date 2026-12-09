@@ -42,7 +42,8 @@ QUEUE_TTL = 10           # seconds a read of Spotify's queue or player is reused
 BUDGET_WINDOW = 30       # seconds the busy check for the queue view looks back over
 FEED_IDLE = 60           # seconds without the app asking after which the bot stops asking Spotify for it
 LONGEST_WAIT = 86400     # the longest Spotify can make the bot wait, however long it asks for
-CONTROLS = ("previous", "next", "play", "pause", "playpause", "volume-up", "volume-down")   # what a Stream Deck button can ask for
+CONTROLS = ("previous", "next", "play", "pause", "playpause", "volume-up", "volume-down", "volume")   # what a Stream Deck button can ask for
+VOLUME_SHOWN = 1800      # seconds the last volume the bot knew is still shown on the Stream Deck keys
 CONTROL_TOKEN = re.compile(r"[A-Za-z0-9_-]{24,64}")   # the secret in a button's address, so a web page cannot press it
 VOLUME_MEMORY = 15       # seconds the bot trusts the volume it set itself, so pressing volume up again does not ask Spotify first
 PERMISSIONS = {
@@ -643,6 +644,7 @@ class Bot:
         self.feed_reader, self.feed_problem, self.feed_reading = "", None, False
         self.rate_strikes, self.waiting_out = 0, False   # rate limits in a row, and whether a wait is being served
         self.controls, self.poke, self.volume_known = queue.Queue(), (lambda: None), None   # button presses, a way to wake the chat thread
+        self.last_volume = None                             # the volume Spotify last reported or was last set to, and when
         self.player_state, self.feed_paused = None, False   # the player as last read and when, and whether the queue view is waiting
         self.sent, self.sent_since = collections.Counter(), time.monotonic()
         self.recent = collections.deque(maxlen=3000)   # (when, what) for every request in the last five minutes
@@ -787,6 +789,7 @@ class Bot:
             if path.endswith(("/play", "/pause")):
                 self.note_player(is_playing=path.endswith("/play"))
             elif path.endswith("/volume"):
+                self.last_volume = (int((kwargs.get("query") or {}).get("volume_percent", 0)), time.monotonic())
                 held = (self.player_state or (0, {}))[1]
                 self.note_player(device={**(held.get("device") or {}), "volume_percent": (kwargs.get("query") or {}).get("volume_percent")})
             elif not path.endswith("/queue"):
@@ -845,6 +848,8 @@ class Bot:
         def fetch():
             value = self.sp("/me/player")
             self.player_state = (time.monotonic(), value)
+            if isinstance(value, dict) and (value.get("device") or {}).get("volume_percent") is not None:
+                self.last_volume = (value["device"]["volume_percent"], time.monotonic())
             return value
         return self.cached("playback", QUEUE_TTL, fetch)
 
@@ -1483,8 +1488,20 @@ class Bot:
             LOG.info("Stream Deck button %s -> %s %s", action, job["status"], job["message"])
             job["event"].set()
 
+    def deck_status(self):
+        """What a Stream Deck key shows: how long Spotify has the bot waiting, and the volume last known. It is worked out from what the
+        bot already holds, so asking for it costs Spotify nothing and it is safe to ask every few seconds."""
+        shown = self.last_volume and time.monotonic() - self.last_volume[1] < VOLUME_SHOWN
+        return {"waiting": max(0, int(self.blocked_until - time.time())), "volume": self.last_volume[0] if shown else None}
+
     def control(self, action):
         """Do what a Stream Deck button asked, through the same Spotify wait as everything else."""
+        if action == "volume":                      # only to learn the volume, so a key can show it before anything is pressed
+            volume = (self.player(max_age=60).get("device") or {}).get("volume_percent")
+            if volume is None:
+                raise ChatError("Spotify hasn't reported a volume for the current device.")
+            self.last_volume = (volume, time.monotonic())
+            return f"Volume {volume}%."
         if action in {"next", "previous"}:
             self.sp("/me/player/" + action, "POST")
             self.feed_built = float("-inf")
@@ -1567,7 +1584,7 @@ def start_feed(bot, port):
             self.send_header("Content-Length", str(length))
 
         def answer(self, status, text, extra=()):
-            body = json.dumps({"ok": status == 200, "message": text}).encode("utf-8")
+            body = json.dumps({"ok": status == 200, "message": text, **bot.deck_status()}).encode("utf-8")
             self.headers_out(status, len(body))
             for name, value in extra:
                 self.send_header(name, value)
@@ -1578,13 +1595,16 @@ def start_feed(bot, port):
         def control(self, parts):
             """A Stream Deck button: /control/<the secret in the button's address>/<what to do>."""
             token = bot.control_token()
-            if not token or len(parts) != 4 or not hmac.compare_digest(parts[2].encode(), token.encode()) or parts[3] not in CONTROLS:
+            if not token or len(parts) != 4 or not hmac.compare_digest(parts[2].encode(), token.encode()) or parts[3] not in CONTROLS + ("status",):
                 if time.monotonic() - Feed.refused_press > 60:
                     Feed.refused_press = time.monotonic()
                     LOG.warning("A button press was refused because its address was wrong or its action unknown (%s). "
                                 "Copy the addresses again from the Stream Deck tab.", "no secret set yet" if not token else parts[-1][:20])
                 self.headers_out(404)
                 self.end_headers()
+                return
+            if parts[3] == "status":                # worked out from what the bot holds, so no Spotify request and no log line
+                self.answer(200, "")
                 return
             status, text = bot.request_control(parts[3])
             self.answer(status, text, [("Retry-After", str(max(1, int(bot.blocked_until - time.time()))))] if status == 429 and bot.blocked_until > time.time() else [])

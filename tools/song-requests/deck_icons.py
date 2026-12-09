@@ -88,11 +88,15 @@ def limited_note(seconds_left, say_wait):
             "with the time left.")
 
 
-def render(kind, colours, size=144, limited=False):
+def render(kind, colours, size=144, limited=False, plain=False):
     """One button as PNG bytes: a dark rounded tile with a soft glow in the theme's green, and a white shape in the middle.
-    When limited, the shape is dimmed and a red circle sits in the corner, for while Spotify has the bot waiting."""
+    When limited, the shape is dimmed and a red circle sits in the corner, for while Spotify has the bot waiting. When plain, only the
+    white shape on a see-through background, which is what Stream Deck wants for the small pictures in its list of actions."""
     if kind not in SHAPES:
         raise ValueError("Unknown button: " + str(kind))
+    if plain:
+        glyph = glyph_coverage(kind, size)
+        return png(size, size, [b"".join(bytes((255, 255, 255, round(clamp(cover) * 255))) for cover in row) for row in glyph])
     field = colour(colours.get("field"), (34, 34, 34))
     track = colour(colours.get("track"), (68, 68, 68))
     green = colour(colours.get("green"), (95, 211, 141))
