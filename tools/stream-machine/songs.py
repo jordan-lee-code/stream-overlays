@@ -98,6 +98,7 @@ class Songs:
         self.spotify_note = ""
         self.spotify_changed = lambda: None                  # told when Spotify is connected or disconnected
         self.held, self.looked = None, (-1e9, None, None)    # the one Spotify connection, and the last look
+        self.local, self.local_after, self.web_now = None, 0.0, None   # Spotify on this computer, when to try it again, the last web look
         self.looking = threading.Lock()
         self.tasks = queue.Queue(maxsize=50)
         self.halt, self.wake, self.closing = threading.Event(), threading.Event(), threading.Event()
@@ -244,13 +245,44 @@ class Songs:
             self.held, self.looked = None, (-1e9, None, None)
         self.spotify_changed()
 
+    def local_song(self, clock=time.monotonic):
+        """The song the Spotify app on this computer says it is playing, or None when that cannot be had: not Windows, switched off in
+        the bot's limits, Spotify not open, or Windows not answering, which is not asked again for half a minute."""
+        sr = self.sr
+        if not sr or not getattr(sr, "local_player", None) or not sr.local_player.available() or clock() < self.local_after:
+            return None
+        try:
+            if not sr.limit_settings(self.config())["local_control"]:
+                return None
+        except (ValueError, AttributeError, TypeError, KeyError):
+            return None
+        if self.local is None:
+            self.local = sr.local_player.LocalSpotify()
+        try:
+            return self.local.song()
+        except sr.local_player.LocalError as error:
+            self.local_after = clock() + 30
+            sr.LOG.info("Spotify on this computer couldn't be read for the overlays, so the web service is used: %s", error)
+            return None
+
+    def reads_music(self):
+        """Whether there is any way to know the song playing: a Spotify sign-in, or the Spotify app on this computer."""
+        return self.signed_in_to_spotify() or self.local_song() is not None
+
     def now_playing(self, clock=time.monotonic):
-        """What Spotify says is playing, as Spotify says it. Several overlays asking at once cost one question."""
+        """What is playing, in the shape Spotify gives it. Spotify on this computer says whether it plays and how far in, which costs
+        Spotify's web service nothing, and the web service is asked only when the song is new, for its cover and album. Several
+        overlays asking at once cost one question."""
         with self.looking:
             at, found, trouble = self.looked
             if clock() - at < NOW_KEPT:
                 if trouble:
                     raise ValueError(trouble)
+                return found
+            song = self.local_song(clock)
+            if song:
+                found = self.from_this_computer(song)
+                self.looked = (clock(), found, None)
                 return found
             try:
                 found = self.spotify().api("https://api.spotify.com/v1/me/player/currently-playing") or {}
@@ -260,6 +292,25 @@ class Songs:
                 raise ValueError(trouble) from None
             self.looked = (clock(), found, None)
             return found
+
+    def from_this_computer(self, song):
+        """The song Windows reports, in Spotify's shape, with the cover and album of the same song as last asked of Spotify's web
+        service, which is asked again only when the song is a different one."""
+        item = (self.web_now or {}).get("item")
+        if not item or not self.sr.local_player.same_song(song, item):
+            item = None
+            if self.signed_in_to_spotify():
+                try:
+                    web = self.spotify().api("https://api.spotify.com/v1/me/player/currently-playing") or {}
+                except (SystemExit, Exception):
+                    web = {}
+                if self.sr.local_player.same_song(song, web.get("item")):
+                    item = web["item"]
+            self.web_now = {"item": item} if item else None
+        if not item:
+            item = {"name": song["title"], "artists": [{"name": song["artist"]}], "album": {"name": "", "images": []}}
+        return {"is_playing": song["playing"], "progress_ms": song["position_ms"],
+                "item": dict(item, duration_ms=song["duration_ms"] or item.get("duration_ms") or 0)}
 
     def connect_spotify(self, background=True):
         sr = self.need()

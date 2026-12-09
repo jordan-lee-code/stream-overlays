@@ -301,7 +301,7 @@ class App:
 
     def through_spotify(self, overlay, values):
         """Whether a Now Playing set to read Spotify reads it through the app, which holds the one sign-in."""
-        return overlay == "now-playing" and values.get("source") == "spotify" and self.songs.signed_in_to_spotify()
+        return overlay == "now-playing" and values.get("source") == "spotify" and self.songs.reads_music()
 
     def shown_fields(self, overlay):
         """An overlay's settings as the dashboard offers them. Where the app runs the game itself there is no server to name."""

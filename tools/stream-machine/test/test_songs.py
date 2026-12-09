@@ -263,3 +263,68 @@ class Adapter(helpers.Case):
             adapter.api(sr.HELIX + "/channels/followers", query={"user_id": "1"})
         with self.assertRaises(OSError):
             adapter.api(sr.HELIX + "/users")
+
+
+class OnThisComputer(AppCase):
+    """Now Playing reading Spotify on the same computer, with Windows and Spotify's web service both pretended."""
+    def setUp(self):
+        super().setUp()
+        self.sr = sr = self.app.songs.sr
+        self.song = {"title": "Animals", "artist": "Kesha", "playing": True, "position_ms": 5000, "duration_ms": 200000}
+        self.web_asked = 0
+        local = self
+        lp = sr.local_player
+        saved = (lp.available, lp.LocalSpotify)
+
+        class Windows:
+            def song(self):
+                if isinstance(local.song, Exception):
+                    raise local.song
+                return local.song
+        lp.available, lp.LocalSpotify = (lambda: True), Windows
+        self.addCleanup(lambda: setattr(lp, "available", saved[0]) or setattr(lp, "LocalSpotify", saved[1]))
+        self.web = {"is_playing": True, "progress_ms": 1, "item": {"name": "Animals", "artists": [{"name": "Kesha"}], "duration_ms": 200000,
+                                                                   "album": {"name": "Animal", "images": [{"url": "https://cover.example/a.jpg", "width": 300}]}}}
+
+        def ask(*_a, **_k):
+            self.web_asked += 1
+            return self.web
+        self.app.songs.signed_in_to_spotify = lambda: True
+        self.app.songs.spotify = lambda: types.SimpleNamespace(api=ask)
+
+    def look(self, clock=[0]):
+        clock[0] += 10                                   # past the few seconds one look is shared
+        return self.app.songs.now_playing(clock=lambda: clock[0])
+
+    def test_play_state_and_position_come_from_this_computer_and_the_cover_from_spotify_once(self):
+        first = self.look()
+        self.assertEqual((first["is_playing"], first["progress_ms"], self.web_asked), (True, 5000, 1))
+        self.assertEqual(first["item"]["album"]["images"][0]["url"], "https://cover.example/a.jpg")
+        self.song = dict(self.song, position_ms=65000, playing=False)
+        again = self.look()
+        self.assertEqual((again["is_playing"], again["progress_ms"], self.web_asked), (False, 65000, 1), "no second question for the same song")
+
+    def test_a_new_song_asks_spotify_for_its_cover_again(self):
+        self.look()
+        self.song = dict(self.song, title="Tik Tok")
+        self.web = {"is_playing": True, "item": {"name": "Tik Tok", "artists": [{"name": "Kesha"}], "album": {"name": "Animal", "images": []}}}
+        self.assertEqual(self.look()["item"]["name"], "Tik Tok")
+        self.assertEqual(self.web_asked, 2)
+
+    def test_without_a_spotify_sign_in_the_title_and_artist_still_show(self):
+        self.app.songs.signed_in_to_spotify = lambda: False
+        self.assertTrue(self.app.songs.reads_music())
+        found = self.look()
+        self.assertEqual((found["item"]["name"], found["item"]["artists"][0]["name"], self.web_asked), ("Animals", "Kesha", 0))
+
+    def test_when_windows_cannot_say_the_web_service_is_used_and_windows_is_left_alone_for_a_while(self):
+        self.song = self.sr.local_player.LocalError("Windows did not answer")
+        self.assertEqual(self.look()["item"]["name"], "Animals")
+        self.assertEqual(self.web_asked, 1)
+        self.song = dict(self.web["item"] and {"title": "Other", "artist": "X", "playing": True, "position_ms": 0, "duration_ms": 1})
+        self.assertEqual(self.look()["item"]["name"], "Animals", "still the web service, as Windows is not asked again yet")
+
+    def test_it_is_not_used_when_the_bots_limit_turns_it_off(self):
+        self.app.songs.keep({"limits": {"local_control": 0}})
+        self.assertIsNone(self.app.songs.local_song())
+        self.assertEqual(self.look()["progress_ms"], 1)

@@ -70,7 +70,7 @@ class Feeds:
         bars = [ident for ident in self.of("unified-bar") if self.hub.open_counts().get(ident)]
         open_now = self.hub.open_counts()
         live = [ident for ident in self.of("live-bar") if open_now.get(ident) and self.shows(ident, "music")]
-        if not (bars or live) or not self.songs.signed_in_to_spotify():
+        if not (bars or live) or not self.songs.reads_music():
             return
         try:
             found = self.songs.now_playing() or {}
