@@ -18,11 +18,13 @@ Double-click **Open-Song-Requests.cmd**. For a shortcut, open the **Setup** tab 
 
 If Python is missing, or was installed without Tkinter, the launcher says so, opens the Python download page and lists the steps: tick **Add python.exe to PATH** and leave **tcl/tk and IDLE** ticked. On Linux or macOS, `./start.sh` checks the same things and tells you the command to install what is missing, such as `sudo apt install python3-tk`.
 
-## Showing the queue on stream
+## The queue feed
 
-While the bot runs it serves the current song and the queue, with who asked for each song and how long until it plays, at `http://127.0.0.1:8784/queue.json`. It answers only to this computer, so nothing on your network or the internet can reach it, and an overlay running in OBS on the same PC can read it. The bot only asks Spotify for the queue while something is reading that address, so it costs nothing when no overlay is open.
+While the bot runs it shares the current song and the queue, with who asked for each song and how long until it plays, at `http://127.0.0.1:8784/queue.json`, for the app's **Queue** tab. It answers only to this computer, and only to the app: a web page, such as an OBS browser source, is refused, and the log says so. The Song Queue overlay can no longer read it.
 
-If another program already uses port 8784, add `"feed_port": 8790` (or any free port) to `config.json`, or `"feed_port": 0` to turn the feed off. Restart the bot after changing it. Chat requests are never affected if the feed cannot start.
+The bot only asks Spotify for the queue while the app is asking, which is about every 15 seconds while the **Queue** tab is showing and the window is not minimised. Spotify limits how often it can be asked, so leave the app on another tab, or close it, when you are not using the queue.
+
+If another program already uses port 8784, add `"feed_port": 8790` (or any free port) to `config.json`, or `"feed_port": 0` to turn the feed off, which also turns the Queue tab off. Restart the bot after changing it. Chat requests are never affected if the feed cannot start.
 
 ## Running the tests
 
@@ -30,7 +32,7 @@ From the repository root, `npm test` runs the bot's tests with everything else. 
 
 ## Managing the queue
 
-The **Queue** tab shows the song playing and the songs waiting, with who asked for each and roughly when it plays, the same as the stream overlay shows. It is the tab the app opens on once setup is complete, and the app takes you there when the bot connects, unless you have already chosen a tab. Select one or more songs and press **Remove selected** (or the Delete key), and **Skip this song** moves on from the one playing. A song you queued yourself can be removed too.
+The **Queue** tab shows the song playing and the songs waiting, with who asked for each and roughly when it plays, It is the tab the app opens on once setup is complete, and the app takes you there when the bot connects, unless you have already chosen a tab. Select one or more songs and press **Remove selected** (or the Delete key), and **Skip this song** moves on from the one playing. A song you queued yourself can be removed too.
 
 Spotify cannot take a song out of its queue, so the bot marks a removed song and skips it the moment it starts, which is also how `!sremove`, a moderator's `!sdrop` and a blocked song work. The queue only shows while the bot is running. The app asks the bot for it every few seconds while the tab is showing, and leaves the bot a small file for each removal, which the bot picks up within a second or so and deletes.
 
@@ -108,7 +110,7 @@ The **Limits** tab holds the numbers below. **Save changes** (top toolbar, or on
 - **Minutes someone must have followed** (default 0, which is off) asks new followers to wait before using `!sr`. Subs, VIPs and mods are not held to it.
 - **Options offered for a typed search** (default 3, 0 to queue the best match straight away, up to 5). When someone types `!sr Artist - Title`, the bot lists the closest matches in chat and they choose with `!pick 1`, `!pick 2` and so on. Karaoke, tribute and instrumental versions are ranked last unless the viewer asked for them. Links are queued straight away. Typed Channel Points requests ask the same question, and the viewer's pick skips the per-viewer limit.
 - **Queue without asking when the match is certain** (default 1, 0 to always ask). When the top Spotify result has the same artist and title as the link or the typed `Artist - Title`, ignoring accents, punctuation, "feat." tails and "(Remastered)" tags, the song is queued at once. A live, remix, acoustic or karaoke version never counts as certain unless the viewer asked for one. Loose typed text must contain every word in one result and not also match another artist's song. Anything less certain asks as before, and the log line says which songs were queued without asking.
-- **Longest wait after a Spotify rate limit** (default 5 minutes, 1 to 60). Spotify sometimes asks for hours. The bot waits this long at most and then tries again.
+- **Wait after a Spotify rate limit that gives no time** (default 5 minutes, 1 to 60). When Spotify says how long to wait, which can be hours, the bot waits exactly that long, because asking again early keeps the limit going. When it says nothing, the bot waits this long, and twice as long each time it happens again, up to an hour. Chat replies say how long is left, and the log says when the wait ends.
 
 Blocked songs are kept in `blacklist.json` and shown on the **Blocked songs** tab, where you can remove them. A song is blocked by its Spotify link and also by its Artist - Title, so a re-release of the same song is caught as well. Blocking a song also marks any pending request for it to be skipped. The request and block replies can be edited under **Commands**.
 
@@ -116,7 +118,7 @@ If you signed in to Spotify before this update, click **Connect Spotify** once m
 
 ## Log file
 
-The bot writes everything it does to `bot.log` in its folder, including the full reason whenever a command fails. Click **Open log file** in the app, or open it in Notepad. It is capped at about 1.5 MB in total. If a command ever answers "the bot couldn't complete that", the lines in this file say why. It holds chat messages that were sent to the bot as commands and no passwords or tokens, but look it over before sharing it.
+The bot writes everything it does to `bot.log` in its folder, including the full reason whenever a command fails. Click **Open log file** in the app, or open it in Notepad. It is capped at about 1.5 MB in total. If a command ever answers "the bot couldn't complete that", the lines in this file say why. It starts with the version, your settings and which commands are on, notes every Spotify rate limit with the reason, the time Spotify asked for and when the wait ends, says once a minute how many times Spotify was asked and for what, and notes when the queue feed starts and stops being read. When you ask for help, send the lines from around the problem. It holds chat messages that were sent to the bot as commands and no passwords or tokens, but look it over before sharing it.
 
 ## Optional Channel Points reward
 

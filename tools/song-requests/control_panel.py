@@ -172,7 +172,7 @@ LIMIT_HELP = {
     "max_pending_requests": "How many songs one viewer can have waiting at once. Mods, the broadcaster and Channel Points redeemers are never limited.",
     "max_pending_vip": "The same, for VIPs. Use 0 for no limit.",
     "min_follow_minutes": "How long someone must have followed before they can use the request command. Subs, VIPs and mods are exempt. 0 turns it off.",
-    "max_spotify_wait_minutes": "If Spotify asks the bot to slow down, the longest it waits before trying again.",
+    "max_spotify_wait_minutes": "If Spotify asks the bot to slow down, the bot waits as long as Spotify says, however long that is. This is how long it waits when Spotify does not say, and the wait doubles each time it happens again, up to an hour.",
     "search_choices": "How many songs to offer when someone types a song name. 0 queues the best match without asking.",
     "auto_queue": "1 queues without asking when the match is certain. 0 always asks.",
 }
@@ -631,6 +631,8 @@ class ControlPanel:
     def tab_changed(self, _event=None):
         if not self.switching:
             self.person_chose_tab = True
+        if self.tabs.index(self.tabs.select()) == 0:
+            self.queue_poll()
 
     def show_queue_tab(self):
         """Take the person to the queue, once, when the bot is working, unless they have already chosen where to be."""
@@ -640,9 +642,11 @@ class ControlPanel:
             self.window.after(200, lambda: setattr(self, "switching", False))
 
     def queue_tick(self):
-        """While the bot runs and the queue is showing, ask it for the queue every few seconds."""
-        self.window.after(3000, self.queue_tick)
-        self.queue_poll()
+        """While the bot runs and the queue is showing, ask it for the queue. Every question makes the bot ask Spotify, which
+        limits how often it can be asked, so this is slow, pauses while the window is minimised and starts at once on opening the tab."""
+        self.window.after(15000, self.queue_tick)
+        if self.window.state() != "iconic":
+            self.queue_poll()
 
     def queue_poll(self):
         running = bool(self.child and self.child[0] == "run")
@@ -672,9 +676,11 @@ class ControlPanel:
         self.queue_asking = False
         if not data or not data.get("ok") and not data.get("queue") and not data.get("now"):
             self.queue_now.set(style_text("Waiting for the bot..."))
-            self.queue_note.set("The bot is starting, or cannot reach Spotify yet.")
+            problem = (data or {}).get("problem")
+            self.queue_note.set(problem or "The bot is starting, or cannot reach Spotify yet.")
             self.draw_queue([])
-            self.window.after(1200, self.queue_poll)        # the first question only wakes the bot's feed, so ask again soon
+            if not problem:
+                self.window.after(1200, self.queue_poll)    # the first question only wakes the bot's feed, so ask again soon
             return
         now = data.get("now")
         if now:
