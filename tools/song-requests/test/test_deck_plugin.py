@@ -208,6 +208,10 @@ class PluginRunTests(ControlCase):
         deck.send({"event": "keyDown", "action": PREFIX + "volume-up", "context": "VOLUME", "payload": {}})
         deck.wait_for(self.titled("VOLUME", "60%"))
         deck.wait_for(lambda m: m.get("event") == "showOk" and m["context"] == "VOLUME")
+        for _ in range(300):                    # Spotify is told a moment after the tapping stops
+            if self.spotify.volume == 60:
+                break
+            time.sleep(0.01)
         self.assertEqual(self.spotify.volume, 60)
 
         # while Spotify has the bot waiting, every key gets the red circle and the minutes left
