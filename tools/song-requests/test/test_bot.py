@@ -60,6 +60,10 @@ class FakeTwitch:
 class BotCase(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
+        # Whatever computer these run on, none of them may start a real Windows helper. The ones about it hand the bot a pretend one.
+        patch = unittest.mock.patch.object(sr.local_player, "available", lambda: False)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.saved = (sr.ROOT, sr.BLACKLIST)
         sr.ROOT, sr.BLACKLIST = self.folder, self.folder / "blacklist.json"
 

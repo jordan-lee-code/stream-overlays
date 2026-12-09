@@ -5,6 +5,7 @@ import sys
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 import zlib
@@ -78,17 +79,18 @@ class ButtonTests(ControlCase):
     def test_volume_moves_by_the_step_and_stays_between_0_and_100(self):
         bot = self.deck(Recording(volume=95), volume_step=10)
         self.assertEqual(bot.control("volume-up"), "Volume 100%.")
-        self.assertEqual(bot.control("volume-up"), "Volume 100%.")          # already there, so nothing is sent
+        self.assertEqual(bot.control("volume-up"), "Volume 100%.")          # already there, so it only counts as a tap
+        bot.send_volume(force=True)
         self.assertEqual([call[2] for call in self.spotify.sent()], [100])
         bot = self.deck(Recording(volume=5), volume_step=10)
         self.assertEqual(bot.control("volume-down"), "Volume 0%.")
 
     def test_a_second_volume_press_does_not_ask_spotify_for_the_volume_again(self):
         bot = self.deck(Recording(volume=50), volume_step=10)
-        bot.control("volume-up")
-        bot.control("volume-up")
-        bot.control("volume-down")
-        self.assertEqual([call[2] for call in self.spotify.sent()], [60, 70, 60])
+        for action in ("volume-up", "volume-up", "volume-down"):
+            bot.control(action)
+        bot.send_volume(force=True)
+        self.assertEqual([call[2] for call in self.spotify.sent()], [60])
         self.assertEqual(len([call for call in self.spotify.calls if call[:2] == ("GET", "/me/player")]), 1)
 
     def test_no_volume_from_spotify_is_said_plainly(self):
@@ -99,10 +101,86 @@ class ButtonTests(ControlCase):
     def test_the_step_can_be_changed(self):
         bot = self.deck(Recording(volume=50), volume_step=25)
         bot.control("volume-down")
+        bot.send_volume(force=True)
         self.assertEqual(self.spotify.sent()[-1][2], 25)
         self.assertEqual(sr.limit_settings({})["volume_step"], 10)
         with self.assertRaises(ValueError):
             sr.limit_settings({"limits": {"volume_step": 0}})
+
+
+class TapTests(ControlCase):
+    def test_many_taps_cost_one_request_and_it_is_sent_once_they_stop(self):
+        bot = self.deck(Recording(volume=90), volume_step=10)
+        for _ in range(5):
+            bot.control("volume-down")
+        bot.send_volume()
+        self.assertEqual(self.spotify.sent(), [], "it was sent while the taps could still be going")
+        bot.send_volume(force=True)
+        self.assertEqual([call[2] for call in self.spotify.sent()], [40])
+        self.assertEqual(len([call for call in self.spotify.calls if call[:2] == ("GET", "/me/player")]), 1)
+
+    def test_it_waits_for_a_quiet_moment_after_the_last_tap(self):
+        bot = self.deck(Recording(volume=50), volume_step=10)
+        clock = [100.0]
+        with unittest.mock.patch.object(sr.time, "monotonic", lambda: clock[0]):
+            bot.control("volume-up")
+            clock[0] += sr.VOLUME_SETTLE - 0.1
+            bot.control("volume-up")                      # another tap starts the quiet moment again
+            clock[0] += sr.VOLUME_SETTLE - 0.1
+            bot.send_volume()
+            self.assertEqual(self.spotify.sent(), [])
+            clock[0] += 0.2
+            bot.send_volume()
+        self.assertEqual([call[2] for call in self.spotify.sent()], [70])
+
+    def test_the_key_shows_each_tap_at_once(self):
+        bot = self.deck(Recording(volume=90), volume_step=10)
+        shown = []
+        for _ in range(3):
+            bot.control("volume-down")
+            shown.append(bot.deck_status()["volume"])
+        self.assertEqual(shown, [80, 70, 60])
+        self.assertEqual(self.spotify.sent(), [])
+
+    def test_tapping_back_to_where_it_began_asks_spotify_nothing(self):
+        bot = self.deck(Recording(volume=50), volume_step=10)
+        bot.control("volume-up")
+        bot.control("volume-down")
+        with self.assertLogs("song-requests", "INFO"):
+            bot.send_volume(force=True)
+        self.assertEqual(self.spotify.sent(), [])
+
+    def test_a_volume_lookup_says_where_the_taps_have_got_to(self):
+        bot = self.deck(Recording(volume=50), volume_step=10)
+        bot.control("volume-up")
+        bot.control("volume-up")
+        self.assertEqual(bot.control("volume"), "Volume 70%.")
+
+    def test_taps_after_a_send_start_from_what_was_sent(self):
+        bot = self.deck(Recording(volume=50), volume_step=10)
+        bot.control("volume-up")
+        bot.send_volume(force=True)
+        bot.control("volume-up")
+        bot.send_volume(force=True)
+        self.assertEqual([call[2] for call in self.spotify.sent()], [60, 70])
+        self.assertEqual(len([call for call in self.spotify.calls if call[:2] == ("GET", "/me/player")]), 1)
+
+    def test_a_volume_typed_in_chat_replaces_the_taps(self):
+        bot = self.deck(Recording(volume=50), volume_step=10)
+        bot.control("volume-up")
+        self.say(bot, "9", "!svol 20", mod="1")
+        bot.send_volume(force=True)
+        self.assertEqual([call[2] for call in self.spotify.sent()], [20])
+
+    def test_a_volume_spotify_would_not_take_stops_being_shown(self):
+        bot = self.deck(Recording(volume=50), volume_step=10)
+        bot.control("volume-up")
+        bot.blocked_until = time.time() + 600
+        with self.assertLogs("song-requests", "WARNING"):
+            bot.send_volume(force=True)
+        self.assertEqual(self.spotify.sent(), [])
+        self.assertIsNone(bot.deck_status()["volume"])
+        self.assertIsNone(bot.volume_pending)
 
 
 class AddressTests(ControlCase):
@@ -120,6 +198,7 @@ class AddressTests(ControlCase):
         def chat_thread():                      # stands in for the thread that does what the buttons ask
             while not stop.is_set():
                 bot.run_controls()
+                bot.send_volume()
                 time.sleep(0.01)
         threading.Thread(target=chat_thread, daemon=True).start()
         self.addCleanup(stop.set)
