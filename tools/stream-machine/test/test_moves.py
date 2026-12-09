@@ -65,7 +65,7 @@ class PretendObs:
         if kind == "GetSceneItemTransform":
             return {"sceneItemTransform": copy.deepcopy(self.find(data["sceneItemId"])["sceneItemTransform"])}
         if kind == "GetSourceScreenshot":
-            return {"imageData": "data:image/jpeg;base64,/9j/4AAQ" if data["sourceName"] == "Gaming" else "not a picture"}
+            return {"imageData": {"Gaming": "data:image/jpeg;base64,/9j/4AAQ", "Break": "data:image/jpg;base64,/9j/4AAQ", "Chatting": "data:image/png;base64,iVBORw0K"}.get(data["sourceName"], "not a picture")}
         if kind == "GetInputList":
             return {"inputs": [{"inputName": "SM Bit Alerts"}, {"inputName": "SM Raid"}, {"inputName": "Some other page"}]}
         if kind == "GetInputSettings":
@@ -620,7 +620,10 @@ class Held(helpers.Case):
 
     def test_a_scenes_picture_comes_from_obs_and_only_a_real_one_is_passed_on(self):
         self.assertEqual(self.made.preview("Gaming"), "data:image/jpeg;base64,/9j/4AAQ")
-        self.assertEqual(self.made.preview("Chatting"), "", "whatever else OBS sends is not shown")
+        self.assertEqual(self.made.preview("Break"), "data:image/jpeg;base64,/9j/4AAQ", "OBS may call a jpeg a jpg")
+        self.assertEqual(self.made.preview("Chatting"), "", "a png, or anything else, is not shown")
+        for bad in ("data:image/jpeg;base64,/9j/4AAQ\" onerror=\"x", "data:text/html;base64,PGh0bWw+", "/9j/4AAQ)", ""):
+            self.assertEqual(moves.jpeg(bad), "", bad)
         with self.assertRaisesRegex(ValueError, "no scene called"):
             self.made.preview("Nowhere")
 

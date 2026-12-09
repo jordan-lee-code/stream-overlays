@@ -4,6 +4,7 @@ moves, each with a name, so the same name can bring in something different from 
 
 Where everything was before the first move in a scene is written down before anything moves, and kept until the scene is
 put back, however many layouts come in between and even if the app or OBS is closed."""
+import base64
 import math
 import re
 import threading
@@ -161,6 +162,18 @@ def carried(start, end, step):
     share = (step - LIFT - CARRY) / DROP
     grow = 1 + 0.08 * (1 - share) - 0.07 * math.sin(math.pi * share)
     return (end[0], end[1], end[2] * grow, end[3] * grow, 0), False
+
+
+def jpeg(data):
+    """A picture from OBS as something the page may show, or nothing. OBS says what the picture is in its own words, so what is trusted is
+    the picture's first bytes, which are those of a jpeg, and that all of it is plain base64."""
+    found = re.fullmatch(r"(?:data:image/[a-z]+;base64,)?([A-Za-z0-9+/]+={0,2})", data) if isinstance(data, str) and len(data) < 400_000 else None
+    try:
+        if found and base64.b64decode(found.group(1)[:8] + "=" * (-len(found.group(1)[:8]) % 4))[:3] == b"\xff\xd8\xff":
+            return "data:image/jpeg;base64," + found.group(1)
+    except ValueError:
+        pass
+    return ""
 
 
 class NotHere(ObsError):
@@ -327,7 +340,7 @@ class Moves:
                 raise NotHere(f"OBS has no scene called {scene}.")
             data = obs.ask("GetSourceScreenshot", {"sourceName": scene, "imageFormat": "jpg", "imageWidth": 480, "imageHeight": 270,
                                                    "imageCompressionQuality": 55}).get("imageData", "")
-            return data if isinstance(data, str) and data.startswith("data:image/jpeg;base64,") and len(data) < 400_000 else ""
+            return jpeg(data)
         return self.obs.run(work)
 
     # ---- what is moved -----------------------------------------------------------------------------------------------
