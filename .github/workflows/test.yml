@@ -36,7 +36,8 @@ jobs:
       - name: Say what will run
         env:
           SUMMARY: ${{ steps.pick.outputs.summary }}
-        run: echo "Checks needed: $SUMMARY" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Checks needed: $SUMMARY" | tee -a "$GITHUB_STEP_SUMMARY"
 
   test:
     needs: changes
