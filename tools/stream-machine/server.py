@@ -274,6 +274,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise KeyError(self.path)
             status, said, late = found
             return self.answer(status, json.dumps(said).encode(), "application/json", extra=dict(late, **{"Cache-Control": "no-store"}))
+        if head == "deck" and len(rest) == 2 and rest[0] == "live":
+            if not secrets.compare_digest(rest[1].encode(), app.hotkeys.key().encode()):
+                raise KeyError(self.path)
+            return self.answer(200, json.dumps(app.deck_live()).encode(), "application/json", extra={"Cache-Control": "no-store"})
         if head == "deck" and len(rest) == 2 and rest[0] == "icon" and rest[1].endswith(".png"):
             return self.answer(200, app.deck_picture(rest[1][:-4]), "image/png", extra={"Cache-Control": "no-store"})
         if head == "deck" and rest in (["plugin"], ["pictures"]):

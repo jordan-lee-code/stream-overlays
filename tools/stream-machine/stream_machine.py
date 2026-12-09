@@ -1033,7 +1033,7 @@ class App:
     def deck_plugin(self, base):
         self.songs.need()
         script = deck.plugin_script(importlib.import_module("deck_plugin").PLUGIN_JS)
-        return deck.build(self.deck_keys(), self.deck_look(), self.deck_icons(), base, self.songs.control_token(), self.hotkeys.key(), script)
+        return deck.build(deck.plugin_keys(self.deck_keys()), self.deck_look(), self.deck_icons(), base, self.songs.control_token(), self.hotkeys.key(), script)
 
     def deck_pictures(self):
         self.songs.need()
@@ -1041,10 +1041,16 @@ class App:
 
     def deck_picture(self, name):
         """One key's picture, for the page to show as it will look on the deck."""
-        for key in self.deck_keys():
-            if key["slug"] == name:
-                return deck.picture(self.deck_icons(), key["glyph"], self.deck_look(), 96, group=key["group"])
+        limited = name.endswith("-limited")
+        for key in deck.plugin_keys(self.deck_keys()) + self.deck_keys():
+            if key["slug"] == (name[:-8] if limited else name) and (key["song"] or not limited):
+                return deck.picture(self.deck_icons(), key["glyph"], self.deck_look(), 96, limited, group=key["group"])
         raise KeyError(name)
+
+    def deck_live(self):
+        """What the plugin's numbered slots are now, and a signature of how the keys look, for it to repaint them when either changes."""
+        assigned = deck.filled(self.deck_keys())
+        return {"slots": assigned, "look": deck.signature(self.deck_look(), assigned)}
 
     def deck_page(self, base):
         chosen = self.data.settings.get("deck", {})

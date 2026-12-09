@@ -86,7 +86,7 @@
       card.appendChild(el("div", { "class": "row", style: "margin-top:10px;flex-wrap:wrap" }, [
         button("Make the Stream Deck plugin", function () { download("/deck/plugin"); }, "primary"),
         button("Save the button pictures", function () { download("/deck/pictures"); })]));
-      card.appendChild(soft("Open the plugin file on the computer that has the Stream Deck, and every key appears under Stream Machine. It carries this app's address and secret, so it only works on this computer. Make it again after you add a scene move or a sound, or change the theme, to bring the keys up to date. The pictures and addresses below are for keys made by hand with a Website action."));
+      card.appendChild(soft("Open the plugin file on the computer that has the Stream Deck, and every key appears under Stream Machine. It carries this app's address and secret, so it only works on this computer. Your scene moves and sounds appear on numbered Scene move and Sound keys that the app fills in as you add them, and a new theme repaints the keys, so the plugin does not need making again. The pictures and addresses below are for keys made by hand with a Website action."));
       if (d.song && d.waiting) card.appendChild(el("p", { style: "color:var(--warn)", text: "Spotify has the bot waiting, so the music keys do nothing until it is over." }));
       else if (d.song && !d.running) card.appendChild(soft("The song bot is not running at the moment, so the music keys will say so until it is."));
       d.groups.forEach(function (group) {

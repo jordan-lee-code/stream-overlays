@@ -33,6 +33,7 @@ class Keys(AppCase):
         by = {k["id"]: k for k in self.keys}
         self.assertEqual(by["song-volume-up"]["slug"], "volume-up")
         self.assertEqual(by["move:Zoom In"]["label"], "Zoom In")
+        self.assertEqual(by["sound:Air Horn"]["label"], "Air Horn", "a sound is named for itself and not for what it does")
         self.assertEqual(by["move:cam-top-left"]["slug"], "move.cam-top-left")
         self.assertTrue(by["song-playpause"]["song"] and not by["stop"]["song"])
 

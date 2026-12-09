@@ -109,11 +109,47 @@ def buttons(actions):
         name = slug(action, counts[kind])
         label = SHORT.get(action[5:] if action.startswith("song-") else action)
         if label is None:
-            label = title.split(": ", 1)[-1] if action.startswith(("move:", "sound:")) and not action.startswith(("move:cam", "move:swipe")) else \
-                title.replace("Camera to the ", "").replace("Swipe to the ", "")
+            if action.startswith("sound:") or (action.startswith("move:") and not action.startswith(("move:cam-", "move:swipe-"))):
+                label = action.split(":", 1)[1]                    # the move's or sound's own name
+            else:
+                label = title.replace("Camera to the ", "").replace("Swipe to the ", "")
         out.append({"id": action, "slug": name, "title": title, "group": group_of(action), "glyph": glyph_of(action),
                     "label": label[:14], "song": action.startswith("song-")})
     return out
+
+
+SLOTS = (("move", "Scene move", "scenes", "sm-move", 12), ("sound", "Sound", "sounds", "sm-sound", 24))
+
+
+def dynamic(key):
+    """A key for something the person adds and removes, a scene move or a sound, which the plugin shows through numbered slots instead, so
+    that adding one never means making the plugin again."""
+    return key["id"].startswith("sound:") or (key["id"].startswith("move:") and not key["id"].startswith(("move:cam-", "move:swipe-")))
+
+
+def slots():
+    """The numbered keys the plugin has for moves and sounds, as buttons that have no action of their own until the app says what each is."""
+    return [{"id": None, "slug": f"{kind}.s{number}", "title": f"{name} {number}", "group": group, "glyph": glyph, "label": f"{name[:5]} {number}",
+             "song": False, "slot": True} for kind, name, group, glyph, most in SLOTS for number in range(1, most + 1)]
+
+
+def plugin_keys(keys):
+    """What the plugin carries: the fixed keys, and the numbered slots in place of every move and sound."""
+    return [k for k in keys if not dynamic(k)] + slots()
+
+
+def filled(keys):
+    """What each slot is now: the first moves and sounds in the order the app lists them."""
+    out = {}
+    for kind, _, _, _, most in SLOTS:
+        mine = [k for k in keys if dynamic(k) and k["id"].startswith(kind + ":")][:most]
+        out.update({f"{kind}.s{number}": {"id": k["id"], "label": k["label"]} for number, k in enumerate(mine, 1)})
+    return out
+
+
+def signature(shown, assigned):
+    import hashlib
+    return hashlib.sha1(repr((shown, sorted((s, v["id"], v["label"]) for s, v in assigned.items()))).encode()).hexdigest()[:12]
 
 
 # ---- the look ----------------------------------------------------------------------------------------------------------------
@@ -195,17 +231,63 @@ def shaped(icons, glyph, colours, shape, size, limited):
 
 # ---- the plugin ----------------------------------------------------------------------------------------------------------------
 
+LIVE_JS = r"""let live = { slots: {}, look: '' };
+const act = (name) => {
+  const found = config.actions[name];
+  if (found.song) return control(name);
+  const id = found.slot ? (live.slots[name] || {}).id : found.id;
+  return id ? '/key/' + config.key + '/' + encodeURIComponent(id) : null;
+};
+function binary(pathname) {
+  return new Promise((resolve, reject) => {
+    const request = http.get(config.base + pathname, { timeout: 4000 }, (response) => {
+      const pieces = [];
+      response.on('data', (piece) => pieces.push(piece));
+      response.on('end', () => (response.statusCode === 200 ? resolve(Buffer.concat(pieces)) : reject(new Error('status ' + response.statusCode))));
+    });
+    request.on('timeout', () => request.destroy(new Error('timeout')));
+    request.on('error', reject);
+  });
+}
+const picture = async (name) => 'data:image/png;base64,' + (await binary('/deck/icon/' + encodeURIComponent(name) + '.png')).toString('base64');
+// The pictures and the names on the slots come from the app, so a new theme or a new scene move shows on the keys within seconds.
+async function paint(context, key) {
+  const slot = config.actions[key.name].slot ? live.slots[key.name] : null;
+  const wanted = live.look + (slot ? slot.id : '');
+  if (key.look === wanted) return;
+  key.look = wanted;
+  say('setImage', context, { image: await picture(key.name), target: 0, state: 0 });
+  if (key.song) say('setImage', context, { image: await picture(key.name + '-limited'), target: 0, state: 1 });
+  if (config.actions[key.name].slot) say('setTitle', context, { title: slot ? slot.label : '', target: 0 });
+}
+let livePending = false;
+async function refreshLive() {
+  if (livePending) return;
+  livePending = true;
+  try {
+    const answer = await ask('/deck/live/' + config.key, 4000);
+    if (answer.status === 200 && answer.body && answer.body.slots) {
+      live = answer.body;
+      for (const [context, key] of keys) await paint(context, key);
+    }
+  } catch (error) {
+    // the app is not running, so the keys stay as they were
+  }
+  livePending = false;
+}"""
+
+
 def plugin_script(source):
     """The song bot's plugin script, changed to run any of this app's keys. Each change is checked, so that an update to the script that
     these no longer fit fails loudly in the tests and not quietly on someone's deck."""
     changes = (
         ("const PREFIX = 'uk.co.lee-it.songrequests.';", f"const PREFIX = '{PLUGIN_UUID}.';"),
-        ("const NAMES = ['previous', 'playpause', 'next', 'volume-down', 'volume-up'];",
-         "const act = (name) => { const found = config.actions[name]; return found.song ? control(name) : '/key/' + config.key + '/' + encodeURIComponent(found.id); };"),
+        ("const NAMES = ['previous', 'playpause', 'next', 'volume-down', 'volume-up'];", LIVE_JS),
         ("if (message.event === 'willAppear' && NAMES.includes(name)) {\n    keys.set(message.context, { name, state: null, title: null });",
          "if (message.event === 'willAppear' && name && config.actions[name]) {\n    keys.set(message.context, { name, state: null, title: null, song: !!config.actions[name].song });"),
         ("const answer = await ask(control(key.name), 12000);\n    if (answer.body) showAll(answer.body);",
-         "const answer = await ask(act(key.name), 12000);\n    if (answer.body && answer.body.waiting !== undefined) showAll(answer.body);"),
+         "const path = act(key.name);\n    if (!path) { say('showAlert', context); return; }\n    const answer = await ask(path, 12000);\n    if (answer.body && answer.body.waiting !== undefined) showAll(answer.body);"),
+        ("async function refresh() {\n  if (!keys.size) return;", "async function refresh() {\n  if (!keys.size) return;\n  refreshLive();"),
         ("const showAll = (status) => keys.forEach((key, context) => show(key, context, status));",
          "const showAll = (status) => keys.forEach((key, context) => { if (key.song) show(key, context, status); });"),
     )
@@ -236,7 +318,7 @@ def files(keys, shown, icons, base, token, hotkey, script):
     register(icons)
     out = {"manifest.json": json.dumps(manifest(keys, dict(shown)["labels"]), indent=2).encode(), "bin/plugin.js": script.encode(),
            "bin/config.json": json.dumps({"base": base, "token": token, "key": hotkey,
-                                          "actions": {k["slug"]: {"id": k["id"], "song": k["song"]} for k in keys}}, indent=2).encode()}
+                                          "actions": {k["slug"]: {"id": k["id"], "song": k["song"], "slot": bool(k.get("slot"))} for k in keys}}, indent=2).encode()}
     for key in keys:
         for suffix, size in (("", 72), ("@2x", 144)):
             out[f"imgs/keys/{key['slug']}{suffix}.png"] = picture(icons, key["glyph"], shown, size, group=key["group"])

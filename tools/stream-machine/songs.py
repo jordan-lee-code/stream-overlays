@@ -253,10 +253,17 @@ class Songs:
                 return None
         except (ValueError, AttributeError, TypeError, KeyError):
             return None
-        if self.local is None:
-            self.local = sr.local_player.LocalSpotify()
+        bot = self.bot
+        if bot is not None and hasattr(bot, "local_ready"):
+            if not bot.local_ready():                 # the bot has stopped using it, so there is one helper, and it is not in use
+                return None
+            helper = bot.local                        # the bot's own, so Windows has one PowerShell helper and not two
+        else:
+            if self.local is None:
+                self.local = sr.local_player.LocalSpotify()
+            helper = self.local
         try:
-            return self.local.song()
+            return helper.song()
         except sr.local_player.LocalError as error:
             self.local_after = clock() + 30
             sr.LOG.info("Spotify on this computer couldn't be read for the overlays, so the web service is used: %s", error)

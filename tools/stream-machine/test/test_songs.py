@@ -307,3 +307,13 @@ class OnThisComputer(AppCase):
         self.app.songs.keep({"limits": {"local_control": 0}})
         self.assertIsNone(self.app.songs.local_song())
         self.assertEqual(self.look()["progress_ms"], 1)
+
+    def test_a_running_bot_shares_its_windows_helper_and_one_it_has_given_up_on_is_not_replaced(self):
+        mine = types.SimpleNamespace(song=lambda: dict(self.song, title="From the bot"))
+        bot = types.SimpleNamespace(local=mine, local_ready=lambda: True)
+        self.app.songs.bot = bot
+        self.addCleanup(setattr, self.app.songs, "bot", None)
+        self.assertEqual(self.look()["item"]["name"], "From the bot")
+        self.assertIsNone(self.app.songs.local, "no second helper was started")
+        bot.local_ready = lambda: False
+        self.assertIsNone(self.app.songs.local_song())
