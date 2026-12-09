@@ -521,7 +521,7 @@ class FeedTests(BotCase):
         def fail(*_a, **_k):
             raise sr.ApiError(503)
         self.spotify.api = fail
-        bot.feed_built, bot.cache = 0.0, {}
+        bot.feed_built, bot.cache = float("-inf"), {}
         with self.assertLogs("song-requests", "WARNING"):
             bot.refresh_feed()
         self.assertFalse(bot.feed["ok"])
@@ -545,7 +545,7 @@ class FeedTests(BotCase):
         with urllib.request.urlopen(base + "/queue.json") as answer:
             self.assertIsNone(answer.headers["Access-Control-Allow-Origin"])
             self.assertEqual(json.loads(answer.read())["ok"], False)  # the first ask only starts the refresh
-        bot.feed_built = 0.0
+        bot.feed_built = float("-inf")
         bot.refresh_feed()
         with urllib.request.urlopen(base + "/queue.json?x=1") as answer:
             self.assertEqual(json.loads(answer.read())["queue"][0]["requested_by"], "viewer7")
@@ -561,7 +561,7 @@ class FeedTests(BotCase):
                     urllib.request.urlopen(urllib.request.Request(base + "/queue.json", headers=headers))
             self.assertEqual(caught.exception.code, 403)
             sr_handler = server.RequestHandlerClass
-            sr_handler.refused = 0.0   # the warning is limited to one a minute, and each case should be seen
+            sr_handler.refused = float("-inf")   # the warning is limited to one a minute, and each case should be seen
         preflight = urllib.request.Request(base + "/queue.json", method="OPTIONS")
         with self.assertRaises(urllib.error.HTTPError):
             urllib.request.urlopen(preflight)
@@ -605,12 +605,12 @@ class FeedTests(BotCase):
         self.spotify.api = lambda *a, **k: (_ for _ in ()).throw(sr.ApiError(503))
         with self.assertLogs("song-requests", "WARNING") as seen, unittest.mock.patch("time.sleep"):  # Spotify reads are retried
             for _ in range(3):
-                bot.feed_built, bot.cache = 0.0, {}
+                bot.feed_built, bot.cache = float("-inf"), {}
                 bot.refresh_feed()
         self.assertEqual(len([line for line in seen.output if "couldn't be refreshed" in line]), 1)
         self.assertIn("trouble", bot.feed["problem"])
         self.spotify.api = FakeSpotify().api
-        bot.feed_built, bot.cache = 0.0, {}
+        bot.feed_built, bot.cache = float("-inf"), {}
         with self.assertLogs("song-requests", "INFO") as seen:
             bot.refresh_feed()
         self.assertIn("again", "\n".join(seen.output))

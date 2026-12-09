@@ -631,7 +631,7 @@ class Bot:
         self.last_playback = None
         self.skip_check = 0.0
         self.limits = limit_settings(config)
-        self.feed, self.feed_asked, self.feed_built = {"ok": False, "now": None, "queue": []}, None, 0.0
+        self.feed, self.feed_asked, self.feed_built = {"ok": False, "now": None, "queue": []}, None, float("-inf")
         self.feed_reader, self.feed_problem, self.feed_reading = "", None, False
         self.rate_strikes, self.waiting_out = 0, False   # rate limits in a row, and whether a wait is being served
         self.sent, self.sent_since = collections.Counter(), time.monotonic()
@@ -1339,7 +1339,7 @@ class Bot:
             self.state["requests"].append({"uri": uri, "label": label or uri, "user": "", "user_id": "", "created": time.time(), "skip": True})
         self.persist()
         self.skip_check = 0
-        self.feed_built = 0.0
+        self.feed_built = float("-inf")
         self.cache.pop("queue", None)
         LOG.info("Removed from the queue: %s", label or uri)
 
@@ -1347,7 +1347,7 @@ class Bot:
         self.sp("/me/player/next", "POST")
         self.cache.pop("playback", None)
         self.cache.pop("queue", None)
-        self.feed_built = 0.0
+        self.feed_built = float("-inf")
         LOG.info("Skipped the current song from the app.")
 
     def run_commands(self):
@@ -1428,7 +1428,7 @@ def start_feed(bot, port):
     """Serve /queue.json on this computer only, for the app's Queue tab. Returns the server, or None
     when it is turned off or the port is taken, because chat requests matter more than the tab."""
     class Feed(BaseHTTPRequestHandler):
-        refused = 0.0
+        refused = float("-inf")  # monotonic time can be small just after a computer starts, so never start from 0
 
         def headers_out(self, status, length=0):
             self.send_response(status)

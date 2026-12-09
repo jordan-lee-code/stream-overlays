@@ -40,7 +40,7 @@ class QueueCase(BotCase):
         sr.send_command(self.folder, {"action": action, **({"uri": uri} if uri else {}), **more})
 
     def feed(self, bot):
-        bot.feed_asked, bot.feed_built = time.monotonic(), 0.0
+        bot.feed_asked, bot.feed_built = time.monotonic(), float("-inf")
         bot.refresh_feed()
         return bot.feed
 
@@ -178,7 +178,7 @@ class ReadQueueTests(QueueCase):
         self.addCleanup(server.shutdown)
         port = server.server_address[1]
         sr.fetch_queue(port)                      # the first ask only wakes the feed
-        bot.feed_built = 0.0
+        bot.feed_built = float("-inf")
         bot.refresh_feed()
         data = sr.fetch_queue(port)
         self.assertEqual([row["uri"] for row in data["queue"]], uris)
