@@ -92,23 +92,29 @@
  * shares of the source's own size, so it holds however big that source is in OBS. */
 (function () {
   "use strict";
-  var last = "";
-  function say(rect) {
+  var last = "", again = null;
+  function say(rect, force) {
     var cfg = window.__streamMachine;
     if (!cfg || cfg.preview || !cfg.id) return;
     var text = JSON.stringify(rect);
-    if (text === last) return;
+    if (text === last && !force) return;
     last = text;
-    fetch("/api/avoid", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ overlay: cfg.id, rect: rect }), keepalive: true }).catch(function () {});
+    fetch("/api/avoid", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ overlay: cfg.id, rect: rect }), keepalive: true }).catch(function () { /* the app is not there to be told */ });
   }
+  // A card is a claim on part of the screen, which lapses unless it is said again now and then, so a card that goes without being taken
+  // down, because OBS refreshed its source, cannot keep the camera away.
   window.StreamAvoid = {
     show: function (node) {
       // A moment on, so that a card that grows into place is measured at its size and not at its smallest.
       window.setTimeout(function () {
         var box = node.getBoundingClientRect(), wide = window.innerWidth || 1, high = window.innerHeight || 1;
-        if (!node.hidden && box.width) say([Math.max(0, box.left / wide), Math.max(0, box.top / high), Math.min(1, box.width / wide), Math.min(1, box.height / high)]);
+        if (node.hidden || !box.width) return;
+        var rect = [Math.max(0, box.left / wide), Math.max(0, box.top / high), Math.min(1, box.width / wide), Math.min(1, box.height / high)];
+        say(rect);
+        window.clearInterval(again);
+        again = window.setInterval(function () { say(rect, true); }, 5000);
       }, 450);
     },
-    hide: function () { if (last && last !== "null") say(null); else last = ""; }
+    hide: function () { window.clearInterval(again); again = null; if (last && last !== "null") say(null); else last = ""; }
   };
 }());

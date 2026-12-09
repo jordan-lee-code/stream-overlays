@@ -65,9 +65,9 @@ class PretendObs:
         if kind == "GetSceneItemTransform":
             return {"sceneItemTransform": copy.deepcopy(self.find(data["sceneItemId"])["sceneItemTransform"])}
         if kind == "GetInputList":
-            return {"inputs": [{"inputName": "SM Bit Alerts"}, {"inputName": "Some other page"}]}
+            return {"inputs": [{"inputName": "SM Bit Alerts"}, {"inputName": "SM Raid"}, {"inputName": "Some other page"}]}
         if kind == "GetInputSettings":
-            return {"inputSettings": {"url": "http://127.0.0.1:8920/o/bit" if data["inputName"] == "SM Bit Alerts" else "http://elsewhere/"}}
+            return {"inputSettings": {"url": {"SM Bit Alerts": "http://127.0.0.1:8920/o/bit", "SM Raid": "http://127.0.0.1:8920/o/raid"}.get(data["inputName"], "http://elsewhere/")}}
         if kind == "GetSceneTransitionList":
             return {"transitions": [{"transitionName": name, "transitionKind": kind_} for name, kind_ in self.transitions]}
         if kind == "GetCurrentSceneTransition":
@@ -500,6 +500,58 @@ class Held(helpers.Case):
         self.assertNotEqual(self.where_camera()[:2], first[:2])
         self.made.dodge(url, None)
         self.assertEqual(self.where_camera()[:4], start[:4])
+
+    def second_alert(self):
+        self.obs.items.append(item(5, "SM Raid", 4, width=1920.0, height=1080.0))
+        return "http://127.0.0.1:8920/o/raid"
+
+    def test_the_camera_stays_away_while_any_card_is_still_showing(self):
+        first, start = self.alert_up(), None
+        second = self.second_alert()
+        start = self.where_camera()
+        under = [0.55, 0.5, 0.4, 0.45]
+        self.made.dodge(first, under)
+        away = self.where_camera()
+        self.assertNotEqual(away[:2], start[:2])
+        self.made.dodge(second, [away[0] / 1920 - 0.1, away[1] / 1080 - 0.1, 0.2, 0.2])      # lands where the camera went
+        both = self.where_camera()
+        self.assertNotEqual(both[:2], away[:2], "out of the way of both")
+        self.made.dodge(first, None)
+        self.assertNotEqual(self.where_camera()[:2], start[:2], "the second card is still up, so the camera does not go back under it")
+        self.made.dodge(second, None)
+        self.assertEqual(self.where_camera()[:4], start[:4], "and it goes back once the last has gone")
+
+    def test_a_card_that_is_never_taken_down_stops_holding_the_camera_away(self):
+        url = self.alert_up()
+        start = self.where_camera()
+        now = [100.0]
+        self.made.clock = lambda: now[0]
+        self.made.dodge(url, [0.55, 0.5, 0.4, 0.45])
+        self.assertNotEqual(self.where_camera()[:2], start[:2])
+        now[0] += moves.CLAIM_FOR - 1
+        self.made.settle()
+        self.assertNotEqual(self.where_camera()[:2], start[:2], "still claimed")
+        now[0] += 2
+        self.made.settle()
+        self.assertEqual(self.where_camera()[:4], start[:4], "the claim lapsed, so the camera is back")
+
+    def test_saying_again_that_a_card_is_there_keeps_the_claim_without_moving_anything(self):
+        url = self.alert_up()
+        now = [100.0]
+        self.made.clock = lambda: now[0]
+        card = [0.55, 0.5, 0.4, 0.45]
+        self.made.dodge(url, card)
+        asked, moved = len(self.obs.sent), self.where_camera()
+        for _ in range(3):
+            now[0] += 5
+            self.made.dodge(url, card)
+        self.assertEqual((len(self.obs.sent), self.where_camera()), (asked, moved), "asking OBS nothing more")
+        now[0] += 5
+        self.made.settle()
+        self.assertEqual(self.where_camera(), moved, "and it is still out of the way")
+        now[0] += moves.CLAIM_FOR + 1
+        self.made.settle()
+        self.assertEqual(self.made.claims, {})
 
     def test_if_obs_goes_away_the_note_is_kept_and_used_later(self):
         before = self.obs.places()
