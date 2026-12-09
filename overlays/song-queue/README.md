@@ -1,5 +1,7 @@
 # Song Queue Overlay
 
+> **This overlay no longer works with the song request bot.** From song request app 1.4.1 the bot's queue feed is for the app's own Queue tab only and refuses browser sources, so this widget can only show its waiting message. It is kept here for anyone running a bot older than 1.4.1.
+
 A StreamElements custom widget that shows your song request queue: the song that is playing, the ones coming next, who asked for each, and roughly how long until each one plays. It reads the queue from the [song request bot](../../tools/song-requests), which has to be running on the same computer as OBS.
 
 <p align="center"><img src="docs/default.png" alt="A soft black rounded card titled Up next, with the song playing above a list of four queued songs, each with its artist, who requested it and a small pill saying how long until it plays" width="380"></p>
