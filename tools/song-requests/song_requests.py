@@ -635,6 +635,7 @@ class Bot:
         self.feed_reader, self.feed_problem, self.feed_reading = "", None, False
         self.rate_strikes, self.waiting_out = 0, False   # rate limits in a row, and whether a wait is being served
         self.sent, self.sent_since = collections.Counter(), time.monotonic()
+        self.recent = collections.deque(maxlen=3000)   # (when, what) for every request in the last five minutes
         self.config_path = ROOT / "config.json"
         self.config_stamp = self.stamp()
         self.market_ok = True
@@ -701,7 +702,21 @@ class Bot:
                 LOG.info("Spotify was asked %s times in the last minute: %s.", sum(self.sent.values()),
                          ", ".join(f"{label} x{count}" for label, count in self.sent.most_common()))
             self.sent, self.sent_since = collections.Counter(), now
-        self.sent[method + " " + re.sub(r"/[A-Za-z0-9]{22}", "/<id>", path)] += 1
+        label = method + " " + re.sub(r"/[A-Za-z0-9]{22}", "/<id>", path)
+        self.sent[label] += 1
+        self.recent.append((now, label))
+        while self.recent[0][0] < now - 300:
+            self.recent.popleft()
+
+    def before_the_limit(self):
+        """What the bot had asked Spotify in the minutes up to a rate limit. Spotify does not say what its limit is, so each limit
+        that is logged this way shows roughly where it sits, and what was using it."""
+        now = time.monotonic()
+        last_30 = sum(1 for when, _ in self.recent if when >= now - 30)
+        kinds = collections.Counter(label for _, label in self.recent)
+        return (f"Including the refused one, the bot asked Spotify {last_30} times in the 30 seconds before, and {len(self.recent)} "
+                f"times in the 5 minutes before ({', '.join(f'{label} x{count}' for label, count in kinds.most_common(5)) or 'nothing'}). "
+                "Other apps on the same Spotify developer account share the limit and are not counted here.")
 
     def rate_limited(self, error, method, path):
         """Work out how long Spotify wants the bot to wait, and wait that long. Spotify's own answer is honoured in full, because
@@ -722,6 +737,7 @@ class Bot:
         LOG.warning("Spotify rate limit on %s %s: reason %s, Spotify asked for %s, so the bot waits %s until %s "
                     "(%s in a row). Headers: %s", method, path, reason,
                     f"{told}s" if told else "no particular time", format_wait(delay), until, self.rate_strikes, sent or "none")
+        LOG.warning("%s", self.before_the_limit())
         return delay
 
     def sp_once(self, path, method="GET", **kwargs):

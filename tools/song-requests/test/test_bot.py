@@ -228,6 +228,30 @@ class ChoiceTests(BotCase):
         self.assertTrue(self.say(self.bot(), "7", "!pick 1"))
 
 
+class BeforeTheLimitTests(BotCase):
+    def test_a_rate_limit_says_how_much_the_bot_had_asked_just_before(self):
+        bot = self.bot()
+        for _ in range(3):
+            bot.cache.clear()
+            self.say(bot, "9", "!song", mod="1")
+        self.spotify.api = lambda *a, **k: (_ for _ in ()).throw(sr.ApiError(429, {"Retry-After": "60"}, {}))
+        bot.cache.clear()
+        with self.assertLogs("song-requests", "WARNING") as seen:
+            self.say(bot, "9", "!song", mod="1")
+        line = next(line for line in seen.output if "Including the refused one" in line)
+        self.assertRegex(line, r"asked Spotify \d+ times in the 30 seconds before, and \d+ times in the 5 minutes before")
+        self.assertIn("GET /me/player", line)
+        self.assertIn("developer account", line)
+
+    def test_only_the_last_five_minutes_are_counted(self):
+        bot = self.bot()
+        self.say(bot, "9", "!song", mod="1")
+        bot.recent = sr.collections.deque((when - 400, label) for when, label in bot.recent)
+        bot.cache.clear()
+        self.say(bot, "9", "!queue", mod="1")     # asking again drops what is older than five minutes
+        self.assertTrue(all(when > time.monotonic() - 300 for when, _ in bot.recent))
+
+
 class FeedWaitTests(BotCase):
     def test_a_wait_counting_down_is_logged_once(self):
         bot = self.bot()
