@@ -139,6 +139,7 @@ LIMITS = {
     "search_choices": ("Options offered for a typed search (0 = queue the best match)", 3, 0, 5),
     "auto_queue": ("Queue without asking when the match is certain (1 = yes, 0 = always ask)", 1, 0, 1),
     "volume_fade_steps": ("Steps in a volume fade for a change of 20 or more (1 = no fade)", 4, 1, 10),
+    "volume_fade_curve": ("Shape of a volume fade (1 = smooth curve, 0 = straight line)", 1, 0, 1),
     "volume_step": ("Volume change for each Stream Deck volume button press (percent)", 10, 1, 50),
     "local_control": ("Use Spotify on this computer for play, pause, skip and the song playing (1 = yes, 0 = no, Windows only)", 1, 0, 1),
     "background_budget": ("Spotify requests in 30 seconds above which the queue view waits (0 = never)", 12, 0, 300),
@@ -1676,7 +1677,10 @@ class Bot:
             return 1
         levels = []
         for number in range(1, steps + 1):
-            level = round(began + (wanted - began) * number / steps)
+            along = number / steps
+            if self.limits["volume_fade_curve"]:
+                along = along * along * (3 - 2 * along)         # eases in and lands gently, so the steps are small at both ends
+            level = round(began + (wanted - began) * along)
             if not levels or levels[-1] != level:
                 levels.append(level)
         self.sp("/me/player/volume", "PUT", query={"volume_percent": levels[0]})
