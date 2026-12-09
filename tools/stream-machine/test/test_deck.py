@@ -37,9 +37,11 @@ class Keys(AppCase):
         self.assertTrue(by["song-playpause"]["song"] and not by["stop"]["song"])
 
     def test_each_of_the_nine_camera_spots_has_its_own_picture(self):
+        import moves
+        self.assertEqual(set(deck.SPOTS), set(moves.SPOTS), "the pictures are named for the spots the app has")
         looks = deck.look({}, None, {"primary": "#6a4cb8", "accent": "#8f6fe0"})
-        pictures = {deck.picture(self.icons, "sm-camera-" + name, looks, 48) for name in deck.SPOTS}
-        self.assertEqual(len(pictures), 9)
+        every = deck.buttons([("move:cam-" + name, "Camera to the " + name) for name in moves.SPOTS])
+        self.assertEqual(len({deck.picture(self.icons, k["glyph"], looks, 48) for k in every}), 9)
 
     def test_a_theme_gives_the_colours_and_a_theme_without_any_leaves_the_apps(self):
         app = {"primary": "#6a4cb8", "accent": "#8f6fe0"}
@@ -129,3 +131,17 @@ class OnThePage(AppCase):
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             self.assertIn("stop.png", archive.namelist())
             self.assertTrue(all(re.fullmatch(r"[a-z0-9.-]+\.png", n) for n in archive.namelist()))
+
+    def test_every_key_the_app_offers_has_a_picture_the_dock_can_show_and_press(self):
+        import moves
+        pressed = []
+        self.app.do_shortcut = lambda action: pressed.append(action)
+        keys = self.ask("/api/control")[1]["found"]["deck"]
+        self.assertIn("clip", [k["id"] for k in keys])
+        self.assertEqual({k["group"] for k in keys} - {"music", "alerts", "scenes", "sounds"}, set())
+        for key in keys:
+            self.assertEqual(self.ask("/deck/icon/" + key["slug"] + ".png")[0], 200, key["id"])
+        self.assertEqual(self.ask("/api/control/deck", {"id": "marker"})[0], 200)
+        self.assertEqual(pressed, ["marker"])
+        self.assertIn("deck", [s["key"] for s in self.ask("/api/control")[1]["found"]["sections"]])
+        self.assertTrue(moves.SPOTS)

@@ -461,6 +461,7 @@ class App:
                 "walkons": {"on": self.walkons.config()["on"], "set": any(p["on"] for p in self.walkons.config()["people"])},
                 "rewards": [rule["reward"] for rule in self.actions.rules() if rule["on"]],
                 "ads": self.ads.status(), "numbers": self.numbers(), "mod": self.remote_settings(), "report": self.news(),
+                "deck": [{k: v for k, v in key.items() if k in ("id", "slug", "title", "label", "group")} for key in self.deck_keys()],
                 "overlays": found, "sections": self.dock.sections(), "requests": self.redeems.requests()[:20], "bits": self.dock_bits(), "songs": dict(self.songs.summary(), queue=self.songs.feed(),
                                                  taking=bool(bot and bot.state.get("enabled"))),
                 "activity": self.hub.recent(25), "live": self.history.live(),
@@ -496,6 +497,9 @@ class App:
     def quick(self, what, sent):
         """The dock's buttons that are not about one overlay."""
         user = self.account.saved().get("user_id", "")
+        if what == "deck":
+            self.do_shortcut(str(sent.get("id", "")))
+            return {"sent": 1}
         if what == "songbot":
             self.set_songs({"on": sent.get("on") is True})
         elif what == "requests":

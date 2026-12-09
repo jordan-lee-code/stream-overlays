@@ -136,6 +136,23 @@
       host.appendChild(tiles(list));
     });
   }
+  // The same keys a Stream Deck would have, with the same pictures, for anyone without one.
+  var KINDS = { music: "Music", alerts: "Alerts and the stream", scenes: "Scenes and camera", sounds: "Sounds" };
+  function deck(keys, show) {
+    if (!part("deck", show.deck && keys && keys.length)) return;
+    draw("deck", keys, function (host) {
+      Object.keys(KINDS).forEach(function (group) {
+        var mine = keys.filter(function (k) { return k.group === group; });
+        if (!mine.length) return;
+        host.appendChild(el("h3", { text: KINDS[group] }));
+        host.appendChild(tiles(mine.map(function (k) {
+          var b = el("button", { type: "button", "class": "tile", title: k.title, onclick: function () { act("deck", { id: k.id }, k.title + "."); } },
+            [el("img", { src: "/deck/icon/" + encodeURIComponent(k.slug) + ".png", width: "48", height: "48", alt: "" }), el("strong", { text: k.label })]);
+          return b;
+        })));
+      });
+    });
+  }
   function board(s, show) {
     if (!part("sounds", show.sounds && s)) return;
     draw("sounds", s, function (host) {
@@ -370,8 +387,8 @@
       document.getElementById("main").hidden = choosing;
       document.getElementById("settings").hidden = !choosing;
       adBreak(s.ads);
-      if (!mod) { after(s.report, show); asked(s.requests || []); bitFire(s.bits); bots(s.bots, show); quick(s.alerts, show, s.walkons, s.sounds); board(s.sounds, show); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); modes(show, s.twitch.signedIn); }
-      else ["after", "bots", "quick", "sounds", "modes", "hypetrain", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
+      if (!mod) { after(s.report, show); asked(s.requests || []); bitFire(s.bits); bots(s.bots, show); quick(s.alerts, show, s.walkons, s.sounds); board(s.sounds, show); deck(s.deck, show); train(s.hypetrain, show); rewards(s.rewards, show); moderators(s.mod, show); modes(show, s.twitch.signedIn); }
+      else ["after", "bots", "quick", "sounds", "deck", "modes", "hypetrain", "rewards", "mod"].forEach(function (id) { document.getElementById(id).hidden = true; });
       numbers(s.numbers, show);
       if (!mod) twitchParts(show, s.twitch.signedIn); else ["stream", "polls", "ads"].forEach(function (id) { document.getElementById(id).hidden = true; });
       songs(s.songs, show); overlays(s.overlays, show); chat(s.chatbot.problem, show); recent(s.activity, show);

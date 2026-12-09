@@ -28,7 +28,7 @@ UP = [(50, 14), (82, 46), (62, 46), (62, 84), (38, 84), (38, 46), (18, 46)]
 PAUSE = [rect(30, 26, 44, 74), rect(56, 26, 70, 74)]
 FRAME = [rect(14, 20, 86, 26), rect(14, 74, 86, 80), rect(14, 20, 20, 80), rect(80, 20, 86, 80)]
 ACROSS, DOWN_BY = (24, 42, 60), (30, 43, 56)
-SPOTS = {"top-left": (0, 0), "top": (1, 0), "top-right": (2, 0), "left": (0, 1), "center": (1, 1), "right": (2, 1),
+SPOTS = {"top-left": (0, 0), "top": (1, 0), "top-right": (2, 0), "left": (0, 1), "middle": (1, 1), "right": (2, 1),
          "bottom-left": (0, 2), "bottom": (1, 2), "bottom-right": (2, 2)}
 
 # Shapes on a 100 by 100 square. The five music keys borrow the song bot's own.
