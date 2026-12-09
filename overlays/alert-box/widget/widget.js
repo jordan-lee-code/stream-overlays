@@ -770,11 +770,12 @@
     showPicture(look);
     el.root.setAttribute("data-kind", alert.kind);
     el.root.hidden = false;
+    if (window.StreamAvoid) window.StreamAvoid.show(el.app);
     el.app.classList.remove("in"); void el.app.offsetWidth; el.app.classList.add("in");
     if (window.StreamTurn) ringing = ring(look); else playUrl(cfg, look.sound, look.volume);
     readOut(alert, look.sound ? 1200 : 300);
   }
-  function hide() { el.root.hidden = true; }
+  function hide() { el.root.hidden = true; if (window.StreamAvoid) window.StreamAvoid.hide(); }
   function applyLook() {
     applyCommonTheme(cfg, el.root, el.app, "ab-font-link");
     var s = el.app.style;

@@ -324,10 +324,13 @@
       var bits = chooser(ui, config.bits), clips = chooser(ui, config.clips);
       choosers = [bits, clips];
       var on = tick("You and moderators can type a command in chat", config.on);
+      var dodge = tick("The camera steps out of the way of alerts, then comes back", config.dodge);
       var word = el("input", { type: "text", value: config.word, "aria-label": "Chat word", style: "width:120px" });
       setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a bit alert plays" }), bits]));
       setup.appendChild(row([el("span", { style: "min-width:210px", text: "While a clip shoutout plays" }), clips]));
       setup.appendChild(soft("Those make the move of that name in whichever scene is showing, for as long as the alert or clip plays, then return it to how it was. A scene without one stays as it is."));
+      setup.appendChild(dodge.node);
+      setup.appendChild(soft("This works for bit alerts, clip shoutouts and raid welcomes, and the Alert Box, wherever their source is in the scene showing."));
       setup.appendChild(row([on.node, word]));
       setup.appendChild(soft("For example " + config.word + " split, " + config.word + " split 60 to have it undo itself, or " + config.word + " back. Channel point rewards, When things happen and Shortcuts can make a move too."));
       var edged = ui.state().overlays.some(function (o) { return o.overlay === "move-edge"; });
@@ -336,7 +339,7 @@
         edged ? null : button("Add the edge", function () { api("overlays", { overlay: "move-edge" }).then(function (r) { return ui.dressNew(r.id); }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put it in OBS from its page, as large as the canvas."); ui.go("moves"); }).catch(ui.failed); })]));
       setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
       setup.appendChild(row([button("Save", function () {
-        api("moves", { bits: bits.value, clips: clips.value, on: on.box.checked, word: word.value })
+        api("moves", { bits: bits.value, clips: clips.value, on: on.box.checked, dodge: dodge.box.checked, word: word.value })
           .then(function (r) { data = r; ui.toast("Saved."); showState(r); showSetup(); }).catch(ui.failed);
       }, "primary")]));
     }

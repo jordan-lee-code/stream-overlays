@@ -63,6 +63,10 @@ class PretendObs:
             return {"sceneItems": copy.deepcopy(sorted(self.items, key=lambda i: i["sceneItemIndex"]))}
         if kind == "GetSceneItemTransform":
             return {"sceneItemTransform": copy.deepcopy(self.find(data["sceneItemId"])["sceneItemTransform"])}
+        if kind == "GetInputList":
+            return {"inputs": [{"inputName": "SM Bit Alerts"}, {"inputName": "Some other page"}]}
+        if kind == "GetInputSettings":
+            return {"inputSettings": {"url": "http://127.0.0.1:8920/o/bit" if data["inputName"] == "SM Bit Alerts" else "http://elsewhere/"}}
         if kind == "GetSceneTransitionList":
             return {"transitions": [{"transitionName": name, "transitionKind": kind_} for name, kind_ in self.transitions]}
         if kind == "GetCurrentSceneTransition":
@@ -427,6 +431,66 @@ class Held(helpers.Case):
         self.assertEqual((list(self.made.config()["scenes"]), self.made.stage("Playing")["main"]), (["Playing"], "Game"))
         self.made.save({"forget": "Playing"})
         self.assertEqual(self.made.config()["scenes"], {})
+
+    def alert_up(self):
+        """An alerts source over the whole canvas, in the scene, and the camera set up beside the game."""
+        self.stage_up()
+        self.obs.items.append(item(4, "SM Bit Alerts", 3, width=1920.0, height=1080.0))
+        return "http://127.0.0.1:8920/o/bit"
+
+    def where_camera(self):
+        return moves.rect(self.obs.find(3)["sceneItemTransform"])
+
+    def test_the_camera_steps_out_of_the_way_of_an_alert_and_comes_back(self):
+        url = self.alert_up()
+        start = self.where_camera()
+        card = [0.55, 0.5, 0.4, 0.45]                                  # bottom right, over the camera
+        self.made.dodge(url, card)
+        x, y, wide, high, _ = self.where_camera()
+        self.assertNotEqual((x, y), start[:2])
+        left, top, right, bottom = x - wide / 2, y - high / 2, x + wide / 2, y + high / 2
+        self.assertTrue(right < 0.55 * 1920 or bottom < 0.5 * 1080 or left > 0.95 * 1920 or top > 0.95 * 1080, "clear of the card")
+        self.assertEqual((wide, high), start[2:4], "the same size")
+        self.made.dodge(url, None)
+        self.assertEqual(self.where_camera()[:4], start[:4], "and back where it was when the card is gone")
+        self.assertEqual(self.made.stage("Gaming")["spot"], "bottom-right", "its own spot is never changed")
+
+    def test_the_camera_is_left_alone_when_it_is_not_under_the_alert(self):
+        url = self.alert_up()
+        self.made.camera("top-left")
+        before = self.obs.batches[:], self.where_camera()
+        self.made.dodge(url, [0.55, 0.5, 0.4, 0.45])
+        self.assertEqual(self.where_camera(), before[1])
+        self.made.save({"dodge": False})
+        self.made.camera("bottom-right")
+        self.made.dodge(url, [0.55, 0.5, 0.4, 0.45])
+        self.assertEqual(self.where_camera()[:2], (1651.2, 916.2), "and it can be switched off")
+
+    def test_an_alert_that_is_not_in_the_scene_showing_moves_nothing(self):
+        url = self.alert_up()
+        self.obs.find(4)["sceneItemEnabled"] = False
+        before = self.where_camera()
+        self.made.dodge(url, [0.55, 0.5, 0.4, 0.45])
+        self.made.dodge("http://elsewhere/", [0.55, 0.5, 0.4, 0.45])
+        self.assertEqual(self.where_camera(), before)
+
+    def test_it_stays_put_if_somebody_moves_it_while_the_alert_plays(self):
+        url = self.alert_up()
+        self.made.dodge(url, [0.55, 0.5, 0.4, 0.45])
+        self.obs.find(3)["sceneItemTransform"].update(positionX=700.0, positionY=300.0)
+        self.made.dodge(url, None)
+        self.assertEqual(self.obs.find(3)["sceneItemTransform"]["positionX"], 700.0)
+
+    def test_one_alert_after_another_keeps_the_first_place_to_go_back_to(self):
+        url = self.alert_up()
+        start = self.where_camera()
+        self.made.dodge(url, [0.55, 0.5, 0.4, 0.45])
+        first = self.where_camera()
+        spot_blocked = [first[0] / 1920 - 0.14, first[1] / 1080 - 0.17, 0.28, 0.34]     # the next one lands where it went
+        self.made.dodge(url, spot_blocked)
+        self.assertNotEqual(self.where_camera()[:2], first[:2])
+        self.made.dodge(url, None)
+        self.assertEqual(self.where_camera()[:4], start[:4])
 
     def test_if_obs_goes_away_the_note_is_kept_and_used_later(self):
         before = self.obs.places()

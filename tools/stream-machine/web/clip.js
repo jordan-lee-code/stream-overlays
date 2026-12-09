@@ -87,3 +87,28 @@
   };
   window.addEventListener("pagehide", function () { Object.keys(going).forEach(function (id) { going[id](); }); });
 }());
+
+/* Tells the app where on screen a card is while it shows, so that the camera can step out of its way. The place is given as
+ * shares of the source's own size, so it holds however big that source is in OBS. */
+(function () {
+  "use strict";
+  var last = "";
+  function say(rect) {
+    var cfg = window.__streamMachine;
+    if (!cfg || cfg.preview || !cfg.id) return;
+    var text = JSON.stringify(rect);
+    if (text === last) return;
+    last = text;
+    fetch("/api/avoid", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ overlay: cfg.id, rect: rect }), keepalive: true }).catch(function () {});
+  }
+  window.StreamAvoid = {
+    show: function (node) {
+      // A moment on, so that a card that grows into place is measured at its size and not at its smallest.
+      window.setTimeout(function () {
+        var box = node.getBoundingClientRect(), wide = window.innerWidth || 1, high = window.innerHeight || 1;
+        if (!node.hidden && box.width) say([Math.max(0, box.left / wide), Math.max(0, box.top / high), Math.min(1, box.width / wide), Math.min(1, box.height / high)]);
+      }, 450);
+    },
+    hide: function () { if (last && last !== "null") say(null); else last = ""; }
+  };
+}());

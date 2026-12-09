@@ -187,6 +187,8 @@ class Moves:
         self.playing = None                          # (name, the event that ends it), for a move with an end to it
         self.replaced = set()                        # ends belonging to moves something else has taken over from
         self.clock = time.monotonic
+        self.aside = None                            # the camera while it is out of an alert's way: where it was, and where it went
+        self.coming_back = None                      # a timer, so that alerts that follow one another do not make it dart about
         self.showing = ""                            # the scene last moved or swiped to
         self.with_ticket = {}
         self.problem = ""
@@ -195,7 +197,7 @@ class Moves:
     # ---- settings ----------------------------------------------------------------------------------------------------
 
     def config(self):
-        usual = {"on": False, "word": "!move", "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500, "stage": {}}
+        usual = {"on": False, "word": "!move", "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500, "stage": {}, "dodge": True}
         return dict(usual, **self.settings.get("moves", {}))
 
     def names(self, config=None):
@@ -232,8 +234,9 @@ class Moves:
             if twice:
                 raise ValueError(f"Two moves in {scene} are called {twice}.")
             kept["scenes"] = {name: list_ for name, list_ in dict(kept["scenes"], **{scene: made}).items() if list_}
-        if "on" in sent:
-            kept["on"] = sent["on"] is True
+        for key in ("on", "dodge"):
+            if key in sent:
+                kept[key] = sent[key] is True
         if "forget" in sent or "rename" in sent:       # for a scene since renamed or removed in OBS
             old, new = str(sent.get("rename") or sent.get("forget"))[:200], str(sent.get("to", ""))[:200]
             for key in ("scenes", "stage"):
@@ -603,6 +606,14 @@ class Moves:
             self.over(obs, scene, ident, main["sceneItemId"])
         self.let_go(scene, ident)
         self.showing = scene
+        self.aside = None                            # put there by hand: nothing is to be given back
+        self.glide(obs, scene, ident, transform, start, end, width, height)
+        kept = self.config()
+        kept["stage"] = dict(kept["stage"], **{scene: dict(self.stage(scene, kept), spot=spot)})
+        self.settings.set("moves", kept)
+
+    def glide(self, obs, scene, ident, transform, start, end, width, height):
+        """The camera picked up, carried to `end` and dropped."""
         crop = bool(transform.get("cropToBounds"))
         for step in range(1, LIFT + CARRY + DROP + 1):
             place, held = carried(start, end, step)
@@ -612,9 +623,74 @@ class Moves:
         obs.ask("SetSceneItemTransform", {"sceneName": scene, "sceneItemId": ident, "sceneItemTransform": frame(end, crop)})
         self.sleep(0.2)
         self.show_edge([])
-        kept = self.config()
-        kept["stage"] = dict(kept["stage"], **{scene: dict(self.stage(scene, kept), spot=spot)})
-        self.settings.set("moves", kept)
+
+    # ---- stepping out of an alert's way ------------------------------------------------------------------------------
+
+    def dodge(self, url, shares):
+        """An overlay is showing a card at `shares` of its own size, or has finished with it (None). If the camera is under
+        it, the camera is shunted to the nearest spot that is not, and brought back once the cards have gone."""
+        if not self.config()["dodge"]:
+            return
+        if self.coming_back:
+            self.coming_back.cancel()
+            self.coming_back = None
+        if shares is None:
+            if not self.background:
+                return self.in_background(self.step_back)
+            timer = self.coming_back = threading.Timer(0.8, lambda: self.in_background(self.step_back))
+            timer.daemon = True
+            timer.start()
+            return
+        self.in_background(lambda obs: self.step_aside(obs, url, shares, self.config()))
+
+    def card_on_screen(self, obs, scene, url, shares):
+        """Where that card is on the canvas, if the overlay showing it is in the scene that is showing."""
+        names = [i["inputName"] for i in obs.ask("GetInputList", {"inputKind": "browser_source"}).get("inputs") or []
+                 if (obs.ask("GetInputSettings", {"inputName": i["inputName"]}).get("inputSettings") or {}).get("url") == url]
+        item = next((i for i in obs.ask("GetSceneItemList", {"sceneName": scene}).get("sceneItems") or []
+                     if i.get("sourceName") in names and i.get("sceneItemEnabled", True)), None)
+        if not item:
+            return None
+        x, y, wide, high, _ = rect(obs.ask("GetSceneItemTransform", {"sceneName": scene, "sceneItemId": item["sceneItemId"]})["sceneItemTransform"])
+        left, top = x - wide / 2, y - high / 2
+        return (left + shares[0] * wide, top + shares[1] * high, shares[2] * wide, shares[3] * high)
+
+    def step_aside(self, obs, url, shares, config):
+        scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
+        if not self.stage(scene, config)["camera"]:
+            return
+        card = self.card_on_screen(obs, scene, url, shares)
+        if not card:
+            return
+        _, ident, transform, width, height = self.part_of_stage(obs, config, "camera")
+        now = rect(transform)
+        gap = width * 0.012
+        covers = lambda place: max(0, min(place[0] + place[2] / 2, card[0] + card[2] + gap) - max(place[0] - place[2] / 2, card[0] - gap)) * \
+            max(0, min(place[1] + place[3] / 2, card[1] + card[3] + gap) - max(place[1] - place[3] / 2, card[1] - gap))
+        if not covers(now):
+            return
+        shape = now[3] / now[2] if now[2] else 9 / 16
+        options = [spot_place(spot, width, height, now[2], now[2] * shape) for spot in SPOTS]
+        end = min(options, key=lambda place: (covers(place) > 0, covers(place), math.hypot(place[0] - now[0], place[1] - now[1])))
+        origin = self.aside["from"] if self.aside and self.aside["id"] == ident else now
+        self.showing = scene
+        self.glide(obs, scene, ident, transform, now, end, width, height)
+        self.aside = {"scene": scene, "id": ident, "from": origin, "placed": end}
+
+    def step_back(self, obs):
+        gone, self.aside = self.aside, None
+        if not gone:
+            return
+        scene = obs.ask("GetCurrentProgramScene").get("currentProgramSceneName", "")
+        live = obs.ask("GetSceneItemTransform", {"sceneName": gone["scene"], "sceneItemId": gone["id"]})["sceneItemTransform"]
+        if touched(rect(live), gone["placed"]):
+            return                                   # somebody has put it somewhere since, and that is where it stays
+        video = obs.ask("GetVideoSettings")
+        if scene != gone["scene"]:                   # not on screen, so there is nothing to show
+            obs.ask("SetSceneItemTransform", {"sceneName": gone["scene"], "sceneItemId": gone["id"], "sceneItemTransform": frame(gone["from"], bool(live.get("cropToBounds")))})
+            return
+        self.showing = scene
+        self.glide(obs, scene, gone["id"], live, rect(live), tuple(gone["from"]), video.get("baseWidth", 1920), video.get("baseHeight", 1080))
 
     def fill_main(self, obs, config):
         scene, ident, transform, width, height = self.part_of_stage(obs, config, "main")

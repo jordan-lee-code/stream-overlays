@@ -91,6 +91,7 @@
     app.classList.add("leaving");
     timer = window.setTimeout(function () {
       app.hidden = true; app.classList.remove("leaving");
+      if (window.StreamAvoid) window.StreamAvoid.hide();
       if (release) { release(); release = null; }              // only now it has gone is it the next one's turn
       el("bit-stage").textContent = ""; el("bit-back").removeAttribute("src"); el("bit-back").load();
       busy = false;
@@ -154,6 +155,7 @@
       card.classList.remove("in-pop", "in-fade", "in-slide");
       void card.offsetWidth;                                  // so that the same entrance plays again
       if (cfg.entrance !== "none") card.classList.add("in-" + cfg.entrance);
+      if (window.StreamAvoid) window.StreamAvoid.show(card);
     }
     media.addEventListener(isVideo ? "loadedmetadata" : "load", shaped);
     if (isVideo) {

@@ -10,6 +10,7 @@
     turn += 1;
     window.clearTimeout(timer);
     el("cs-app").hidden = true;
+    if (window.StreamAvoid) window.StreamAvoid.hide();
     el("cs-player").textContent = "";
     if (release) { release(); release = null; }
     busy = false;
@@ -28,6 +29,7 @@
       el("cs-player").appendChild(frame);
     }
     el("cs-app").hidden = false;
+    if (window.StreamAvoid) window.StreamAvoid.show(el("cs-app"));
     // The player does not say when it ends, so the clip's own length is counted, with a moment for it to start.
     timer = window.setTimeout(done, (Math.min(120, Number(clip.seconds) || 30) + 3) * 1000);
   }

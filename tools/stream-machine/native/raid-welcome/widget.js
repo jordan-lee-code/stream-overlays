@@ -16,6 +16,7 @@
     timer = window.setTimeout(function () {
       if (turn !== mine) return;
       app.hidden = true; app.classList.remove("in", "out");
+      if (window.StreamAvoid) window.StreamAvoid.hide();
       el("rw-burst").textContent = "";
       if (release) { release(); release = null; }
       busy = false;
@@ -45,6 +46,7 @@
     el("rw-line").textContent = (raid.amount > 1 ? cfg.line : cfg.one).replace("{amount}", raid.amount.toLocaleString()).replace("{name}", raid.name);
     extra(raid);
     app.hidden = false;
+    if (window.StreamAvoid) window.StreamAvoid.show(el("rw-card"));
     app.classList.remove("in", "out"); void app.offsetWidth; app.classList.add("in");
     busy = raid;
     if (cfg.confetti) burst();

@@ -573,6 +573,13 @@ class Handler(BaseHTTPRequestHandler):
                 app.turns.done(sent.get("id", ""))
                 return self.json({})
             return self.json({"go": app.turns.ask(sent.get("id", ""), sent.get("kind", ""), sent.get("key", ""))})
+        if rest == ["avoid"]:
+            rect = sent.get("rect")
+            if rect is not None and not (isinstance(rect, list) and len(rect) == 4 and all(isinstance(n, (int, float)) and not isinstance(n, bool) and 0 <= n <= 1 for n in rect)):
+                raise ValueError("That is not where a card is.")
+            if str(sent.get("overlay", "")) in app.instances():
+                app.moves.dodge(app.url(str(sent["overlay"])), rect)
+            return self.json({})
         if rest == ["stop"]:
             app.stop_everything()
             return self.json({})
