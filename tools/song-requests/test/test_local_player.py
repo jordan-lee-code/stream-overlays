@@ -246,6 +246,7 @@ class ButtonTests(UseCase):
     def test_volume_always_uses_the_web_service(self):
         bot = self.bot_with()
         bot.control("volume-up")
+        bot.send_volume(force=True)
         self.assertEqual(bot.local.calls, [])
         self.assertEqual(self.web(), [("PUT", "/me/player/volume", 60)])
 

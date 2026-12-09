@@ -46,6 +46,7 @@ LONGEST_WAIT = 86400     # the longest Spotify can make the bot wait, however lo
 CONTROLS = ("previous", "next", "play", "pause", "playpause", "volume-up", "volume-down", "volume")   # what a Stream Deck button can ask for
 VOLUME_SHOWN = 1800      # seconds the last volume the bot knew is still shown on the Stream Deck keys
 CONTROL_TOKEN = re.compile(r"[A-Za-z0-9_-]{24,64}")   # the secret in a button's address, so a web page cannot press it
+VOLUME_SETTLE = 1.0      # seconds after the last tap on a volume button before the bot sends the volume it has reached, so many taps cost one request
 VOLUME_MEMORY = 15       # seconds the bot trusts the volume it set itself, so pressing volume up again does not ask Spotify first
 PERMISSIONS = {
     "!sr": "follower", "!pick": "everyone", "!song": "everyone", "!next": "follower",
@@ -649,6 +650,7 @@ class Bot:
         self.controls, self.poke, self.volume_known = queue.Queue(), (lambda: None), None   # button presses, a way to wake the chat thread
         self.last_volume = None                             # the volume Spotify last reported or was last set to, and when
         self.player_state, self.feed_paused = None, False   # the player as last read and when, and whether the queue view is waiting
+        self.volume_pending = None                          # (volume reached, volume it began from, taps, when to send) while buttons are being tapped
         self.local_said, self.local_gone = None, False
         self.local, self.local_refused, self.local_used = None, 0, collections.Counter()   # Spotify on this computer, if any, and how it has gone
         self.sent, self.sent_since = collections.Counter(), time.monotonic()
@@ -1390,6 +1392,7 @@ class Bot:
                 if not re.fullmatch(r"[0-9]{1,3}", argument) or int(argument) > 100:
                     raise ChatError(f"Use {self.commands[command]['name']} with a volume from 0 to 100.")
                 volume = int(argument)
+                self.volume_pending = None          # a volume typed in chat is the newest word on it
                 self.sp("/me/player/volume", "PUT", query={"volume_percent": volume})
                 return self.reply(command, "set", volume=volume)
             volume = (self.playback().get("device") or {}).get("volume_percent")
@@ -1594,6 +1597,8 @@ class Bot:
 
     def control(self, action):
         """Do what a Stream Deck button asked, through the same Spotify wait as everything else."""
+        if action == "volume" and self.volume_pending:
+            return f"Volume {self.volume_pending[0]}%."
         if action == "volume":                      # only to learn the volume, so a key can show it before anything is pressed
             volume = (self.player(max_age=60).get("device") or {}).get("volume_percent")
             if volume is None:
@@ -1608,17 +1613,43 @@ class Bot:
             action = self.press({"playpause": "toggle"}.get(action, action), "PUT")
             return "Playing." if action == "play" else "Paused."
         step = self.limits["volume_step"] * (1 if action == "volume-up" else -1)
-        if self.volume_known and time.monotonic() - self.volume_known[1] < VOLUME_MEMORY:
+        pending = self.volume_pending
+        if pending:
+            volume = pending[0]                     # tapping on from where the last tap got to
+        elif self.volume_known and time.monotonic() - self.volume_known[1] < VOLUME_MEMORY:
             volume = self.volume_known[0]
         else:
             volume = (self.player(max_age=10).get("device") or {}).get("volume_percent")
             if volume is None:
                 raise ChatError("Spotify hasn't reported a volume for the current device.")
         wanted = max(0, min(100, volume + step))
-        if wanted != volume:
-            self.sp("/me/player/volume", "PUT", query={"volume_percent": wanted})
-        self.volume_known = (wanted, time.monotonic())
+        now = time.monotonic()
+        self.volume_pending = (wanted, pending[1] if pending else volume, (pending[2] if pending else 0) + 1, now + VOLUME_SETTLE)
+        self.last_volume = (wanted, now)            # the keys show it at once, though Spotify is only told when the tapping stops
+        timer = threading.Timer(VOLUME_SETTLE + 0.05, self.poke)
+        timer.daemon = True
+        timer.start()
         return f"Volume {wanted}%."
+
+    def send_volume(self, force=False):
+        """Once the taps on a volume button have stopped for a moment, tell Spotify the volume they reached, in one request however many
+        taps there were. Called by the chat thread, which is the only one that uses Spotify."""
+        pending = self.volume_pending
+        if not pending or (not force and time.monotonic() < pending[3]):
+            return
+        self.volume_pending = None
+        wanted, began, taps, _ = pending
+        if wanted == began:
+            LOG.info("Volume buttons tapped %s times and came back to %s%%, so Spotify wasn't asked.", taps, wanted)
+            return
+        try:
+            self.sp("/me/player/volume", "PUT", query={"volume_percent": wanted})
+        except (ChatError, ApiError, OSError) as error:
+            LOG.warning("Volume taps reached %s%% but Spotify didn't take it: %s", wanted, error)
+            self.last_volume = self.volume_known = None     # the keys stop showing a volume that was never set
+            return
+        self.volume_known = (wanted, time.monotonic())
+        LOG.info("Volume taps settled: %s tap(s) took it from %s%% to %s%% in one Spotify request.", taps, began, wanted)
 
     def check_removals(self):
         if time.monotonic() < self.skip_check or time.time() < self.blocked_until:
@@ -1801,6 +1832,7 @@ def serve_chat(bot):
                 LOG.warning("Couldn't reload settings: %s", error)
             try:
                 bot.run_controls()
+                bot.send_volume()
             except Exception as error:
                 LOG.warning("Couldn't do what a Stream Deck button asked: %s", error)
             try:
