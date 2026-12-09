@@ -860,6 +860,8 @@ class Moves:
             raise ObsError(NO_SLIDE)
         before = obs.ask("GetCurrentSceneTransition")
         obs.ask("SetCurrentSceneTransition", {"transitionName": slide})
+        # How Slide was set, so that a swipe leaves no trace on it: the direction and time are only ever borrowed.
+        own = obs.ask("GetCurrentSceneTransition")
         try:
             obs.ask("SetCurrentSceneTransitionDuration", {"transitionDuration": config["swipeMs"]})
             obs.ask("SetCurrentSceneTransitionSettings", {"transitionSettings": {"direction": direction}, "overlay": True})
@@ -874,9 +876,13 @@ class Moves:
             self.show_edge([])
             raise
         finally:
+            if own.get("transitionSettings") is not None:
+                obs.ask("SetCurrentSceneTransitionSettings", {"transitionSettings": own["transitionSettings"], "overlay": True})
+            if own.get("transitionDuration"):
+                obs.ask("SetCurrentSceneTransitionDuration", {"transitionDuration": own["transitionDuration"]})
             if before.get("transitionName") and before["transitionName"] != slide:
                 obs.ask("SetCurrentSceneTransition", {"transitionName": before["transitionName"]})
-            if before.get("transitionDuration"):
+            if before.get("transitionDuration") and before.get("transitionName") != slide:
                 obs.ask("SetCurrentSceneTransitionDuration", {"transitionDuration": before["transitionDuration"]})
 
     # ---- what sets one off -------------------------------------------------------------------------------------------

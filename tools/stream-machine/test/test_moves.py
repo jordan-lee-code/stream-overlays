@@ -26,6 +26,7 @@ class PretendObs:
         self.away, self.sent, self.batches = False, [], []
         self.scene, self.swiped = "Gaming", []
         self.transitions, self.transition, self.duration, self.direction = [("Fade", "fade_transition"), ("Slide", "slide_transition")], "Fade", 300, ""
+        self.kept = {"Slide": (1500, "left")}
 
     def batch(self, requests):
         self.batches.append([kind for kind, _ in requests])
@@ -70,9 +71,11 @@ class PretendObs:
         if kind == "GetSceneTransitionList":
             return {"transitions": [{"transitionName": name, "transitionKind": kind_} for name, kind_ in self.transitions]}
         if kind == "GetCurrentSceneTransition":
-            return {"transitionName": self.transition, "transitionDuration": self.duration}
+            return {"transitionName": self.transition, "transitionDuration": self.duration, "transitionSettings": {"direction": self.direction} if self.transition == "Slide" else {}}
         if kind == "SetCurrentSceneTransition":
+            self.kept[self.transition] = (self.duration, self.direction)          # each transition keeps its own time and settings
             self.transition = data["transitionName"]
+            self.duration, self.direction = self.kept.get(self.transition, (300, ""))
             return {}
         if kind == "SetCurrentSceneTransitionDuration":
             self.duration = data["transitionDuration"]
@@ -264,6 +267,12 @@ class Held(helpers.Case):
                          [("Gaming", "Chatting", "up"), ("Chatting", "Break", "up"), ("Break", "Gaming", "up"), ("Gaming", "Break", "down")])
         self.assertEqual({(t, ms) for _, _, t, _, ms in self.obs.swiped}, {("Slide", 500)})
         self.assertEqual((self.obs.transition, self.obs.duration), ("Fade", 300), "and your own transition is back afterwards")
+        self.assertEqual(self.obs.kept["Slide"], (1500, "left"), "and Slide is as it was, down to its direction and time")
+
+    def test_swiping_with_slide_already_chosen_leaves_it_as_it_was_too(self):
+        self.obs.transition, self.obs.duration, self.obs.direction = "Slide", 1500, "left"
+        self.made.swipe("up")
+        self.assertEqual((self.obs.transition, self.obs.duration, self.obs.direction), ("Slide", 1500, "left"))
 
     def test_swiping_keeps_to_the_scenes_ticked_or_goes_where_named(self):
         self.made.save({"feed": ["Gaming", "Break"], "swipeMs": 400, "on": True})
