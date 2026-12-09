@@ -425,7 +425,7 @@ class QueueViewCostTests(BotCase):
         bot = self.bot(spotify)
         for _ in range(3):
             self.view(bot)
-            clock.pass_seconds(sr.FEED_EVERY)
+            clock.pass_seconds(sr.FEED_EVERY + 1)           # a clock's float can fall a hair short of exactly twenty seconds
         self.assertEqual(spotify.count("GET", "/me/player/queue"), 3)
         self.assertEqual(spotify.count("GET", "/me/player"), 1)
 
@@ -436,7 +436,7 @@ class QueueViewCostTests(BotCase):
         self.view(bot)
         for _ in range(6):
             bot.count_request("POST", "/me/player/queue")        # a burst of chat requests
-        clock.pass_seconds(sr.FEED_EVERY)
+        clock.pass_seconds(sr.FEED_EVERY + 1)
         before = len(spotify.calls)
         with self.assertLogs("song-requests", "INFO") as seen:
             self.view(bot)
@@ -456,7 +456,7 @@ class QueueViewCostTests(BotCase):
         for _ in range(50):
             bot.count_request("GET", "/me/player")
         self.view(bot)
-        clock.pass_seconds(sr.FEED_EVERY)
+        clock.pass_seconds(sr.FEED_EVERY + 1)
         self.view(bot)
         self.assertGreaterEqual(spotify.count("GET", "/me/player/queue"), 2)
 

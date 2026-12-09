@@ -853,7 +853,7 @@ class Bot:
         taken, playback = held
         if not playback.get("is_playing"):
             return playback
-        return {**playback, "progress_ms": int((playback.get("progress_ms") or 0) + (time.monotonic() - taken) * 1000)}
+        return {**playback, "progress_ms": round((playback.get("progress_ms") or 0) + (time.monotonic() - taken) * 1000)}
 
     def player(self, max_age=30, expect=None):
         """The player, without asking Spotify again when it was read recently. How far into the song it is comes from the clock, which
