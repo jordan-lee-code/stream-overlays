@@ -1,7 +1,8 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
 /* Runs every check in the repo: the kit's own tests, the contrast standards, that each overlay's
  * presets match the kit, and each overlay's own tests. `node scripts/test-all.js counter reminder`
- * runs just those overlays (the kit's checks always run).
+ * runs just those overlays (the kit's checks always run). `kit` on its own runs only those, which is what a
+ * change to nothing but documentation needs; `node scripts/changed-suites.js --run` picks the names from what changed.
  *
  * The checks are separate processes and most of them spend their time waiting on timers, so they
  * run side by side, up to TEST_JOBS at once (8 by default, which suits work that is mostly waiting).
@@ -17,7 +18,7 @@ const KIT = path.join(ROOT, "kit", "bin", "overlay-kit.js");
 const BOT = "song-requests";   // the Python song request bot in tools/, which is checked beside the overlays
 const asked = process.argv.slice(2);
 const STYLES = "supersweet-styles";   // the Super Sweet Bot style maker in tools/, tested with plain Node
-const wanted = asked.filter(n => n !== BOT && n !== STYLES);
+const wanted = asked.filter(n => n !== BOT && n !== STYLES && n !== "kit");
 const overlays = fs.readdirSync(path.join(ROOT, "overlays"))
   .filter(n => fs.statSync(path.join(ROOT, "overlays", n)).isDirectory()).sort()
   .filter(n => !asked.length || wanted.indexOf(n) !== -1);
@@ -43,6 +44,7 @@ const jobs = [];
 const add = (label, cmd, args, cwd, suite, kind) => jobs.push({ label, cmd, args, cwd, suite, kind });
 add("kit tests", "node", [path.join(ROOT, "kit", "test", "test.js")], ROOT, "kit", "tests");
 add("kit contrast standards", "node", [KIT, "check-contrast"], ROOT, "kit", "checks");
+add("check selection tests", "node", [path.join(ROOT, "scripts", "test-changed-suites.js")], ROOT, "ci", "tests");
 overlays.forEach(n => {
   const dir = path.join(ROOT, "overlays", n);
   add(n + " presets match the kit", "node", [KIT, "check-presets", dir], ROOT, n, "checks");

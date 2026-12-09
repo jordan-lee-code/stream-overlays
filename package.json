@@ -25,6 +25,7 @@
   "funding": "https://ko-fi.com/journeyingjordan",
   "scripts": {
     "test": "node scripts/test-all.js",
+    "test:changed": "node scripts/changed-suites.js --run",
     "check-contrast": "node kit/bin/overlay-kit.js check-contrast",
     "check-scaling": "node scripts/check-scaling.js",
     "check-steady": "node scripts/check-steady.js"

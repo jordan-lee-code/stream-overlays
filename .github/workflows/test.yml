@@ -6,7 +6,41 @@ on:
   pull_request:
 
 jobs:
+  # Works out which checks a pull request needs from the files it changes, so that a change to the song request bot does not wait on
+  # every overlay's checks, and a change to one overlay does not run the rest. Anything it does not recognise, and anything shared by the
+  # overlays, runs everything. A push to main always runs everything, which catches whatever a change reached that this did not expect.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.pick.outputs.suites }}
+      scaling: ${{ steps.pick.outputs.scaling }}
+      scaling_overlays: ${{ steps.pick.outputs.scaling_overlays }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            node scripts/changed-suites.js --github-output "$BASE" "$HEAD"
+          else
+            { echo "suites="; echo "scaling=true"; echo "scaling_overlays="; echo "summary=everything, because this is a push to main"; } >> "$GITHUB_OUTPUT"
+          fi
+      - name: Say what will run
+        env:
+          SUMMARY: ${{ steps.pick.outputs.summary }}
+        run: |
+          echo "Checks needed: $SUMMARY" | tee -a "$GITHUB_STEP_SUMMARY"
+
   test:
+    needs: changes
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -16,11 +50,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-      - name: Run every check
-        run: npm test
+      - name: Run the checks this change needs
+        env:
+          SUITES: ${{ needs.changes.outputs.suites }}
+        # No names means every check. The names come from scripts/changed-suites.js, which only ever gives known suites.
+        run: node scripts/test-all.js $SUITES
 
-  # Every overlay has to fit the box it is given, whatever its shape. It needs a browser, so it is its own job.
+  # Every overlay has to fit the box it is given, whatever its shape. It needs a browser, so it is its own job, and it only runs when an
+  # overlay, or something every overlay shares, has changed.
   scaling:
+    needs: changes
+    if: needs.changes.outputs.scaling == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +68,10 @@ jobs:
         with:
           node-version: 22
       - name: Check every overlay fits its box
-        run: node scripts/check-scaling.js
+        env:
+          OVERLAYS: ${{ needs.changes.outputs.scaling_overlays }}
+        run: node scripts/check-scaling.js $OVERLAYS
       - name: Check no overlay changes size while it is used
-        run: node scripts/check-steady.js
+        env:
+          OVERLAYS: ${{ needs.changes.outputs.scaling_overlays }}
+        run: node scripts/check-steady.js $OVERLAYS
