@@ -553,6 +553,14 @@ class Held(helpers.Case):
         self.made.settle()
         self.assertEqual(self.made.claims, {})
 
+    def test_overlays_the_camera_keeps_clear_of_are_kept_and_checked(self):
+        self.made.save({"keepClear": ["b", "a", "a"]})
+        self.assertEqual(self.made.config()["keepClear"], ["a", "b"])
+        for bad in ("a", [1], ["x" * 81], [""], ["a"] * 61):
+            with self.assertRaises(ValueError):
+                self.made.save({"keepClear": bad})
+        self.assertEqual(self.made.config()["keepClear"], ["a", "b"])
+
     def test_if_obs_goes_away_the_note_is_kept_and_used_later(self):
         before = self.obs.places()
         self.during("squeeze")

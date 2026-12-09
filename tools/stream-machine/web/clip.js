@@ -103,6 +103,40 @@
   }
   // A card is a claim on part of the screen, which lapses unless it is said again now and then, so a card that goes without being taken
   // down, because OBS refreshed its source, cannot keep the camera away.
+  // An overlay the camera is to keep clear of, though it was not made to say where its cards are: what it has painted is measured every
+  // second, and the box round all of it, rounded outward so that a card that is only breathing does not keep moving the camera, is
+  // claimed while there is anything showing. Whole-screen backdrops are left out of the measuring, as they would claim everything.
+  var SKIP = /^(HTML|HEAD|BODY|SCRIPT|STYLE|LINK|META|TITLE)$/;
+  function paints(node, style) {
+    if (/^(IMG|SVG|CANVAS|VIDEO)$/i.test(node.tagName)) return true;
+    if (style.backgroundImage !== "none" || parseFloat(style.borderTopWidth) > 0 || !/^(transparent|rgba\(\s*0,\s*0,\s*0,\s*0\))$/.test(style.backgroundColor)) return true;
+    return Array.prototype.some.call(node.childNodes, function (c) { return c.nodeType === 3 && /\S/.test(c.nodeValue); });
+  }
+  function measured() {
+    var wide = window.innerWidth || 1, high = window.innerHeight || 1, left = 2, top = 2, right = -1, bottom = -1;
+    Array.prototype.forEach.call(document.body.getElementsByTagName("*"), function (node) {
+      if (SKIP.test(node.tagName)) return;
+      var style = window.getComputedStyle(node);
+      if (style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity) < 0.05) return;
+      var box = node.getBoundingClientRect();
+      if (box.width < 2 || box.height < 2 || (box.width * box.height) / (wide * high) > 0.85 || !paints(node, style)) return;
+      left = Math.min(left, box.left / wide); top = Math.min(top, box.top / high);
+      right = Math.max(right, box.right / wide); bottom = Math.max(bottom, box.bottom / high);
+    });
+    if (right < 0) return null;
+    var grid = function (n, up) { return Math.min(1, Math.max(0, (up ? Math.ceil(n * 40) : Math.floor(n * 40)) / 40)); };
+    var x = grid(left), y = grid(top);
+    return [x, y, grid(right, true) - x, grid(bottom, true) - y];
+  }
+  function keepClear() {
+    var ticks = 0;
+    window.setInterval(function () {
+      var rect = measured();
+      if (rect) { ticks++; say(rect, ticks % 5 === 0); } else { ticks = 0; if (last && last !== "null") say(null); }
+    }, 1000);
+  }
+  var cfg = window.__streamMachine;
+  if (cfg && cfg.keepClear && !cfg.preview) keepClear();
   window.StreamAvoid = {
     show: function (node) {
       // A moment on, so that a card that grows into place is measured at its size and not at its smallest.

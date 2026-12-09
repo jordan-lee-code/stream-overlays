@@ -145,3 +145,13 @@ class OnThePage(AppCase):
         self.assertEqual(pressed, ["marker"])
         self.assertIn("deck", [s["key"] for s in self.ask("/api/control")[1]["found"]["sections"]])
         self.assertTrue(moves.SPOTS)
+
+
+class KeepingClear(AppCase):
+    def test_a_page_is_told_to_say_where_it_shows_only_when_the_camera_keeps_clear_of_it(self):
+        ident = self.add("chat-poll")
+        asked = lambda: json.loads(re.search(r"window\.__streamMachine = (\{.*?\});</script>", self.ask(f"/o/{ident}")[1].decode(), re.S).group(1))
+        self.assertNotIn("keepClear", asked())
+        self.ask("/api/moves", {"keepClear": [ident]})
+        self.assertTrue(asked()["keepClear"])
+        self.assertNotIn("keepClear", json.loads(re.search(r"window\.__streamMachine = (\{.*?\});</script>", self.ask(f"/o/{ident}?preview=1")[1].decode(), re.S).group(1)))

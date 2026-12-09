@@ -65,6 +65,8 @@ def overlay_page(app, ident, preview, instance=None, guest=False):
     config = {"id": ident, "overlay": name, "preview": preview, "rev": app.rev_of(instance) if instance["rev"] else "",
               "fieldData": app.pointed(instance, app.field_data(instance) if preview else app.live_field_data(instance)),
               "channel": app.channel()}
+    if not preview and ident in app.moves.config()["keepClear"]:
+        config["keepClear"] = True                   # the page tells the app where it is showing, for the camera to keep clear of
     made = app.library.native(name)
     replay = bool(made and made.get("replay"))
     live = bool(made) and not replay and not made.get("own")

@@ -200,7 +200,7 @@ class Moves:
     # ---- settings ----------------------------------------------------------------------------------------------------
 
     def config(self):
-        usual = {"on": False, "word": "!move", "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500, "stage": {}, "dodge": True}
+        usual = {"on": False, "word": "!move", "bits": "", "clips": "", "scenes": {}, "feed": [], "swipeMs": 500, "stage": {}, "keepClear": [], "dodge": True}
         return dict(usual, **self.settings.get("moves", {}))
 
     def names(self, config=None):
@@ -240,6 +240,11 @@ class Moves:
         for key in ("on", "dodge"):
             if key in sent:
                 kept[key] = sent[key] is True
+        if "keepClear" in sent:                        # overlays whose shown parts the camera keeps out of the way of
+            given = sent["keepClear"]
+            if not isinstance(given, list) or len(given) > 60 or not all(isinstance(one, str) and 0 < len(one) <= 80 for one in given):
+                raise ValueError("Those are not overlays.")
+            kept["keepClear"] = sorted(set(given))
         if "forget" in sent or "rename" in sent:       # for a scene since renamed or removed in OBS
             old, new = str(sent.get("rename") or sent.get("forget"))[:200], str(sent.get("to", ""))[:200]
             for key in ("scenes", "stage"):

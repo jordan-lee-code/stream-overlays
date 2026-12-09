@@ -331,6 +331,16 @@
       setup.appendChild(soft("Those make the move of that name in whichever scene is showing, for as long as the alert or clip plays, then return it to how it was. A scene without one stays as it is."));
       setup.appendChild(dodge.node);
       setup.appendChild(soft("This works for bit alerts, clip shoutouts and raid welcomes, and the Alert Box, wherever their source is in the scene showing."));
+      var others = ui.state().overlays.filter(function (o) { return ["alert-box", "bit-alerts", "raid-welcome", "clip-shoutout", "move-edge", "background", "transitions"].indexOf(o.overlay) < 0; });
+      var clear = {};
+      if (others.length) {
+        setup.appendChild(el("h3", { text: "Keep the camera clear of these too" }));
+        setup.appendChild(soft("Tick an overlay that only shows now and then, such as a poll or a wheel, and the camera moves out of the way of whatever it has on screen, and back when it has gone. Leave out any that stay up all stream."));
+        others.forEach(function (o) {
+          clear[o.id] = tick(o.name, (config.keepClear || []).indexOf(o.id) >= 0);
+          setup.appendChild(clear[o.id].node);
+        });
+      }
       setup.appendChild(row([on.node, word]));
       setup.appendChild(soft("For example " + config.word + " split, " + config.word + " split 60 to have it undo itself, or " + config.word + " back. Channel point rewards, When things happen and Shortcuts can make a move too."));
       var edged = ui.state().overlays.some(function (o) { return o.overlay === "move-edge"; });
@@ -339,7 +349,8 @@
         edged ? null : button("Add the edge", function () { api("overlays", { overlay: "move-edge" }).then(function (r) { return ui.dressNew(r.id); }).then(function () { return ui.load(); }).then(function () { ui.toast("Added. Put it in OBS from its page, as large as the canvas."); ui.go("moves"); }).catch(ui.failed); })]));
       setup.appendChild(soft("Wherever a move leaves space with nothing to fill it, what is underneath shows. The Background overlay, at the bottom of your scene, is made for that."));
       setup.appendChild(row([button("Save", function () {
-        api("moves", { bits: bits.value, clips: clips.value, on: on.box.checked, dodge: dodge.box.checked, word: word.value })
+        api("moves", { bits: bits.value, clips: clips.value, on: on.box.checked, dodge: dodge.box.checked, word: word.value,
+          keepClear: Object.keys(clear).filter(function (id) { return clear[id].box.checked; }).concat((config.keepClear || []).filter(function (id) { return !clear[id]; })) })
           .then(function (r) { data = r; ui.toast("Saved."); showState(r); showSetup(); }).catch(ui.failed);
       }, "primary")]));
     }
