@@ -18,11 +18,34 @@ Double-click **Open-Song-Requests.cmd**. For a shortcut, open the **Setup** tab 
 
 If Python is missing, or was installed without Tkinter, the launcher says so, opens the Python download page and lists the steps: tick **Add python.exe to PATH** and leave **tcl/tk and IDLE** ticked. On Linux or macOS, `./start.sh` checks the same things and tells you the command to install what is missing, such as `sudo apt install python3-tk`.
 
-## Showing the queue on stream
+## The queue feed
 
-While the bot runs it serves the current song and the queue, with who asked for each song and how long until it plays, at `http://127.0.0.1:8784/queue.json`. It answers only to this computer, so nothing on your network or the internet can reach it, and an overlay running in OBS on the same PC can read it. The bot only asks Spotify for the queue while something is reading that address, so it costs nothing when no overlay is open.
+While the bot runs it shares the current song and the queue, with who asked for each song and how long until it plays, at `http://127.0.0.1:8784/queue.json`, for the app's **Queue** tab. It answers only to this computer, and only to the app: a web page, such as an OBS browser source, is refused, and the log says so. The Song Queue overlay can no longer read it.
 
-If another program already uses port 8784, add `"feed_port": 8790` (or any free port) to `config.json`, or `"feed_port": 0` to turn the feed off. Restart the bot after changing it. Chat requests are never affected if the feed cannot start.
+The bot only asks Spotify for the queue while the app is asking, which is about every 20 seconds while the **Queue** tab is showing and the window is not minimised. Each refresh asks Spotify for the queue, and for the player about once a minute, because how far into the song it is comes from the clock in between. While chat is busy, the queue view waits a moment (see **Spotify requests while chat is busy** under Limits). Spotify limits how often it can be asked, so leave the app on another tab, or close it, when you are not using the queue.
+
+If another program already uses port 8784, add `"feed_port": 8790` (or any free port) to `config.json`, or `"feed_port": 0` to turn the feed off, which also turns the Queue tab off. Restart the bot after changing it. Chat requests are never affected if the feed cannot start.
+
+## Stream Deck buttons
+
+The **Stream Deck** tab gives you five buttons for your Stream Deck, to control Spotify through the bot: previous song, play and pause, next song, volume down and volume up. Stream Deck has to be on the same computer as the bot, and the bot has to be running.
+
+**The plugin** is the best way to have them. Press **Install plugin** and Stream Deck asks whether to add it, or press **Save plugin file** and open the file yourself. Its five actions then appear in Stream Deck's list under **Song Requests**, ready to drag onto keys. It needs Stream Deck 6.4 or newer.
+
+- The volume keys show Spotify's volume, such as `60%`, and update after each press. The bot learns the volume with one read of Spotify's player when the keys appear, and from then on from what it sets.
+- While Spotify has the bot waiting, every key gets a red circle and shows the minutes left, such as `33m`, and goes back by itself when the wait ends. A press during the wait does nothing and the key shows a warning.
+- The plugin asks the bot for its status every few seconds. That is answered from what the bot already holds, so it costs Spotify nothing. A key press asks Spotify once or twice.
+- It holds the bot's address and a secret, so nothing is typed in. If you press **Make new addresses**, install the plugin again.
+
+**Without the plugin**, use a Website action for each button. Their pictures never change, and the red circle only shows on this tab.
+
+1. Press **Save pictures** and choose a folder. The pictures are drawn from the app's theme, so a change to `theme.json` changes them.
+2. In Stream Deck, drag a **Website** action (in the System group) onto a key, press **Copy address** beside that button in the app and paste it in, and tick **GET request in background**.
+3. Click the key's picture, choose **Set from file**, and pick its picture from the folder.
+
+Each button's address, and the plugin, hold a secret that only this computer knows. A web page cannot press a button even if it has the address, and an address with the wrong secret does nothing. If one gets out, press **Make new addresses**. The buttons use the queue feed's port, so they do not work if `feed_port` is `0`.
+
+Each press goes through the same Spotify wait as everything else, so none is sent while Spotify has the bot waiting, and the log says why. Previous, next, play and volume use one Spotify request, and play and pause use one too, or two for the first press after a pause. Volume changes by 10 percent a press, which the **Limits** tab can change. Spotify's own "previous" goes back to the start of the song when you are more than a few seconds in. A different Stream Deck plugin that shows the song or the volume asks Spotify every few seconds on its own, and those requests are not counted in the bot's log, so if your Spotify limit keeps being hit, try without such a plugin.
 
 ## Running the tests
 
@@ -30,9 +53,9 @@ From the repository root, `npm test` runs the bot's tests with everything else. 
 
 ## Managing the queue
 
-The **Queue** tab shows the song playing and the songs waiting, with who asked for each and roughly when it plays, the same as the stream overlay shows. It is the tab the app opens on once setup is complete, and the app takes you there when the bot connects, unless you have already chosen a tab. Select one or more songs and press **Remove selected** (or the Delete key), and **Skip this song** moves on from the one playing. A song you queued yourself can be removed too.
+The **Queue** tab shows the song playing and the songs waiting, with who asked for each and roughly when it plays, It is the tab the app opens on once setup is complete, and the app takes you there when the bot connects, unless you have already chosen a tab. Select one or more songs and press **Remove selected** (or the Delete key), and **Skip this song** moves on from the one playing. A song you queued yourself can be removed too.
 
-Spotify cannot take a song out of its queue, so the bot marks a removed song and skips it the moment it starts, which is also how a viewer's `!sremove` and a blocked song work. The queue only shows while the bot is running. The app asks the bot for it every few seconds while the tab is showing, and leaves the bot a small file for each removal, which the bot picks up within a second or so and deletes.
+Spotify cannot take a song out of its queue, so the bot marks a removed song and skips it the moment it starts, which is also how `!sremove`, a moderator's `!sdrop` and a blocked song work. The queue only shows while the bot is running. The app asks the bot for it every few seconds while the tab is showing, and leaves the bot a small file for each removal, which the bot picks up within a second or so and deletes.
 
 ## Starting the bot
 
@@ -74,6 +97,8 @@ A value the app does not understand is ignored, the default is used instead, and
 
 ## Chat commands
 
+Type `help` after any command, such as `!sr help`, and the bot explains it to anyone allowed to use that command. To request a song actually called Help, include the artist, as in `!sr The Beatles - Help!`.
+
 The broadcaster can use every command. Subscribers includes T1, T2, T3, and founders with a subscriber badge. A follower can use follower commands even without a sub or VIP badge.
 
 | Command | Access | Behaviour |
@@ -84,6 +109,7 @@ The broadcaster can use every command. Subscribers includes T1, T2, T3, and foun
 | `!next` | Mods, VIPs, subs, followers | Shows the next track, excluding tracks marked for skipping |
 | `!snext` | Mods | Skips the current track |
 | `!sremove` | Mods, VIPs, subs | Marks the user's most recent pending request to be skipped |
+| `!sdrop <@name, number, link or song name>` | Mods | Removes someone else's song: that person's most recent pending request, the song at that number in `!queue`, or the one matching a link or part of its name. If several songs match, it lists them and removes none |
 | `!pos` | Mods, VIPs, subs, followers | Shows the user's request positions in Spotify's visible queue |
 | `!queue` | Mods, VIPs, subs, followers | Shows the first five tracks, excluding tracks marked for skipping |
 | `!svol [0–100]` | Mods | Shows or sets the active device's volume when supported |
@@ -93,6 +119,7 @@ The broadcaster can use every command. Subscribers includes T1, T2, T3, and foun
 | `!playlist` | Everyone | Shows the current playlist's link and its name when Spotify makes the metadata available |
 | `!sblock [link or Artist - Title]` | Mods | Blocks a song from being requested. With nothing after it, blocks the song that is playing and skips it |
 | `!sunblock <link or part of the name>` | Mods | Lets a blocked song be requested again |
+| `!scommands` | Everyone | Lists the commands the person asking can use |
 
 ## Limits and blocked songs
 
@@ -104,7 +131,9 @@ The **Limits** tab holds the numbers below. **Save changes** (top toolbar, or on
 - **Minutes someone must have followed** (default 0, which is off) asks new followers to wait before using `!sr`. Subs, VIPs and mods are not held to it.
 - **Options offered for a typed search** (default 3, 0 to queue the best match straight away, up to 5). When someone types `!sr Artist - Title`, the bot lists the closest matches in chat and they choose with `!pick 1`, `!pick 2` and so on. Karaoke, tribute and instrumental versions are ranked last unless the viewer asked for them. Links are queued straight away. Typed Channel Points requests ask the same question, and the viewer's pick skips the per-viewer limit.
 - **Queue without asking when the match is certain** (default 1, 0 to always ask). When the top Spotify result has the same artist and title as the link or the typed `Artist - Title`, ignoring accents, punctuation, "feat." tails and "(Remastered)" tags, the song is queued at once. A live, remix, acoustic or karaoke version never counts as certain unless the viewer asked for one. Loose typed text must contain every word in one result and not also match another artist's song. Anything less certain asks as before, and the log line says which songs were queued without asking.
-- **Longest wait after a Spotify rate limit** (default 5 minutes, 1 to 60). Spotify sometimes asks for hours. The bot waits this long at most and then tries again.
+- **Spotify requests in 30 seconds above which the queue view waits** (default 12, 0 for never). While the app's Queue tab is open the bot asks Spotify for the queue every 20 seconds. If the bot has made this many requests in the last 30 seconds, which means chat is busy, that refresh waits until it has not, so chat commands and the Stream Deck buttons, which are never held back by this, come first. The log says when it waits and when it carries on.
+- **Volume change for each Stream Deck volume button press** (default 10 percent, 1 to 50).
+- **Wait after a Spotify rate limit that gives no time** (default 5 minutes, 1 to 60). When Spotify says how long to wait, which can be hours, the bot waits exactly that long, because asking again early keeps the limit going. When it says nothing, the bot waits this long, and twice as long each time it happens again, up to an hour. Chat replies say how long is left, and the log says when the wait ends.
 
 Blocked songs are kept in `blacklist.json` and shown on the **Blocked songs** tab, where you can remove them. A song is blocked by its Spotify link and also by its Artist - Title, so a re-release of the same song is caught as well. Blocking a song also marks any pending request for it to be skipped. The request and block replies can be edited under **Commands**.
 
@@ -112,7 +141,7 @@ If you signed in to Spotify before this update, click **Connect Spotify** once m
 
 ## Log file
 
-The bot writes everything it does to `bot.log` in its folder, including the full reason whenever a command fails. Click **Open log file** in the app, or open it in Notepad. It is capped at about 1.5 MB in total. If a command ever answers "the bot couldn't complete that", the lines in this file say why. It holds chat messages that were sent to the bot as commands and no passwords or tokens, but look it over before sharing it.
+The bot writes everything it does to `bot.log` in its folder, including the full reason whenever a command fails. Click **Open log file** in the app, or open it in Notepad. It is capped at about 1.5 MB in total. If a command ever answers "the bot couldn't complete that", the lines in this file say why. It starts with the version, your settings and which commands are on, notes every Spotify rate limit with the reason, the time Spotify asked for and when the wait ends, says once a minute how many times Spotify was asked and for what, and with each rate limit how many times in the 30 seconds and 5 minutes before, and notes when the queue feed starts and stops being read. When you ask for help, send the lines from around the problem. It holds chat messages that were sent to the bot as commands and no passwords or tokens, but look it over before sharing it.
 
 ## Optional Channel Points reward
 
@@ -134,12 +163,13 @@ Album, playlist and artist links get "Send a link to a single song". The bot onl
 
 ## Spotify behaviour
 
-- The wait time in the request reply adds up what is left of the current song and the length of every queued song ahead of the request, skipping songs marked for removal. It is an estimate: skips, pauses and tracks someone queues by hand will change it, and nothing is said while playback is paused. Edit or blank the wording in the `eta` reply under **Commands**.
+- **How often Spotify is asked.** A song request takes about three or four Spotify requests: the search, a read of the queue, the add, and the player when it has not been read in the last minute. Information commands such as `!song`, `!queue`, `!next` and `!pos` share one read for ten seconds. How far into the song it is comes from the clock between reads, and a new read is made when the song changes, should have ended, or has not been read for a minute. Pausing, playing and changing the volume update what is held without asking again. The once-a-minute line in `bot.log` shows what was actually asked.
+- The wait time in the request reply adds up what is left of the current song and the length of every queued song ahead of the request, skipping songs marked for removal. It is worked out from the queue just before the song was added, because Spotify puts an added song after the ones queued before it, so it costs no extra request. It is an estimate: skips, pauses and tracks you queue by hand after the last request will change it, and nothing is said while playback is paused. Edit or blank the wording in the `eta` reply under **Commands**.
 
 - Requests go directly into Spotify's queue. Spotify has no Web API endpoint to delete an individual queued track, so `!sremove` marks it for auto-skip once Spotify reports it playing. You may hear part of the track, especially after a manual skip or if Spotify throttles the bot. The bot checks playback in the background only while a skip is pending. Keep it running for those skips.
 - An existing queue entry, including a track already playing, blocks duplicates so that the bot can match requests to tracks. Spotify reports a limited upcoming queue and identifies tracks by URI, so manual changes can affect positions and requester attribution.
 - The bot caches repeated searches and recent playback reads. It waits after a Spotify 429 using the Retry-After header when provided. Spotify Development Mode apps registered to the same developer account share the same quota, including old apps that are still running.
-- To control play/pause or next/previous from Stream Deck without using the Spotify Web API, use Elgato's **System → Multimedia** actions. Windows chooses the media session.
+- To control play/pause or next/previous from Stream Deck without using the Spotify Web API at all, use Elgato's **System → Multimedia** actions. Windows chooses the media session, and the volume it changes is the computer's, not Spotify's. For buttons that control Spotify itself, see **Stream Deck buttons** above.
 - Use music you have permission to broadcast on Twitch. This bot controls your Spotify player's queue.
 
 
@@ -149,4 +179,4 @@ The light at the top right of the app is green when the bot is connected and hea
 
 ## Blocking songs from the app
 
-On the **Blocked songs** tab, paste one or more Spotify track links and press enter (or **Block pasted link**). The song is blocked straight away, even while the bot is running. **Remove selected** undoes it.
+On the **Blocked songs** tab, paste one or more Spotify track links and press enter (or **Block pasted link**). The song is blocked straight away, even while the bot is running, unless Spotify has asked the bot to wait, when nothing is looked up until the wait is over. **Remove selected** undoes it.

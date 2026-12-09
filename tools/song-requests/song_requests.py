@@ -1,10 +1,13 @@
 import argparse
 import base64
 import hashlib
+import collections
+import hmac
 import json
 import os
 import logging
 import logging.handlers
+import platform
 import queue
 import re
 import secrets
@@ -34,12 +37,21 @@ TWITCH_REDIRECT = "http://localhost:8783/callback"
 SPOTIFY = "https://api.spotify.com/v1"
 HELIX = "https://api.twitch.tv/helix"
 LOG = logging.getLogger("song-requests")
+FEED_EVERY = 20          # seconds between rebuilds of the queue the app shows, each of which asks Spotify for the queue
+QUEUE_TTL = 10           # seconds a read of Spotify's queue or player is reused by chat commands and the queue view
+BUDGET_WINDOW = 30       # seconds the busy check for the queue view looks back over
+FEED_IDLE = 60           # seconds without the app asking after which the bot stops asking Spotify for it
+LONGEST_WAIT = 86400     # the longest Spotify can make the bot wait, however long it asks for
+CONTROLS = ("previous", "next", "play", "pause", "playpause", "volume-up", "volume-down", "volume")   # what a Stream Deck button can ask for
+VOLUME_SHOWN = 1800      # seconds the last volume the bot knew is still shown on the Stream Deck keys
+CONTROL_TOKEN = re.compile(r"[A-Za-z0-9_-]{24,64}")   # the secret in a button's address, so a web page cannot press it
+VOLUME_MEMORY = 15       # seconds the bot trusts the volume it set itself, so pressing volume up again does not ask Spotify first
 PERMISSIONS = {
     "!sr": "follower", "!pick": "everyone", "!song": "everyone", "!next": "follower",
-    "!snext": "mod", "!sremove": "supporter", "!pos": "follower",
+    "!snext": "mod", "!sremove": "supporter", "!sdrop": "mod", "!pos": "follower",
     "!queue": "follower", "!svol": "mod", "!splay": "mod",
     "!spause": "mod", "!togglesr": "mod", "!playlist": "everyone",
-    "!sblock": "mod", "!sunblock": "mod",
+    "!sblock": "mod", "!sunblock": "mod", "!scommands": "everyone",
 }
 REPLIES = {
     "!sr": {"added": "/me {song} requested by @{user} has been added to the queue.",
@@ -70,6 +82,11 @@ REPLIES = {
     "!snext": {"skipped": "/me @{user} skipped the current song."},
     "!sremove": {"removed": "/me @{user} your previous request ({song}) will be skipped.",
                  "empty": "@{user} you don't have a pending request to remove."},
+    "!sdrop": {"removed": "/me @{user} removed {song}, so it will be skipped.",
+               "no_request": "@{user} {target} has no pending request to remove.",
+               "no_position": "@{user} there's no song at number {number} in the queue.",
+               "no_match": "@{user} nothing waiting matches {target}.",
+               "several": "@{user} that matches {matches}. Use the number or more of the name."},
     "!pos": {"positions": "/me @{user} {positions}",
              "empty": "/me @{user} you have no requests visible in Spotify's upcoming queue."},
     "!queue": {"queue": "/me {queue}", "empty": "/me The queue is empty."},
@@ -86,14 +103,38 @@ REPLIES = {
                 "empty": "@{user} use it with a track link or Artist - Title, or while a song is playing."},
     "!sunblock": {"removed": "/me {song} can be requested again.",
                   "missing": "@{user} I couldn't find that song in the blocked list."},
+    "!scommands": {"list": "@{user} you can use {commands}. Type help after any of them to see what it does."},
 }
+HELP = {
+    "!sr": "{name} followed by a music link or Artist - Title adds a song to the queue.",
+    "!pick": "{name} followed by a number chooses one of the songs the bot offered you.",
+    "!song": "{name} shows the song playing now.",
+    "!next": "{name} shows the next song.",
+    "!snext": "{name} skips the song playing now.",
+    "!sremove": "{name} removes your most recent request that is still waiting.",
+    "!sdrop": "{name} followed by @name, a queue number, a song link or part of its name removes that song.",
+    "!pos": "{name} shows where your requests are in the queue.",
+    "!queue": "{name} shows the next few songs.",
+    "!svol": "{name} shows the volume, and {name} followed by 0 to 100 sets it.",
+    "!splay": "{name} resumes the music.",
+    "!spause": "{name} pauses the music.",
+    "!togglesr": "{name} turns song requests on or off.",
+    "!playlist": "{name} shows the playlist that is playing.",
+    "!sblock": "{name} blocks the song playing now, or the link or Artist - Title after it.",
+    "!sunblock": "{name} followed by a link or part of the name lets a blocked song be requested again.",
+    "!scommands": "{name} lists the commands you can use.",
+}
+for _command, _text in HELP.items():
+    REPLIES[_command]["help"] = "@{user} " + _text
 LIMITS = {
     "max_pending_requests": ("Most requests waiting per viewer (0 = no limit)", 3, 0, 50),
     "max_pending_vip": ("Most requests waiting per VIP (0 = no limit)", 5, 0, 50),
     "min_follow_minutes": ("Minutes someone must have followed to request (0 = off)", 0, 0, 525600),
-    "max_spotify_wait_minutes": ("Longest wait after a Spotify rate limit (minutes)", 5, 1, 60),
+    "max_spotify_wait_minutes": ("Wait after a Spotify rate limit that gives no time (minutes)", 5, 1, 60),
     "search_choices": ("Options offered for a typed search (0 = queue the best match)", 3, 0, 5),
     "auto_queue": ("Queue without asking when the match is certain (1 = yes, 0 = always ask)", 1, 0, 1),
+    "volume_step": ("Volume change for each Stream Deck volume button press (percent)", 10, 1, 50),
+    "background_budget": ("Spotify requests in 30 seconds above which the queue view waits (0 = never)", 12, 0, 300),
 }
 ACCESS = ("everyone", "follower", "supporter", "mod", "broadcaster")
 
@@ -154,6 +195,14 @@ class ApiError(Exception):
             detail = detail.get("message")
         detail = detail or (self.body.get("message") if isinstance(self.body, dict) else None)
         super().__init__(f"HTTP {status}" + (f" ({str(detail)[:200]})" if detail else ""))
+
+
+def retry_after(headers):
+    """The seconds Spotify asked the bot to wait, or None when it did not say."""
+    try:
+        return max(1, int(float(headers.get("Retry-After"))))
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return None
 
 
 class ChatError(Exception):
@@ -591,13 +640,19 @@ class Bot:
         self.last_playback = None
         self.skip_check = 0.0
         self.limits = limit_settings(config)
-        self.feed, self.feed_asked, self.feed_built = {"ok": False, "now": None, "queue": []}, None, 0.0
+        self.feed, self.feed_asked, self.feed_built = {"ok": False, "now": None, "queue": []}, None, float("-inf")
+        self.feed_reader, self.feed_problem, self.feed_reading = "", None, False
+        self.rate_strikes, self.waiting_out = 0, False   # rate limits in a row, and whether a wait is being served
+        self.controls, self.poke, self.volume_known = queue.Queue(), (lambda: None), None   # button presses, a way to wake the chat thread
+        self.last_volume = None                             # the volume Spotify last reported or was last set to, and when
+        self.player_state, self.feed_paused = None, False   # the player as last read and when, and whether the queue view is waiting
+        self.sent, self.sent_since = collections.Counter(), time.monotonic()
+        self.recent = collections.deque(maxlen=3000)   # (when, what) for every request in the last five minutes
         self.config_path = ROOT / "config.json"
         self.config_stamp = self.stamp()
         self.market_ok = True
         self.pending = {}
-        self.blocked_until = min(float(self.state.get("blocked_until", 0)),
-                                 time.time() + self.limits["max_spotify_wait_minutes"] * 60)
+        self.blocked_until = min(float(self.state.get("blocked_until", 0)), time.time() + LONGEST_WAIT)
 
     def stamp(self):
         try:
@@ -618,7 +673,7 @@ class Bot:
         except (ValueError, OSError) as error:
             LOG.warning("Settings changed but weren't applied, so the bot kept the old ones: %s", error)
             return
-        self.config = {**self.config, **{key: config[key] for key in ("reward_id", "limits", "commands") if key in config}}
+        self.config = {**self.config, **{key: config[key] for key in ("reward_id", "limits", "commands", "control_token") if key in config}}
         self.limits, self.commands = limits, commands
         self.chat_commands = {row["name"]: key for key, row in commands.items() if row["enabled"]}
         LOG.info("Settings reloaded from config.json: %s", ", ".join(f"{key}={value}" for key, value in limits.items()))
@@ -651,10 +706,60 @@ class Bot:
                 LOG.info("Trying that Spotify read again (attempt %s of 3).", attempt + 2)
                 time.sleep(0.8 * (attempt + 1))
 
+    def count_request(self, method, path):
+        """Once a minute, say how many times Spotify was asked and for what, so a rate limit can be traced to what caused it."""
+        now = time.monotonic()
+        if now - self.sent_since >= 60:
+            if self.sent:
+                LOG.info("Spotify was asked %s times in the last minute: %s.", sum(self.sent.values()),
+                         ", ".join(f"{label} x{count}" for label, count in self.sent.most_common()))
+            self.sent, self.sent_since = collections.Counter(), now
+        label = method + " " + re.sub(r"/[A-Za-z0-9]{22}", "/<id>", path)
+        self.sent[label] += 1
+        self.recent.append((now, label))
+        while self.recent[0][0] < now - 300:
+            self.recent.popleft()
+
+    def before_the_limit(self):
+        """What the bot had asked Spotify in the minutes up to a rate limit. Spotify does not say what its limit is, so each limit
+        that is logged this way shows roughly where it sits, and what was using it."""
+        now = time.monotonic()
+        last_30 = sum(1 for when, _ in self.recent if when >= now - 30)
+        kinds = collections.Counter(label for _, label in self.recent)
+        return (f"Including the refused one, the bot asked Spotify {last_30} times in the 30 seconds before, and {len(self.recent)} "
+                f"times in the 5 minutes before ({', '.join(f'{label} x{count}' for label, count in kinds.most_common(5)) or 'nothing'}). "
+                "Other apps on the same Spotify developer account share the limit and are not counted here.")
+
+    def rate_limited(self, error, method, path):
+        """Work out how long Spotify wants the bot to wait, and wait that long. Spotify's own answer is honoured in full, because
+        asking again early is what keeps a limit going. When it gives no time, the wait doubles each time, up to an hour."""
+        body = error.body if isinstance(error.body, dict) else {}
+        detail = body.get("error") if isinstance(body.get("error"), dict) else body
+        reason = detail.get("reason")
+        told = retry_after(error.headers)
+        self.rate_strikes += 1
+        first = min(900 if reason == "QUOTA_EXCEEDED" else 60, self.limits["max_spotify_wait_minutes"] * 60)
+        delay = min(told, LONGEST_WAIT) if told else min(first * 2 ** (self.rate_strikes - 1), 3600)
+        self.blocked_until, self.waiting_out = time.time() + delay, True
+        self.state["blocked_until"] = self.blocked_until
+        self.persist()
+        sent = {key: value for key, value in dict(error.headers).items()
+                if any(word in key.lower() for word in ("retry", "limit", "quota"))}
+        until = datetime.fromtimestamp(self.blocked_until).strftime("%H:%M")
+        LOG.warning("Spotify rate limit on %s %s: reason %s, Spotify asked for %s, so the bot waits %s until %s "
+                    "(%s in a row). Headers: %s", method, path, reason,
+                    f"{told}s" if told else "no particular time", format_wait(delay), until, self.rate_strikes, sent or "none")
+        LOG.warning("%s", self.before_the_limit())
+        return delay
+
     def sp_once(self, path, method="GET", **kwargs):
         if time.time() < self.blocked_until:
-            minutes = max(1, int((self.blocked_until - time.time() + 59) // 60))
-            raise ChatError(f"Spotify is rate-limiting requests. Try again in about {minutes} min.")
+            raise ChatError(f"Spotify is rate-limiting requests. Try again in {format_wait(self.blocked_until - time.time())}.")
+        if self.waiting_out:
+            self.waiting_out = False
+            LOG.info("The rate-limit wait is over, so the bot is asking Spotify again.")
+        self.count_request(method, path)
+        began = time.monotonic()
         try:
             result = self.spotify.api(SPOTIFY + path, method=method, **kwargs)
         except OSError as error:
@@ -666,28 +771,29 @@ class Bot:
             if error.status >= 500:
                 raise SpotifyDown("Spotify is having trouble right now. Please try again in a moment.") from None
             if error.status == 429:
-                reason = error.body.get("reason") if isinstance(error.body, dict) else None
-                fallback = 900 if reason == "QUOTA_EXCEEDED" else 60
-                try:
-                    delay = max(1, int(error.headers.get("Retry-After", fallback)))
-                except ValueError:
-                    delay = fallback
-                delay = min(delay, self.limits["max_spotify_wait_minutes"] * 60)
-                self.blocked_until = time.time() + delay
-                self.state["blocked_until"] = self.blocked_until
-                self.persist()
-                LOG.warning("Spotify 429 (%s), retry after %ss", reason, delay)
-                raise ChatError(f"Spotify is rate-limiting requests. Try again in about "
-                                f"{max(1, (delay + 59) // 60)} min.") from None
+                self.sent["429 rate limited"] += 1
+                delay = self.rate_limited(error, method, path)
+                raise ChatError(f"Spotify is rate-limiting requests. Try again in {format_wait(delay)}.") from None
             if error.status in {403, 404}:
                 raise ChatError("Spotify couldn't complete that. Check that Spotify Premium "
                                 "is connected and your playback device is active.") from None
             raise
-        LOG.info("Spotify %s %s %s -> ok %s", method, path, kwargs.get("query") or "",
-                 json.dumps(result)[:150] if result else "(empty)")
+        if self.rate_strikes:
+            LOG.info("Spotify is answering again after %s rate limit(s) in a row.", self.rate_strikes)
+            self.rate_strikes = 0
+        LOG.info("Spotify %s %s %s -> ok in %s ms %s", method, path, kwargs.get("query") or "",
+                 round((time.monotonic() - began) * 1000), json.dumps(result)[:150] if result else "(empty)")
         if path.startswith("/me/player") and method != "GET":
             self.cache.pop("playback", None)
             self.cache.pop("queue", None)
+            if path.endswith(("/play", "/pause")):
+                self.note_player(is_playing=path.endswith("/play"))
+            elif path.endswith("/volume"):
+                self.last_volume = (int((kwargs.get("query") or {}).get("volume_percent", 0)), time.monotonic())
+                held = (self.player_state or (0, {}))[1]
+                self.note_player(device={**(held.get("device") or {}), "volume_percent": (kwargs.get("query") or {}).get("volume_percent")})
+            elif not path.endswith("/queue"):
+                self.player_state = None             # next and previous change the song, so what is held is no longer true
         return result
 
     def is_staff(self, tags):
@@ -738,12 +844,44 @@ class Bot:
     def playback(self, fresh=False):
         if fresh:
             self.cache.pop("playback", None)
-        return self.cached("playback", 5, lambda: self.sp("/me/player"))
+
+        def fetch():
+            value = self.sp("/me/player")
+            self.player_state = (time.monotonic(), value)
+            if isinstance(value, dict) and (value.get("device") or {}).get("volume_percent") is not None:
+                self.last_volume = (value["device"]["volume_percent"], time.monotonic())
+            return value
+        return self.cached("playback", QUEUE_TTL, fetch)
+
+    def moved_on(self, held):
+        """The player as it was read, with the progress moved on by the clock when a song is playing."""
+        taken, playback = held
+        if not playback.get("is_playing"):
+            return playback
+        return {**playback, "progress_ms": round((playback.get("progress_ms") or 0) + (time.monotonic() - taken) * 1000)}
+
+    def player(self, max_age=30, expect=None):
+        """The player, without asking Spotify again when it was read recently. How far into the song it is comes from the clock, which
+        is close enough for a wait estimate or a queue view, and a new read is made when the song has changed, should have ended, or the
+        last read is too old. expect is the song the queue says is playing."""
+        held = self.player_state
+        if held and time.monotonic() - held[0] < max_age:
+            playback = self.moved_on(held)
+            item = playback.get("item") or {}
+            ended = item.get("duration_ms") and playback.get("progress_ms", 0) >= item["duration_ms"]
+            if (expect is None or item.get("uri") == expect) and not ended:
+                return playback
+        return self.playback(fresh=True)
+
+    def note_player(self, **changes):
+        """Something this bot just did, such as pausing, changes the player, so what is held is updated without asking Spotify."""
+        if self.player_state:
+            self.player_state = (time.monotonic(), {**self.moved_on(self.player_state), **changes})
 
     def playback_queue(self, fresh=False):
         if fresh:
             self.cache.pop("queue", None)
-        data = self.cached("queue", 4, lambda: self.sp("/me/player/queue"))
+        data = self.cached("queue", QUEUE_TTL, lambda: self.sp("/me/player/queue"))
         current = data.get("currently_playing") or {}
         upcoming = [track for track in data.get("queue", []) if track and track.get("uri")]
         return current, upcoming
@@ -919,7 +1057,7 @@ class Bot:
             raise ChatError("I couldn't find a playable Spotify track for that request.")
         if self.is_blocked(track):
             return self.reply("!sr", "blocked", user=user)
-        current, upcoming = self.playback_queue(fresh=True)
+        current, upcoming = self.playback_queue()     # a read from the last few seconds will do, because every add clears it
         self.reconcile(current, upcoming)
         if len(self.state["requests"]) >= 50:
             raise ChatError("The request queue is full. Try again after a few tracks play.")
@@ -940,21 +1078,17 @@ class Bot:
         })
         self.persist()
         reply = self.reply("!sr", "added", song=name, user=user)
-        wait = self.estimate_wait(uri)
+        wait = self.estimate_wait(uri, current, upcoming)
         note = self.reply("!sr", "eta", eta=format_wait(wait)) if wait is not None else ""
         return f"{reply} {note}" if note.strip() else reply
 
-    def estimate_wait(self, uri):
-        """Seconds until this track plays, or None when it can't be worked out. Never raises, because the
-        song is already queued and the viewer should still hear that."""
+    def estimate_wait(self, uri, current, upcoming):
+        """Seconds until this track plays, or None when it can't be worked out. Never raises, because the song is already queued
+        and the viewer should still hear that. It uses the queue as it was just before the add, so it costs Spotify nothing: Spotify
+        puts an added song after the ones people queued before it and ahead of the playlist's own, so what is ahead of it is everything
+        in that list up to the last song someone requested."""
         try:
-            for attempt in range(3):
-                current, upcoming = self.playback_queue(fresh=True)
-                index = next((number for number, item in enumerate(upcoming) if item["uri"] == uri), None)
-                if index is not None:
-                    break
-                time.sleep(0.5)  # Spotify's queue list can trail the add by a moment
-            playback = self.playback(fresh=True)
+            playback = self.player(max_age=60, expect=current.get("uri"))
             item = playback.get("item") or current
             if not item:
                 LOG.info("No wait given: Spotify isn't reporting a current song.")
@@ -963,13 +1097,9 @@ class Bot:
                 LOG.info("No wait given: playback is paused.")
                 return None
             skipped = {row["uri"] for row in self.state["requests"] if row.get("skip")}
-            if index is None:
-                requested = {row["uri"] for row in self.state["requests"]}
-                ahead_tracks = [track for track in upcoming if track["uri"] in requested]
-                LOG.info("The new song isn't in Spotify's queue list yet, so the wait counts the requests ahead of it.")
-            else:
-                ahead_tracks = upcoming[:index]
-            ahead_tracks = [track for track in ahead_tracks if track["uri"] not in skipped and track["uri"] != uri]
+            requested = {row["uri"] for row in self.state["requests"] if not row.get("started") and row["uri"] != uri}
+            last = max((number for number, track in enumerate(upcoming) if track["uri"] in requested), default=-1)
+            ahead_tracks = [track for track in upcoming[:last + 1] if track["uri"] not in skipped and track["uri"] != uri]
             remaining = max(0, item.get("duration_ms", 0) - (playback.get("progress_ms") or 0))
             ahead = sum(track.get("duration_ms", 0) for track in ahead_tracks)
             LOG.info("Wait estimate: %ss left on this song, %s songs ahead, %ss in all.",
@@ -983,7 +1113,7 @@ class Bot:
         """What an overlay shows: the song playing and the ones queued, with who asked for each and how long
         until it plays. Only the chat thread calls this, so Spotify is never used by two threads at once."""
         current, upcoming = self.playback_queue()
-        playback = self.playback()
+        playback = self.player(max_age=60, expect=current.get("uri"))
         self.reconcile(current, upcoming)
         records = self.state["requests"]
         skipped = {row["uri"] for row in records if row.get("skip")}
@@ -1011,20 +1141,53 @@ class Bot:
             wait += track.get("duration_ms", 0) / 1000
         return {"ok": True, "updated": round(time.time()), "now": now, "queue": rows[:25]}
 
+    def requests_lately(self):
+        now = time.monotonic()
+        return sum(1 for when, _ in self.recent if when >= now - BUDGET_WINDOW)
+
+    def busy(self):
+        """True when the bot has made so many Spotify requests lately that the queue view should wait. Chat and the buttons never do."""
+        limit = self.limits["background_budget"]
+        return bool(limit) and self.requests_lately() >= limit
+
     def refresh_feed(self):
-        """Keep the overlay's feed fresh, but only while something is reading it, so a closed overlay costs
-        Spotify nothing."""
+        """Keep the queue the app shows fresh, but only while the app is asking, so a closed app costs Spotify nothing."""
         if self.feed_asked is None:
             return
         moment = time.monotonic()
-        if moment - self.feed_asked > 30 or moment - self.feed_built < 5:
+        reading = moment - self.feed_asked <= FEED_IDLE
+        if reading != self.feed_reading:
+            self.feed_reading = reading
+            if reading:
+                LOG.info("The queue feed is being read by %s, so Spotify is asked for the queue about every %s seconds.",
+                         self.feed_reader or "something", FEED_EVERY)
+            else:
+                LOG.info("Nothing has read the queue feed for %s seconds, so Spotify is no longer asked for it.", FEED_IDLE)
+        if not reading or moment - self.feed_built < FEED_EVERY:
+            return
+        busy = self.busy()
+        if busy != self.feed_paused:
+            self.feed_paused = busy
+            if busy:
+                LOG.info("The queue view is waiting, because the bot has made %s Spotify requests in %s seconds and chat comes first.",
+                         self.requests_lately(), BUDGET_WINDOW)
+            else:
+                LOG.info("The queue view is refreshing again.")
+        if busy:
             return
         self.feed_built = moment
         try:
             self.feed = self.build_feed()
         except (ChatError, ApiError, OSError, ValueError, KeyError, TypeError) as error:
-            LOG.warning("The overlay's queue couldn't be refreshed: %s", error)
-            self.feed = {**self.feed, "ok": False}
+            problem = re.sub(r"[0-9]+", "#", str(error))  # "in about 4 minutes" and "in about 3 minutes" are one problem
+            if problem != self.feed_problem:
+                LOG.warning("The queue couldn't be refreshed: %s", error)
+            self.feed_problem = problem
+            self.feed = {**self.feed, "ok": False, "problem": str(error)}
+            return
+        if self.feed_problem:
+            LOG.info("The queue can be refreshed again.")
+            self.feed_problem = None
 
     def block(self, command, user, argument):
         rows = read_blacklist()
@@ -1087,7 +1250,8 @@ class Bot:
             command, argument = "!sr", message.strip()
         if command not in PERMISSIONS or not self.commands[command]["enabled"]:
             return
-        limiter = (user_id, command)
+        helping = not reward and argument.casefold() == "help"
+        limiter = (user_id, command, helping)  # asking for help must not hold up the request that follows it
         now = time.monotonic()
         if not reward:
             if now - self.cooldown.get(limiter, float("-inf")) < (8 if command == "!sr" else 2):
@@ -1101,6 +1265,12 @@ class Bot:
                 return self.reply("!sr", "too_new", user=user, minutes=self.limits["min_follow_minutes"])
             if not allowed:
                 return f"@{user} you don't have permission to use {self.commands[command]['name']}."
+        if helping:
+            return self.reply(command, "help", user=user, name=self.commands[command]["name"])
+        if command == "!scommands":
+            names = [row["name"] for row in self.commands.values()
+                     if row["enabled"] and self.permissions(tags, row["access"])]
+            return self.reply(command, "list", user=user, commands=", ".join(names))
         if command == "!sr":
             return self.add(user, user_id, argument, limit=self.allowance(tags, reward))
         if command == "!pick":
@@ -1144,7 +1314,7 @@ class Bot:
                 return self.reply(command, "link_only", user=user, url=link)
             return self.reply(command, "playing", user=user, name=playlist.get("name", "Playlist"), url=link)
 
-        current, upcoming = self.playback_queue(fresh=command == "!sremove")
+        current, upcoming = self.playback_queue(fresh=command in {"!sremove", "!sdrop"})
         self.reconcile(current, upcoming)
         records = self.state["requests"]
         if command == "!song":
@@ -1162,9 +1332,11 @@ class Bot:
             self.persist()
             self.skip_check = 0
             return self.reply(command, "removed", user=user, song=record["label"])
-        mine = {row["uri"] for row in records if row["user_id"] == user_id and not row.get("skip")}
         skipped = {row["uri"] for row in records if row.get("skip")}
         visible = [item for item in upcoming if item["uri"] not in skipped]
+        if command == "!sdrop":
+            return self.drop(user, argument, visible)
+        mine = {row["uri"] for row in records if row["user_id"] == user_id and not row.get("skip")}
         if command == "!next":
             if visible:
                 return self.reply(command, "next", user=user, song=track_label(visible[0]))
@@ -1177,6 +1349,70 @@ class Bot:
         summary = " | ".join(f"{i}. {track_label(track)}" for i, track in enumerate(visible[:5], 1))
         return self.reply(command, "queue" if summary else "empty", queue=summary)
 
+    def drop(self, user, argument, visible):
+        """Remove someone else's song, found by its number in the list !queue shows, by who asked for it, by its link or by
+        part of its name. A name that fits several songs removes none of them, because guessing could take out the wrong one."""
+        if not argument:
+            name = self.commands["!sdrop"]["name"]
+            raise ChatError(f"Use {name} followed by @name, a queue number, a song link or part of the song's name.")
+        if re.fullmatch(r"[0-9]{1,3}", argument):
+            number = int(argument)
+            if not 1 <= number <= len(visible):
+                return self.reply("!sdrop", "no_position", user=user, number=number)
+            return self.dropped(user, visible[number - 1]["uri"], track_label(visible[number - 1]))
+        waiting = [row for row in self.state["requests"] if not row.get("started") and not row.get("skip")]
+        mention = argument.startswith("@")
+        target = argument.split()[0].lstrip("@") if mention else argument
+        record = next((row for row in reversed(waiting) if row["user"].casefold() == target.casefold()), None)
+        if record:
+            return self.dropped(user, record["uri"], record["label"])
+        if mention:
+            return self.reply("!sdrop", "no_request", user=user, target=target)
+        songs = {item["uri"]: track_label(item) for item in visible}
+        for row in waiting:  # Spotify only lists the next few songs, so a request further back is added from our own record
+            songs.setdefault(row["uri"], row["label"])
+        matches, target = self.match_songs(argument, songs)
+        if not matches:
+            return self.reply("!sdrop", "no_match", user=user, target=short(target))
+        if len(matches) > 1:
+            numbers = {item["uri"]: number for number, item in enumerate(visible, 1)}
+            shown = " | ".join((f"{numbers[uri]}. " if uri in numbers else "") + short(songs[uri]) for uri in matches[:3])
+            return self.reply("!sdrop", "several", user=user, matches=shown)
+        return self.dropped(user, matches[0], songs[matches[0]])
+
+    def match_songs(self, argument, songs):
+        """(the queued songs that fit a link or part of a name, what to call the thing that was looked for)."""
+        link = external_link(argument)
+        if link and link[0] == "short":
+            link = external_link(resolve_short(argument))
+        if link:
+            service, ident = link
+            if service in {"unsupported", "short"}:
+                raise ChatError("I can't read that link. Try the song's name or its number in the queue.")
+            info = self.cached(("link", service, ident), 3600, lambda: self.link_info(service, ident))
+            heard = link_query(service, info)[1]
+            said = f" {plain(heard)} "
+
+            def named(label):
+                artist, _, title = label.partition(" - ")
+                return all(part and f" {part} " in said for part in (plain(artist), base_title(title)))
+
+            return [uri for uri, label in songs.items() if named(label)], heard
+        ident = track_id(argument)
+        if ident:
+            return [uri for uri in songs if uri == "spotify:track:" + ident], "that link"
+        key = song_key(argument)
+        # Accents and apostrophes are forgiven, but plain() drops other alphabets entirely, so it is only used without them.
+        loose = "" if any(char.isalpha() and ord(char) > 0x2FF for char in argument) else plain(argument)
+        matches = [uri for uri, label in songs.items()
+                   if key in song_key(label) or (loose and f" {loose} " in f" {plain(label)} ")]
+        exact = [uri for uri in matches if key in (song_key(songs[uri]), song_key(songs[uri].partition(" - ")[2]))]
+        return exact or matches, argument
+
+    def dropped(self, user, uri, label):
+        self.remove_song(uri, label)
+        return self.reply("!sdrop", "removed", user=user, song=label)
+
     def remove_song(self, uri, label=""):
         """Take a song out of the queue. Spotify has no way to remove one, so it is marked, and skipped the moment it starts, which
         is how a viewer's own !sremove and a blocked song already work. A song nobody requested gets a mark of its own."""
@@ -1188,15 +1424,15 @@ class Bot:
             self.state["requests"].append({"uri": uri, "label": label or uri, "user": "", "user_id": "", "created": time.time(), "skip": True})
         self.persist()
         self.skip_check = 0
-        self.feed_built = 0.0
+        self.feed_built = float("-inf")
         self.cache.pop("queue", None)
-        LOG.info("Removed from the queue from the app: %s", label or uri)
+        LOG.info("Removed from the queue: %s", label or uri)
 
     def skip_song(self):
         self.sp("/me/player/next", "POST")
         self.cache.pop("playback", None)
         self.cache.pop("queue", None)
-        self.feed_built = 0.0
+        self.feed_built = float("-inf")
         LOG.info("Skipped the current song from the app.")
 
     def run_commands(self):
@@ -1224,6 +1460,74 @@ class Bot:
             elif action == "remove" and isinstance(uri, str) and TRACK_URI.fullmatch(uri):
                 label = command.get("label")
                 self.remove_song(uri, label[:200] if isinstance(label, str) else "")
+
+    def control_token(self):
+        token = self.config.get("control_token")
+        return token if isinstance(token, str) and CONTROL_TOKEN.fullmatch(token) else None
+
+    def request_control(self, action, timeout=8):
+        """Called from the feed's thread for a Stream Deck button. Spotify is only ever used by the chat thread, so the press is
+        handed over and this waits for the answer. Returns the HTTP status to send back and a sentence about what happened."""
+        if self.controls.qsize() >= 10:
+            return 429, "Too many button presses are waiting."
+        job = {"event": threading.Event(), "status": 200, "message": ""}
+        self.controls.put((action, job))
+        self.poke()
+        if not job["event"].wait(timeout):
+            return 504, "The bot was busy and did not get to that press."
+        return job["status"], job["message"]
+
+    def run_controls(self):
+        while True:
+            try:
+                action, job = self.controls.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                job["message"] = self.control(action)
+            except ChatError as error:
+                job["status"], job["message"] = (429 if time.time() < self.blocked_until else 502), str(error)
+            except (ApiError, OSError, ValueError) as error:
+                LOG.warning("Stream Deck button %s failed: %s", action, error, exc_info=True)
+                job["status"], job["message"] = 502, "Spotify didn't take that."
+            LOG.info("Stream Deck button %s -> %s %s", action, job["status"], job["message"])
+            job["event"].set()
+
+    def deck_status(self):
+        """What a Stream Deck key shows: how long Spotify has the bot waiting, and the volume last known. It is worked out from what the
+        bot already holds, so asking for it costs Spotify nothing and it is safe to ask every few seconds."""
+        shown = self.last_volume and time.monotonic() - self.last_volume[1] < VOLUME_SHOWN
+        return {"waiting": max(0, int(self.blocked_until - time.time())), "volume": self.last_volume[0] if shown else None}
+
+    def control(self, action):
+        """Do what a Stream Deck button asked, through the same Spotify wait as everything else."""
+        if action == "volume":                      # only to learn the volume, so a key can show it before anything is pressed
+            volume = (self.player(max_age=60).get("device") or {}).get("volume_percent")
+            if volume is None:
+                raise ChatError("Spotify hasn't reported a volume for the current device.")
+            self.last_volume = (volume, time.monotonic())
+            return f"Volume {volume}%."
+        if action in {"next", "previous"}:
+            self.sp("/me/player/" + action, "POST")
+            self.feed_built = float("-inf")
+            return "Skipped to the next song." if action == "next" else "Went back."
+        if action == "playpause":
+            action = "pause" if self.player(max_age=10).get("is_playing") else "play"
+        if action in {"play", "pause"}:
+            self.sp("/me/player/" + action, "PUT")
+            return "Playing." if action == "play" else "Paused."
+        step = self.limits["volume_step"] * (1 if action == "volume-up" else -1)
+        if self.volume_known and time.monotonic() - self.volume_known[1] < VOLUME_MEMORY:
+            volume = self.volume_known[0]
+        else:
+            volume = (self.player(max_age=10).get("device") or {}).get("volume_percent")
+            if volume is None:
+                raise ChatError("Spotify hasn't reported a volume for the current device.")
+        wanted = max(0, min(100, volume + step))
+        if wanted != volume:
+            self.sp("/me/player/volume", "PUT", query={"volume_percent": wanted})
+        self.volume_known = (wanted, time.monotonic())
+        return f"Volume {wanted}%."
 
     def check_removals(self):
         if time.monotonic() < self.skip_check or time.time() < self.blocked_until:
@@ -1274,27 +1578,66 @@ def fetch_queue(port, timeout=3):
 
 
 def start_feed(bot, port):
-    """Serve /queue.json on this computer only, for the song request overlay. Returns the server, or None
-    when it is turned off or the port is taken, because chat requests matter more than the overlay."""
+    """Serve /queue.json on this computer only, for the app's Queue tab. Returns the server, or None
+    when it is turned off or the port is taken, because chat requests matter more than the tab."""
     class Feed(BaseHTTPRequestHandler):
+        refused = refused_press = float("-inf")  # monotonic time can be small just after a computer starts, so never start from 0
+
         def headers_out(self, status, length=0):
             self.send_response(status)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Private-Network", "true")
-            self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(length))
 
-        def do_OPTIONS(self):
-            self.headers_out(204)
+        def answer(self, status, text, extra=()):
+            body = json.dumps({"ok": status == 200, "message": text, **bot.deck_status()}).encode("utf-8")
+            self.headers_out(status, len(body))
+            for name, value in extra:
+                self.send_header(name, value)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
             self.end_headers()
+            self.wfile.write(body)
 
-        def do_GET(self):
-            if self.path.split("?")[0] != "/queue.json":
+        def control(self, parts):
+            """A Stream Deck button: /control/<the secret in the button's address>/<what to do>."""
+            token = bot.control_token()
+            if not token or len(parts) != 4 or not hmac.compare_digest(parts[2].encode(), token.encode()) or parts[3] not in CONTROLS + ("status",):
+                if time.monotonic() - Feed.refused_press > 60:
+                    Feed.refused_press = time.monotonic()
+                    LOG.warning("A button press was refused because its address was wrong or its action unknown (%s). "
+                                "Copy the addresses again from the Stream Deck tab.", "no secret set yet" if not token else parts[-1][:20])
                 self.headers_out(404)
                 self.end_headers()
                 return
-            bot.feed_asked = time.monotonic()
+            if parts[3] == "status":                # worked out from what the bot holds, so no Spotify request and no log line
+                self.answer(200, "")
+                return
+            status, text = bot.request_control(parts[3])
+            self.answer(status, text, [("Retry-After", str(max(1, int(bot.blocked_until - time.time()))))] if status == 429 and bot.blocked_until > time.time() else [])
+
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            parts = path.split("/")
+            if path != "/queue.json" and not (len(parts) > 1 and parts[1] == "control"):
+                self.headers_out(404)
+                self.end_headers()
+                return
+            if self.headers.get("Origin") or self.headers.get("Host", "").split(":")[0] not in {"127.0.0.1", "localhost"}:
+                # The app asks directly. A web page, such as an OBS browser source, sends an Origin and is not served.
+                if time.monotonic() - Feed.refused > 60:
+                    Feed.refused = time.monotonic()
+                    LOG.warning("The queue feed refused a browser (%s, from %s). It is for the app only now.",
+                                self.headers.get("User-Agent", "unknown")[:80], self.headers.get("Origin") or self.headers.get("Host"))
+                self.headers_out(403)
+                self.end_headers()
+                return
+            if parts[1] == "control":
+                self.control(parts)
+                return
+            now = time.monotonic()
+            if bot.feed_asked is None or now - bot.feed_asked > FEED_IDLE:
+                bot.feed = {"ok": False, "now": None, "queue": []}  # whatever is held is old, so the app waits for a fresh one
+                bot.feed_reader = self.headers.get("User-Agent", "")[:60]
+            bot.feed_asked = now
             body = json.dumps(bot.feed).encode("utf-8")
             self.headers_out(200, len(body))
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -1313,7 +1656,7 @@ def start_feed(bot, port):
         return None
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    LOG.info("Overlay queue feed: http://127.0.0.1:%s/queue.json", server.server_address[1])
+    LOG.info("Queue feed for the app: http://127.0.0.1:%s/queue.json (this computer only, and not for browsers)", server.server_address[1])
     return server
 
 
@@ -1332,7 +1675,16 @@ def serve_chat(bot, stopped=None, tasks=None, status=None, feed=True):
     stopped = stopped or threading.Event()
     status = status or (lambda state, detail="": None)
     line_open = []
-    LOG.info("Song Requests %s", updater.read_version(ROOT))
+    LOG.info("Song Requests %s on Python %s, %s, in %s", updater.read_version(ROOT), platform.python_version(),
+             platform.platform(), ROOT)
+    LOG.info("Settings: %s", ", ".join(f"{key}={value}" for key, value in bot.limits.items()))
+    LOG.info("Commands on: %s. Off: %s. Channel Points reward: %s. Requests %s. Waiting in the bot's list: %s.",
+             ", ".join(row["name"] for row in bot.commands.values() if row["enabled"]) or "none",
+             ", ".join(row["name"] for row in bot.commands.values() if not row["enabled"]) or "none",
+             "set" if bot.config.get("reward_id") else "not used", "on" if bot.state["enabled"] else "off",
+             sum(1 for row in bot.state["requests"] if not row.get("started")))
+    if bot.blocked_until > time.time():
+        LOG.warning("Spotify had asked the bot to wait, and it still has %s to go.", format_wait(bot.blocked_until - time.time()))
     if feed:
         start_feed(bot, feed_port(bot.config))
     identity = bot.identity
@@ -1346,6 +1698,12 @@ def serve_chat(bot, stopped=None, tasks=None, status=None, feed=True):
                 connection.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
+    def wake():
+        try:
+            events.put_nowait(None)         # nothing to say, only to end the one second wait so a button press is done at once
+        except queue.Full:
+            pass
+    bot.poke = wake
 
     def handle_events():
         while not stopped.is_set():
@@ -1362,6 +1720,10 @@ def serve_chat(bot, stopped=None, tasks=None, status=None, feed=True):
                 bot.reload_settings()
             except Exception as error:
                 LOG.warning("Couldn't reload settings: %s", error)
+            try:
+                bot.run_controls()
+            except Exception as error:
+                LOG.warning("Couldn't do what a Stream Deck button asked: %s", error)
             try:
                 bot.run_commands()
             except Exception as error:
@@ -1466,9 +1828,19 @@ def serve_chat(bot, stopped=None, tasks=None, status=None, feed=True):
     worker.join(timeout=10)
 
 
+def saved_wait():
+    """Seconds left of a wait the bot is serving because Spotify rate-limited it, 0 when there is none. The bot keeps it in its
+    state file, and this only reads it, because the bot is a separate program that may be writing that file."""
+    try:
+        return max(0.0, float(read_json(ROOT / "request-state.json", {}).get("blocked_until", 0)) - time.time())
+    except (ValueError, TypeError, OSError, AttributeError):
+        return 0.0
+
+
 def block_links(spotify, links, say=print):
     """Add pasted Spotify track links to the blocked list. Needs only the Spotify sign-in, so the app can
-    run it while the bot is running, and the bot reads the list afresh for every request."""
+    run it while the bot is running, and the bot reads the list afresh for every request. It stops asking Spotify
+    while the bot is waiting out a rate limit, and when Spotify rate-limits it, because those requests count too."""
     rows = read_blacklist()
     for link in links:
         try:
@@ -1476,9 +1848,23 @@ def block_links(spotify, links, say=print):
         except ChatError:
             say(f"Not a Spotify track link: {link.strip()[:80]}")
             continue
+        left = saved_wait()
+        if left:
+            say(f"Spotify has asked the bot to wait {format_wait(left)}, so the rest weren't looked up. Try again after that.")
+            LOG.warning("Blocking links stopped: Spotify has asked for a wait and %s is left.", format_wait(left))
+            break
         try:
             track = spotify.api(f"{SPOTIFY}/tracks/{ident}")
-        except (ApiError, OSError) as error:
+        except ApiError as error:
+            if error.status == 429:
+                told = retry_after(error.headers) or 60
+                say(f"Spotify is rate-limiting requests, so the rest weren't looked up. Try again in {format_wait(told)}.")
+                LOG.warning("Blocking links stopped: Spotify rate-limited the lookup and asked for %s.",
+                            f"{told}s" if retry_after(error.headers) else "no particular time")
+                break
+            say(f"Spotify couldn't look that one up ({error}).")
+            continue
+        except OSError as error:
             say(f"Spotify couldn't look that one up ({error}).")
             continue
         label = track_label(track)

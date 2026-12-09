@@ -8,6 +8,7 @@ You need Node.js 18 or newer for the tests, and Python 3 (or any static file ser
 
 ```sh
 npm test                          # every check in the repo
+npm run test:changed              # only what you have changed since origin/main, picked from the files (see scripts/changed-suites.js)
 node scripts/test-all.js counter  # just one overlay (the kit's checks always run)
 node scripts/test-all.js song-requests  # just the song request bot, which needs Python 3.9 or newer
 node scripts/test-all.js stream-machine  # just Stream Machine, which needs the same
@@ -55,7 +56,7 @@ The presets are defined once, in [`kit/src/presets.js`](kit/src/presets.js), and
 
 ## Pull requests
 
-Every pull request runs `npm test` on Node 18, 20 and 22, which is the same command you run locally, so a green check means the whole repository still passes. If a check fails, the log shows which overlay and which test, and `node scripts/test-all.js <overlay>` reproduces it on its own. A change to a style preset also needs `npm run check-contrast` to pass, and that is part of `npm test`.
+Every pull request runs the checks it can affect on Node 18, 20 and 22, chosen from the files it changes by `scripts/changed-suites.js`, which `npm run test:changed` also uses. A change to the song request bot runs the bot's tests and not the overlays', and a change to one overlay runs that overlay and its browser checks. Anything shared, such as the kit, the scripts or the package files, and anything the script does not recognise, runs everything, and so does every push to `main`, which catches anything a change reached that was not expected. To add a kind of file that needs no checks, or a tool with a suite of its own, edit the lists at the top of that script and add a case to `scripts/test-changed-suites.js`. If a check fails, the log shows which overlay and which test, and `node scripts/test-all.js <overlay>` reproduces it on its own. A change to a style preset also needs `npm run check-contrast` to pass, and that is part of `npm test`.
 
 ## Licence
 

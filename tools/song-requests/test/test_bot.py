@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -200,6 +201,61 @@ class BlockedSongTests(BotCase):
         self.assertIn("Already blocked", printed.getvalue())
 
 
+class BlockLinksWaitTests(BotCase):
+    def links(self, *numbers):
+        return [f"https://open.spotify.com/track/{number:022d}" for number in numbers]
+
+    def block(self, spotify, links):
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed), self.assertLogs("song-requests", "WARNING") as seen:
+            sr.LOG.warning("(keeps assertLogs happy when nothing is logged)")
+            sr.block_links(spotify, links)
+        return printed.getvalue(), "\n".join(seen.output)
+
+    def wait(self, seconds):
+        (self.folder / "request-state.json").write_text(json.dumps({"blocked_until": time.time() + seconds}))
+
+    def test_nothing_is_looked_up_while_the_bot_is_waiting(self):
+        looked = []
+        spotify = FakeSpotify()
+        spotify.api = lambda url, **_k: looked.append(url) or {}
+        self.wait(2000)
+        said, log = self.block(spotify, self.links(1, 2))
+        self.assertEqual(looked, [])
+        self.assertEqual(sr.read_blacklist(), [])
+        self.assertIn("33 minutes", said)
+        self.assertIn("Blocking links stopped", log)
+
+    def test_a_finished_wait_does_not_stop_it(self):
+        self.wait(-5)
+        said, _ = self.block(FakeSpotify(), self.links(1))
+        self.assertIn("Blocked:", said)
+        self.assertEqual(len(sr.read_blacklist()), 1)
+
+    def test_no_state_file_or_a_broken_one_does_not_stop_it(self):
+        self.assertEqual(sr.saved_wait(), 0.0)
+        (self.folder / "request-state.json").write_text("{not json")
+        self.assertEqual(sr.saved_wait(), 0.0)
+        (self.folder / "request-state.json").write_text(json.dumps({"blocked_until": "soon"}))
+        self.assertEqual(sr.saved_wait(), 0.0)
+
+    def test_a_rate_limit_while_blocking_stops_the_rest_and_keeps_what_was_done(self):
+        spotify = FakeSpotify()
+        real, calls = spotify.api, []
+
+        def api(url, **kwargs):
+            calls.append(url)
+            if len(calls) == 2:
+                raise sr.ApiError(429, {"Retry-After": "600"}, {})
+            return real(url, **kwargs)
+        spotify.api = api
+        said, log = self.block(spotify, self.links(1, 2, 3))
+        self.assertEqual(len(calls), 2)                    # the third link was never asked about
+        self.assertEqual(len(sr.read_blacklist()), 1)      # and the first one is kept
+        self.assertIn("10 minutes", said)
+        self.assertIn("600s", log)
+
+
 class ChoiceTests(BotCase):
     def test_a_vague_name_offers_choices_and_pick_queues_the_one_chosen(self):
         spotify = FakeSpotify([track(1, "A", "Animals"), track(2, "B", "Animals (Remix)"), track(3, "C", "Animal")])
@@ -225,6 +281,458 @@ class ChoiceTests(BotCase):
 
     def test_pick_with_nothing_to_pick_says_so(self):
         self.assertTrue(self.say(self.bot(), "7", "!pick 1"))
+
+
+class Counting(FakeSpotify):
+    """A fake Spotify that remembers every request it was asked."""
+
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def api(self, url, method="GET", query=None, **kwargs):
+        self.calls.append((method, url.replace(sr.SPOTIFY, "")))
+        return super().api(url, method, query, **kwargs)
+
+    def count(self, method, path):
+        return self.calls.count((method, path))
+
+
+class Clock:
+    """Stands in for time.monotonic, so a test can let a minute pass without waiting."""
+
+    def __init__(self, test):
+        self.now = time.monotonic()
+        patcher = unittest.mock.patch("time.monotonic", lambda: self.now)
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+    def pass_seconds(self, seconds):
+        self.now += seconds
+
+
+class RequestCostTests(BotCase):
+    def test_a_request_costs_at_most_four_spotify_requests(self):
+        spotify = Counting()
+        bot = self.bot(spotify)
+        self.assertIn("added", self.say(bot, "7", "!sr some song"))
+        self.assertLessEqual(len(spotify.calls), 4)           # the search, the queue, the add and the player
+
+    def test_the_wait_is_worked_out_without_asking_again_after_the_add(self):
+        spotify = Counting()
+        bot = self.bot(spotify, max_pending_requests=5)
+        self.say(bot, "7", "!sr first")
+        self.say(bot, "8", "!sr second")
+        spotify.calls.clear()
+        answer = self.say(bot, "9", "!sr third")
+        self.assertIn("10 minutes", answer)                   # 200s left, plus two songs of 200s each
+        add = spotify.calls.index(("POST", "/me/player/queue"))
+        self.assertEqual([call for call in spotify.calls[add:] if call[0] == "GET"], [])
+
+    def test_a_song_the_streamer_queued_before_a_request_is_counted(self):
+        spotify = Counting()
+        bot = self.bot(spotify, max_pending_requests=5)
+        self.say(bot, "7", "!sr first")
+        spotify.queue.insert(0, track(77, "Own", "Pick"))     # queued by hand, ahead of the request
+        answer = self.say(bot, "8", "!sr second")
+        self.assertIn("10 minutes", answer)
+
+    def test_information_commands_share_a_read_for_a_few_seconds(self):
+        spotify = Counting()
+        clock = Clock(self)
+        bot = self.bot(spotify)
+        for command in ("!song", "!queue", "!next", "!pos"):
+            self.say(bot, "9", command, mod="1")
+            clock.pass_seconds(2)
+        self.assertEqual(spotify.count("GET", "/me/player/queue"), 1)
+        clock.pass_seconds(sr.QUEUE_TTL)
+        self.say(bot, "9", "!queue", mod="1")
+        self.assertEqual(spotify.count("GET", "/me/player/queue"), 2)
+
+
+class PlayerClockTests(BotCase):
+    def read(self, spotify):
+        bot = self.bot(spotify)
+        bot.playback(fresh=True)
+        return bot
+
+    def test_progress_moves_on_with_the_clock_and_nothing_is_asked(self):
+        spotify, clock = Counting(), None
+        clock = Clock(self)
+        bot = self.read(spotify)
+        clock.pass_seconds(30)
+        self.assertEqual(bot.player(max_age=60)["progress_ms"], 30000)
+        self.assertEqual(spotify.count("GET", "/me/player"), 1)
+
+    def test_an_old_read_is_replaced(self):
+        spotify, clock = Counting(), None
+        clock = Clock(self)
+        bot = self.read(spotify)
+        clock.pass_seconds(61)
+        bot.player(max_age=60)
+        self.assertEqual(spotify.count("GET", "/me/player"), 2)
+
+    def test_a_different_song_in_the_queue_means_a_new_read(self):
+        spotify = Counting()
+        bot = self.read(spotify)
+        bot.player(max_age=60, expect=spotify.playing["uri"])
+        self.assertEqual(spotify.count("GET", "/me/player"), 1)
+        bot.player(max_age=60, expect=track(99)["uri"])
+        self.assertEqual(spotify.count("GET", "/me/player"), 2)
+
+    def test_a_song_that_should_have_ended_means_a_new_read(self):
+        spotify = Counting()
+        clock = Clock(self)
+        bot = self.read(spotify)
+        clock.pass_seconds(201)                                # the song is 200 seconds long
+        bot.player(max_age=600)
+        self.assertEqual(spotify.count("GET", "/me/player"), 2)
+
+    def test_pausing_and_playing_from_chat_update_it_without_asking(self):
+        spotify = Counting()
+        bot = self.read(spotify)
+        self.say(bot, "9", "!spause", mod="1")
+        self.assertFalse(bot.player()["is_playing"])
+        self.say(bot, "9", "!splay", mod="1")
+        self.assertTrue(bot.player()["is_playing"])
+        self.assertEqual(spotify.count("GET", "/me/player"), 1)
+
+    def test_skipping_forgets_it_but_adding_a_song_does_not(self):
+        spotify = Counting()
+        bot = self.read(spotify)
+        self.say(bot, "7", "!sr some song")
+        self.assertIsNotNone(bot.player_state)
+        self.say(bot, "9", "!snext", mod="1")
+        self.assertIsNone(bot.player_state)
+
+    def test_a_paused_song_does_not_move_on(self):
+        spotify = Counting()
+        clock = Clock(self)
+        bot = self.read(spotify)
+        self.say(bot, "9", "!spause", mod="1")
+        clock.pass_seconds(40)
+        self.assertEqual(bot.player(max_age=60)["progress_ms"], 0)
+
+
+class QueueViewCostTests(BotCase):
+    def view(self, bot):
+        bot.feed_asked = time.monotonic()
+        bot.refresh_feed()
+
+    def test_the_player_is_read_once_a_minute_and_the_queue_every_time(self):
+        spotify = Counting()
+        clock = Clock(self)
+        bot = self.bot(spotify)
+        for _ in range(3):
+            self.view(bot)
+            clock.pass_seconds(sr.FEED_EVERY + 1)           # a clock's float can fall a hair short of exactly twenty seconds
+        self.assertEqual(spotify.count("GET", "/me/player/queue"), 3)
+        self.assertEqual(spotify.count("GET", "/me/player"), 1)
+
+    def test_the_view_waits_while_chat_is_busy_and_then_carries_on(self):
+        spotify = Counting()
+        clock = Clock(self)
+        bot = self.bot(spotify, background_budget=5)
+        self.view(bot)
+        for _ in range(6):
+            bot.count_request("POST", "/me/player/queue")        # a burst of chat requests
+        clock.pass_seconds(sr.FEED_EVERY + 1)
+        before = len(spotify.calls)
+        with self.assertLogs("song-requests", "INFO") as seen:
+            self.view(bot)
+            self.view(bot)
+        self.assertEqual(len(spotify.calls), before)
+        self.assertEqual(len([line for line in seen.output if "queue view is waiting" in line]), 1)   # said once
+        clock.pass_seconds(sr.BUDGET_WINDOW + 1)
+        with self.assertLogs("song-requests", "INFO") as seen:
+            self.view(bot)
+        self.assertGreater(len(spotify.calls), before)
+        self.assertIn("refreshing again", "\n".join(seen.output))
+
+    def test_a_budget_of_zero_never_holds_the_view_back(self):
+        spotify = Counting()
+        clock = Clock(self)
+        bot = self.bot(spotify, background_budget=0)
+        for _ in range(50):
+            bot.count_request("GET", "/me/player")
+        self.view(bot)
+        clock.pass_seconds(sr.FEED_EVERY + 1)
+        self.view(bot)
+        self.assertGreaterEqual(spotify.count("GET", "/me/player/queue"), 2)
+
+    def test_chat_commands_are_never_held_back_by_the_budget(self):
+        spotify = Counting()
+        bot = self.bot(spotify, background_budget=1)
+        for _ in range(5):
+            bot.count_request("GET", "/me/player")
+        self.assertIn("added", self.say(bot, "7", "!sr some song"))
+
+    def test_the_budget_has_sensible_limits(self):
+        self.assertEqual(sr.limit_settings({})["background_budget"], 12)
+        for bad in (-1, 301, "12"):
+            with self.assertRaises(ValueError):
+                sr.limit_settings({"limits": {"background_budget": bad}})
+
+
+class BeforeTheLimitTests(BotCase):
+    def test_a_rate_limit_says_how_much_the_bot_had_asked_just_before(self):
+        bot = self.bot()
+        for _ in range(3):
+            bot.cache.clear()
+            self.say(bot, "9", "!song", mod="1")
+        self.spotify.api = lambda *a, **k: (_ for _ in ()).throw(sr.ApiError(429, {"Retry-After": "60"}, {}))
+        bot.cache.clear()
+        with self.assertLogs("song-requests", "WARNING") as seen:
+            self.say(bot, "9", "!song", mod="1")
+        line = next(line for line in seen.output if "Including the refused one" in line)
+        self.assertRegex(line, r"asked Spotify \d+ times in the 30 seconds before, and \d+ times in the 5 minutes before")
+        self.assertIn("GET /me/player", line)
+        self.assertIn("developer account", line)
+
+    def test_only_the_last_five_minutes_are_counted(self):
+        bot = self.bot()
+        self.say(bot, "9", "!song", mod="1")
+        bot.recent = sr.collections.deque((when - 400, label) for when, label in bot.recent)
+        bot.cache.clear()
+        self.say(bot, "9", "!queue", mod="1")     # asking again drops what is older than five minutes
+        self.assertTrue(all(when > time.monotonic() - 300 for when, _ in bot.recent))
+
+
+class FeedWaitTests(BotCase):
+    def test_a_wait_counting_down_is_logged_once(self):
+        bot = self.bot()
+        bot.feed_asked = time.monotonic()
+        with self.assertLogs("song-requests", "WARNING") as seen:
+            for minutes in (4, 3, 2):
+                bot.blocked_until = time.time() + minutes * 60
+                bot.feed_built = float("-inf")
+                bot.refresh_feed()
+        self.assertEqual(len([line for line in seen.output if "couldn't be refreshed" in line]), 1)
+        self.assertIn("2 minutes", bot.feed["problem"])    # the app still shows the time that is left
+
+    def test_a_different_problem_is_logged_again(self):
+        bot = self.bot()
+        bot.feed_asked = time.monotonic()
+        with self.assertLogs("song-requests", "WARNING") as seen, unittest.mock.patch("time.sleep"):
+            bot.blocked_until = time.time() + 240
+            bot.refresh_feed()
+            bot.blocked_until, bot.feed_built = 0, float("-inf")
+            self.spotify.api = lambda *a, **k: (_ for _ in ()).throw(sr.ApiError(503))
+            bot.refresh_feed()
+        self.assertEqual(len([line for line in seen.output if "couldn't be refreshed" in line]), 2)
+
+
+class RateLimitTests(BotCase):
+    BODY = {"error": {"status": 429, "message": "Too many requests", "reason": "QUOTA_EXCEEDED"}}
+
+    def limited(self, headers=None, **limits):
+        bot = self.bot(**limits)
+        self.calls = 0
+
+        def refuse(*_a, **_k):
+            self.calls += 1
+            raise sr.ApiError(429, headers or {}, self.BODY)
+        self.spotify.api = refuse
+        return bot
+
+    def wait(self, bot):
+        return round(bot.blocked_until - time.time())
+
+    def test_spotifys_own_wait_is_honoured_in_full(self):
+        bot = self.limited({"Retry-After": "7200"})
+        with self.assertLogs("song-requests", "WARNING") as seen:
+            answer = self.say(bot, "9", "!song", mod="1")
+        self.assertIn("2 hours", answer)
+        self.assertAlmostEqual(self.wait(bot), 7200, delta=3)
+        log = "\n".join(seen.output)
+        self.assertIn("QUOTA_EXCEEDED", log)
+        self.assertIn("7200s", log)
+        self.assertIn("Retry-After", log)
+
+    def test_nothing_is_sent_to_spotify_while_waiting(self):
+        bot = self.limited({"Retry-After": "600"})
+        with self.assertLogs("song-requests", "WARNING"):
+            self.say(bot, "9", "!song", mod="1")
+        for _ in range(5):
+            self.assertIn("rate-limiting", self.say(bot, "9", "!queue", mod="1"))
+        self.assertEqual(self.calls, 1)
+
+    def test_a_wait_with_no_time_given_doubles_each_time_up_to_an_hour(self):
+        bot = self.limited()
+        waits = []
+        for _ in range(6):
+            bot.blocked_until = 0
+            with self.assertLogs("song-requests", "WARNING"):
+                self.say(bot, "9", "!song", mod="1")
+            waits.append(round(self.wait(bot) / 60))
+        self.assertEqual(waits, [5, 10, 20, 40, 60, 60])
+
+    def test_a_good_answer_ends_the_run_of_rate_limits(self):
+        bot = self.limited()
+        for _ in range(2):
+            bot.blocked_until = 0
+            with self.assertLogs("song-requests", "WARNING"):
+                self.say(bot, "9", "!song", mod="1")
+        bot.blocked_until, self.spotify.api = 0, FakeSpotify().api
+        with self.assertLogs("song-requests", "INFO") as seen:
+            self.say(bot, "9", "!song", mod="1")
+        self.assertIn("answering again after 2", "\n".join(seen.output))
+        self.assertEqual(bot.rate_strikes, 0)
+
+    def test_a_wait_survives_a_restart(self):
+        bot = self.limited({"Retry-After": "7200"})
+        with self.assertLogs("song-requests", "WARNING"):
+            self.say(bot, "9", "!song", mod="1")
+        again = sr.Bot(bot.config, FakeSpotify(), FakeTwitch(), bot.identity)
+        self.assertAlmostEqual(again.blocked_until - time.time(), 7200, delta=3)
+
+    def test_the_rate_limit_note_without_the_nested_reason_still_waits(self):
+        bot = self.bot()
+        self.spotify.api = lambda *a, **k: (_ for _ in ()).throw(sr.ApiError(429, {"Retry-After": "90"}, {}))
+        with self.assertLogs("song-requests", "WARNING"):
+            self.say(bot, "9", "!song", mod="1")
+        self.assertAlmostEqual(self.wait(bot), 90, delta=3)
+
+
+class LoggingTests(BotCase):
+    def test_spotify_requests_are_counted_each_minute(self):
+        bot = self.bot()
+        self.say(bot, "9", "!song", mod="1")
+        bot.sent_since -= 61
+        bot.cache.clear()
+        with self.assertLogs("song-requests", "INFO") as seen:
+            self.say(bot, "9", "!queue", mod="1")
+        line = next(line for line in seen.output if "times in the last minute" in line)
+        self.assertIn("GET /me/player", line)
+
+    def test_each_spotify_answer_says_how_long_it_took(self):
+        with self.assertLogs("song-requests", "INFO") as seen:
+            self.say(self.bot(), "9", "!song", mod="1")
+        self.assertTrue(any("-> ok in " in line and " ms" in line for line in seen.output))
+
+
+class DropTests(BotCase):
+    def queued(self):
+        bot = self.bot()
+        self.accepted(bot, "7", 2)
+        self.accepted(bot, "8", 1)
+        return bot
+
+    def skipped(self, bot):
+        return [bool(row.get("skip")) for row in bot.state["requests"]]
+
+    def test_a_mod_removes_the_named_persons_latest_request(self):
+        bot = self.queued()
+        self.assertIn("removed", self.say(bot, "9", "!sdrop @Viewer7", mod="1"))
+        self.assertEqual(self.skipped(bot), [False, True, False])
+
+    def test_the_broadcaster_removes_a_song_by_its_number(self):
+        bot = self.queued()
+        self.assertIn("removed", self.say(bot, CHANNEL_ID, "!sdrop 3"))
+        self.assertEqual(self.skipped(bot), [False, False, True])
+
+    def test_a_song_nobody_requested_can_be_removed_by_its_number(self):
+        spotify = FakeSpotify()
+        spotify.queue.append(track(5))
+        bot = self.bot(spotify)
+        self.say(bot, "9", "!sdrop 1", mod="1")
+        self.assertEqual([(row["uri"], row["skip"]) for row in bot.state["requests"]], [(track(5)["uri"], True)])
+
+    def test_viewers_vips_and_subs_cannot_use_it(self):
+        bot = self.queued()
+        for badges in ("", "vip/1", "subscriber/1"):
+            self.assertIn("permission", self.say(bot, "8", "!sdrop viewer7", badges=badges))
+        self.assertEqual(self.skipped(bot), [False, False, False])
+
+    def test_nothing_is_removed_when_there_is_no_match(self):
+        bot = self.queued()
+        self.assertIn("no pending request", self.say(bot, "9", "!sdrop @nobody", mod="1"))
+        self.assertIn("nothing waiting matches", self.say(bot, "9", "!sdrop nobody", mod="1"))
+        self.assertIn("no song at number", self.say(bot, "9", "!sdrop 0", mod="1"))
+        self.assertIn("no song at number", self.say(bot, "9", "!sdrop 4", mod="1"))
+        self.assertIn("followed by", self.say(bot, "9", "!sdrop", mod="1"))
+        self.assertEqual(self.skipped(bot), [False, False, False])
+
+
+class DropBySongTests(BotCase):
+    def setUp(self):
+        super().setUp()
+        self.spotify_queue = FakeSpotify()
+        self.spotify_queue.queue = [track(1, "Kesha", "Animals"), track(2, "Adele", "Hello"),
+                                    track(3, "The Beatles", "Hello Goodbye"), track(4, "Beyonc\u00e9", "Halo"),
+                                    track(5, "\u7c73\u6d25\u7384\u5e2b", "\u611f\u96fb")]
+        self.dropper = self.bot(self.spotify_queue)
+
+    def drop(self, what):
+        answer = self.say(self.dropper, "9", "!sdrop " + what, mod="1")
+        return answer, [int(row["uri"][-22:]) for row in self.dropper.state["requests"] if row.get("skip")]
+
+    def test_part_of_a_name_removes_the_one_song_it_fits(self):
+        self.assertEqual(self.drop("anim")[1], [1])
+
+    def test_an_exact_title_wins_over_a_longer_one(self):
+        self.assertEqual(self.drop("hello")[1], [2])
+
+    def test_a_name_that_fits_several_songs_removes_none(self):
+        answer, removed = self.drop("hel")
+        self.assertIn("2. Adele - Hello", answer)
+        self.assertIn("3. The Beatles", answer)
+        self.assertEqual(removed, [])
+
+    def test_accents_are_forgiven_and_other_alphabets_still_match(self):
+        self.assertEqual(self.drop("beyonce halo")[1], [4])
+        self.assertEqual(self.drop("\u611f\u96fb")[1], [4, 5])
+
+    def test_punctuation_alone_matches_nothing(self):
+        self.assertEqual(self.drop("???")[1], [])
+
+    def test_a_spotify_link_removes_that_track(self):
+        self.assertEqual(self.drop(f"https://open.spotify.com/track/{3:022d}?si=x")[1], [3])
+
+    def test_a_link_to_a_song_that_is_not_waiting_removes_nothing(self):
+        answer, removed = self.drop(f"https://open.spotify.com/track/{77:022d}")
+        self.assertIn("nothing waiting matches", answer)
+        self.assertEqual(removed, [])
+
+    def test_a_link_from_another_service_is_matched_by_artist_and_title(self):
+        self.dropper.youtube_info = lambda _video: {"title": "Kesha - Animals (Official Video)", "author_name": "Kesha"}
+        self.assertEqual(self.drop("https://youtu.be/abcdefghijk")[1], [1])
+
+    def test_a_link_we_cannot_read_says_so(self):
+        answer, removed = self.drop("https://tidal.com/track/1")
+        self.assertIn("can't read", answer)
+        self.assertEqual(removed, [])
+
+
+class HelpTests(BotCase):
+    def test_a_viewer_is_only_told_about_commands_they_can_use(self):
+        answer = self.say(self.bot(), "7", "!scommands")
+        self.assertIn("!sr", answer)
+        self.assertNotIn("!sdrop", answer)
+        self.assertNotIn("!sremove", answer)
+
+    def test_a_mod_is_told_about_every_command(self):
+        answer = self.say(self.bot(), "9", "!scommands", mod="1")
+        for command in sr.PERMISSIONS:
+            self.assertIn(command, answer)
+
+    def test_every_command_explains_itself_and_does_nothing_else(self):
+        spotify = FakeSpotify()
+        bot = self.bot(spotify)
+        for command in sr.PERMISSIONS:
+            answer = self.say(bot, "9", command + " HELP", mod="1")
+            self.assertIn(command, answer)
+            self.assertTrue(answer.startswith("@viewer9 "))
+        self.assertEqual((spotify.queue, bot.state["requests"], bot.state["enabled"]), ([], [], True))
+
+    def test_help_is_only_for_people_allowed_to_use_the_command(self):
+        self.assertIn("permission", self.say(self.bot(), "7", "!sdrop help"))
+
+    def test_asking_for_help_does_not_hold_up_the_next_request(self):
+        bot = self.bot()
+        tags = {"user-id": "7", "badges": ""}
+        bot.handle(tags, "viewer7", "!sr help")
+        self.assertIn("added", bot.handle(tags, "viewer7", "!sr a song"))
 
 
 class HelperTests(unittest.TestCase):
@@ -307,15 +815,13 @@ class FeedTests(BotCase):
         def fail(*_a, **_k):
             raise sr.ApiError(503)
         self.spotify.api = fail
-        bot.feed_built, bot.cache = 0.0, {}
+        bot.feed_built, bot.cache = float("-inf"), {}
         with self.assertLogs("song-requests", "WARNING"):
             bot.refresh_feed()
         self.assertFalse(bot.feed["ok"])
         self.assertEqual(len(bot.feed["queue"]), 1)
 
-    def test_the_feed_is_served_with_the_headers_a_browser_overlay_needs(self):
-        bot = self.bot()
-        self.say(bot, "7", "!sr first")
+    def serve(self, bot):
         original = sr.ThreadingHTTPServer  # let the system choose a free port, so the test never clashes with a real one
         sr.ThreadingHTTPServer = lambda address, handler: original(("127.0.0.1", 0), handler)
         try:
@@ -323,21 +829,86 @@ class FeedTests(BotCase):
         finally:
             sr.ThreadingHTTPServer = original
         self.addCleanup(server.shutdown)
+        return server, f"http://127.0.0.1:{server.server_address[1]}"
+
+    def test_the_feed_is_served_to_the_app_on_this_computer_only(self):
+        bot = self.bot()
+        self.say(bot, "7", "!sr first")
+        server, base = self.serve(bot)
         self.assertEqual(server.server_address[0], "127.0.0.1")
-        base = f"http://127.0.0.1:{server.server_address[1]}"
         with urllib.request.urlopen(base + "/queue.json") as answer:
-            self.assertEqual(answer.headers["Access-Control-Allow-Origin"], "*")
+            self.assertIsNone(answer.headers["Access-Control-Allow-Origin"])
             self.assertEqual(json.loads(answer.read())["ok"], False)  # the first ask only starts the refresh
-        bot.feed_built = 0.0
+        bot.feed_built = float("-inf")
         bot.refresh_feed()
         with urllib.request.urlopen(base + "/queue.json?x=1") as answer:
             self.assertEqual(json.loads(answer.read())["queue"][0]["requested_by"], "viewer7")
-        preflight = urllib.request.Request(base + "/queue.json", method="OPTIONS")
-        with urllib.request.urlopen(preflight) as answer:
-            self.assertEqual((answer.status, answer.headers["Access-Control-Allow-Private-Network"]), (204, "true"))
         with self.assertRaises(urllib.error.HTTPError) as caught:
             urllib.request.urlopen(base + "/config.json")
         self.assertEqual(caught.exception.code, 404)
+
+    def test_a_browser_is_not_given_the_feed(self):
+        server, base = self.serve(self.bot())
+        for headers in ({"Origin": "https://overlay.example"}, {"Origin": "null"}, {"Host": "evil.example"}):
+            with self.assertLogs("song-requests", "WARNING"):
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    urllib.request.urlopen(urllib.request.Request(base + "/queue.json", headers=headers))
+            self.assertEqual(caught.exception.code, 403)
+            sr_handler = server.RequestHandlerClass
+            sr_handler.refused = float("-inf")   # the warning is limited to one a minute, and each case should be seen
+        preflight = urllib.request.Request(base + "/queue.json", method="OPTIONS")
+        with self.assertRaises(urllib.error.HTTPError):
+            urllib.request.urlopen(preflight)
+
+    def test_spotify_is_asked_for_the_queue_slowly_and_only_while_the_app_asks(self):
+        bot = self.bot()
+        calls = []
+        real = self.spotify.api
+        self.spotify.api = lambda *a, **k: calls.append(a[0]) or real(*a, **k)
+        self.feed_for(bot)
+        asked = len(calls)
+        self.assertGreater(asked, 0)
+        bot.feed_asked = time.monotonic()
+        bot.refresh_feed()                                    # too soon after the last rebuild
+        self.assertEqual(len(calls), asked)
+        bot.feed_built -= sr.FEED_EVERY + 1
+        bot.cache.clear()
+        bot.refresh_feed()
+        self.assertGreater(len(calls), asked)
+        asked = len(calls)
+        bot.feed_asked -= sr.FEED_IDLE + 1                    # the app stopped asking
+        bot.feed_built -= sr.FEED_EVERY + 1
+        with self.assertLogs("song-requests", "INFO") as seen:
+            bot.refresh_feed()
+        self.assertEqual(len(calls), asked)
+        self.assertIn("no longer asked", "\n".join(seen.output))
+
+    def test_waking_the_feed_does_not_show_a_stale_queue(self):
+        bot = self.bot()
+        self.say(bot, "7", "!sr first")
+        server, base = self.serve(bot)
+        self.feed_for(bot)
+        bot.feed_asked -= sr.FEED_IDLE + 1
+        with urllib.request.urlopen(base + "/queue.json") as answer:
+            data = json.loads(answer.read())
+        self.assertEqual((data["ok"], data["queue"]), (False, []))
+
+    def test_a_feed_problem_is_logged_once_and_shown_to_the_app(self):
+        bot = self.bot()
+        self.feed_for(bot)
+        self.spotify.api = lambda *a, **k: (_ for _ in ()).throw(sr.ApiError(503))
+        with self.assertLogs("song-requests", "WARNING") as seen, unittest.mock.patch("time.sleep"):  # Spotify reads are retried
+            for _ in range(3):
+                bot.feed_built, bot.cache = float("-inf"), {}
+                bot.refresh_feed()
+        self.assertEqual(len([line for line in seen.output if "couldn't be refreshed" in line]), 1)
+        self.assertIn("trouble", bot.feed["problem"])
+        self.spotify.api = FakeSpotify().api
+        bot.feed_built, bot.cache = float("-inf"), {}
+        with self.assertLogs("song-requests", "INFO") as seen:
+            bot.refresh_feed()
+        self.assertIn("again", "\n".join(seen.output))
+        self.assertNotIn("problem", bot.feed)
 
     def test_port_zero_turns_the_feed_off_and_a_bad_port_falls_back(self):
         self.assertIsNone(sr.start_feed(self.bot(), 0))

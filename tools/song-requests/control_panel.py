@@ -1,28 +1,34 @@
+import base64
 import copy
 import ctypes
 import json
 import os
 import queue
+import secrets
 import subprocess
 import sys
 import re
+import tempfile
 import threading
 import time
 import webbrowser
+from pathlib import Path
 
 try:
     import tkinter as tk
-    from tkinter import font as tkfont, messagebox, ttk
+    from tkinter import filedialog, font as tkfont, messagebox, ttk
 except ImportError:
     sys.exit("This Python has no Tkinter, which the control panel needs.\n"
              "Windows: run the Python installer again, choose Modify, and tick \"tcl/tk and IDLE\".\n"
              "Linux: sudo apt install python3-tk\n"
              "macOS: install Python from https://www.python.org/downloads/macos/")
 
+import deck_icons
+import deck_plugin
 import launcher
 import updater
-from song_requests import (ACCESS, BLACKLIST, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
-                           limit_settings, protect_files, auto_start_ready, feed_port, fetch_queue, send_command, create_shortcut, remove_shortcuts, where_names,
+from song_requests import (ACCESS, BLACKLIST, CONTROL_TOKEN, LIMITS, PERMISSIONS, REPLIES, ROOT, command_settings,
+                           limit_settings, protect_files, auto_start_ready, saved_wait, format_wait, feed_port, fetch_queue, send_command, create_shortcut, remove_shortcuts, where_names,
                            read_blacklist, read_json, reply_fields, save_json)
 
 
@@ -33,10 +39,11 @@ LEVELS = dict(zip(ACCESS, (
 )))
 LABELS = {
     "!sr": "Request a song", "!pick": "Choose a search result", "!song": "Current song", "!next": "Next in queue",
-    "!snext": "Skip current song", "!sremove": "Remove own request",
+    "!snext": "Skip current song", "!sremove": "Remove own request", "!sdrop": "Remove someone's song",
     "!pos": "Request positions", "!queue": "Show queue", "!svol": "Spotify volume",
     "!splay": "Resume playback", "!spause": "Pause playback", "!togglesr": "Toggle requests",
     "!playlist": "Current playlist", "!sblock": "Block a song", "!sunblock": "Unblock a song",
+    "!scommands": "List commands",
 }
 
 
@@ -171,7 +178,9 @@ LIMIT_HELP = {
     "max_pending_requests": "How many songs one viewer can have waiting at once. Mods, the broadcaster and Channel Points redeemers are never limited.",
     "max_pending_vip": "The same, for VIPs. Use 0 for no limit.",
     "min_follow_minutes": "How long someone must have followed before they can use the request command. Subs, VIPs and mods are exempt. 0 turns it off.",
-    "max_spotify_wait_minutes": "If Spotify asks the bot to slow down, the longest it waits before trying again.",
+    "background_budget": "If the bot has asked Spotify this many times in the last 30 seconds, the queue view waits a moment so chat commands and buttons come first. 0 turns this off.",
+    "volume_step": "How much each press of a Stream Deck volume button changes Spotify's volume.",
+    "max_spotify_wait_minutes": "If Spotify asks the bot to slow down, the bot waits as long as Spotify says, however long that is. This is how long it waits when Spotify does not say, and the wait doubles each time it happens again, up to an hour.",
     "search_choices": "How many songs to offer when someone types a song name. 0 queues the best match without asking.",
     "auto_queue": "1 queues without asking when the match is certain. 0 always asks.",
 }
@@ -311,6 +320,61 @@ class Banner(tk.Canvas):
             pass
 
 
+def open_file(path):
+    """Open a file with whatever the computer uses for it, which for a Stream Deck plugin is Stream Deck."""
+    if os.name == "nt":
+        os.startfile(str(path))
+    elif sys.platform == "darwin":
+        subprocess.run(["open", str(path)], check=True)
+    else:
+        subprocess.run(["xdg-open", str(path)], check=True)
+
+
+class Scroller(ttk.Frame):
+    """A part of the window that scrolls when there is more in it than fits. Put widgets in .body."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
+        canvas = self.canvas = tk.Canvas(self, height=1, bg=ttk.Style().lookup("TFrame", "background"),
+                                         highlightthickness=0, yscrollincrement=20)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        scroll = ttk.Scrollbar(self, orient="vertical", command=canvas.yview)
+        scroll.grid(row=0, column=1, sticky="ns", padx=(6, 0))
+        canvas.configure(yscrollcommand=scroll.set)
+        self.body = ttk.Frame(canvas)
+        self.inner = canvas.create_window(0, 0, window=self.body, anchor="nw")
+        canvas.bind("<Configure>", self.fit)
+        self.body.bind("<Configure>", self.fit)
+        for sequence in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            canvas.bind_all(sequence, self.wheel, add="+")
+
+    def fit(self, _event=None):
+        canvas = self.canvas
+        canvas.itemconfigure(self.inner, width=canvas.winfo_width())
+        canvas.configure(scrollregion=(0, 0, canvas.winfo_width(), max(self.body.winfo_reqheight(), canvas.winfo_height())))
+
+    def wheel(self, event):
+        if str(event.widget).startswith(str(self) + "."):
+            self.canvas.yview_scroll(-3 if event.num == 4 or event.delta > 0 else 3, "units")
+
+    def follow_focus(self, widget=None):
+        """Keep whatever has the keyboard on screen when someone moves through with the Tab key."""
+        for child in (widget or self.body).winfo_children():
+            child.bind("<FocusIn>", self.reveal, add="+")
+            self.follow_focus(child)
+
+    def reveal(self, event):
+        canvas = self.canvas
+        top = event.widget.winfo_rooty() - self.body.winfo_rooty()
+        bottom, first = top + event.widget.winfo_height(), canvas.canvasy(0)
+        if top < first:
+            canvas.yview_moveto(top / self.body.winfo_reqheight())
+        elif bottom > first + canvas.winfo_height():
+            canvas.yview_moveto((bottom - canvas.winfo_height()) / self.body.winfo_reqheight())
+
+
 class ControlPanel:
     def __init__(self, window):
         self.window = window
@@ -378,6 +442,11 @@ class ControlPanel:
         RoundButton(toolbar, text="Copy log", command=self.copy_log).pack(side="left", padx=6)
         Label(toolbar, textvariable=self.status).pack(side="left", padx=8)
 
+        # Packed from the bottom and before the tabs, so a tall tab can never squeeze the log away.
+        self.log = tk.Text(frame, height=7, wrap="word", state="disabled", font=("Consolas", 9), bg=FIELD,
+                           fg=TEXT, insertbackground=TEXT, relief="flat", highlightthickness=0, padx=8, pady=6)
+        self.log.pack(side="bottom", fill="x")
+        Label(frame, textvariable=self.note, wraplength=700).pack(side="bottom", anchor="w", pady=(8, 4))
         tabs = ttk.Notebook(frame)
         tabs.pack(fill="both", expand=True)
         self.tabs = tabs
@@ -391,17 +460,23 @@ class ControlPanel:
         tabs.add(limits, text="Limits")
         tabs.add(commands, text="Commands")
         tabs.add(blocked, text="Blocked songs")
+        deck = Scroller(tabs)
+        tabs.add(deck, text="Stream Deck")
         self.build_queue(queue_tab)
-        self.build_setup(setup)
-        self.build_startup(setup)
-        self.build_limits(limits)
+        page = Scroller(setup)
+        page.pack(fill="both", expand=True)
+        self.build_setup(page.body)
+        self.build_startup(page.body)
+        page.follow_focus()
+        numbers = Scroller(limits)
+        numbers.pack(fill="both", expand=True)
+        self.build_limits(numbers.body)
+        numbers.follow_focus()
         self.build_commands(commands)
         self.build_blocked(blocked)
+        self.build_deck(deck.body)
+        deck.follow_focus()
 
-        Label(frame, textvariable=self.note, wraplength=700).pack(anchor="w", pady=(8, 4))
-        self.log = tk.Text(frame, height=7, wrap="word", state="disabled", font=("Consolas", 9), bg=FIELD,
-                           fg=TEXT, insertbackground=TEXT, relief="flat", highlightthickness=0, padx=8, pady=6)
-        self.log.pack(fill="x")
         self.log.tag_configure("warn", foreground=COLOURS["problem"])
         self.log.tag_configure("good", foreground=COLOURS["accent"])
         self.window.after(100, self.poll_child)
@@ -575,9 +650,190 @@ class ControlPanel:
               wraplength=700, foreground=MUTED).grid(row=4, column=0, sticky="w", pady=(8, 0))
         self.queue_now.set(style_text("Start the bot to see the queue."))
 
+    def build_deck(self, parent):
+        parent.columnconfigure(2, weight=1)
+        Label(parent, wraplength=700, justify="left", text=(
+            "Five buttons for your Stream Deck that control Spotify through this bot: previous, play and pause, next, volume down and "
+            "volume up. They only work while the bot is running, and Stream Deck has to be on this computer.\n\n"
+            "The plugin is the best way to have them. Press Install plugin and Stream Deck asks to add it. Its five actions then appear in "
+            "the list under " + THEME["name"] + ", ready to drag onto keys. The volume keys show the volume, and every key gets a red circle and "
+            "the minutes left while Spotify has the bot waiting. It needs Stream Deck 6.4 or newer.")).grid(
+            row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
+        plugin = ttk.Frame(parent)
+        plugin.grid(row=1, column=0, columnspan=4, sticky="w", pady=(0, 10))
+        RoundButton(plugin, text="Install plugin", command=self.install_deck_plugin, primary=True).pack(side="left")
+        RoundButton(plugin, text="Save plugin file", command=self.save_deck_plugin).pack(side="left", padx=6)
+        self.deck_warning = tk.StringVar()
+        self.deck_banner = Label(parent, textvariable=self.deck_warning, wraplength=700, foreground=THEME["colours"]["red"],
+                                 font=(FAMILY, 10, "bold"))
+        self.deck_banner.grid(row=2, column=0, columnspan=4, sticky="w", pady=(0, 8))
+        self.deck_banner.grid_remove()
+        Label(parent, wraplength=700, justify="left", foreground=MUTED, text=(
+            "Or without the plugin, with a Website action for each button. The keys then show a picture that never changes.\n"
+            "1. Press Save pictures and choose a folder.\n"
+            "2. In Stream Deck, drag a Website action (in the System group) onto a key, copy that button's address into it, and tick "
+            "GET request in background.\n"
+            "3. Click the key's picture and choose its file from the folder.")).grid(row=3, column=0, columnspan=4, sticky="w", pady=(0, 8))
+        self.deck_addresses, self.deck_pictures, self.deck_labels, self.deck_limited = {}, {}, {}, False
+        for number, (kind, title, _) in enumerate(deck_icons.BUTTONS, 4):
+            self.deck_labels[kind] = Label(parent)
+            self.deck_labels[kind].grid(row=number, column=0, padx=(0, 12), pady=4)
+            self.show_deck_picture(kind)
+            Label(parent, text=title).grid(row=number, column=1, sticky="w", padx=(0, 12))
+            address = self.deck_addresses[kind] = tk.StringVar()
+            ttk.Entry(parent, textvariable=address, state="readonly").grid(row=number, column=2, sticky="ew", padx=(0, 8))
+            RoundButton(parent, text="Copy address", command=lambda var=address: self.copy_address(var)).grid(row=number, column=3)
+        actions = ttk.Frame(parent)
+        actions.grid(row=9, column=0, columnspan=4, sticky="w", pady=(12, 4))
+        RoundButton(actions, text="Save pictures", command=self.save_deck_pictures).pack(side="left")
+        RoundButton(actions, text="Make new addresses", command=self.renew_deck_addresses).pack(side="left", padx=6)
+        self.deck_note = SentenceVar()
+        Label(parent, textvariable=self.deck_note, wraplength=700, foreground=MUTED).grid(
+            row=10, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        Label(parent, wraplength=700, foreground=MUTED, text=(
+            "The plugin and the addresses hold a secret that only this computer knows, so a web page cannot press a button. If one gets out, "
+            "make new addresses, then install the plugin again and paste the new addresses into any Website actions. The plugin asks the bot "
+            "for its status every few seconds, which costs Spotify nothing, and a press asks Spotify once or twice.")).grid(
+            row=11, column=0, columnspan=4, sticky="w", pady=(8, 0))
+        self.refresh_deck()
+        self.deck_tick()
+
+    def show_deck_picture(self, kind):
+        """The button's picture on this tab, with a red circle while Spotify has the bot waiting. Each is drawn the first time it is needed."""
+        key = (kind, self.deck_limited)
+        if key not in self.deck_pictures:
+            try:
+                data = deck_icons.render(kind, THEME["colours"], 144, limited=self.deck_limited)
+                self.deck_pictures[key] = tk.PhotoImage(data=base64.b64encode(data)).subsample(2, 2)
+            except tk.TclError:
+                self.deck_pictures[key] = None
+        if self.deck_pictures[key]:
+            self.deck_labels[kind].configure(image=self.deck_pictures[key])
+
+    def deck_tick(self):
+        """Every few seconds, look at the wait the bot has saved, which is a small file on this computer and costs Spotify nothing."""
+        self.window.after(3000, self.deck_tick)
+        left = saved_wait()
+        note = deck_icons.limited_note(left, format_wait)
+        if self.deck_warning.get() != note:
+            self.deck_warning.set(note)
+        changed = bool(left) != self.deck_limited
+        if note:
+            self.deck_banner.grid()
+        else:
+            self.deck_banner.grid_remove()
+        if changed:
+            self.deck_limited = bool(left)
+            for kind in self.deck_labels:
+                self.show_deck_picture(kind)
+
+    def deck_token(self, renew=False):
+        token = self.config.get("control_token")
+        if renew or not (isinstance(token, str) and CONTROL_TOKEN.fullmatch(token)):
+            token = secrets.token_urlsafe(24)
+            save_json(CONFIG_PATH, {**read_json(CONFIG_PATH, {}), "control_token": token}, private=True)  # read afresh, so nothing saved meanwhile is lost
+            self.config = {**self.config, "control_token": token}
+        return token
+
+    def refresh_deck(self):
+        port = feed_port(self.config)
+        try:
+            token = self.deck_token()
+        except OSError as error:
+            self.deck_note.set(f"Couldn't make the addresses: {error}")
+            return
+        for kind, _, action in deck_icons.BUTTONS:
+            self.deck_addresses[kind].set(f"http://127.0.0.1:{port}/control/{token}/{action}" if port else "")
+        self.deck_note.set("" if port else "The queue feed is turned off (feed_port is 0 in config.json), and the buttons use it, so they can't work.")
+
+    def renew_deck_addresses(self):
+        if messagebox.askyesno("Make new addresses", "The buttons you have already set up will stop working until you paste the new "
+                               "addresses into them. Make new addresses?"):
+            try:
+                self.deck_token(renew=True)
+            except OSError as error:
+                messagebox.showerror("Couldn't make new addresses", str(error))
+                return
+            self.refresh_deck()
+            self.note.set("New addresses made. The running bot uses them within a second.")
+
+    def copy_address(self, var):
+        if var.get():
+            self.window.clipboard_clear()
+            self.window.clipboard_append(var.get())
+            self.note.set("Address copied. Paste it into the Website action in Stream Deck.")
+
+    def save_deck_pictures(self):
+        folder = filedialog.askdirectory(title="Choose where to save the button pictures", initialdir=str(Path.home()))
+        if not folder:
+            return
+        try:
+            written = deck_icons.write_icons(folder, THEME["colours"])
+        except OSError as error:
+            messagebox.showerror("Couldn't save the pictures", str(error))
+            return
+        self.note.set(f"Saved {len(written)} pictures to {folder}.")
+
+    def make_plugin(self, then):
+        """Make the Stream Deck plugin file, on another thread because drawing its pictures takes a few seconds, and give it to then."""
+        port = feed_port(self.config)
+        if not port:
+            messagebox.showinfo("Queue feed is off", "The plugin talks to the bot through the queue feed, which is turned off "
+                                "(feed_port is 0 in config.json), so it cannot work until that is changed.")
+            return
+        try:
+            token = self.deck_token()
+        except OSError as error:
+            messagebox.showerror("Couldn't make the plugin", str(error))
+            return
+        self.note.set("Making the plugin...")
+
+        def work():
+            try:
+                data = deck_plugin.build(f"http://127.0.0.1:{port}", token, THEME["colours"], THEME["name"])
+            except Exception as error:      # anything, so the note does not stay on "Making the plugin..." for ever
+                self.window.after(0, lambda: (self.note.set(""), messagebox.showerror("Couldn't make the plugin", str(error))))
+                return
+            self.window.after(0, lambda: then(data))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def install_deck_plugin(self):
+        """Make the plugin and open it, which is how Stream Deck is asked to install it."""
+        def open_it(data):
+            path = Path(tempfile.mkdtemp(prefix="song-requests-")) / "SongRequests.streamDeckPlugin"
+            try:
+                path.write_bytes(data)
+                open_file(path)
+            except (OSError, subprocess.SubprocessError) as error:
+                messagebox.showerror("Couldn't open the plugin", f"{error}\n\nOpen this file on the computer with Stream Deck:\n{path}")
+                return
+            self.note.set("Stream Deck should now ask to install the plugin. If it does not, open " + str(path))
+        self.make_plugin(open_it)
+
+    def save_deck_plugin(self):
+        path = filedialog.asksaveasfilename(title="Save the Stream Deck plugin", defaultextension=".streamDeckPlugin",
+                                            initialfile="SongRequests.streamDeckPlugin", initialdir=str(Path.home()),
+                                            filetypes=[("Stream Deck plugin", "*.streamDeckPlugin")])
+        if not path:
+            return
+
+        def save(data):
+            try:
+                Path(path).write_bytes(data)
+            except OSError as error:
+                messagebox.showerror("Couldn't save the plugin", str(error))
+                return
+            self.note.set(f"Saved the plugin to {path}. Open it to install it in Stream Deck.")
+        self.make_plugin(save)
+
     def tab_changed(self, _event=None):
+        if self.tabs.tab(self.tabs.select(), "text") == "Stream Deck":
+            self.refresh_deck()          # the address holds the queue feed's port, which may have changed in config.json
         if not self.switching:
             self.person_chose_tab = True
+        if self.tabs.index(self.tabs.select()) == 0:
+            self.queue_poll()
 
     def show_queue_tab(self):
         """Take the person to the queue, once, when the bot is working, unless they have already chosen where to be."""
@@ -587,9 +843,11 @@ class ControlPanel:
             self.window.after(200, lambda: setattr(self, "switching", False))
 
     def queue_tick(self):
-        """While the bot runs and the queue is showing, ask it for the queue every few seconds."""
-        self.window.after(3000, self.queue_tick)
-        self.queue_poll()
+        """While the bot runs and the queue is showing, ask it for the queue. Every question makes the bot ask Spotify, which
+        limits how often it can be asked, so this is slow, pauses while the window is minimised and starts at once on opening the tab."""
+        self.window.after(20000, self.queue_tick)
+        if self.window.state() != "iconic":
+            self.queue_poll()
 
     def queue_poll(self):
         running = bool(self.child and self.child[0] == "run")
@@ -619,9 +877,11 @@ class ControlPanel:
         self.queue_asking = False
         if not data or not data.get("ok") and not data.get("queue") and not data.get("now"):
             self.queue_now.set(style_text("Waiting for the bot..."))
-            self.queue_note.set("The bot is starting, or cannot reach Spotify yet.")
+            problem = (data or {}).get("problem")
+            self.queue_note.set(problem or "The bot is starting, or cannot reach Spotify yet.")
             self.draw_queue([])
-            self.window.after(1200, self.queue_poll)        # the first question only wakes the bot's feed, so ask again soon
+            if not problem:
+                self.window.after(1200, self.queue_poll)    # the first question only wakes the bot's feed, so ask again soon
             return
         now = data.get("now")
         if now:
@@ -910,8 +1170,10 @@ class ControlPanel:
         ttk.Combobox(editor, state="readonly", values=list(LEVELS.values()), textvariable=self.access).grid(
             row=2, column=1, sticky="ew", pady=3)
         ttk.Checkbutton(editor, text="enabled", variable=self.enabled).grid(row=3, column=1, sticky="w")
-        self.replies_frame = ttk.Frame(editor)
-        self.replies_frame.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 3))
+        editor.rowconfigure(4, weight=1)
+        self.replies = Scroller(editor)
+        self.replies.grid(row=4, column=0, columnspan=2, sticky="nsew", pady=(6, 3))
+        self.replies_frame = self.replies.body
         self.replies_frame.columnconfigure(1, weight=1)
         actions = ttk.Frame(parent)
         actions.grid(row=1, column=0, columnspan=2, sticky="w", pady=(8, 0))
@@ -956,15 +1218,18 @@ class ControlPanel:
         for child in self.replies_frame.winfo_children():
             child.destroy()
         self.reply_vars = {}
+        self.replies.canvas.yview_moveto(0)
         for index, (name, default) in enumerate(REPLIES[key].items()):
             row = index * 2
             value = tk.StringVar(value=data["replies"][name])
             self.reply_vars[name] = value
             Label(self.replies_frame, text=name.replace("_", " ").capitalize()).grid(row=row, column=0, sticky="w", padx=(0, 8))
-            ttk.Entry(self.replies_frame, textvariable=value).grid(row=row, column=1, sticky="ew")
+            entry = ttk.Entry(self.replies_frame, textvariable=value)
+            entry.grid(row=row, column=1, sticky="ew")
             fields = ", ".join("{" + field + "}" for field in reply_fields(default))
             if fields:
                 Label(self.replies_frame, text=fields).grid(row=row + 1, column=1, sticky="w", pady=(0, 5))
+        self.replies.follow_focus()
 
     def reset_command(self):
         self.commands[self.selected] = copy.deepcopy(command_settings({})[self.selected])
