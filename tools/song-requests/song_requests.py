@@ -1100,10 +1100,11 @@ class Bot:
         try:
             self.feed = self.build_feed()
         except (ChatError, ApiError, OSError, ValueError, KeyError, TypeError) as error:
-            if str(error) != self.feed_problem:
+            problem = re.sub(r"[0-9]+", "#", str(error))  # "in about 4 minutes" and "in about 3 minutes" are one problem
+            if problem != self.feed_problem:
                 LOG.warning("The queue couldn't be refreshed: %s", error)
-            self.feed_problem = str(error)
-            self.feed = {**self.feed, "ok": False, "problem": self.feed_problem}
+            self.feed_problem = problem
+            self.feed = {**self.feed, "ok": False, "problem": str(error)}
             return
         if self.feed_problem:
             LOG.info("The queue can be refreshed again.")
