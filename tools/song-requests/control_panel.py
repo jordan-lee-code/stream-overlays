@@ -642,17 +642,17 @@ class ControlPanel:
         Label(parent, wraplength=700, justify="left", text=(
             "Five buttons for your Stream Deck that control Spotify through this bot: previous, play and pause, next, volume down "
             "and volume up. They only work while the bot is running.\n\n"
-            "1. Press Save pictures and choose a folder. The pictures match this app.\n"
+            "1. Press Save pictures below and choose a folder. The pictures match this app.\n"
             "2. In Stream Deck, drag a Website action (in the System group) onto a key, copy that button's address from below "
             "into it, and tick GET request in background.\n"
             "3. Click the key's picture and choose its file from the folder.")).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
         self.deck_warning = tk.StringVar()
         self.deck_banner = Label(parent, textvariable=self.deck_warning, wraplength=700, foreground=THEME["colours"]["red"],
                                  font=(FAMILY, 10, "bold"))
-        self.deck_banner.grid(row=1, column=0, columnspan=4, sticky="w", pady=(0, 8))
+        self.deck_banner.grid(row=2, column=0, columnspan=4, sticky="w", pady=(0, 8))
         self.deck_banner.grid_remove()
         self.deck_addresses, self.deck_pictures, self.deck_labels, self.deck_limited = {}, {}, {}, False
-        for number, (kind, title, _) in enumerate(deck_icons.BUTTONS, 2):
+        for number, (kind, title, _) in enumerate(deck_icons.BUTTONS, 3):
             self.deck_labels[kind] = Label(parent)
             self.deck_labels[kind].grid(row=number, column=0, padx=(0, 12), pady=4)
             self.show_deck_picture(kind)
@@ -661,17 +661,17 @@ class ControlPanel:
             ttk.Entry(parent, textvariable=address, state="readonly").grid(row=number, column=2, sticky="ew", padx=(0, 8))
             RoundButton(parent, text="Copy address", command=lambda var=address: self.copy_address(var)).grid(row=number, column=3)
         actions = ttk.Frame(parent)
-        actions.grid(row=8, column=0, columnspan=4, sticky="w", pady=(12, 4))
+        actions.grid(row=1, column=0, columnspan=4, sticky="w", pady=(0, 10))
         RoundButton(actions, text="Save pictures", command=self.save_deck_pictures, primary=True).pack(side="left")
         RoundButton(actions, text="Make new addresses", command=self.renew_deck_addresses).pack(side="left", padx=6)
         self.deck_note = SentenceVar()
         Label(parent, textvariable=self.deck_note, wraplength=700, foreground=MUTED).grid(
-            row=9, column=0, columnspan=4, sticky="w", pady=(4, 0))
+            row=8, column=0, columnspan=4, sticky="w", pady=(4, 0))
         Label(parent, wraplength=700, foreground=MUTED, text=(
             "Anyone on this computer who has an address can press its button, so keep them to yourself. If one gets out, make new "
             "addresses and paste them in again. Each press asks Spotify once, or twice for play and pause, and for the first press "
             "of a volume button, so a Stream Deck plugin that asks Spotify for the song every few seconds uses far more.")).grid(
-            row=10, column=0, columnspan=4, sticky="w", pady=(8, 0))
+            row=9, column=0, columnspan=4, sticky="w", pady=(8, 0))
         self.refresh_deck()
         self.deck_tick()
 
