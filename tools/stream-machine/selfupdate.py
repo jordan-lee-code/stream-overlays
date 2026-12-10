@@ -46,7 +46,7 @@ TOP = "stream-machine/"
 EXTENSIONS = (".py", ".cmd", ".sh", ".md", ".json", ".png", ".ico", ".txt", ".js", ".css", ".html")
 OWN = ("data", "updates")                  # the person's settings and sign-ins, and the updater's own working folder
 REQUIRED = ("stream_machine.py", "launcher.py", "selfupdate.py", "VERSION", "FILES.txt",
-            "songbot/song_requests.py", "songbot/updater.py")
+            "songbot/song_requests.py", "songbot/updater.py", "songbot/local_player.py")
 MAX_DOWNLOAD, MAX_FILE, MAX_FILES, DEPTH = 20_000_000, 2_000_000, 600, 5
 
 

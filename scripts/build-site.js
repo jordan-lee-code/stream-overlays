@@ -186,7 +186,7 @@ function toolEntries(t) {
   let entries = filesOf(t.dir).map(f => entry(f, path.join(t.dir, f)));
   if (t.overlays) entries = entries.concat(overlayEntries(t.overlays, t.unzipsTo + "/overlays/"));
   // The song bot's own code, for a tool that has song requests built in.
-  if (t.songbot) entries = entries.concat(["song_requests.py", "updater.py"].map(f => entry("songbot/" + f, path.join(t.songbot, f))));
+  if (t.songbot) entries = entries.concat(["song_requests.py", "updater.py", "local_player.py"].map(f => entry("songbot/" + f, path.join(t.songbot, f))));
   if (t.updates) {
     entries.push(entry("LICENSE", path.join(t.root, "LICENSE")));
     // What this version is made of, so that an update can tell which files the new one no longer has.
