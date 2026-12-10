@@ -114,6 +114,18 @@ for (const notOurs of ["body { color: red }", "", "/* Super Sweet Bot, timer: x 
   ok(threw, "text that is not one of the plain stylesheets is refused: " + JSON.stringify(notOurs).slice(0, 36));
 }
 
+section("themes and the plain look");
+const midnight = map({ themePreset: "midnight" }).values;
+for (const f of FILES) {
+  const block = css[f].slice(css[f].indexOf("CUSTOMISE */"), css[f].indexOf("end of CUSTOMISE"));
+  const set = name => (new RegExp("--ss-" + name + ":\\s*([^;]+);").exec(block) || [])[1];
+  ok(set("text") === midnight.text && set("panel") === midnight.panel && (set("accent") || midnight.accent) === midnight.accent, f + ": the plain look is the overlays' Midnight blue");
+  const below = css[f].slice(css[f].indexOf("end of CUSTOMISE")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/rgba\(0, 0, 0, 0\)/g, "");
+  ok(!/#[0-9a-fA-F]{3,6}\b|rgba?\(/.test(below), f + ": no colour is fixed below the settings, so a theme reaches all of it");
+}
+const tick = theme => /stroke='%23([0-9a-f]+)'/.exec(M.apply(css["supersweet-task-list.css"], map(theme)))[1];
+ok(tick({ themePreset: "midnight" }) === "000" && tick({ themePreset: "frost" }) === "fff", "the tick shows up on a light accent and on a dark one");
+
 section("the combined overlay's stylesheet");
 const combined = fs.readFileSync(path.join(root, "supersweet-combined.css"), "utf8");
 const used = new Set(combined.match(/var\((--ss-[a-z-]+)/g).map(x => x.slice(4))), defined = new Set((combined.match(/^\s*(--ss-[a-z-]+):/gm) || []).map(x => x.trim().slice(0, -1)));

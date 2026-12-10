@@ -15,11 +15,11 @@ html {
   --ss-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --ss-weight: 700;                              /* the words: 400 is regular, 700 bold, 800 extra bold */
   --ss-digit-weight: 800;                        /* the numbers of the time */
-  --ss-text: #ffffff;                            /* the colour of the time and the words */
-  --ss-panel: rgba(0, 0, 0, 0.7);                /* the box: the last number is how see-through it is, 0 to 1 */
+  --ss-text: #E8EEFF;                            /* the colour of the time and the words */
+  --ss-panel: rgba(10, 18, 46, 0.72);            /* the box: the last number is how see-through it is, 0 to 1 */
   --ss-corner: 0.95rem;                          /* how round the corners are: bigger is rounder, 0 is square */
   --ss-sparkles: none;                           /* none for no sparkles, block to turn the drifting sparkles on */
-  --ss-sparkle-color: #ffffff;                   /* the sparkles' colour, when they are on */
+  --ss-sparkle-color: #89AFFF;                   /* the sparkles' colour, when they are on */
   --ss-sparkle-opacity: 0.84;                    /* how bright they get, 0 to 1 */
   /* ---------------------------------------------------------- end of CUSTOMISE */
 }

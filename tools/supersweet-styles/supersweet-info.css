@@ -15,14 +15,14 @@ html {
   --ss-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --ss-weight: 700;                              /* the words: 400 is regular, 700 bold, 800 extra bold */
   --ss-heading-weight: 800;                      /* the headings */
-  --ss-text: #ffffff;                            /* the colour of the words */
-  --ss-panel: rgba(0, 0, 0, 0.7);                /* the two boxes: the last number is how see-through they are, 0 to 1 */
-  --ss-accent: #ffffff;                          /* the ring round the backlog numbers, and the task boxes */
-  --ss-line: #444444;                            /* the line under each heading */
+  --ss-text: #E8EEFF;                            /* the colour of the words */
+  --ss-panel: rgba(10, 18, 46, 0.72);            /* the two boxes: the last number is how see-through they are, 0 to 1 */
+  --ss-accent: #89AFFF;                          /* the ring round the backlog numbers, and the task boxes */
+  --ss-line: rgba(127, 168, 255, 0.22);          /* the line under each heading */
   --ss-corner: calc((100vw - 16px) * 0.0275);    /* how round the corners are: bigger is rounder, 0 is square */
   --ss-letter-spacing: 0.04em;                   /* the space between the letters of a heading */
   --ss-sparkles: none;                           /* none for no sparkles, block to turn the drifting sparkles on */
-  --ss-sparkle-color: #ffffff;                   /* the sparkles' colour, when they are on */
+  --ss-sparkle-color: #89AFFF;                   /* the sparkles' colour, when they are on */
   --ss-sparkle-opacity: 0.84;                    /* how bright they get, 0 to 1 */
   /* ---------------------------------------------------------- end of CUSTOMISE */
 
@@ -34,8 +34,8 @@ html {
   --headline-shadow-color: transparent !important;
   --project-box-color: var(--ss-accent) !important;
   --backlog-circle-color: transparent !important;
-  --backlog-empty-circle-color: rgba(255, 255, 255, 0.18) !important;
-  --task-row-flash-color: rgba(255, 255, 255, 0.35) !important;
+  --backlog-empty-circle-color: var(--ss-line) !important;
+  --task-row-flash-color: var(--ss-line) !important;
   --task-row-flash-filter: none !important;
   --corner-radius: var(--ss-corner) !important;
 }

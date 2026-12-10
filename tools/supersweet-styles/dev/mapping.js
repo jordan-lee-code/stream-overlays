@@ -39,6 +39,13 @@
     }
     return null;
   }
+  // How bright a colour looks, from 0 for black to 1 for white.
+  function isDark(value) {
+    var c = parseColor(value);
+    if (!c) return false;
+    var l = c.slice(0, 3).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] < 0.18;
+  }
   function show(c) {
     var a = Math.round(c[3] * 100) / 100;
     return a >= 1 ? "#" + c.slice(0, 3).map(function (x) { return ("0" + x.toString(16)).slice(-2); }).join("").toUpperCase() : "rgba(" + c[0] + ", " + c[1] + ", " + c[2] + ", " + a + ")";
@@ -155,6 +162,8 @@
       block = block.replace(new RegExp("(^[ \\t]*--ss-" + name + ":[ \\t]*)([^;\\n]*)(;)", "m"), function (all, head, old, end) { return head + set[name] + end; });
     });
     text = text.slice(0, from) + block + text.slice(to);
+    // A picture in an address cannot take a setting, so the tick's own colour is chosen here to show up on the accent.
+    if (isDark(v.accent)) text = text.replace("stroke='%23000'", "stroke='%23fff'");
     if (mapped.fontImport) text = text.replace(/\nhtml \{/, "\n@import url(\"" + mapped.fontImport + "\");\n\nhtml {");
     if (options.lowercase) {
       text = text.replace(/\/\* Capital letters are left as Super Sweet Bot has them\.[\s\S]*?\*\/\s*$/, "/* All lowercase, as chosen in the style maker. */\nhtml, html * { text-transform: lowercase !important; }\n");
