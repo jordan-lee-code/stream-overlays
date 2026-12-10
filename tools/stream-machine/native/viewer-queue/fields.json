@@ -5,7 +5,7 @@
   "showWhenEmpty": {"type": "checkbox", "label": "Stay up while closed and empty", "value": true, "group": "What shows"},
   "scale": {"type": "number", "label": "Text size (percent)", "value": 100, "min": 50, "max": 250, "step": 5, "group": "Look"},
   "fontFamily": {"type": "googleFont", "label": "Font", "value": "Baloo 2", "group": "Look"},
-  "cText": {"type": "colorpicker", "label": "Text colour", "value": "#FFFFFF", "group": "Look"},
+  "cText": {"type": "colorpicker", "label": "Text colour", "value": "#E8EEFF", "group": "Look"},
   "cAccent": {"type": "colorpicker", "label": "Heading colour", "value": "#BF94FF", "group": "Look"},
   "colorPanel": {"type": "colorpicker", "label": "Colour behind", "value": "#12101A", "group": "Look"},
   "radius": {"type": "number", "label": "Corner roundness, in pixels", "value": 16, "min": 0, "max": 100, "step": 1, "group": "Look"}

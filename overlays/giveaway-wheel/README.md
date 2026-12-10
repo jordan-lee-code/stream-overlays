@@ -58,9 +58,9 @@ A draw is refused while anyone is still being checked, and the wheel shows a **C
 
 ## Style presets
 
-One setting picks the look, from the same twenty-three presets as every overlay in this set.
+One setting picks the look, from the same twenty-two presets as every overlay in this set.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets" width="760"></p>
 
 ## Size
 

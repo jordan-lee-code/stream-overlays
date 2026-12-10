@@ -1,10 +1,10 @@
 {
-  "glass": {
-    "label": "Soft black (default)",
-    "panel": "rgba(0, 0, 0, 0.55)",
-    "text": "#FFFFFF",
-    "accent": "#FFFFFF",
-    "font": "BioRhyme",
+  "midnight": {
+    "label": "Midnight blue (default)",
+    "panel": "rgba(10, 18, 46, 0.72)",
+    "text": "#E8EEFF",
+    "accent": "#89AFFF",
+    "font": "Nunito",
     "flag": null,
     "bgimg": null
   },
@@ -13,7 +13,7 @@
     "panel": "rgba(0, 0, 0, 0)",
     "text": "#FFFFFF",
     "accent": "#FFFFFF",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "flag": null,
     "bgimg": null
   },
@@ -22,16 +22,7 @@
     "panel": "rgba(255, 255, 255, 0.72)",
     "text": "#1B2130",
     "accent": "#1B2130",
-    "font": "BioRhyme",
-    "flag": null,
-    "bgimg": null
-  },
-  "midnight": {
-    "label": "Midnight blue",
-    "panel": "rgba(10, 18, 46, 0.72)",
-    "text": "#E8EEFF",
-    "accent": "#89AFFF",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "flag": null,
     "bgimg": null
   },
@@ -40,7 +31,7 @@
     "panel": "rgba(48, 18, 42, 0.72)",
     "text": "#FFF1E6",
     "accent": "#FF9A5A",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "flag": null,
     "bgimg": null
   },
@@ -49,7 +40,7 @@
     "panel": "rgba(12, 36, 28, 0.72)",
     "text": "#EAF7EE",
     "accent": "#6FD6A0",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "flag": null,
     "bgimg": null
   },
@@ -58,7 +49,7 @@
     "panel": "rgba(6, 36, 50, 0.72)",
     "text": "#E6F8FF",
     "accent": "#4CD3E0",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "flag": null,
     "bgimg": null
   },
@@ -67,7 +58,7 @@
     "panel": "rgba(58, 14, 34, 0.72)",
     "text": "#FFE9F1",
     "accent": "#FF98BE",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "flag": null,
     "bgimg": null
   },
@@ -76,7 +67,7 @@
     "panel": "rgba(4, 4, 16, 0.82)",
     "text": "#FFFFFF",
     "accent": "#00F0FF",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "flag": null,
     "bgimg": null
   },

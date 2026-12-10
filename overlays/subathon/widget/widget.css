@@ -42,7 +42,7 @@
   --sa-text: #FFFFFF;
   --sa-accent: #FFFFFF;
   --sa-alarm: #D64545;
-  --sa-font: "BioRhyme", Georgia, serif;
+  --sa-font: "Nunito", system-ui, sans-serif;
   --sa-radius: 24px;
   --sa-pad: 0.12em;
   --sa-clock-size: 15cqw;
@@ -262,7 +262,7 @@
   --text: #FFFFFF;
   --accent: #FFFFFF;
   --radius: 24px;
-  --font: "BioRhyme", "Georgia", serif;
+  --font: "Nunito", "Georgia", serif;
   --size: 6.452cqw;
   --fit-h: 1;
   --head-ratio: 1;

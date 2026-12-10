@@ -110,7 +110,7 @@ const SLOTS = { mode: "schedule", slot1: "Monday | 7pm | Chill games", slot2: "W
   const v = env.vars("tl-app");
   ok(v["--tl-size"] === "7cqw" && v["--tl-title"] === 0.9 && v["--tl-gap"] === "0.7em", "the size and spacing settings apply");
   ok(v["--w-radius"] === "calc(10 * 100cqw / 420)" && v["--w-border"] === "2px solid #FF0000" && v["--w-weight"] === 600 && v["--w-pad"] === 1 && v["--w-shadow"] !== "none", "the corner, outline, weight, padding and shadow settings apply");
-  ok(E("tl-root").classList.contains("no-motion") && v["--tl-tick"] === "rgb(0, 0, 0)", "Animate off stops motion, and the tick takes the panel's colour (" + v["--tl-tick"] + ")");
+  ok(E("tl-root").classList.contains("no-motion") && v["--tl-tick"] === "rgb(10, 18, 46)", "Animate off stops motion, and the tick takes the panel's colour (" + v["--tl-tick"] + ")");
   await load({ title: "" }); boss("!task add a"); ok(E("tl-title").hidden, "a blank title hides it");
   await load({ showTitle: false }); boss("!task add a"); ok(E("tl-title").hidden, "so does turning it off");
   await load({ title: "To do" }); boss("!task add a"); ok(E("tl-title").textContent === "To do", "and it can be renamed");

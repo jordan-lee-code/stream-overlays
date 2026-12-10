@@ -160,51 +160,46 @@
 
   /* Style presets. The same twenty-two, with the same colours, in every overlay in this
      set, generated from one table so they cannot drift apart, so any preset looks
-     like one family across a whole stream. The default, Soft black, is a see-through
-     black panel with white text. */
+     like one family across a whole stream. The default, Midnight blue, is a see-through
+     dark blue panel with pale text. */
   var PRESETS = {
-    glass: {
-      bg: "rgba(0, 0, 0, 0.55)", text: "#FFFFFF", accent: "#FFFFFF", font: "BioRhyme",
-      fillFrom: "#D9D9D9", fillTo: "#FFFFFF", alarm: "#D64545",
-      parts: {"title": "#FFFFFF", "timer": "#FFFFFF", "readout": "#FFFFFF", "note": "#FFFFFF", "border": "#FFFFFF", "track": "rgba(255, 255, 255, 0.2)", "lock": "#FFFFFF", "lockHole": "rgba(0, 0, 0, 0.7)", "float": "#FFFFFF", "floatBg": "rgba(0, 0, 0, 0.7)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
+    midnight: {
+      bg: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", font: "Nunito",
+      fillFrom: "#4F77D6", fillTo: "#A9C4FF", alarm: "#FF6B6B",
+      parts: {"title": "#E8EEFF", "timer": "#E8EEFF", "readout": "#E8EEFF", "note": "#E8EEFF", "border": "#89AFFF", "track": "rgba(127, 168, 255, 0.22)", "lock": "#89AFFF", "lockHole": "rgba(10, 18, 46, 0.88)", "float": "#E8EEFF", "floatBg": "rgba(10, 18, 46, 0.88)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
     },
     textonly: {
-      bg: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", font: "BioRhyme",
+      bg: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", font: "Nunito",
       fillFrom: "#D9D9D9", fillTo: "#FFFFFF", alarm: "#FF6B6B",
       parts: {"title": "#FFFFFF", "timer": "#FFFFFF", "readout": "#FFFFFF", "note": "#FFFFFF", "border": "#FFFFFF", "track": "rgba(255, 255, 255, 0.28)", "lock": "#FFFFFF", "lockHole": "rgba(0, 0, 0, 0.55)", "float": "#FFFFFF", "floatBg": "rgba(0, 0, 0, 0.55)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
     },
     frost: {
-      bg: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", font: "BioRhyme",
+      bg: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", font: "Nunito",
       fillFrom: "#5B6478", fillTo: "#1B2130", alarm: "#C0392B",
       parts: {"title": "#1B2130", "timer": "#1B2130", "readout": "#1B2130", "note": "#1B2130", "border": "#1B2130", "track": "rgba(0, 0, 0, 0.14)", "lock": "#1B2130", "lockHole": "rgba(255, 255, 255, 0.88)", "float": "#1B2130", "floatBg": "rgba(255, 255, 255, 0.88)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
     },
-    midnight: {
-      bg: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", font: "BioRhyme",
-      fillFrom: "#4F77D6", fillTo: "#A9C4FF", alarm: "#FF6B6B",
-      parts: {"title": "#E8EEFF", "timer": "#E8EEFF", "readout": "#E8EEFF", "note": "#E8EEFF", "border": "#89AFFF", "track": "rgba(127, 168, 255, 0.22)", "lock": "#89AFFF", "lockHole": "rgba(10, 18, 46, 0.88)", "float": "#E8EEFF", "floatBg": "rgba(10, 18, 46, 0.88)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
-    },
     sunset: {
-      bg: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", font: "BioRhyme",
+      bg: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", font: "Nunito",
       fillFrom: "#FF6B8A", fillTo: "#FFB36B", alarm: "#FF4D4D",
       parts: {"title": "#FFF1E6", "timer": "#FFF1E6", "readout": "#FFF1E6", "note": "#FFF1E6", "border": "#FF9A5A", "track": "rgba(255, 154, 90, 0.24)", "lock": "#FF9A5A", "lockHole": "rgba(48, 18, 42, 0.88)", "float": "#FFF1E6", "floatBg": "rgba(48, 18, 42, 0.88)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
     },
     forest: {
-      bg: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", font: "BioRhyme",
+      bg: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", font: "Nunito",
       fillFrom: "#3FAE7C", fillTo: "#9BEBC1", alarm: "#FF7A59",
       parts: {"title": "#EAF7EE", "timer": "#EAF7EE", "readout": "#EAF7EE", "note": "#EAF7EE", "border": "#6FD6A0", "track": "rgba(111, 214, 160, 0.22)", "lock": "#6FD6A0", "lockHole": "rgba(12, 36, 28, 0.88)", "float": "#EAF7EE", "floatBg": "rgba(12, 36, 28, 0.88)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
     },
     ocean: {
-      bg: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", font: "BioRhyme",
+      bg: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", font: "Nunito",
       fillFrom: "#2FA4B8", fillTo: "#8FEAF2", alarm: "#FF6B6B",
       parts: {"title": "#E6F8FF", "timer": "#E6F8FF", "readout": "#E6F8FF", "note": "#E6F8FF", "border": "#4CD3E0", "track": "rgba(76, 211, 224, 0.22)", "lock": "#4CD3E0", "lockHole": "rgba(6, 36, 50, 0.88)", "float": "#E6F8FF", "floatBg": "rgba(6, 36, 50, 0.88)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
     },
     rose: {
-      bg: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", font: "BioRhyme",
+      bg: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", font: "Nunito",
       fillFrom: "#E0558C", fillTo: "#FFB3D1", alarm: "#FF4D6D",
       parts: {"title": "#FFE9F1", "timer": "#FFE9F1", "readout": "#FFE9F1", "note": "#FFE9F1", "border": "#FF98BE", "track": "rgba(255, 143, 184, 0.24)", "lock": "#FF98BE", "lockHole": "rgba(58, 14, 34, 0.88)", "float": "#FFE9F1", "floatBg": "rgba(58, 14, 34, 0.88)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
     },
     neon: {
-      bg: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", font: "BioRhyme",
+      bg: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", font: "Nunito",
       fillFrom: "#FF2BD6", fillTo: "#00F0FF", alarm: "#FF3366",
       parts: {"title": "#FFFFFF", "timer": "#FFFFFF", "readout": "#FFFFFF", "note": "#FFFFFF", "border": "#00F0FF", "track": "rgba(0, 240, 255, 0.2)", "lock": "#00F0FF", "lockHole": "rgba(4, 4, 16, 0.92)", "float": "#FFFFFF", "floatBg": "rgba(4, 4, 16, 0.92)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
     },
@@ -293,7 +288,7 @@
       parts: {"title": "#1A1426", "timer": "#1A1426", "readout": "#1A1426", "note": "#1A1426", "border": "#000000", "track": "rgba(26, 20, 38, 0.34)", "lock": "#000000", "lockHole": "rgba(202, 187, 202, 0.96)", "float": "#1A1426", "floatBg": "rgba(202, 187, 202, 0.96)", "alert": "#FFFFFF", "alertFill": "#FFFFFF", "alertTrack": "rgba(0, 0, 0, 0.22)"}
     }
   };
-  var BASE = PRESETS.glass;
+  var BASE = PRESETS.midnight;
 
   // ---- runtime state ----
   var cfg = {};
@@ -431,16 +426,16 @@
       hideWhenOff: bool(f.hideWhenOff, false),
       debug: bool(f.debug, true),
 
-      themePreset: str(f.themePreset, "glass"),
+      themePreset: str(f.themePreset, "midnight"),
       fontFamily: str(f.fontFamily, BASE.font),
       panelOpacity: clamp(num(f.panelOpacity, 0.55), 0, 1),
       usePanelOpacity: bool(f.usePanelOpacity, false),
       colors: {
-        bg: str(f.colorPanel, "#000000"),
+        bg: str(f.colorPanel, "#0A122E"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
         sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
-        text: str(f.cText, "#FFFFFF"),
-        accent: str(f.cAccent, "#FFFFFF"),
+        text: str(f.cText, "#E8EEFF"),
+        accent: str(f.cAccent, "#89AFFF"),
         fillFrom: str(f.colorFillFrom, "#D9D9D9"),
         fillTo: str(f.colorFillTo, "#FFFFFF"),
         alarm: str(f.colorAlarm, "#D64545")
@@ -630,7 +625,7 @@
   // BioRhyme is a variable font, so ask for its whole weight range and every
   // boldness the settings offer is drawn for real. Other families are requested
   // plainly because single-weight ones (such as Chicle) reject a weight axis.
-  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800" };
+  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800", "Nunito": ":wght@200..1000" };
 
   function loadFont(name) {
     if (!name) return;

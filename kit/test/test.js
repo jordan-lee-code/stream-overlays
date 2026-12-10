@@ -28,14 +28,14 @@ function asection(title) { later = later.then(() => console.log("\n[" + title + 
 
 console.log("\n[the table]");
 test("there are twenty-two presets with unique keys and labels", () => {
-  assert.strictEqual(K.PRESETS.length, 23);
-  assert.strictEqual(new Set(K.PRESETS.map(x => x.key)).size, 23);
-  assert.strictEqual(new Set(K.PRESETS.map(x => x.label)).size, 23);
+  assert.strictEqual(K.PRESETS.length, 22);
+  assert.strictEqual(new Set(K.PRESETS.map(x => x.key)).size, 22);
+  assert.strictEqual(new Set(K.PRESETS.map(x => x.label)).size, 22);
 });
-test("Soft black is first and the default", () => assert.strictEqual(K.PRESETS[0].key, "glass"));
+test("Midnight blue is first and the default", () => assert.strictEqual(K.PRESETS[0].key, "midnight"));
 test("the dropdown lists every preset and ends with Custom", () => {
   const keys = Object.keys(K.options());
-  assert.strictEqual(keys.length, 24);
+  assert.strictEqual(keys.length, 23);
   assert.strictEqual(keys[keys.length - 1], "custom");
 });
 test("every preset has eight option colours and a font", () => K.PRESETS.forEach(x => {
@@ -342,7 +342,7 @@ asection("the website");
   atest("Stream Machine's download holds everything it runs on, and says what that is", () => {
     const tool = site.describeTool(repoRoot, "stream-machine");
     const entries = site.toolEntries(tool), names = entries.map(e => e.name);
-    ["launcher.py", "selfupdate.py", "VERSION", "LICENSE", "FILES.txt", "songbot/song_requests.py", "songbot/updater.py", "overlays/design-panel.js", "overlays/sub-goals/widget/widget.js"]
+    ["launcher.py", "selfupdate.py", "VERSION", "LICENSE", "FILES.txt", "songbot/song_requests.py", "songbot/updater.py", "songbot/local_player.py", "overlays/design-panel.js", "overlays/sub-goals/widget/widget.js"]
       .forEach(f => assert.ok(names.indexOf("stream-machine/" + f) !== -1, f + " is missing"));
     assert.ok(!names.some(n => /\/(data|test|release|updates)\/|__pycache__/.test(n)), "something that should stay behind went in");
     const listed = entries.filter(e => e.name === "stream-machine/FILES.txt")[0].data.toString().trim().split("\n");
@@ -794,8 +794,8 @@ test("sync brings a repo in line, keeps the code around the table, and a second 
   sync(dir);
   const widget = fs.readFileSync(path.join(dir, "widget/widget.js"), "utf8");
   assert.ok(widget.indexOf("faegreen:") !== -1 && widget.indexOf("var after = 1;") !== -1 && widget.indexOf("old: 1") === -1);
-  assert.strictEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "widget/fields.json"), "utf8")).themePreset.options).length, 24);
-  assert.ok(fs.readFileSync(path.join(dir, "test/test-widget.js"), "utf8").indexOf("=== 24") !== -1);
+  assert.strictEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "widget/fields.json"), "utf8")).themePreset.options).length, 23);
+  assert.ok(fs.readFileSync(path.join(dir, "test/test-widget.js"), "utf8").indexOf("=== 23") !== -1);
   assert.strictEqual(fs.readFileSync(path.join(dir, "test/mock.js"), "utf8"), fs.readFileSync(path.join(__dirname, "../shared/mock.js"), "utf8"));
   assert.strictEqual(fs.readFileSync(path.join(dir, "test/clock.js"), "utf8"), fs.readFileSync(path.join(__dirname, "../shared/clock.js"), "utf8"));
   assert.deepStrictEqual(sync(dir, { check: true }).changes, []);

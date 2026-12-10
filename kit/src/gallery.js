@@ -17,7 +17,7 @@ const { spawnSync } = require("child_process");
 const K = require("./presets");
 
 const BACKDROP = "linear-gradient(135deg,#3b4a73,#6d4f87 55%,#c9809a)";
-const FONTS = "https://fonts.googleapis.com/css2?family=BioRhyme:wght@400;700;800&family=Chicle&family=Baloo+2:wght@400;700;800&family=Cinzel:wght@400;700&family=Quicksand:wght@400;700&family=Fredoka:wght@400;700;800&family=Almendra:wght@400;700&family=Lobster&display=swap";
+const FONTS = "https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Chicle&family=Baloo+2:wght@400;700;800&family=Cinzel:wght@400;700&family=Quicksand:wght@400;700&family=Fredoka:wght@400;700;800&family=Almendra:wght@400;700&family=Lobster&display=swap";
 
 function findChromium(preferred) {
   const candidates = [preferred, process.env.CHROMIUM, "chromium", "chromium-browser", "google-chrome", "google-chrome-stable"].filter(Boolean);

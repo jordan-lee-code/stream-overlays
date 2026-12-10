@@ -391,9 +391,9 @@ class Running(AppCase):
         for secret in ("TOPSECRET", "ALSOSECRET", "ROTATED", "SIGNIN", "CLIENT", self.app.remote_key(), key,
                        self.app.extensions.tangia_key()):
             self.assertNotIn(secret, everything)
-        status, _ = mod(f"/api/overlays/{playing}", {"settings": {"themePreset": "midnight", "spotifyRefreshToken": "mine", "lastfmKey": ""}})
+        status, _ = mod(f"/api/overlays/{playing}", {"settings": {"themePreset": "rose", "spotifyRefreshToken": "mine", "lastfmKey": ""}})
         self.assertEqual(status, 200)
-        self.assertEqual(self.app.instance(playing)["settings"], {"themePreset": "midnight", "spotifyRefreshToken": "TOPSECRET", "lastfmKey": "ALSOSECRET"})
+        self.assertEqual(self.app.instance(playing)["settings"], {"themePreset": "rose", "spotifyRefreshToken": "TOPSECRET", "lastfmKey": "ALSOSECRET"})
         self.assertEqual(mod("/api/overlays", {"overlay": "alert-box"})[0], 200)
 
     def test_what_stays_the_streamers_alone(self):

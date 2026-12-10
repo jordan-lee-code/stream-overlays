@@ -878,12 +878,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (pick Custom to use your own colours below)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
+      "midnight": "Midnight blue (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -910,13 +909,13 @@
   "fontFamily": {
     "type": "googleFont",
     "label": "Font",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "colorPanel": {
     "type": "colorpicker",
     "label": "Panel colour (used when the preset is Custom)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Custom colours"
   },
   "usePanelGradient": {
@@ -955,13 +954,13 @@
   "cText": {
     "type": "colorpicker",
     "label": "Text colour (used when the preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#E8EEFF",
     "group": "Custom colours"
   },
   "cAccent": {
     "type": "colorpicker",
     "label": "Accent colour: the rim and the empty wheel (used when the preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#89AFFF",
     "group": "Custom colours"
   },
   "colorPointer": {

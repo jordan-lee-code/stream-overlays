@@ -173,18 +173,18 @@ class Overlays(AppCase):
         ident = self.add()
         fields = self.app.library.fields("sub-goals")
         settings = self.app.library.defaults("sub-goals")
-        settings.update(themePreset="midnight", countGifts="false", nonsense=1)
+        settings.update(themePreset="rose", countGifts="false", nonsense=1)
         kept = self.ask(f"/api/overlays/{ident}", {"settings": settings})[1]["settings"]
-        self.assertEqual(kept, {k: v for k, v in (("themePreset", "midnight"), ("countGifts", False)) if k in fields})
+        self.assertEqual(kept, {k: v for k, v in (("themePreset", "rose"), ("countGifts", False)) if k in fields})
         data = self.ask(f"/api/overlays/{ident}")[1]["fieldData"]
-        self.assertEqual(data["themePreset"], "midnight")
+        self.assertEqual(data["themePreset"], "rose")
 
     def test_copies_are_separate_and_can_be_removed(self):
         first = self.add()
-        self.ask(f"/api/overlays/{first}", {"settings": {"themePreset": "midnight"}})
+        self.ask(f"/api/overlays/{first}", {"settings": {"themePreset": "rose"}})
         second = self.ask("/api/overlays", {"copy": first})[1]["id"]
         self.assertNotEqual(first, second)
-        self.assertEqual(self.app.instance(second)["settings"], {"themePreset": "midnight", "command": "!subgoals2"})   # two never share a word
+        self.assertEqual(self.app.instance(second)["settings"], {"themePreset": "rose", "command": "!subgoals2"})   # two never share a word
         self.assertEqual(self.ask(f"/api/overlays/{first}", method="DELETE")[0], 200)
         self.assertEqual(self.ask(f"/o/{first}")[0], 404)
         self.assertEqual(self.ask(f"/o/{second}")[0], 200)

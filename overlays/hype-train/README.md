@@ -23,7 +23,7 @@ A card that follows Twitch's Hype Trains, for the stream where chat would love t
 - Afterwards: a thank you with the level reached.
 - Each of those can be switched off, so it can show only when something is happening, and every line is in your own words.
 - Sounds for a train starting and for each new level.
-- All twenty-three style presets, the outer frame, decorations, and text that scales with the box.
+- All twenty-two style presets, the outer frame, decorations, and text that scales with the box.
 
 ## Screenshots
 

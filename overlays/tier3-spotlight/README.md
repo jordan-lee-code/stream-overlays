@@ -26,7 +26,7 @@ A card that takes turns showing your Tier 3 subscribers, for the people who give
 - A new Tier 3 supporter goes straight to the front, with their own line and a sound if you choose one.
 - As they come, newest first, A to Z or mixed up, with how long each is shown.
 - Names you never want shown, and the option to hide the card while there is nobody.
-- All twenty-three style presets, the outer frame, decorations, and text that scales with the box. A long name gets smaller instead of spilling.
+- All twenty-two style presets, the outer frame, decorations, and text that scales with the box. A long name gets smaller instead of spilling.
 
 ## Chat commands
 

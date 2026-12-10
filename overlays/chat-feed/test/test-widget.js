@@ -313,11 +313,11 @@ const until = async (test, ms) => { for (let i = 0; i < (ms || 2000) / 25 && !te
   ok(rowEls().length === 1, "and so does being offline");
 
   section("name colours");
-  await load({ themePreset: "glass" });
+  await load({ themePreset: "midnight" });
   say("a", { nick: "alice", color: "#FF7BAC" }); say("b", { nick: "bram", color: "#000000" }); say("c", { nick: "cass", color: "nonsense" }); say("d", { nick: "dev" });
   const col = i => part(rowEls()[i], "cf-name").style.color;
   ok(col(0) === "#FF7BAC", "a chatter's own colour is used when it can be read on the panel");
-  ok(col(1) === "#FFFFFF" && col(2) === "#FFFFFF" && col(3) === "#FFFFFF", "and the accent when it cannot, or when they have none (" + [col(1), col(2), col(3)] + ")");
+  ok(col(1) === "#89AFFF" && col(2) === "#89AFFF" && col(3) === "#89AFFF", "and the accent when it cannot, or when they have none (" + [col(1), col(2), col(3)] + ")");
   await load({ themePreset: "frost" }); say("a", { nick: "alice", color: "#FFFF00" }); say("b", { nick: "bram", color: "#1B2130" });
   ok(col(0) === "#1B2130" && col(1) === "#1B2130", "a pale colour on a pale panel is swapped too, and a dark one is kept (" + [col(0), col(1)] + ")");
   await load({ nameColor: "accent", themePreset: "midnight" }); say("a", { nick: "alice", color: "#FF7BAC" }); ok(col(0) === "#89AFFF", "the name can always use the accent");
@@ -359,7 +359,7 @@ const until = async (test, ms) => { for (let i = 0; i < (ms || 2000) / 25 && !te
   await load({ cardStyle: "bubbles", decoration: "stars", decorationOnBubbles: true });
   say("one", { nick: "u1" }); ok(deco(rowEls()[0]).length === 1, "the plain bubbles card style counts too");
   const alt = async key => { await load({ bubbleMode: true, themePreset: key }); return String(env.vars("cf-app")["--cf-alt-text"]); };
-  ok(await alt("glass") === "rgb(0, 0, 0)", "words on an accent bubble are dark when the accent is light (" + await alt("glass") + ")");
+  ok(await alt("midnight") === "rgb(10, 18, 46)", "words on an accent bubble are dark when the accent is light (" + await alt("midnight") + ")");
   ok(await alt("frost") === "rgb(255, 255, 255)", "and light when the accent is dark (" + await alt("frost") + ")");
   const lum = h => { const n = parseInt(h.replace("#", ""), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); };
   const toHex = s => { const m = /(\d+), (\d+), (\d+)/.exec(s); return "#" + [1, 2, 3].map(i => (+m[i]).toString(16).padStart(2, "0")).join(""); };
@@ -419,7 +419,7 @@ const until = async (test, ms) => { for (let i = 0; i < (ms || 2000) / 25 && !te
   section("looks");
   await load();
   const v = env.vars("cf-app");
-  ok(v["--w-bg"] === "rgba(0, 0, 0, 0.55)" && v["--w-text"] === "#FFFFFF", "Soft black is the default");
+  ok(v["--w-bg"] === "rgba(10, 18, 46, 0.72)" && v["--w-text"] === "#E8EEFF", "Midnight blue is the default");
   await load({ themePreset: "custom", radius: 10, outerFrame: false, borderWidth: 2, borderColor: "#FF0000", weight: 600, pad: 1, shadow: true, animate: false });
   const w = env.vars("cf-app");
   ok(w["--w-radius"] === "calc(10 * 100cqw / 420)" && w["--w-border"] === "2px solid #FF0000" && w["--w-weight"] === 600 && w["--w-pad"] === 1 && w["--w-shadow"] !== "none", "the corner, outline, boldness, padding and shadow follow the settings");

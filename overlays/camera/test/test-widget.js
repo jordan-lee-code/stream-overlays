@@ -201,7 +201,7 @@ const app = () => E("cam-app");
     if (env.expectedPresets[key].flag) { if (flag.indexOf("linear-gradient(180deg") === 0) flagged++; } else if (flag === env.expectedPresets[key].accent) plain++;
   }
   ok(flagged === 7 && plain === Object.keys(env.expectedPresets).length - 7, "a pride preset's frame is its flag and every other preset's is its accent (" + flagged + " flags, " + plain + " plain)");
-  await load({ showFrame: true, frameStyle: "panel" }); ok(fill() === "rgb(0, 0, 0)", "the panel's colour can be used, made solid (" + fill() + ")");
+  await load({ showFrame: true, frameStyle: "panel" }); ok(fill() === "rgb(10, 18, 46)", "the panel's colour can be used, made solid (" + fill() + ")");
   await load({ showFrame: true, frameStyle: "custom", colorFrame: "#FF8800" }); ok(fill() === "#FF8800", "or any colour you pick (" + fill() + ")");
   await load({ showFrame: true, frameStyle: "nonsense" }); ok(fill() === "var(--w-flag)", "a style that is not one of the choices is the preset's");
   await load({ showFrame: true, frameWidth: 99 }); ok(env.vars("cam-root")["--cam-frame"] === 10, "the thickness is held within limits");
@@ -286,7 +286,7 @@ const app = () => E("cam-app");
   await load({ platePosition: "above" }); ok(E("cam-root").classList.contains("plate-above"), "and can go above it");
   await load({ platePosition: "sideways" }); ok(!E("cam-root").classList.contains("plate-above"), "anything else is below");
   await load({ platePosition: "above", aspect: "16:9" }); ok(E("cam-root").classList.contains("plate-above") && E("cam-root").classList.contains("locked"), "it works with a window that keeps its shape");
-  await load(); ok(env.vars("cam-root")["--w-bg"] === "rgba(0, 0, 0, 0.55)", "Soft black is the default");
+  await load(); ok(env.vars("cam-root")["--w-bg"] === "rgba(10, 18, 46, 0.72)", "Midnight blue is the default");
   await load({ themePreset: "custom", radius: 10, outerFrame: false, borderWidth: 2, borderColor: "#FF0000", weight: 600, pad: 1, shadow: true });
   const w = env.vars("cam-root");
   ok(w["--w-radius"] === "calc(10 * 100cqw / 420)" && w["--w-border"] === "2px solid #FF0000" && w["--w-weight"] === 600 && w["--w-pad"] === 1 && w["--w-shadow"] !== "none", "the corner, outline, boldness, padding and shadow follow the settings");

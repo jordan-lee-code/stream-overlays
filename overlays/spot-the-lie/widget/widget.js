@@ -147,62 +147,56 @@
 
   /* Style presets. The same twenty-two, with the same colours, in every overlay in this
      set, generated from one table so they cannot drift apart, so any preset looks
-     like one family across a whole stream. The default, Soft black, is a see-through
-     black panel with white text. */
+     like one family across a whole stream. The default, Midnight blue, is a see-through
+     dark blue panel with pale text. */
   var PRESETS = {
-    glass: {
-      bg: "rgba(0, 0, 0, 0.55)", text: "#FFFFFF", accent: "#FFFFFF", onAccent: "#111111",
-      row: "rgba(255, 255, 255, 0.12)", track: "rgba(255, 255, 255, 0.2)",
-      segs: ["#FFFFFF", "#D9D9D9", "#BFBFBF", "#EDEDED", "#A6A6A6", "#CCCCCC", "#F5F5F5", "#B3B3B3"],
-      font: "BioRhyme"
+    midnight: {
+      bg: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", onAccent: "#0A122E",
+      row: "rgba(127, 168, 255, 0.12)", track: "rgba(127, 168, 255, 0.22)",
+      segs: ["#7FA8FF", "#4F77D6", "#A9C4FF", "#3A5BB0", "#C9DAFF", "#6A90E8", "#8FB0FF", "#2B4690"],
+      font: "Nunito"
     },
     textonly: {
       bg: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", onAccent: "#111111",
       row: "rgba(255, 255, 255, 0.12)", track: "rgba(255, 255, 255, 0.28)",
       segs: ["#FFFFFF", "#D9D9D9", "#BFBFBF", "#EDEDED", "#A6A6A6", "#CCCCCC", "#F5F5F5", "#B3B3B3"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     frost: {
       bg: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", onAccent: "#FFFFFF",
       row: "rgba(0, 0, 0, 0.07)", track: "rgba(0, 0, 0, 0.14)",
       segs: ["#1B2130", "#3A4256", "#5B6478", "#2A3248", "#7A839A", "#454E64", "#1F2840", "#69728A"],
-      font: "BioRhyme"
-    },
-    midnight: {
-      bg: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", onAccent: "#0A122E",
-      row: "rgba(127, 168, 255, 0.12)", track: "rgba(127, 168, 255, 0.22)",
-      segs: ["#7FA8FF", "#4F77D6", "#A9C4FF", "#3A5BB0", "#C9DAFF", "#6A90E8", "#8FB0FF", "#2B4690"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     sunset: {
       bg: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", onAccent: "#30122A",
       row: "rgba(255, 154, 90, 0.12)", track: "rgba(255, 154, 90, 0.24)",
       segs: ["#FF9A5A", "#FF6B8A", "#FFC27A", "#E0508F", "#FFD9A0", "#FF7F6B", "#F4A261", "#C44581"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     forest: {
       bg: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", onAccent: "#0C241C",
       row: "rgba(111, 214, 160, 0.12)", track: "rgba(111, 214, 160, 0.22)",
       segs: ["#6FD6A0", "#3FAE7C", "#9BEBC1", "#2E8C62", "#C4F5DA", "#59C48C", "#7FE0AE", "#237052"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     ocean: {
       bg: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", onAccent: "#06242F",
       row: "rgba(76, 211, 224, 0.12)", track: "rgba(76, 211, 224, 0.22)",
       segs: ["#4CD3E0", "#2FA4B8", "#8FEAF2", "#1F7F96", "#B8F3F8", "#3DBBCB", "#6BDDE8", "#16647A"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     rose: {
       bg: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", onAccent: "#3A0E22",
       row: "rgba(255, 143, 184, 0.12)", track: "rgba(255, 143, 184, 0.24)",
       segs: ["#FF8FB8", "#E0558C", "#FFB3D1", "#C23C74", "#FFD3E3", "#F06FA2", "#FF9DC3", "#A82B62"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     neon: {
       bg: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", onAccent: "#040410",
       row: "rgba(0, 240, 255, 0.10)", track: "rgba(0, 240, 255, 0.2)",
       segs: ["#00F0FF", "#FF2BD6", "#B6FF00", "#FFB300", "#7A5CFF", "#00FF9C", "#FF4D4D", "#4DA3FF"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     cosycabin: {
       bg: "#F5ECD6", text: "#57442E", accent: "#7C6142", onAccent: "#F5ECD6",
@@ -296,7 +290,7 @@
       bgimg: "linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.55)), linear-gradient(135deg, #000000, #A3A3A3, #FFFFFF, #800080)"
     }
   };
-  var BASE = PRESETS.glass;
+  var BASE = PRESETS.midnight;
 
   var LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
   var MAX_OPTIONS = 8;
@@ -373,16 +367,16 @@
       showHint: bool(f.showHint, true),
       debug: bool(f.debug, false),
       scale: clamp(Math.round(num(f.scale, 100)), 25, 400) / 100,
-      themePreset: str(f.themePreset, "glass"),
+      themePreset: str(f.themePreset, "midnight"),
       panelOpacity: clamp(num(f.panelOpacity, 0.55), 0, 1),
       usePanelOpacity: bool(f.usePanelOpacity, false),
       fontFamily: str(f.fontFamily, BASE.font),
       colors: {
-        bg: str(f.colorPanel, "#000000"),
+        bg: str(f.colorPanel, "#0A122E"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
         sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
-        text: str(f.cText, "#FFFFFF"),
-        accent: str(f.cAccent, "#FFFFFF")
+        text: str(f.cText, "#E8EEFF"),
+        accent: str(f.cAccent, "#89AFFF")
       },
       urgentSeconds: clamp(Math.round(num(f.urgentSeconds, 5)), 0, 60),
       words: {
@@ -590,7 +584,7 @@
   }
 
   // BioRhyme is variable, so ask for its whole weight range.
-  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800" };
+  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800", "Nunito": ":wght@200..1000" };
 
   function loadFont(name, id) {
     if (!name) return;

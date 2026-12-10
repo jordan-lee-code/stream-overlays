@@ -25,12 +25,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (the same twenty-two are in every overlay in this set)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
+      "midnight": "Midnight blue (default)",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -57,13 +56,13 @@
   "colorPanel": {
     "type": "colorpicker",
     "label": "Marks on the edge (Custom style)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Custom colours"
   },
   "cAccent": {
     "type": "colorpicker",
     "label": "The edge (Custom style)",
-    "value": "#FFFFFF",
+    "value": "#89AFFF",
     "group": "Custom colours"
   }
 }

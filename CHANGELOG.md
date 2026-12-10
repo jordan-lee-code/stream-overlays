@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The Soft black style is gone, and the other styles no longer use BioRhyme.** Midnight blue is now the style every overlay starts with, in the overlays and in Stream Machine alike, and the plain styles that used BioRhyme use Nunito. Custom starts from Midnight blue's colours too. If you had an overlay set to Soft black, it now shows Midnight blue until you pick another style, so open its settings and choose the one you would like. **To update:** copy the new files into your widget as usual.
 - **Choose which Stream Deck and dock buttons show, what they are called, and their order.** On **Shortcuts**, every key has a name you can change, a **Show** tick and arrows to move it earlier or later, and what you choose applies to the dock, the Stream Deck plugin and the saved pictures alike.
 - **The camera's nine spots are drawn over your real scene.** The board on **Scene moves** now shows the scene as OBS is drawing it, so you place the camera on the real picture.
 - **Scene moves: more than the camera can step aside, and the rules can be shared.** Other sources, such as a chat box, can step out of the way of alerts just as the camera does, each to the nearest free spot and never onto another. You can name sources in OBS that the camera keeps clear of whenever they are showing, with nothing else to set up, and other programs such as Streamer.bot can claim part of the screen by sending a POST to `/api/claim`. One scene's camera rules can be copied to as many other scenes as you like.

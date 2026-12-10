@@ -256,7 +256,7 @@
           var inputs = control(k, f, value, function (v) { set(k, v); });
           if (k === "fontFamily") {
             inputs[0].setAttribute("list", "fonts");
-            inputs.push(el("datalist", { id: "fonts" }, ["BioRhyme", "Baloo 2", "Chicle", "Quicksand", "Nunito", "Poppins", "Montserrat", "Fredoka", "Comfortaa", "Caveat", "Pacifico", "Bangers", "Press Start 2P", "Playfair Display", "Roboto Mono", "Almendra"].map(function (n) { return el("option", { value: n }); })));
+            inputs.push(el("datalist", { id: "fonts" }, ["Baloo 2", "Chicle", "Quicksand", "Nunito", "Poppins", "Montserrat", "Fredoka", "Comfortaa", "Caveat", "Pacifico", "Bangers", "Press Start 2P", "Playfair Display", "Roboto Mono", "Almendra"].map(function (n) { return el("option", { value: n }); })));
           }
           box.appendChild(el("div", { "class": "field" }, [el("label", { text: f.label || k }), el("div", { "class": "control" }, inputs)]));
         });

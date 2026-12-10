@@ -22,7 +22,7 @@
       "width": 460,
       "height": 190,
       "fields": {
-        "themePreset": "glass"
+        "themePreset": "midnight"
       },
       "script": "chat(\"!rage fill\",{mod:true});"
     },

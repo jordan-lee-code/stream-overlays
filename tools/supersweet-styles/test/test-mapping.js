@@ -18,26 +18,26 @@ const map = (s) => M.map(s, presets);
 const file = (settings, from) => JSON.stringify({ [M.MARK]: 1, from: from || "Chat Counter", savedAt: 1, settings });
 
 section("the presets the style maker uses");
-ok(presets.length === 23 && sync.wanted() === fs.readFileSync(sync.file, "utf8"), "presets.json is the overlays' table, so a preset that changes is not left behind");
+ok(presets.length === 22 && sync.wanted() === fs.readFileSync(sync.file, "utf8"), "presets.json is the overlays' table, so a preset that changes is not left behind");
 
 section("reading a design");
 ok(M.read(file({ themePreset: "midnight", weight: 800 })).settings.themePreset === "midnight", "a design file from the overlays");
-ok(M.read(file({ themePreset: "glass" }, "Chat Counter")).from === "Chat Counter", "and which overlay it came from");
+ok(M.read(file({ themePreset: "midnight" }, "Chat Counter")).from === "Chat Counter", "and which overlay it came from");
 ok(M.read(JSON.stringify({ themePreset: "neon", radius: 12 })).settings.radius === 12, "a plain object of settings");
 ok(M.read(JSON.stringify({ themePreset: { type: "dropdown", value: "rose" }, title: { value: "x" } })).settings.themePreset === "rose", "a whole fields.json, taking each setting's value");
-ok(M.read("﻿" + file({ themePreset: "glass" })).settings.themePreset === "glass", "a file saved with a byte order mark");
+ok(M.read("﻿" + file({ themePreset: "midnight" })).settings.themePreset === "midnight", "a file saved with a byte order mark");
 for (const bad of ["", "not json", "[]", "null", "5", "{}", JSON.stringify({ [M.MARK]: 1, settings: {} })]) ok(M.read(bad).error, "something that is not a design is refused: " + JSON.stringify(bad).slice(0, 30));
-const sneaky = M.read('{"__proto__": {"x": 1}, "constructor": "y", "themePreset": "glass"}');
+const sneaky = M.read('{"__proto__": {"x": 1}, "constructor": "y", "themePreset": "midnight"}');
 ok(Object.keys(sneaky.settings).join() === "themePreset" && ({}).x === undefined, "a setting that could reach into the page's plumbing is dropped");
 
 section("a style preset");
-let m = map({ themePreset: "glass" });
-ok(m.values.panel === "rgba(0, 0, 0, 0.55)" && m.values.text === "#FFFFFF" && m.values.accent === "#FFFFFF", "Soft black is a dark box with white words");
-ok(m.fontFamily === "BioRhyme" && /^"BioRhyme", system-ui/.test(m.values.font) && /family=BioRhyme:wght@400;700;800/.test(m.fontImport), "its font is named, with the system font as the fallback, and loaded from Google Fonts");
-m = map({ themePreset: "glass", usePanelOpacity: true, panelOpacity: 0.7 });
-ok(m.values.panel === "rgba(0, 0, 0, 0.7)", "the panel opacity setting applies to a preset when it is switched on");
-m = map({ themePreset: "glass", usePanelOpacity: false, panelOpacity: 0.2 });
-ok(m.values.panel === "rgba(0, 0, 0, 0.55)", "and does not when it is off");
+let m = map({ themePreset: "midnight" });
+ok(m.values.panel === "rgba(10, 18, 46, 0.72)" && m.values.text === "#E8EEFF" && m.values.accent === "#89AFFF", "Midnight blue is a dark blue box with pale words");
+ok(m.fontFamily === "Nunito" && /^"Nunito", system-ui/.test(m.values.font) && /family=Nunito:wght@400;700;800/.test(m.fontImport), "its font is named, with the system font as the fallback, and loaded from Google Fonts");
+m = map({ themePreset: "midnight", usePanelOpacity: true, panelOpacity: 0.6 });
+ok(m.values.panel === "rgba(10, 18, 46, 0.6)", "the panel opacity setting applies to a preset when it is switched on");
+m = map({ themePreset: "midnight", usePanelOpacity: false, panelOpacity: 0.2 });
+ok(m.values.panel === "rgba(10, 18, 46, 0.72)", "and does not when it is off");
 m = map({ themePreset: "midnight" });
 ok(m.values.accent === "#89AFFF" && m.values.text === "#E8EEFF" && /^rgba\(10, 18, 46/.test(m.values.panel), "another preset brings its own colours");
 m = map({ themePreset: "pastel" });
@@ -47,9 +47,9 @@ ok(/^linear-gradient/.test(m.values.panel) && m.notes.some(n => /flag/.test(n)),
 m = map({ themePreset: "textonly" });
 ok(m.values.panel === "rgba(0, 0, 0, 0)" && m.notes.some(n => /glow/.test(n)), "the style with no box has none, and says its glow is not included");
 m = map({ themePreset: "nonsense" });
-ok(m.values.panel === "rgba(0, 0, 0, 0.55)" && m.notes.some(n => /not one this knows/.test(n)), "a preset it does not know falls back to Soft black, and says so");
-ok(map({}).values.text === "#FFFFFF", "a design with no preset at all is Soft black");
-ok(presets.every(p => { const r = map({ themePreset: p.key }); return M.parseColor(r.values.text) && M.parseColor(r.values.accent) && M.parseColor(r.values.line) && (M.parseColor(r.values.panel) || /^linear-gradient/.test(r.values.panel)); }), "all 23 presets map to colours the stylesheets can use");
+ok(m.values.panel === "rgba(10, 18, 46, 0.72)" && m.notes.some(n => /not one this knows/.test(n)), "a preset it does not know falls back to Midnight blue, and says so");
+ok(map({}).values.text === "#E8EEFF", "a design with no preset at all is Midnight blue");
+ok(presets.every(p => { const r = map({ themePreset: p.key }); return M.parseColor(r.values.text) && M.parseColor(r.values.accent) && M.parseColor(r.values.line) && (M.parseColor(r.values.panel) || /^linear-gradient/.test(r.values.panel)); }), "all 22 presets map to colours the stylesheets can use");
 
 section("a custom design");
 m = map({ themePreset: "custom", colorPanel: "#3a1030", panelOpacity: 0.85, cText: "#FFE3F1", cAccent: "#FF8FC7", cTrack: "#7a2a5a", fontFamily: "Lobster", weight: 600, radius: 36 });
@@ -74,8 +74,8 @@ ok(Object.keys(map({ themePreset: "<img onerror=alert(1)>" }).values).every(k =>
 
 section("sparkles");
 ok(map({ decoration: "none" }).values.sparkles === "none" && map({}).values.sparkles === "none", "no decoration means no sparkles");
-m = map({ themePreset: "glass", decoration: "sparkles", decorationOpacity: 0.5, decorationColor: "text" });
-ok(m.values.sparkles === "block" && m.values.sparkleOpacity === 0.5 && m.values.sparkleColor === "#FFFFFF", "sparkles bring their brightness and colour");
+m = map({ themePreset: "midnight", decoration: "sparkles", decorationOpacity: 0.5, decorationColor: "text" });
+ok(m.values.sparkles === "block" && m.values.sparkleOpacity === 0.5 && m.values.sparkleColor === "#E8EEFF", "sparkles bring their brightness and colour");
 m = map({ themePreset: "neon", decoration: "sparkles", decorationColor: "accent" });
 ok(m.values.sparkleColor === "#00F0FF", "in the accent colour, when that is chosen");
 m = map({ decoration: "hearts" });
@@ -83,23 +83,23 @@ ok(m.values.sparkles === "block" && m.notes.some(n => /hearts/.test(n)), "anothe
 ok(map({ decoration: "sparkles", decorationOpacity: 9 }).values.sparkleOpacity === 1 && map({ decoration: "sparkles", decorationOpacity: 0 }).values.sparkleOpacity === 0.1, "their brightness is kept in range");
 
 section("putting it into the real stylesheets");
-const KATE = { themePreset: "glass", fontFamily: "BioRhyme", weight: 800, radius: 25, usePanelOpacity: true, panelOpacity: 0.7, decoration: "sparkles", decorationOpacity: 0.84, decorationColor: "accent" };
+const SAMPLE = { themePreset: "custom", colorPanel: "#000000", panelOpacity: 0.7, cText: "#FFF1E6", cAccent: "#FF9A5A", cTrack: "#444444", fontFamily: "Lobster", weight: 800, radius: 25, decoration: "sparkles", decorationOpacity: 0.6, decorationColor: "accent" };
 for (const f of FILES) {
-  const out = M.apply(css[f], map(KATE));
+  const out = M.apply(css[f], map(SAMPLE));
   const heading = /timer/.test(f) ? /--ss-digit-weight: 800;/ : /--ss-heading-weight: 800;/;
   ok(/--ss-panel: rgba\(0, 0, 0, 0\.7\);/.test(out) && /--ss-sparkles: block;/.test(out) && heading.test(out) && /--ss-weight: 700;/.test(out), f + ": the settings are in");
-  ok(/@import url\("https:\/\/fonts\.googleapis\.com\/css2\?family=BioRhyme:wght@400;700;800&display=swap"\);\n\nhtml \{/.test(out) && out.indexOf("@import") > out.indexOf("*/"), f + ": the font is loaded above the first rule, after the comments");
+  ok(/@import url\("https:\/\/fonts\.googleapis\.com\/css2\?family=Lobster:wght@400;700;800&display=swap"\);\n\nhtml \{/.test(out) && out.indexOf("@import") > out.indexOf("*/"), f + ": the font is loaded above the first rule, after the comments");
   const body = (t) => t.slice(t.indexOf("end of CUSTOMISE"));
   ok(body(out).replace(/\n/g, "") === body(css[f]).replace(/\n/g, ""), f + ": nothing below the settings was changed");
   ok(out.split("{").length === out.split("}").length, f + ": the braces still balance");
   ok(!/--ss-[a-z-]+:[^;\n]*[<>}]/.test(out.slice(out.indexOf("CUSTOMISE */"), out.indexOf("end of CUSTOMISE"))), f + ": no setting holds anything that could close a rule");
   const defined = s => (s.match(/^\s*--ss-[a-z-]+:/gm) || []).map(x => x.trim()).sort().join();
   ok(defined(out) === defined(css[f]), f + ": every setting is still there");
-  ok(M.apply(css[f], map(KATE)) === out, f + ": the same design gives the same stylesheet");
+  ok(M.apply(css[f], map(SAMPLE)) === out, f + ": the same design gives the same stylesheet");
 }
-ok(/--ss-corner: 0\.99[0-9]*rem;/.test(M.apply(css["supersweet-timer.css"], map(KATE))), "the timer's corner follows the overlays' (25 is a little rounder than 24)");
-ok(/--ss-corner: calc\(\(100vw - 16px\) \* 0\.0286\);/.test(M.apply(css["supersweet-info.css"], map(KATE))), "and the info panels'");
-ok(/--ss-corner: calc\(\(100vw - 2 \* var\(--padding, 16px\)\) \* 0\.0302\);/.test(M.apply(css["supersweet-task-list.css"], map(KATE))), "and the task list's, each in its own units");
+ok(/--ss-corner: 0\.99[0-9]*rem;/.test(M.apply(css["supersweet-timer.css"], map(SAMPLE))), "the timer's corner follows the overlays' (25 is a little rounder than 24)");
+ok(/--ss-corner: calc\(\(100vw - 16px\) \* 0\.0286\);/.test(M.apply(css["supersweet-info.css"], map(SAMPLE))), "and the info panels'");
+ok(/--ss-corner: calc\(\(100vw - 2 \* var\(--padding, 16px\)\) \* 0\.0302\);/.test(M.apply(css["supersweet-task-list.css"], map(SAMPLE))), "and the task list's, each in its own units");
 ok(/--ss-corner: 0;/.test(M.apply(css["supersweet-timer.css"], map({ radius: 0 }))), "square corners are 0");
 let out = M.apply(css["supersweet-task-list.css"], map({ themePreset: "neon", decoration: "sparkles" }), { sparkles: false });
 ok(/--ss-sparkles: none;/.test(out), "sparkles can be forced off whatever the design said");

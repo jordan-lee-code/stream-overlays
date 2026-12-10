@@ -1,18 +1,18 @@
 [
   {
-    "key": "glass",
-    "label": "Soft black (default)",
-    "font": "BioRhyme",
-    "panel": "rgba(0, 0, 0, 0.55)",
-    "strong": "rgba(0, 0, 0, 0.7)",
-    "text": "#FFFFFF",
-    "accent": "#FFFFFF",
-    "track": "rgba(255, 255, 255, 0.2)"
+    "key": "midnight",
+    "label": "Midnight blue (default)",
+    "font": "Nunito",
+    "panel": "rgba(10, 18, 46, 0.72)",
+    "strong": "rgba(10, 18, 46, 0.88)",
+    "text": "#E8EEFF",
+    "accent": "#89AFFF",
+    "track": "rgba(127, 168, 255, 0.22)"
   },
   {
     "key": "textonly",
     "label": "Text only (no box)",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "panel": "rgba(0, 0, 0, 0)",
     "strong": "rgba(0, 0, 0, 0.55)",
     "text": "#FFFFFF",
@@ -23,7 +23,7 @@
   {
     "key": "frost",
     "label": "Soft white",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "panel": "rgba(255, 255, 255, 0.72)",
     "strong": "rgba(255, 255, 255, 0.88)",
     "text": "#1B2130",
@@ -31,19 +31,9 @@
     "track": "rgba(0, 0, 0, 0.14)"
   },
   {
-    "key": "midnight",
-    "label": "Midnight blue",
-    "font": "BioRhyme",
-    "panel": "rgba(10, 18, 46, 0.72)",
-    "strong": "rgba(10, 18, 46, 0.88)",
-    "text": "#E8EEFF",
-    "accent": "#89AFFF",
-    "track": "rgba(127, 168, 255, 0.22)"
-  },
-  {
     "key": "sunset",
     "label": "Sunset",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "panel": "rgba(48, 18, 42, 0.72)",
     "strong": "rgba(48, 18, 42, 0.88)",
     "text": "#FFF1E6",
@@ -53,7 +43,7 @@
   {
     "key": "forest",
     "label": "Forest",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "panel": "rgba(12, 36, 28, 0.72)",
     "strong": "rgba(12, 36, 28, 0.88)",
     "text": "#EAF7EE",
@@ -63,7 +53,7 @@
   {
     "key": "ocean",
     "label": "Ocean",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "panel": "rgba(6, 36, 50, 0.72)",
     "strong": "rgba(6, 36, 50, 0.88)",
     "text": "#E6F8FF",
@@ -73,7 +63,7 @@
   {
     "key": "rose",
     "label": "Rose",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "panel": "rgba(58, 14, 34, 0.72)",
     "strong": "rgba(58, 14, 34, 0.88)",
     "text": "#FFE9F1",
@@ -83,7 +73,7 @@
   {
     "key": "neon",
     "label": "Neon",
-    "font": "BioRhyme",
+    "font": "Nunito",
     "panel": "rgba(4, 4, 16, 0.82)",
     "strong": "rgba(4, 4, 16, 0.92)",
     "text": "#FFFFFF",

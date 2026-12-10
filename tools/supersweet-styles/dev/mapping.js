@@ -70,10 +70,10 @@
   function map(design, presets) {
     var s = design || {}, notes = [], byKey = {};
     (presets || []).forEach(function (p) { byKey[p.key] = p; });
-    var key = typeof s.themePreset === "string" ? s.themePreset : "glass";
+    var key = typeof s.themePreset === "string" ? s.themePreset : "midnight";
     var custom = key === "custom";
-    var preset = custom ? byKey.glass : byKey[key];
-    if (!preset) { notes.push("The style preset " + JSON.stringify(String(key).slice(0, 30)) + " is not one this knows, so Soft black was used."); preset = byKey.glass || {}; }
+    var preset = custom ? byKey.midnight : byKey[key];
+    if (!preset) { notes.push("The style preset " + JSON.stringify(String(key).slice(0, 30)) + " is not one this knows, so Midnight blue was used."); preset = byKey.midnight || {}; }
 
     var text = custom ? color(s.cText) : preset.text;
     var accent = custom ? color(s.cAccent) : preset.accent;

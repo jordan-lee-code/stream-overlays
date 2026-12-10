@@ -3,7 +3,7 @@
 #tn-root { position: relative; box-sizing: border-box; width: 100%; height: 100%; min-height: 100%; margin: 0; overflow: hidden; container-type: size; -webkit-font-smoothing: antialiased; }
 #tn-root * { box-sizing: border-box; }
 #tn-root [hidden] { display: none !important; }
-#tn-app { position: absolute; inset: 0; overflow: hidden; visibility: hidden; font-family: var(--w-font, "BioRhyme"), Georgia, serif; font-weight: var(--w-weight, 800); color: var(--w-text, #fff); }
+#tn-app { position: absolute; inset: 0; overflow: hidden; visibility: hidden; font-family: var(--w-font, "Nunito"), Georgia, serif; font-weight: var(--w-weight, 800); color: var(--w-text, #fff); }
 #tn-app.on { visibility: visible; }
 .tn-cover { position: absolute; inset: 0; }
 .tn-cover > * { position: absolute; transition: transform var(--tn-t) cubic-bezier(.65, 0, .35, 1), opacity var(--tn-t) ease, width var(--tn-t) ease-in-out, height var(--tn-t) ease-in-out, margin var(--tn-t) ease-in-out; }

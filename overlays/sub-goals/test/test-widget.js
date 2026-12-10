@@ -889,8 +889,8 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[look]");
   load(); await wait(5);
   const app = elements["incentive-app"].style;
-  ok(app["--panel"] === "rgba(0, 0, 0, 0.55)", "default is soft black (" + app["--panel"] + ")");
-  ok(app["--text"] === "#FFFFFF" && app["--accent"] === "#FFFFFF", "white text and bars");
+  ok(app["--panel"] === "rgba(10, 18, 46, 0.72)", "default is midnight blue (" + app["--panel"] + ")");
+  ok(app["--text"] === "#E8EEFF" && app["--accent"] === "#89AFFF", "pale text and blue bars");
   ok(app["--radius"] === "calc(24 * 100cqw / 420)", "rounded corners (" + app["--radius"] + ")");
   ok(app["--size"] === "6.452cqw", "text size 40 is 6.452% of the box width, so it scales with the box (" + app["--size"] + ")");
   load({ textSize: 56 }); await wait(5);
@@ -898,8 +898,8 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load({ textSize: 5 }); await wait(5);
   ok(app["--size"] === "1.935cqw", "and is kept readable (" + app["--size"] + ")");
   load(); await wait(5);
-  ok(app["--font"].indexOf("BioRhyme") !== -1, "BioRhyme is the font (" + app["--font"] + ")");
-  ok(/family=BioRhyme:wght@200\.\.800/.test(elements["incentive-font-link"].href || ""), "its whole weight range is requested, so any boldness is real");
+  ok(app["--font"].indexOf("Nunito") !== -1, "Nunito is the font (" + app["--font"] + ")");
+  ok(/family=Nunito:wght@200\.\.1000/.test(elements["incentive-font-link"].href || ""), "its whole weight range is requested, so any boldness is real");
   load({ themePreset: "custom",colorPanel: "#336699", panelOpacity: 0.3, radius: 10 }); await wait(5);
   ok(app["--panel"] === "rgba(51, 102, 153, 0.3)" && app["--radius"] === "calc(10 * 100cqw / 420)", "panel colour, opacity and radius are configurable (" + app["--panel"] + ")");
   load({ themePreset: "pastelpink", panelOpacity: 0.3 }); await wait(5);
@@ -926,18 +926,18 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load({ themePreset: "trans" }); await wait(5);
   const FLAG = elements["incentive-app"].style["--flag"];
   ok(/^linear-gradient\(180deg, #5BCEFA 0% 20%, #F5A9B8 20% 40%, #FFFFFF 40% 60%, #F5A9B8 60% 80%, #5BCEFA 80% 100%\)$/.test(FLAG), "the trans preset stripes the bar like its flag, five bands (" + FLAG + ")");
-  load({ themePreset: "glass" }); await wait(5);
-  ok(elements["incentive-app"].style["--flag"] === "#FFFFFF", "any other preset leaves the bar its accent colour");
+  load({ themePreset: "midnight" }); await wait(5);
+  ok(elements["incentive-app"].style["--flag"] === "#89AFFF", "any other preset leaves the bar its accent colour");
   load({ themePreset: "custom", cAccent: "#123456" }); await wait(5);
   ok(elements["incentive-app"].style["--flag"] === elements["incentive-app"].style["--accent"], "and so does Custom");
 
   // ---- style presets: the same twenty-two, with the same colours, in every overlay
   console.log("\n[style presets]");
-  const EXPECT = {"glass": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(0, 0, 0, 0.55)", "font": "BioRhyme"}, "textonly": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(0, 0, 0, 0)", "font": "BioRhyme"}, "frost": {"text": "#1B2130", "accent": "#1B2130", "panel": "rgba(255, 255, 255, 0.72)", "font": "BioRhyme"}, "midnight": {"text": "#E8EEFF", "accent": "#89AFFF", "panel": "rgba(10, 18, 46, 0.72)", "font": "BioRhyme"}, "sunset": {"text": "#FFF1E6", "accent": "#FF9A5A", "panel": "rgba(48, 18, 42, 0.72)", "font": "BioRhyme"}, "forest": {"text": "#EAF7EE", "accent": "#6FD6A0", "panel": "rgba(12, 36, 28, 0.72)", "font": "BioRhyme"}, "ocean": {"text": "#E6F8FF", "accent": "#4CD3E0", "panel": "rgba(6, 36, 50, 0.72)", "font": "BioRhyme"}, "rose": {"text": "#FFE9F1", "accent": "#FF98BE", "panel": "rgba(58, 14, 34, 0.72)", "font": "BioRhyme"}, "neon": {"text": "#FFFFFF", "accent": "#00F0FF", "panel": "rgba(4, 4, 16, 0.82)", "font": "BioRhyme"}, "cosycabin": {"text": "#57442E", "accent": "#7C6142", "panel": "#F5ECD6", "font": "Chicle"}, "pastel": {"text": "#6B4F3A", "accent": "#BF684C", "panel": "#FFF6E9", "font": "Baloo 2"}, "celestial": {"text": "#F3ECFF", "accent": "#E8C06B", "panel": "#2E1A47", "font": "Cinzel"}, "pastelgoth": {"text": "#F2E9F0", "accent": "#C8B6E2", "panel": "#3A3340", "font": "Quicksand"}, "pastelpink": {"text": "#6A2E4B", "accent": "#BF5179", "panel": "#FFE3EC", "font": "Fredoka"}, "pastelsage": {"text": "#2B4636", "accent": "#4A7A5A", "panel": "#DEEBD8", "font": "Fredoka"}, "faegreen": {"text": "#EEF5DA", "accent": "#C9E265", "panel": "#2C4A36", "font": "Almendra"}, "pride": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(194, 168, 154, 0.9)", "font": "Fredoka"}, "trans": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(185, 201, 225, 0.9)", "font": "Fredoka"}, "bi": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(117, 39, 142, 0.9)", "font": "Fredoka"}, "pan": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(181, 142, 132, 0.9)", "font": "Fredoka"}, "enby": {"text": "#1A1426", "accent": "#2D2D2D", "panel": "rgba(212, 202, 192, 0.9)", "font": "Fredoka"}, "lesbian": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(232, 167, 169, 0.9)", "font": "Fredoka"}, "ace": {"text": "#1A1426", "accent": "#000000", "panel": "rgba(202, 187, 202, 0.9)", "font": "Fredoka"}};
-  const LABELS = {"glass": "Soft black (default)", "textonly": "Text only (no box)", "frost": "Soft white", "midnight": "Midnight blue", "sunset": "Sunset", "forest": "Forest", "ocean": "Ocean", "rose": "Rose", "neon": "Neon", "cosycabin": "Cosy cabin", "pastel": "Cosy summer pastel", "celestial": "Celestial", "pastelgoth": "Pastel goth", "pastelpink": "Pastel pink", "pastelsage": "Pastel sage", "faegreen": "Fae green", "pride": "Rainbow pride", "trans": "Trans pride", "bi": "Bi pride", "pan": "Pan pride", "enby": "Non-binary pride", "lesbian": "Lesbian pride", "ace": "Ace pride", "custom": "Custom (use the colours below)"};
-  ok(JSON.stringify(Object.keys(fields.themePreset.options)) === JSON.stringify(Object.keys(LABELS)) && Object.keys(LABELS).length === 24, "the dropdown offers the twenty-two shared presets and Custom, in the shared order");
+  const EXPECT = {"midnight": {"text": "#E8EEFF", "accent": "#89AFFF", "panel": "rgba(10, 18, 46, 0.72)", "font": "Nunito"}, "textonly": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(0, 0, 0, 0)", "font": "Nunito"}, "frost": {"text": "#1B2130", "accent": "#1B2130", "panel": "rgba(255, 255, 255, 0.72)", "font": "Nunito"}, "sunset": {"text": "#FFF1E6", "accent": "#FF9A5A", "panel": "rgba(48, 18, 42, 0.72)", "font": "Nunito"}, "forest": {"text": "#EAF7EE", "accent": "#6FD6A0", "panel": "rgba(12, 36, 28, 0.72)", "font": "Nunito"}, "ocean": {"text": "#E6F8FF", "accent": "#4CD3E0", "panel": "rgba(6, 36, 50, 0.72)", "font": "Nunito"}, "rose": {"text": "#FFE9F1", "accent": "#FF98BE", "panel": "rgba(58, 14, 34, 0.72)", "font": "Nunito"}, "neon": {"text": "#FFFFFF", "accent": "#00F0FF", "panel": "rgba(4, 4, 16, 0.82)", "font": "Nunito"}, "cosycabin": {"text": "#57442E", "accent": "#7C6142", "panel": "#F5ECD6", "font": "Chicle"}, "pastel": {"text": "#6B4F3A", "accent": "#BF684C", "panel": "#FFF6E9", "font": "Baloo 2"}, "celestial": {"text": "#F3ECFF", "accent": "#E8C06B", "panel": "#2E1A47", "font": "Cinzel"}, "pastelgoth": {"text": "#F2E9F0", "accent": "#C8B6E2", "panel": "#3A3340", "font": "Quicksand"}, "pastelpink": {"text": "#6A2E4B", "accent": "#BF5179", "panel": "#FFE3EC", "font": "Fredoka"}, "pastelsage": {"text": "#2B4636", "accent": "#4A7A5A", "panel": "#DEEBD8", "font": "Fredoka"}, "faegreen": {"text": "#EEF5DA", "accent": "#C9E265", "panel": "#2C4A36", "font": "Almendra"}, "pride": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(194, 168, 154, 0.9)", "font": "Fredoka"}, "trans": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(185, 201, 225, 0.9)", "font": "Fredoka"}, "bi": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(117, 39, 142, 0.9)", "font": "Fredoka"}, "pan": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(181, 142, 132, 0.9)", "font": "Fredoka"}, "enby": {"text": "#1A1426", "accent": "#2D2D2D", "panel": "rgba(212, 202, 192, 0.9)", "font": "Fredoka"}, "lesbian": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(232, 167, 169, 0.9)", "font": "Fredoka"}, "ace": {"text": "#1A1426", "accent": "#000000", "panel": "rgba(202, 187, 202, 0.9)", "font": "Fredoka"}};
+  const LABELS = {"midnight": "Midnight blue (default)", "textonly": "Text only (no box)", "frost": "Soft white", "sunset": "Sunset", "forest": "Forest", "ocean": "Ocean", "rose": "Rose", "neon": "Neon", "cosycabin": "Cosy cabin", "pastel": "Cosy summer pastel", "celestial": "Celestial", "pastelgoth": "Pastel goth", "pastelpink": "Pastel pink", "pastelsage": "Pastel sage", "faegreen": "Fae green", "pride": "Rainbow pride", "trans": "Trans pride", "bi": "Bi pride", "pan": "Pan pride", "enby": "Non-binary pride", "lesbian": "Lesbian pride", "ace": "Ace pride", "custom": "Custom (use the colours below)"};
+  ok(JSON.stringify(Object.keys(fields.themePreset.options)) === JSON.stringify(Object.keys(LABELS)) && Object.keys(LABELS).length === 23, "the dropdown offers the twenty-two shared presets and Custom, in the shared order");
   ok(Object.keys(LABELS).every(k => fields.themePreset.options[k] === LABELS[k]), "with the shared labels");
-  ok(fields.themePreset.value === "glass", "and Soft black is the default");
+  ok(fields.themePreset.value === "midnight", "and Midnight blue is the default");
   for (const key of Object.keys(EXPECT)) {
     load({ themePreset: key }); await wait(5);
     const S2 = elements["incentive-app"].style;
@@ -950,7 +950,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(elements["incentive-app"].style["--flag-edge"] === "inset 0 0 0 1px rgba(20, 16, 38, 0.38)", "and gives the striped bar a thin outline, so a white stripe keeps its edge");
   load({ themePreset: "ace" }); await wait(5);
   ok(/^linear-gradient\(rgba\(255, 255, 255, 0\.\d+\), rgba\(255, 255, 255, 0\.\d+\)\), linear-gradient\(135deg, #000000, #A3A3A3, #FFFFFF, #800080\)$/.test(elements["incentive-app"].style["--panel-img"]), "a flag with a black stripe gets a light wash over it, so the dark text stays readable");
-  load({ themePreset: "glass" }); await wait(5);
+  load({ themePreset: "midnight" }); await wait(5);
   ok(elements["incentive-app"].style["--panel-img"] === "none", "and every other preset leaves the card plain");
   ok(elements["incentive-app"].style["--flag-edge"] === "none", "with no outline either");
   load({ themePreset: "frost", cText: "#123456", colorPanel: "#654321" }); await wait(5);
@@ -988,7 +988,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[the outer frame]");
   const F = elements["incentive-app"].style;
   load({}); await wait(5);
-  ok(F["--frame-w"] === "max(2px, 0.6cqw)" && F["--border-w"] === "0px" && F["--border-c"] === "#FFFFFF", "by default the panel has a frame in the accent colour, as thick as a default that grows with the box, and it takes no room (" + F["--frame-w"] + ", " + F["--border-c"] + ")");
+  ok(F["--frame-w"] === "max(2px, 0.6cqw)" && F["--border-w"] === "0px" && F["--border-c"] === "#89AFFF", "by default the panel has a frame in the accent colour, as thick as a default that grows with the box, and it takes no room (" + F["--frame-w"] + ", " + F["--border-c"] + ")");
   load({ themePreset: "midnight" }); await wait(5);
   ok(F["--border-c"] === "#89AFFF", "which is each preset's own accent (" + F["--border-c"] + ")");
   load({ outerFrame: false }); await wait(5);
@@ -1004,7 +1004,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(String(F["--frame-img"]).indexOf("linear-gradient(180deg, #5BCEFA") === 0 && F["--border-c"] === "transparent", "a pride preset's frame is its flag's stripes, as a ring, and the border is only the room it takes (" + String(F["--frame-img"]).slice(0, 38) + ")");
   load({ themePreset: "pride" }); await wait(5);
   ok(String(F["--frame-img"]).split(", ").length === 7, "in the rainbow, six stripes (" + String(F["--frame-img"]).split(", ").length + " parts)");
-  load({ themePreset: "glass" }); await wait(5);
+  load({ themePreset: "midnight" }); await wait(5);
   ok(F["--frame-img"] === "none", "and a preset with no flag has no ring");
   load({ themePreset: "trans", outerFrame: false }); await wait(5);
   ok(F["--frame-img"] === "none", "and unticking the frame takes the stripes away too");

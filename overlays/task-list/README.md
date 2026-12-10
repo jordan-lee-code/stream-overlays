@@ -2,7 +2,7 @@
 
 A StreamElements custom widget with two jobs, each a quiet kind of company on screen. As a **task list**, it holds what you mean to do on stream today, and you and your moderators tick things off from chat with `!task add say hello` and `!task done 1`. As a **schedule**, it shows when you stream, with today's slot picked out.
 
-<p align="center"><img src="docs/default.png" alt="A soft black rounded card titled Today's tasks with the count 2 / 5, a bar two fifths full, and five numbered tasks, the first two ticked and struck through" width="380"></p>
+<p align="center"><img src="docs/default.png" alt="A midnight blue rounded card titled Today's tasks with the count 2 / 5, a bar two fifths full, and five numbered tasks, the first two ticked and struck through" width="380"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Which of the two it shows is one setting, so a stream can have one of each, side by side.
 
@@ -90,16 +90,15 @@ Up to ten slots are read, in the order written, and a blank one is left out. A s
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -201,7 +200,7 @@ The JavaScript is plain ES5, so it can be pasted straight into the StreamElement
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Reminder Overlay](../reminder): reminders you set from chat, which stay on screen until cleared.
 - [Rotating Panel Overlay](../rotating-panel): socials and chat commands that take turns on one panel.

@@ -2,7 +2,7 @@
 
 A StreamElements custom widget for quick chat polls. A moderator types one line, a countdown starts, the bars fill as chat votes by typing an option, and the widget declares what chat chose.
 
-<p align="center"><img src="docs/poll-open.png" alt="A soft black poll card with three options, a countdown and vote bars" width="340"></p>
+<p align="center"><img src="docs/poll-open.png" alt="A midnight blue poll card with three options, a countdown and vote bars" width="340"></p>
 
 It was built for rounds like Two Truths and a Lie, but it suits any quick vote. It is one self-contained widget in plain JavaScript, with no dependencies and nothing to install.
 
@@ -28,7 +28,7 @@ It was built for rounds like Two Truths and a Lie, but it suits any quick vote. 
 - Rolling back: restart, extend, cancel and a multi-step undo, so a mistimed poll is a quick fix.
 - Survives a refresh: the clock is stored as a wall-clock time, so a reloaded browser source returns with the same votes and the right time left.
 - Stays one size: the card always fills its box, so nothing on stream moves when the words or counts change. Text too long for its space is made smaller.
-- A shared look: the default is a see-through black card with white text in BioRhyme, the same as the other overlays in this set.
+- A shared look: the default is a see-through midnight blue card with pale text in Nunito, the same as the other overlays in this set.
 - Customisable: more than 100 settings cover the shape, spacing, text, colours and fonts of every part of the card, the wording, sounds and animation.
 - Sounds: optional sounds when a poll opens, when a vote is counted, for each of the last seconds, and when the result is declared.
 - Testable offline: a local dev harness and two automated test scripts.
@@ -41,7 +41,7 @@ It was built for rounds like Two Truths and a Lie, but it suits any quick vote. 
 
 <p><img src="docs/result.png" alt="A finished poll with the winning option highlighted under the label Chat says" width="340"></p>
 
-**Your own look.** Every part of the card is a setting. This one uses custom colours, an outline, a different font for the heading and pink option colours. You can also pick any of the twenty-three [style presets](#style-presets) with one setting.
+**Your own look.** Every part of the card is a setting. This one uses custom colours, an outline, a different font for the heading and pink option colours. You can also pick any of the twenty-two [style presets](#style-presets) with one setting.
 
 <p><img src="docs/custom.png" alt="A poll card in a customised pink theme with a script heading" width="340"></p>
 
@@ -51,16 +51,15 @@ It was built for rounds like Two Truths and a Lie, but it suits any quick vote. 
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -145,7 +144,7 @@ Every setting has a plain label in StreamElements, grouped as follows.
 | Copy | The heading, the result and tie labels, the hint line, the words for vote and votes, and a troubleshooting overlay. |
 | Card | **Text size**, corner roundness, padding, spacing, an outer frame, an outline, shadows, the tail and tilt of the timer and result label, and the size of each option's bar. |
 | Text | The size and boldness of the heading, countdown, result label, options, letter chips, counts and footer, an own font for the heading, and the opacity of counts, footer and options that did not win. |
-| Look and Custom colours | One of the twenty-three shared style presets (Soft black by default) or Custom colours and font, with a colour for every part and each of the eight options, and an opacity for the panel. A checkbox in Custom colours also lets the Panel opacity apply to any preset, not only Custom. |
+| Look and Custom colours | One of the twenty-two shared style presets (Midnight blue by default) or Custom colours and font, with a colour for every part and each of the eight options, and an opacity for the panel. A checkbox in Custom colours also lets the Panel opacity apply to any preset, not only Custom. |
 | Decorations | The shape, where they go, how many, how big, how solid (the Decoration opacity, which is its own setting and not the panel's, and 1 is fully solid), their colour, and how they move. |
 | Animation | One switch for all animation, and how long the bars, the card and the pulse take. |
 | Sounds | A sound and volume for a poll opening, a vote, each of the last seconds and the result, plus a master mute. |
@@ -240,7 +239,7 @@ The widget uses the StreamElements events `onWidgetLoad`, `onEventReceived` with
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

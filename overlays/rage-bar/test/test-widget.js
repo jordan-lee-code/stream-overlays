@@ -596,18 +596,18 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   await load();
   chat("!rage set 50", { mod: true });
   ok(!has("is-close"), "halfway up, nothing is happening yet");
-  ok(fillTo() === "#FFFFFF", "and the fill is the theme's own white (" + fillTo() + ")");
+  ok(fillTo() === "#A9C4FF", "and the fill is the theme's own pale blue (" + fillTo() + ")");
   chat("!rage set 92", { mod: true });
   ok(has("is-close") && !has("is-brink"), "inside the last ten it starts breathing");
   ok(/^rgb\(/.test(fillTo()), "and the fill has started warming (" + fillTo() + ")");
   chat("!rage set 97", { mod: true });
   ok(has("is-brink"), "and breathes faster at the very top");
   chat("!rage set 50", { mod: true });
-  ok(!has("is-close") && fillTo() === "#FFFFFF", "coming back down puts it all away again (" + fillTo() + ")");
+  ok(!has("is-close") && fillTo() === "#A9C4FF", "coming back down puts it all away again (" + fillTo() + ")");
 
   await load({ dreadFrom: 0 });
   chat("!rage set 99", { mod: true });
-  ok(!has("is-close") && fillTo() === "#FFFFFF", "and zero turns the whole thing off (" + fillTo() + ")");
+  ok(!has("is-close") && fillTo() === "#A9C4FF", "and zero turns the whole thing off (" + fillTo() + ")");
 
   // A lock is not the moment to be staring at the bar.
   await load();
@@ -1756,11 +1756,11 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[default look]");
   await load();
   const R = elements["rage-app"].style;
-  ok(R["--bg"] === "rgba(0, 0, 0, 0.55)" && R["--text"] === "#FFFFFF" && R["--accent"] === "#FFFFFF", "a soft see-through black card with white text (" + R["--bg"] + ")");
-  ok(R["--font"].indexOf("BioRhyme") !== -1 && /family=BioRhyme:wght@200\.\.800/.test(elements["rage-font-link"].href || ""), "in BioRhyme, with its whole weight range requested");
-  ok(R["--fill-from"] === "#D9D9D9" && R["--fill-to"] === "#FFFFFF" && R["--alarm"] === "#D64545", "a light fill and a clear red alarm");
+  ok(R["--bg"] === "rgba(10, 18, 46, 0.72)" && R["--text"] === "#E8EEFF" && R["--accent"] === "#89AFFF", "a soft see-through midnight blue card with pale text (" + R["--bg"] + ")");
+  ok(R["--font"].indexOf("Nunito") !== -1 && /family=Nunito:wght@200\.\.1000/.test(elements["rage-font-link"].href || ""), "in Nunito, with its whole weight range requested");
+  ok(R["--fill-from"] === "#4F77D6" && R["--fill-to"] === "#A9C4FF" && R["--alarm"] === "#FF6B6B", "a light fill and a clear red alarm");
   ok(R["--tilt"] === "0deg" && R["--shadow"] === "none" && R["--tail-display"] === "none" && R["--border-w"] === "max(2px, 0.6cqw)" && R["--c-border"] === R["--accent"], "flat: no tilt, shadow or tail, but an outer frame in the accent colour (" + R["--border-w"] + ")");
-  ok(R["--title-w"] === "800" && R["--c-track"] === "rgba(255, 255, 255, 0.2)" && R["--c-alert"] === "#FFFFFF", "an extra bold heading and a white-tinted track");
+  ok(R["--title-w"] === "800" && R["--c-track"] === "rgba(127, 168, 255, 0.22)" && R["--c-alert"] === "#FFFFFF", "an extra bold heading and a blue-tinted track");
   await load({ themePreset: "cosycabin" });
   ok(R["--accent"] === "#7C6142" && R["--c-float"] === "#57442E" && R["--c-float-bg"] === "#F5ECD6" && R["--c-track"] === "rgba(0, 0, 0, 0.11)", "a coloured preset colours each part from its own tones");
 
@@ -1903,11 +1903,11 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   // ---- style presets: the same twenty-two, with the same colours, in every overlay
   console.log("\n[style presets]");
-  const EXPECT = {"glass": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(0, 0, 0, 0.55)", "font": "BioRhyme"}, "textonly": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(0, 0, 0, 0)", "font": "BioRhyme"}, "frost": {"text": "#1B2130", "accent": "#1B2130", "panel": "rgba(255, 255, 255, 0.72)", "font": "BioRhyme"}, "midnight": {"text": "#E8EEFF", "accent": "#89AFFF", "panel": "rgba(10, 18, 46, 0.72)", "font": "BioRhyme"}, "sunset": {"text": "#FFF1E6", "accent": "#FF9A5A", "panel": "rgba(48, 18, 42, 0.72)", "font": "BioRhyme"}, "forest": {"text": "#EAF7EE", "accent": "#6FD6A0", "panel": "rgba(12, 36, 28, 0.72)", "font": "BioRhyme"}, "ocean": {"text": "#E6F8FF", "accent": "#4CD3E0", "panel": "rgba(6, 36, 50, 0.72)", "font": "BioRhyme"}, "rose": {"text": "#FFE9F1", "accent": "#FF98BE", "panel": "rgba(58, 14, 34, 0.72)", "font": "BioRhyme"}, "neon": {"text": "#FFFFFF", "accent": "#00F0FF", "panel": "rgba(4, 4, 16, 0.82)", "font": "BioRhyme"}, "cosycabin": {"text": "#57442E", "accent": "#7C6142", "panel": "#F5ECD6", "font": "Chicle"}, "pastel": {"text": "#6B4F3A", "accent": "#BF684C", "panel": "#FFF6E9", "font": "Baloo 2"}, "celestial": {"text": "#F3ECFF", "accent": "#E8C06B", "panel": "#2E1A47", "font": "Cinzel"}, "pastelgoth": {"text": "#F2E9F0", "accent": "#C8B6E2", "panel": "#3A3340", "font": "Quicksand"}, "pastelpink": {"text": "#6A2E4B", "accent": "#BF5179", "panel": "#FFE3EC", "font": "Fredoka"}, "pastelsage": {"text": "#2B4636", "accent": "#4A7A5A", "panel": "#DEEBD8", "font": "Fredoka"}, "faegreen": {"text": "#EEF5DA", "accent": "#C9E265", "panel": "#2C4A36", "font": "Almendra"}, "pride": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(194, 168, 154, 0.9)", "font": "Fredoka"}, "trans": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(185, 201, 225, 0.9)", "font": "Fredoka"}, "bi": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(117, 39, 142, 0.9)", "font": "Fredoka"}, "pan": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(181, 142, 132, 0.9)", "font": "Fredoka"}, "enby": {"text": "#1A1426", "accent": "#2D2D2D", "panel": "rgba(212, 202, 192, 0.9)", "font": "Fredoka"}, "lesbian": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(232, 167, 169, 0.9)", "font": "Fredoka"}, "ace": {"text": "#1A1426", "accent": "#000000", "panel": "rgba(202, 187, 202, 0.9)", "font": "Fredoka"}};
-  const LABELS = {"glass": "Soft black (default)", "textonly": "Text only (no box)", "frost": "Soft white", "midnight": "Midnight blue", "sunset": "Sunset", "forest": "Forest", "ocean": "Ocean", "rose": "Rose", "neon": "Neon", "cosycabin": "Cosy cabin", "pastel": "Cosy summer pastel", "celestial": "Celestial", "pastelgoth": "Pastel goth", "pastelpink": "Pastel pink", "pastelsage": "Pastel sage", "faegreen": "Fae green", "pride": "Rainbow pride", "trans": "Trans pride", "bi": "Bi pride", "pan": "Pan pride", "enby": "Non-binary pride", "lesbian": "Lesbian pride", "ace": "Ace pride", "custom": "Custom (use the colours below)"};
-  ok(JSON.stringify(Object.keys(fields.themePreset.options)) === JSON.stringify(Object.keys(LABELS)) && Object.keys(LABELS).length === 24, "the dropdown offers the twenty-two shared presets and Custom, in the shared order");
+  const EXPECT = {"midnight": {"text": "#E8EEFF", "accent": "#89AFFF", "panel": "rgba(10, 18, 46, 0.72)", "font": "Nunito"}, "textonly": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(0, 0, 0, 0)", "font": "Nunito"}, "frost": {"text": "#1B2130", "accent": "#1B2130", "panel": "rgba(255, 255, 255, 0.72)", "font": "Nunito"}, "sunset": {"text": "#FFF1E6", "accent": "#FF9A5A", "panel": "rgba(48, 18, 42, 0.72)", "font": "Nunito"}, "forest": {"text": "#EAF7EE", "accent": "#6FD6A0", "panel": "rgba(12, 36, 28, 0.72)", "font": "Nunito"}, "ocean": {"text": "#E6F8FF", "accent": "#4CD3E0", "panel": "rgba(6, 36, 50, 0.72)", "font": "Nunito"}, "rose": {"text": "#FFE9F1", "accent": "#FF98BE", "panel": "rgba(58, 14, 34, 0.72)", "font": "Nunito"}, "neon": {"text": "#FFFFFF", "accent": "#00F0FF", "panel": "rgba(4, 4, 16, 0.82)", "font": "Nunito"}, "cosycabin": {"text": "#57442E", "accent": "#7C6142", "panel": "#F5ECD6", "font": "Chicle"}, "pastel": {"text": "#6B4F3A", "accent": "#BF684C", "panel": "#FFF6E9", "font": "Baloo 2"}, "celestial": {"text": "#F3ECFF", "accent": "#E8C06B", "panel": "#2E1A47", "font": "Cinzel"}, "pastelgoth": {"text": "#F2E9F0", "accent": "#C8B6E2", "panel": "#3A3340", "font": "Quicksand"}, "pastelpink": {"text": "#6A2E4B", "accent": "#BF5179", "panel": "#FFE3EC", "font": "Fredoka"}, "pastelsage": {"text": "#2B4636", "accent": "#4A7A5A", "panel": "#DEEBD8", "font": "Fredoka"}, "faegreen": {"text": "#EEF5DA", "accent": "#C9E265", "panel": "#2C4A36", "font": "Almendra"}, "pride": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(194, 168, 154, 0.9)", "font": "Fredoka"}, "trans": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(185, 201, 225, 0.9)", "font": "Fredoka"}, "bi": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(117, 39, 142, 0.9)", "font": "Fredoka"}, "pan": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(181, 142, 132, 0.9)", "font": "Fredoka"}, "enby": {"text": "#1A1426", "accent": "#2D2D2D", "panel": "rgba(212, 202, 192, 0.9)", "font": "Fredoka"}, "lesbian": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(232, 167, 169, 0.9)", "font": "Fredoka"}, "ace": {"text": "#1A1426", "accent": "#000000", "panel": "rgba(202, 187, 202, 0.9)", "font": "Fredoka"}};
+  const LABELS = {"midnight": "Midnight blue (default)", "textonly": "Text only (no box)", "frost": "Soft white", "sunset": "Sunset", "forest": "Forest", "ocean": "Ocean", "rose": "Rose", "neon": "Neon", "cosycabin": "Cosy cabin", "pastel": "Cosy summer pastel", "celestial": "Celestial", "pastelgoth": "Pastel goth", "pastelpink": "Pastel pink", "pastelsage": "Pastel sage", "faegreen": "Fae green", "pride": "Rainbow pride", "trans": "Trans pride", "bi": "Bi pride", "pan": "Pan pride", "enby": "Non-binary pride", "lesbian": "Lesbian pride", "ace": "Ace pride", "custom": "Custom (use the colours below)"};
+  ok(JSON.stringify(Object.keys(fields.themePreset.options)) === JSON.stringify(Object.keys(LABELS)) && Object.keys(LABELS).length === 23, "the dropdown offers the twenty-two shared presets and Custom, in the shared order");
   ok(Object.keys(LABELS).every(k => fields.themePreset.options[k] === LABELS[k]), "with the shared labels");
-  ok(fields.themePreset.value === "glass", "and Soft black is the default");
+  ok(fields.themePreset.value === "midnight", "and Midnight blue is the default");
   for (const key of Object.keys(EXPECT)) {
     await load({ themePreset: key });
     const S2 = elements["rage-app"].style;
@@ -1920,7 +1920,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(elements["rage-app"].style["--flag-fill"] === "linear-gradient(180deg, #5BCEFA 0% 20%, #F5A9B8 20% 40%, #FFFFFF 40% 60%, #F5A9B8 60% 80%, #5BCEFA 80% 100%)" && elements["rage-app"].style["--flag-edge"] === "inset 0 0 0 1px rgba(20, 16, 38, 0.38)", "and fills the bar with the stripes of its flag, outlined so the white one keeps its edge");
   await load({ themePreset: "ace" }); 
   ok(/^linear-gradient\(rgba\(255, 255, 255, 0\.\d+\), rgba\(255, 255, 255, 0\.\d+\)\), linear-gradient\(135deg, #000000, #A3A3A3, #FFFFFF, #800080\)$/.test(elements["rage-app"].style["--bg-img"]), "a flag with a black stripe gets a light wash over it, so the dark text stays readable");
-  await load({ themePreset: "glass" }); 
+  await load({ themePreset: "midnight" }); 
   ok(elements["rage-app"].style["--bg-img"] === "none", "and every other preset leaves the card plain");
   ok(elements["rage-app"].style["--flag-fill"] === "" && elements["rage-app"].style["--flag-edge"] === "none", "and keeps its two colour fill, with no outline");
   console.log("\n[the outer frame]");
@@ -1935,7 +1935,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(String(R["--frame-img"]).indexOf("linear-gradient(180deg, #5BCEFA") === 0 && R["--c-border"] === "transparent", "a pride preset's frame is its flag's stripes, as a ring, and the border is only the room it takes (" + String(R["--frame-img"]).slice(0, 38) + ")");
   await load({ themePreset: "pride" }); 
   ok(String(R["--frame-img"]).split(", ").length === 7, "in the rainbow, six stripes (" + String(R["--frame-img"]).split(", ").length + " parts)");
-  await load({ themePreset: "glass" }); 
+  await load({ themePreset: "midnight" }); 
   ok(R["--frame-img"] === "none", "and a preset with no flag has no ring");
   await load({ themePreset: "trans", outerFrame: false }); 
   ok(R["--frame-img"] === "none", "and unticking the frame takes the stripes away too");

@@ -189,7 +189,7 @@
     cfg = {
       decor: readDecor(f),
       goalView: /^(ring|column|jar|rocket)$/.test(String(f.goalView || "")) ? String(f.goalView) : "standard",
-      themePreset: str(f.themePreset, "glass"),
+      themePreset: str(f.themePreset, "midnight"),
       cmd: str(f.command, "!subgoals").toLowerCase().trim(),
       whoCanManage: str(f.whoCanManage, "mods"),
 
@@ -224,7 +224,7 @@
       pausedText: txt(f.pausedText, "(paused)"),
 
       look: {
-        panel: str(f.colorPanel, "#000000"),
+        panel: str(f.colorPanel, "#0A122E"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
         sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
         opacity: clamp(num(f.panelOpacity, 0.55), 0, 1),
@@ -236,10 +236,10 @@
         borderC: str(f.borderColor, "#FFFFFF"),
         shadow: bool(f.shadow, false),
         vAlign: str(f.vAlign, "top"),
-        font: str(f.fontFamily, "BioRhyme"),
+        font: str(f.fontFamily, "Nunito"),
         size: clamp(num(f.textSize, 40), 12, 120),
         lineSpacing: clamp(num(f.lineSpacing, 1.25), 0.9, 2.5),
-        text: str(f.cText, "#FFFFFF"),
+        text: str(f.cText, "#E8EEFF"),
         nameWeight: str(f.nameWeight, "700"),
         waiting: str(f.colorWaiting, "#FFFFFF"),
         waitingWeight: str(f.waitingWeight, "400"),
@@ -251,11 +251,11 @@
         headingScale: clamp(num(f.headingScale, 1.5), 0.6, 4),
         titleWeight: str(f.titleWeight, "800"),
         titleColor: str(f.colorTitle, "#FFFFFF"),
-        titleFont: bool(f.titleOwnFont, false) ? str(f.titleFont, "BioRhyme") : "",
+        titleFont: bool(f.titleOwnFont, false) ? str(f.titleFont, "Nunito") : "",
         totalWeight: str(f.totalWeight, "800"),
         totalColor: str(f.colorTotal, "#FFFFFF"),
-        totalFont: bool(f.totalOwnFont, false) ? str(f.totalFont, "BioRhyme") : "",
-        accent: str(f.cAccent, "#FFFFFF"),
+        totalFont: bool(f.totalOwnFont, false) ? str(f.totalFont, "Nunito") : "",
+        accent: str(f.cAccent, "#89AFFF"),
         track: str(f.cTrack, "#FFFFFF"),
         trackOpacity: clamp(num(f.trackOpacity, 0.2), 0, 1),
         glow: str(f.colorGlow, "#FFFFFF"),
@@ -311,18 +311,17 @@
 
   /* Style presets. The same twenty-two, with the same colours, in every overlay in this
      set, generated from one table so they cannot drift apart, so any preset looks
-     like one family across a whole stream. The default, Soft black, is a see-through
-     black panel with white text. Custom uses the colour pickers instead. */
+     like one family across a whole stream. The default, Midnight blue, is a see-through
+     dark blue panel with pale text. Custom uses the colour pickers instead. */
   var PRESETS = {
-    glass: { panel: "rgba(0, 0, 0, 0.55)", text: "#FFFFFF", accent: "#FFFFFF", track: "rgba(255, 255, 255, 0.2)", glow: "#FFFFFF", font: "BioRhyme" },
-    textonly: { panel: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", track: "rgba(255, 255, 255, 0.28)", glow: "#FFFFFF", font: "BioRhyme" },
-    frost: { panel: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", track: "rgba(0, 0, 0, 0.14)", glow: "#1B2130", font: "BioRhyme" },
-    midnight: { panel: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", track: "rgba(127, 168, 255, 0.22)", glow: "#89AFFF", font: "BioRhyme" },
-    sunset: { panel: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", track: "rgba(255, 154, 90, 0.24)", glow: "#FF9A5A", font: "BioRhyme" },
-    forest: { panel: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", track: "rgba(111, 214, 160, 0.22)", glow: "#6FD6A0", font: "BioRhyme" },
-    ocean: { panel: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", track: "rgba(76, 211, 224, 0.22)", glow: "#4CD3E0", font: "BioRhyme" },
-    rose: { panel: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", track: "rgba(255, 143, 184, 0.24)", glow: "#FF98BE", font: "BioRhyme" },
-    neon: { panel: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", track: "rgba(0, 240, 255, 0.2)", glow: "#00F0FF", font: "BioRhyme" },
+    midnight: { panel: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", track: "rgba(127, 168, 255, 0.22)", glow: "#89AFFF", font: "Nunito" },
+    textonly: { panel: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", track: "rgba(255, 255, 255, 0.28)", glow: "#FFFFFF", font: "Nunito" },
+    frost: { panel: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", track: "rgba(0, 0, 0, 0.14)", glow: "#1B2130", font: "Nunito" },
+    sunset: { panel: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", track: "rgba(255, 154, 90, 0.24)", glow: "#FF9A5A", font: "Nunito" },
+    forest: { panel: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", track: "rgba(111, 214, 160, 0.22)", glow: "#6FD6A0", font: "Nunito" },
+    ocean: { panel: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", track: "rgba(76, 211, 224, 0.22)", glow: "#4CD3E0", font: "Nunito" },
+    rose: { panel: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", track: "rgba(255, 143, 184, 0.24)", glow: "#FF98BE", font: "Nunito" },
+    neon: { panel: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", track: "rgba(0, 240, 255, 0.2)", glow: "#00F0FF", font: "Nunito" },
     cosycabin: { panel: "#F5ECD6", text: "#57442E", accent: "#7C6142", track: "rgba(0, 0, 0, 0.11)", glow: "#7C6142", font: "Chicle" },
     pastel: { panel: "#FFF6E9", text: "#6B4F3A", accent: "#BF684C", track: "rgba(0, 0, 0, 0.11)", glow: "#BF684C", font: "Baloo 2" },
     celestial: { panel: "#2E1A47", text: "#F3ECFF", accent: "#E8C06B", track: "rgba(255, 255, 255, 0.18)", glow: "#E8C06B", font: "Cinzel" },
@@ -372,7 +371,7 @@
         track: rgba(L.track, L.trackOpacity), glow: rgba(L.glow, 0.7), borderC: L.borderC, font: L.font, flag: ""
       };
     }
-    var P = PRESETS[cfg.themePreset] || PRESETS.glass;
+    var P = PRESETS[cfg.themePreset] || PRESETS.midnight;
     var solid = L.usePanelOpacity ? L.opacity : null;
     return {
       panel: solid === null ? P.panel : colorAt(P.panel, solid), text: P.text, waiting: P.text, done: P.text, title: P.text, total: P.text,
@@ -464,7 +463,7 @@
   // boldness the settings offer is then drawn for real, not faked by the
   // browser. Other families are requested plainly because single-weight ones
   // reject a weight axis.
-  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800" };
+  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800", "Nunito": ":wght@200..1000" };
 
   // One stylesheet link per font in use: the main font, and the title and the
   // total when they have been given fonts of their own.
@@ -2141,15 +2140,14 @@
   var TICK_MS = 200;
 
   var PRESETS = {
-    glass: { panel: "rgba(0, 0, 0, 0.55)", text: "#FFFFFF", accent: "#FFFFFF", track: "rgba(255, 255, 255, 0.2)", alarm: "#D64545", font: "BioRhyme" },
-    textonly: { panel: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", track: "rgba(255, 255, 255, 0.28)", alarm: "#FF6B6B", font: "BioRhyme" },
-    frost: { panel: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", track: "rgba(0, 0, 0, 0.14)", alarm: "#C0392B", font: "BioRhyme" },
-    midnight: { panel: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", track: "rgba(127, 168, 255, 0.22)", alarm: "#FF6B6B", font: "BioRhyme" },
-    sunset: { panel: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", track: "rgba(255, 154, 90, 0.24)", alarm: "#FF4D4D", font: "BioRhyme" },
-    forest: { panel: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", track: "rgba(111, 214, 160, 0.22)", alarm: "#FF7A59", font: "BioRhyme" },
-    ocean: { panel: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", track: "rgba(76, 211, 224, 0.22)", alarm: "#FF6B6B", font: "BioRhyme" },
-    rose: { panel: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", track: "rgba(255, 143, 184, 0.24)", alarm: "#FF4D6D", font: "BioRhyme" },
-    neon: { panel: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", track: "rgba(0, 240, 255, 0.2)", alarm: "#FF3366", font: "BioRhyme" },
+    midnight: { panel: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", track: "rgba(127, 168, 255, 0.22)", alarm: "#FF6B6B", font: "Nunito" },
+    textonly: { panel: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", track: "rgba(255, 255, 255, 0.28)", alarm: "#FF6B6B", font: "Nunito" },
+    frost: { panel: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", track: "rgba(0, 0, 0, 0.14)", alarm: "#C0392B", font: "Nunito" },
+    sunset: { panel: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", track: "rgba(255, 154, 90, 0.24)", alarm: "#FF4D4D", font: "Nunito" },
+    forest: { panel: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", track: "rgba(111, 214, 160, 0.22)", alarm: "#FF7A59", font: "Nunito" },
+    ocean: { panel: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", track: "rgba(76, 211, 224, 0.22)", alarm: "#FF6B6B", font: "Nunito" },
+    rose: { panel: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", track: "rgba(255, 143, 184, 0.24)", alarm: "#FF4D6D", font: "Nunito" },
+    neon: { panel: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", track: "rgba(0, 240, 255, 0.2)", alarm: "#FF3366", font: "Nunito" },
     cosycabin: { panel: "#F5ECD6", text: "#57442E", accent: "#7C6142", track: "rgba(0, 0, 0, 0.11)", alarm: "#C05746", font: "Chicle" },
     pastel: { panel: "#FFF6E9", text: "#6B4F3A", accent: "#BF684C", track: "rgba(0, 0, 0, 0.11)", alarm: "#F4587A", font: "Baloo 2" },
     celestial: { panel: "#2E1A47", text: "#F3ECFF", accent: "#E8C06B", track: "rgba(255, 255, 255, 0.18)", alarm: "#B5495B", font: "Cinzel" },
@@ -2772,8 +2770,8 @@
       feedSeconds: Math.max(1, num(f.tmFeedSeconds, 6)),
       animate: bool(f.tmAnimate, true),
       fit: bool(f.tmFit, true),
-      themePreset: str(f.themePreset, "glass"),
-      colorPanel: str(f.colorPanel, "#000000"),
+      themePreset: str(f.themePreset, "midnight"),
+      colorPanel: str(f.colorPanel, "#0A122E"),
       panelGradient: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
       panelSway: bool(f.panelGradientSway, false) && bool(f.animate, true),
       panelOpacity: num(f.panelOpacity, 0.55),
@@ -2783,7 +2781,7 @@
       borderColor: str(f.borderColor, "#FFFFFF"),
       outerFrame: bool(f.outerFrame, true),
       shadow: bool(f.shadow, false),
-      fontFamily: str(f.fontFamily, "BioRhyme"),
+      fontFamily: str(f.fontFamily, "Nunito"),
       cText: str(f.tmText, "#FFFFFF"),
       cAccent: str(f.tmAccent, "#FFFFFF"),
       cTrack: str(f.tmTrack, "rgba(255, 255, 255, 0.2)"),

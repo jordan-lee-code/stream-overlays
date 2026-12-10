@@ -803,12 +803,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (pick Custom to use your own colours and font below)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
+      "midnight": "Midnight blue (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -835,7 +834,7 @@
   "fontFamily": {
     "type": "googleFont",
     "label": "Font (used when the style preset is Custom)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Goals: Look"
   },
   "title": {
@@ -890,7 +889,7 @@
   "titleFont": {
     "type": "googleFont",
     "label": "Font for the title (only used when the box above is ticked)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Goals: Look"
   },
   "totalWeight": {
@@ -915,7 +914,7 @@
   "totalFont": {
     "type": "googleFont",
     "label": "Font for the sub count (only used when the box above is ticked)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Goals: Look"
   },
   "usePanelOpacity": {
@@ -1175,7 +1174,7 @@
   "colorPanel": {
     "type": "colorpicker",
     "label": "Panel colour (used when the style preset is Custom)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Goals: Custom colours"
   },
   "usePanelGradient": {
@@ -1205,7 +1204,7 @@
   "cText": {
     "type": "colorpicker",
     "label": "Text colour for the goal being worked on (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#E8EEFF",
     "group": "Goals: Custom colours"
   },
   "colorWaiting": {
@@ -1223,7 +1222,7 @@
   "cAccent": {
     "type": "colorpicker",
     "label": "Progress bar colour (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#89AFFF",
     "group": "Goals: Custom colours"
   },
   "cTrack": {

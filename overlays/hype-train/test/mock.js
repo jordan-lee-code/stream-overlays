@@ -136,7 +136,7 @@ module.exports = function createEnv(root) {
     async checkPresets(appId) {
       const opts = fields.themePreset.options, keys = Object.keys(opts);
       env.ok(keys.length === Object.keys(expectedPresets).length + 1 && keys[keys.length - 1] === "custom", "the dropdown has the twenty-two shared presets and Custom (" + keys.length + ")");
-      env.ok(fields.themePreset.value === "glass", "Soft black is the default");
+      env.ok(fields.themePreset.value === "midnight", "Midnight blue is the default");
       let all = true;
       for (const key of Object.keys(expectedPresets)) {
         const x = expectedPresets[key];
@@ -165,18 +165,18 @@ module.exports = function createEnv(root) {
       await env.load({ themePreset: "nonsense" });
       env.ok(env.vars(appId)["--w-bg"] !== undefined, "an unknown preset name does not break the widget");
       // Panel opacity with a preset: off unless asked for, and then it sets how solid the preset's panel is, and fades a flag's stripes too.
-      await env.load({ themePreset: "glass", panelOpacity: 0.2 });
-      env.ok(env.vars(appId)["--w-bg"] === expectedPresets.glass.panel, "a preset keeps its own opacity unless the checkbox is ticked (" + env.vars(appId)["--w-bg"] + ")");
-      await env.load({ themePreset: "glass", usePanelOpacity: true, panelOpacity: 0.3 });
-      env.ok(env.vars(appId)["--w-bg"] === "rgba(0, 0, 0, 0.3)" && env.vars(appId)["--w-text"] === expectedPresets.glass.text && env.vars(appId)["--w-accent"] === expectedPresets.glass.accent, "ticked, the panel takes that opacity and nothing else about the preset changes (" + env.vars(appId)["--w-bg"] + ")");
+      await env.load({ themePreset: "midnight", panelOpacity: 0.2 });
+      env.ok(env.vars(appId)["--w-bg"] === expectedPresets.midnight.panel, "a preset keeps its own opacity unless the checkbox is ticked (" + env.vars(appId)["--w-bg"] + ")");
+      await env.load({ themePreset: "midnight", usePanelOpacity: true, panelOpacity: 0.3 });
+      env.ok(env.vars(appId)["--w-bg"] === "rgba(10, 18, 46, 0.3)" && env.vars(appId)["--w-text"] === expectedPresets.midnight.text && env.vars(appId)["--w-accent"] === expectedPresets.midnight.accent, "ticked, the panel takes that opacity and nothing else about the preset changes (" + env.vars(appId)["--w-bg"] + ")");
       await env.load({ themePreset: "pastelpink", usePanelOpacity: true, panelOpacity: 0.3 });
       env.ok(env.vars(appId)["--w-bg"] === "rgba(255, 227, 236, 0.3)", "a solid colour preset turns see-through too (" + env.vars(appId)["--w-bg"] + ")");
       await env.load({ themePreset: "pride", usePanelOpacity: true, panelOpacity: 0.3 });
       env.ok(/^rgba\(194, 168, 154, 0\.3\)$/.test(env.vars(appId)["--w-bg"]) && String(env.vars(appId)["--w-bgimg"]).indexOf("#") === -1 && /rgba\(229, 0, 0, 0\.3\)/.test(env.vars(appId)["--w-bgimg"]) && /0\.135/.test(env.vars(appId)["--w-bgimg"]), "and a flag's stripes and the light wash over them fade with it (" + env.vars(appId)["--w-bgimg"] + ")");
-      await env.load({ themePreset: "glass", usePanelOpacity: true, panelOpacity: 1 });
-      env.ok(env.vars(appId)["--w-bg"] === "rgba(0, 0, 0, 1)", "at 1 it is solid");
-      await env.load({ themePreset: "glass", usePanelOpacity: true, panelOpacity: 9 });
-      env.ok(env.vars(appId)["--w-bg"] === "rgba(0, 0, 0, 1)", "and never more than that");
+      await env.load({ themePreset: "midnight", usePanelOpacity: true, panelOpacity: 1 });
+      env.ok(env.vars(appId)["--w-bg"] === "rgba(10, 18, 46, 1)", "at 1 it is solid");
+      await env.load({ themePreset: "midnight", usePanelOpacity: true, panelOpacity: 9 });
+      env.ok(env.vars(appId)["--w-bg"] === "rgba(10, 18, 46, 1)", "and never more than that");
       await env.load({ themePreset: "custom", colorPanel: "#102030", usePanelOpacity: true, panelOpacity: 0.5 });
       env.ok(env.vars(appId)["--w-bg"] === "rgba(16, 32, 48, 0.5)", "Custom is as it was, with the box ticked or not");
     },
@@ -212,7 +212,7 @@ module.exports = function createEnv(root) {
       await env.load({ outerFrame: false, themePreset: "trans" });
       env.ok(ring() === "none" && border() === "0px solid #FFFFFF", "and that takes a pride preset's stripes away too (" + ring().slice(0, 30) + ")");
       await env.load({ borderWidth: 6 });
-      env.ok(border() === "6px solid " + expectedPresets.glass.accent, "a thickness sets the frame's thickness (" + border() + ")");
+      env.ok(border() === "6px solid " + expectedPresets.midnight.accent, "a thickness sets the frame's thickness (" + border() + ")");
       await env.load({ themePreset: "custom", cAccent: "#FF00AA", borderColor: "#010101", borderWidth: 3 });
       env.ok(border() === "3px solid #FF00AA", "and in Custom the frame is the accent colour you picked, not the outline colour (" + border() + ")");
       await env.load({ themePreset: "custom", cAccent: "#FF00AA", borderColor: "#010101", borderWidth: 3, outerFrame: false });
@@ -260,7 +260,7 @@ module.exports = function createEnv(root) {
       await env.load({ decoration: "stars", decorationSize: 2 }); env.ok(layer().style["--w-deco-size"] === 2, "their size is a setting");
       await env.load({ decoration: "stars", decorationSize: 99 }); env.ok(layer().style["--w-deco-size"] === 4, "within limits");
       await env.load({ decoration: "stars", decorationCount: 5 });
-      env.ok(items().every(i => i.style["--c"] === expectedPresets.glass.accent), "they take the accent colour (" + items()[0].style["--c"] + ")");
+      env.ok(items().every(i => i.style["--c"] === expectedPresets.midnight.accent), "they take the accent colour (" + items()[0].style["--c"] + ")");
       await env.load({ decoration: "stars", decorationCount: 7, themePreset: "trans" });
       const flag = expectedPresets.trans.flag;
       env.ok(items().every((i, n) => i.style["--c"].toLowerCase() === flag[n % flag.length].toLowerCase()), "and in a pride preset the colours of its flag, in turn (" + items().map(i => i.style["--c"]).join(" ") + ")");
@@ -286,7 +286,7 @@ module.exports = function createEnv(root) {
       env.ok(items().map(i => i.style["--c"]).join() === [expectedPresets.midnight.accent, expectedPresets.midnight.text, expectedPresets.midnight.accent, expectedPresets.midnight.text].join(), "or the accent and the text colour in turn");
       await env.load({ decoration: "stars", decorationCount: 3, decorationColor: "custom", decorationTint: "#ABCDEF" });
       env.ok(items().every(i => i.style["--c"] === "#ABCDEF"), "or a colour of your own");
-      await env.load({ decoration: "stars", decorationColor: "nonsense" }); env.ok(items()[0].style["--c"] === expectedPresets.glass.accent, "an unknown colour choice is the accent");
+      await env.load({ decoration: "stars", decorationColor: "nonsense" }); env.ok(items()[0].style["--c"] === expectedPresets.midnight.accent, "an unknown colour choice is the accent");
       await env.load({ decoration: "stars", decorationOpacity: 0.7 }); env.ok(layer().style["--w-deco-opacity"] === 0.7, "how solid they are is a setting");
       const decoCss = fs.readFileSync(path.join(root, "widget", "widget.css"), "utf8");
       const dip = /@keyframes w-twinkle\s*\{\s*0%, 100%\s*\{\s*opacity:\s*calc\(var\(--w-deco-opacity, 0\.5\) \* ([\d.]+)\)/.exec(decoCss);

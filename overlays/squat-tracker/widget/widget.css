@@ -9,7 +9,7 @@
   --bg: #FFFFFF;
   --text: #FFFFFF;
   --accent: rgba(0, 0, 0, 0.55);
-  --font: "BioRhyme", "Georgia", serif;
+  --font: "Nunito", "Georgia", serif;
 
   /* The sticker and its parts. Sizes are percentages of the box's smaller side. */
   --c-count: var(--bg);
