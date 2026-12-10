@@ -52,6 +52,9 @@
     s.setProperty("--ss-font", v.font); s.setProperty("--ss-weight", v.weight); s.setProperty("--ss-heading-weight", v.headingWeight);
     s.setProperty("--ss-sparkles", sparkles ? "block" : "none"); s.setProperty("--ss-sparkle-color", v.sparkleColor); s.setProperty("--ss-sparkle-opacity", v.sparkleOpacity);
     s.setProperty("--ratio", v.radiusRatio);
+    var shape = M.SHAPES[v.shape];
+    ["bar", "underline", "heading-case", "tick-corner", "ring-corner"].forEach(function (n) { s.setProperty("--ss-" + n, shape[n]); });
+    s.setProperty("--ss-heading-band", v.band);
     $("sketch").classList.toggle("lower", o.lowercase);
     if (mapped.fontImport) {
       if (!fontLink) { fontLink = document.createElement("link"); fontLink.rel = "stylesheet"; document.head.appendChild(fontLink); }

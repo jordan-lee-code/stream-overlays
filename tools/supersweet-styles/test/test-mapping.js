@@ -56,7 +56,7 @@ m = map({ themePreset: "custom", colorPanel: "#3a1030", panelOpacity: 0.85, cTex
 ok(m.values.panel === "rgba(58, 16, 48, 0.85)" && m.values.text === "#FFE3F1" && m.values.accent === "#FF8FC7" && m.values.line === "#7A2A5A", "its own colours, with the panel's opacity");
 ok(m.fontFamily === "Lobster" && m.values.headingWeight === 600 && m.values.weight === 500 && Math.abs(m.values.radiusRatio - 1.5) < 1e-9, "its font, its weight (words a step lighter than headings) and corners as round compared with the overlays' 24");
 ok(map({ themePreset: "custom", weight: 50 }).values.headingWeight === 100 && map({ themePreset: "custom", weight: 5000 }).values.headingWeight === 900 && map({ themePreset: "custom", weight: "bold" }).values.headingWeight === 800, "weight is kept between 100 and 900, and 800 if it is not a number");
-ok(map({ radius: 500 }).values.radiusRatio === 80 / 24 && map({ radius: -5 }).values.radiusRatio === 0 && map({ radius: "round" }).values.radiusRatio === 1, "corners are kept in range, and the usual if they are not a number");
+ok(map({ radius: 500 }).values.radiusRatio === 80 / 24 && map({ radius: -5 }).values.radiusRatio === 0 && map({ radius: "round" }).values.radiusRatio === 0 && map({ radius: "round", ssbShape: "soft" }).values.radiusRatio === 1, "corners are kept in range, and the usual if they are not a number");
 
 section("a design that has been tampered with");
 const evil = ["red; } body { display: none } /*", "url(http://evil.example/x)", "expression(alert(1))", "#12345", "rgb(300, 0, 0)", "var(--x)", "red", "</style><script>alert(1)</script>", ""];
@@ -107,7 +107,7 @@ out = M.apply(css["supersweet-task-list.css"], map({}), { sparkles: true });
 ok(/--ss-sparkles: block;/.test(out), "or forced on");
 out = M.apply(css["supersweet-info.css"], map({}), { lowercase: true });
 ok(/\nhtml, html \* \{ text-transform: lowercase !important; \}\n$/.test(out) && !/remove the slashes/.test(out), "lowercase words switch on the rule the stylesheet keeps ready");
-ok(!/text-transform/.test(M.apply(css["supersweet-info.css"], map({})).replace(/\/\*[\s\S]*?\*\//g, "")), "and are left as the bot has them otherwise, with the rule only in a comment");
+ok(!/text-transform: lowercase/.test(M.apply(css["supersweet-info.css"], map({})).replace(/\/\*[\s\S]*?\*\//g, "")), "and are left as the bot has them otherwise, with the rule only in a comment");
 ok(!/^@import url/m.test(M.apply(css["supersweet-timer.css"], map({ themePreset: "custom", fontFamily: "" }))), "no font to load when the design has none");
 for (const notOurs of ["body { color: red }", "", "/* Super Sweet Bot, timer: x */ html {}"]) {
   let threw = false; try { M.apply(notOurs, map({})); } catch (e) { threw = true; }
@@ -125,6 +125,17 @@ for (const f of FILES) {
 }
 const tick = theme => /stroke='%23([0-9a-f]+)'/.exec(M.apply(css["supersweet-task-list.css"], map(theme)))[1];
 ok(tick({ themePreset: "midnight" }) === "000" && tick({ themePreset: "frost" }) === "fff", "the tick shows up on a light accent and on a dark one");
+
+section("the shape of the boxes");
+const block = (f, theme) => { const out = M.apply(css[f], map(theme)); return out.slice(out.indexOf("CUSTOMISE */"), out.indexOf("end of CUSTOMISE")); };
+for (const f of FILES) {
+  const plain = block(f, { themePreset: "midnight" });
+  ok(/--ss-corner: 0;/.test(plain) && /--ss-bar: 0\.35rem;/.test(plain) && /<circle|%3Ccircle/.test(plain), f + ": a preset gets the plain shape, square with a stripe and dots");
+  ok(plain === css[f].slice(css[f].indexOf("CUSTOMISE */"), css[f].indexOf("end of CUSTOMISE")).replace(/--ss-font:[^;]*;/, /--ss-font:[^;]*;/.exec(plain)[0]), f + ": and that is the shape the stylesheet comes with");
+  const soft = block(f, { themePreset: "midnight", ssbShape: "soft" });
+  ok(!/--ss-corner: 0;/.test(soft) && /--ss-bar: 0;/.test(soft) && /M12 0C13 8/.test(soft), f + ": a design file that asks for the soft shape gets it");
+  ok(block(f, { themePreset: "midnight", ssbShape: "soft; } body {" }) === plain, f + ": anything else in its place is ignored");
+}
 
 section("the combined overlay's stylesheet");
 const combined = fs.readFileSync(path.join(root, "supersweet-combined.css"), "utf8");

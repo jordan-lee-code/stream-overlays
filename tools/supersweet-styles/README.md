@@ -54,7 +54,13 @@ Each file starts with a block like this. Change the value after the colon, and l
 | `--ss-panel` | The box behind everything. The last number is how see-through it is, from 0 to 1. | midnight blue at 72% |
 | `--ss-accent` | The task boxes and the rings round the backlog numbers. | periwinkle |
 | `--ss-line` | The line under each heading. | a faint blue |
-| `--ss-corner` | How round the corners are. Bigger is rounder, 0 is square. | a gentle curve |
+| `--ss-corner` | How round the corners are. Bigger is rounder, 0 is square. | square |
+| `--ss-bar`, `--ss-bar-color` | A stripe down the left of the box, and its colour. 0 for no stripe. | a periwinkle stripe |
+| `--ss-heading-band` | A block of colour behind a heading. | a faint blue |
+| `--ss-underline` | How thick the line under a heading is. | 0 |
+| `--ss-heading-case` | Capital letters in headings. | uppercase |
+| `--ss-tick-corner`, `--ss-ring-corner` | The shape of the task boxes and the backlog numbers: 50% is a circle, 0 is square. | circles and squares |
+| `--ss-sparkle-shape` | The picture each sparkle is cut to. | a dot |
 | `--ss-letter-spacing` | The space between the letters of a heading. | a little |
 | `--ss-sparkles` | `none` for no sparkles, `block` to turn on drifting sparkles behind the words. | `none` |
 | `--ss-sparkle-color` | The colour of the sparkles. | periwinkle |

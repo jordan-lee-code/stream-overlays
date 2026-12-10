@@ -21,6 +21,14 @@
   var DEFAULT_RADIUS = 24;
   var CORNERS = { timer: { unit: 0.95 }, info: { unit: 0.0275 }, "task list": { unit: 0.029 } };
 
+  // The shape of the boxes. A design gets the plain one unless its file asks for the soft one.
+  var SHAPES = {
+    plain: { bar: "0.35rem", underline: "0", "heading-case": "uppercase", "tick-corner": "50%", "ring-corner": "0",
+      "sparkle-shape": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E\")" },
+    soft: { bar: "0", underline: "0.2rem", "heading-case": "inherit", "tick-corner": "0.2rem", "ring-corner": "50%",
+      "sparkle-shape": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E\")" }
+  };
+
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
   function num(v, d) { var n = typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN); return isFinite(n) ? n : d; }
 
@@ -105,7 +113,9 @@
     var family = custom ? fontName(s.fontFamily) : fontName(preset.font);
     if (custom && !family && s.fontFamily !== undefined && s.fontFamily !== "") notes.push("The font name was not a plain font name, so the system font is used.");
     var weight = clamp(Math.round(num(s.weight, 800) / 100) * 100, 100, 900);
-    var radius = clamp(num(s.radius, DEFAULT_RADIUS), 0, 80);
+    var shape = s.ssbShape === "soft" ? "soft" : "plain";
+    // The plain boxes are square unless the design itself says how round to be.
+    var radius = clamp(num(s.radius, shape === "soft" ? DEFAULT_RADIUS : 0), 0, 80);
 
     var sparkles = "none", sparkleColor = accent, sparkleOpacity = 0.84;
     var decoration = typeof s.decoration === "string" ? s.decoration : "none";
@@ -123,6 +133,8 @@
         weight: clamp(weight - 100, 300, 900), headingWeight: weight,
         text: text, panel: panel, accent: accent, line: line,
         radiusRatio: radius / DEFAULT_RADIUS,
+        shape: shape,
+        band: shape === "soft" ? "transparent" : withAlpha(accent, 0.18),
         sparkles: sparkles, sparkleColor: sparkleColor, sparkleOpacity: sparkleOpacity
       },
       fontFamily: family, fontImport: family ? fontUrl(family) : null,
@@ -155,11 +167,13 @@
       font: v.font, weight: String(v.weight), "heading-weight": String(v.headingWeight), "digit-weight": String(v.headingWeight), text: v.text, panel: v.panel, accent: v.accent, line: v.line,
       corner: corner(kind, v.radiusRatio),
       sparkles: options.sparkles === true ? "block" : options.sparkles === false ? "none" : v.sparkles,
-      "sparkle-color": v.sparkleColor, "sparkle-opacity": String(v.sparkleOpacity)
+      "sparkle-color": v.sparkleColor, "sparkle-opacity": String(v.sparkleOpacity),
+      "bar-color": v.accent, "heading-band": v.band
     };
+    Object.keys(SHAPES[v.shape]).forEach(function (name) { set[name] = SHAPES[v.shape][name]; });
     var block = text.slice(from, to);
     Object.keys(set).forEach(function (name) {
-      block = block.replace(new RegExp("(^[ \\t]*--ss-" + name + ":[ \\t]*)([^;\\n]*)(;)", "m"), function (all, head, old, end) { return head + set[name] + end; });
+      block = block.replace(new RegExp("(^[ \\t]*--ss-" + name + ":[ \\t]*)(url\\(\"[^\"\\n]*\"\\)|[^;\\n]*)(;)", "m"), function (all, head, old, end) { return head + set[name] + end; });
     });
     text = text.slice(0, from) + block + text.slice(to);
     // A picture in an address cannot take a setting, so the tick's own colour is chosen here to show up on the accent.
@@ -171,5 +185,5 @@
     return text;
   }
 
-  return { read: read, map: map, apply: apply, color: color, parseColor: parseColor, fontUrl: fontUrl, corner: corner, MARK: MARK, DEFAULT_RADIUS: DEFAULT_RADIUS, SYSTEM_FONT: SYSTEM_FONT };
+  return { SHAPES: SHAPES, read: read, map: map, apply: apply, color: color, parseColor: parseColor, fontUrl: fontUrl, corner: corner, MARK: MARK, DEFAULT_RADIUS: DEFAULT_RADIUS, SYSTEM_FONT: SYSTEM_FONT };
 });
