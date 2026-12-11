@@ -312,7 +312,7 @@ class FadeTests(ControlCase):
 
 class PlaybackFadeTests(ControlCase):
     def faded(self, volume=80, playing=True, **limits):
-        bot = self.deck(Recording(volume=volume, playing=playing), **{"fade_playback": 1, "volume_fade_steps": 4, "volume_fade_curve": 0, **limits})
+        bot = self.deck(Recording(volume=volume, playing=playing), **{"fade_playback": 1, "fade_playback_steps": 4, "volume_fade_steps": 4, "volume_fade_curve": 0, **limits})
         self.slept = []
         bot.sleep = self.slept.append
         return bot
@@ -370,7 +370,7 @@ class PlaybackFadeTests(ControlCase):
         self.assertEqual(self.did(), ["next"])
 
     def test_it_can_be_switched_off(self):
-        for limits in ({"fade_playback": 0}, {"volume_fade_steps": 1}):
+        for limits in ({"fade_playback": 0},):
             bot = self.faded(**limits)
             bot.control("next")
             self.assertEqual(self.did(), ["next"])
@@ -390,6 +390,14 @@ class PlaybackFadeTests(ControlCase):
         order = [call[:2] for call in self.spotify.calls]
         pause = order.index(("PUT", "/me/player/pause"))
         self.assertEqual(order[pause - 1], ("sleep", sr.FADE_LAND))
+
+    def test_the_usual_fade_takes_smaller_steps_than_a_volume_change(self):
+        self.assertEqual(sr.limit_settings({})["fade_playback_steps"], 7)
+        bot = self.faded(fade_playback_steps=7, volume_fade_curve=1)
+        bot.control("pause")
+        levels = [80] + self.did()[:self.did().index("pause")]
+        self.assertEqual(levels[-1], 0)
+        self.assertLess(max(a - b for a, b in zip(levels, levels[1:])), 20)
 
     def test_a_busy_bot_just_presses(self):
         bot = self.faded(background_budget=3)

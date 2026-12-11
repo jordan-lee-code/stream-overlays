@@ -49,7 +49,7 @@ CONTROL_TOKEN = re.compile(r"[A-Za-z0-9_-]{24,64}")   # the secret in a button's
 VOLUME_SETTLE = 1.0      # seconds after the last tap on a volume button before the bot sends the volume it has reached, so many taps cost one request
 FADE_MIN = 20            # the smallest volume change, in points, that is faded in steps instead of made at once
 FADE_GAP = 0.3           # seconds between the steps of a fade
-PLAYBACK_GAP = 0.15      # seconds between the steps of a fade round a pause, play or skip, which somebody is waiting on
+PLAYBACK_GAP = 0.18      # seconds between the steps of a fade round a pause, play or skip, which somebody is waiting on
 FADE_LAND = 0.7          # seconds after the last step down before pressing, because a volume sent to Spotify takes a moment to be heard
 UPDATE_EXIT = 75         # the bot stopped so that an update can be put in place; the app reads this and opens again
 OWED_RETRY = 30          # seconds before trying again to give back a volume that could not be restored after a fade
@@ -152,6 +152,7 @@ LIMITS = {
     "volume_fade_steps": ("Steps in a volume fade for a change of 20 or more (1 = no fade)", 4, 1, 10),
     "volume_fade_curve": ("Shape of a volume fade (1 = smooth curve, 0 = straight line)", 1, 0, 1),
     "fade_playback": ("Fade the music around pause, play and skips (1 = yes, 0 = no)", 1, 0, 1),
+    "fade_playback_steps": ("Steps in the fade around pause, play and skips (more is smoother)", 7, 2, 12),
     "volume_step": ("Volume change for each Stream Deck volume button press (percent)", 10, 1, 50),
     "local_control": ("Use Spotify on this computer for play, pause, skip and the song playing (1 = yes, 0 = no, Windows only)", 1, 0, 1),
     "background_budget": ("Spotify requests in 30 seconds above which the queue view waits (0 = never)", 12, 0, 300),
@@ -977,7 +978,7 @@ class Bot:
     def fade_plan(self, action):
         """Whether this press can be faded, as (what to press, the volume to come back to), or None. A toggle is settled here into
         play or pause, because which way to fade has to be known before pressing."""
-        if not self.limits["fade_playback"] or self.limits["volume_fade_steps"] < 2:
+        if not self.limits["fade_playback"]:
             return None
         if time.time() < self.blocked_until or self.too_busy_to_fade():
             LOG.info("No fade this time: %s.", "Spotify has the bot waiting" if time.time() < self.blocked_until
@@ -1022,7 +1023,7 @@ class Bot:
     def glide(self, began, wanted):
         """A short fade, made while the press waits for it. False when Spotify stopped taking the steps. One that never got going
         leaves nothing to put right; one that stopped part way down is owed its volume back."""
-        for number, level in enumerate(self.fade_levels(began, wanted)):
+        for number, level in enumerate(self.fade_levels(began, wanted, self.limits["fade_playback_steps"])):
             if number:
                 self.sleep(PLAYBACK_GAP)
             if not self.set_level(level):
@@ -1836,9 +1837,9 @@ class Bot:
         self.volume_known = self.last_volume = (wanted, time.monotonic())    # the keys show where it is going, not each step of the way
         LOG.info("Volume taps settled: %s tap(s) took it from %s%% to %s%% in %s Spotify request(s).", taps, began, wanted, requests)
 
-    def fade_levels(self, began, wanted):
+    def fade_levels(self, began, wanted, steps=None):
         """The volumes a fade goes through after the one it began at, ending on the one wanted."""
-        steps = self.limits["volume_fade_steps"]
+        steps = steps or self.limits["volume_fade_steps"]
         levels = []
         for number in range(1, steps + 1):
             along = number / steps
