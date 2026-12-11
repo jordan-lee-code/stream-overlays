@@ -71,7 +71,7 @@ class BotCase(unittest.TestCase):
         sr.ROOT, sr.BLACKLIST = self.saved
 
     def bot(self, spotify=None, **limits):
-        config = {"channel": "channel", "limits": {"search_choices": 0, **limits}}
+        config = {"channel": "channel", "limits": {"search_choices": 0, "fade_playback": 0, **limits}}
         (self.folder / "config.json").write_text(json.dumps(config))
         self.spotify = spotify or FakeSpotify()
         return sr.Bot(config, self.spotify, FakeTwitch(), {"user_id": CHANNEL_ID, "login": "channel"})
