@@ -49,6 +49,8 @@ The [Song Request Bot](../song-requests/) is built in, running its own code, so 
 2. Tick **Take song requests from chat**. It uses the Twitch sign-in under **Connections** and replies as that channel.
 3. **Queue** shows what is playing and waiting, with **Skip this song** and **Remove**. **Commands**, **Limits**, **Blocked songs** and **Log** do what the bot's own tabs did.
 
+The music fades down before a pause or a skip and up again after, from chat, the keys, the page's own buttons, and the pause made around walk-ons and bit alerts. It costs several Spotify requests each time, so **Fade the music around pause, play and skips** under **Limits** turns it off.
+
 If you already use the separate bot, close it first or chat is answered twice. **Coming from the Song Request Bot** brings across your commands, limits, reward, Spotify sign-in and blocked songs. Once Stream Machine has used that Spotify sign-in, the old bot may need connecting again.
 
 A **Song Queue** overlay added here reads its queue from the app by itself while song requests are on. What each command does is listed in the [bot's README](../song-requests/).
