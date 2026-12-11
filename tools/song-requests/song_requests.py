@@ -50,6 +50,7 @@ VOLUME_SETTLE = 1.0      # seconds after the last tap on a volume button before 
 FADE_MIN = 20            # the smallest volume change, in points, that is faded in steps instead of made at once
 FADE_GAP = 0.3           # seconds between the steps of a fade
 PLAYBACK_GAP = 0.15      # seconds between the steps of a fade round a pause, play or skip, which somebody is waiting on
+FADE_LAND = 0.7          # seconds after the last step down before pressing, because a volume sent to Spotify takes a moment to be heard
 OWED_RETRY = 30          # seconds before trying again to give back a volume that could not be restored after a fade
 VOLUME_MEMORY = 15       # seconds the bot trusts the volume it set itself, so pressing volume up again does not ask Spotify first
 PERMISSIONS = {
@@ -908,6 +909,9 @@ class Bot:
                 return self.press_now(action, method)
         elif not self.glide(level, 0):
             return self.press_now(action, method)
+        else:
+            # Without this the press, above all one made on this computer, gets there before the volume does and cuts it off.
+            self.sleep(FADE_LAND)
         paused = False
         try:
             did = self.press_now(action, method)
@@ -917,7 +921,7 @@ class Bot:
             # The volume goes back whatever happened. Paused music is put back in one go, once the pause has had time to land,
             # so that pressing play in Spotify itself is not silent. Anything now playing is faded up.
             if paused:
-                self.sleep(FADE_GAP)
+                self.sleep(FADE_LAND)
                 restored = self.set_level(level)
             else:
                 restored = self.glide(0, level)
@@ -926,10 +930,21 @@ class Bot:
             else:
                 self.owe(level)
 
+    def too_busy_to_fade(self):
+        """The busy limit, counting everything but volume changes. A fade is mostly volume changes, so counting them would let one
+        skip stop the next press from fading, which is just what somebody trying it out does."""
+        limit = self.limits["background_budget"]
+        since = time.monotonic() - BUDGET_WINDOW
+        return bool(limit) and sum(1 for when, what in self.recent if when >= since and "/volume" not in what) >= limit
+
     def fade_plan(self, action):
         """Whether this press can be faded, as (what to press, the volume to come back to), or None. A toggle is settled here into
         play or pause, because which way to fade has to be known before pressing."""
-        if not self.limits["fade_playback"] or self.limits["volume_fade_steps"] < 2 or time.time() < self.blocked_until or self.busy():
+        if not self.limits["fade_playback"] or self.limits["volume_fade_steps"] < 2:
+            return None
+        if time.time() < self.blocked_until or self.too_busy_to_fade():
+            LOG.info("No fade this time: %s.", "Spotify has the bot waiting" if time.time() < self.blocked_until
+                     else "the bot has asked Spotify a lot in the last half minute")
             return None
         try:
             self.send_volume(force=True)                    # taps still waiting to be sent are the volume that was asked for
@@ -938,7 +953,10 @@ class Bot:
             if action == "toggle":
                 action = "pause" if player.get("is_playing") else "play"
             # Nothing to fade when pause or a skip finds nothing playing, or play finds it playing already.
-            if bool(player.get("is_playing")) == (action == "play") or device.get("supports_volume") is False:
+            if bool(player.get("is_playing")) == (action == "play"):
+                return None
+            if device.get("supports_volume") is False:
+                LOG.info("No fade this time: Spotify says this device's volume cannot be changed.")
                 return None
             if self.fading:
                 level = self.fading[-1][1]                  # where a fade already on its way was going

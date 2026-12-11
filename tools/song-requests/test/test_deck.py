@@ -347,7 +347,7 @@ class PlaybackFadeTests(ControlCase):
             bot = self.faded()
             bot.control(action)
             self.assertEqual(self.did(), [60, 40, 20, 0, action, 20, 40, 60, 80])
-            self.assertEqual(len(self.slept), 6)
+            self.assertEqual(len(self.slept), 7)                  # three gaps down, a moment to land, three gaps up
             self.assertLess(sum(self.slept), 2)
 
     def test_play_pause_fades_whichever_way_it_goes(self):
@@ -374,6 +374,22 @@ class PlaybackFadeTests(ControlCase):
             bot = self.faded(**limits)
             bot.control("next")
             self.assertEqual(self.did(), ["next"])
+
+    def test_a_pause_straight_after_a_skip_still_fades(self):
+        bot = self.faded()                              # with the usual busy limit
+        bot.control("next")
+        bot.control("previous")
+        del self.spotify.calls[:]
+        bot.control("pause")
+        self.assertEqual(self.did(), [60, 40, 20, 0, "pause", 80])
+
+    def test_the_music_has_time_to_reach_silence_before_it_is_paused(self):
+        bot = self.faded()
+        bot.sleep = lambda seconds: self.spotify.calls.append(("sleep", seconds, None))
+        bot.control("pause")
+        order = [call[:2] for call in self.spotify.calls]
+        pause = order.index(("PUT", "/me/player/pause"))
+        self.assertEqual(order[pause - 1], ("sleep", sr.FADE_LAND))
 
     def test_a_busy_bot_just_presses(self):
         bot = self.faded(background_budget=3)
