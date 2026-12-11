@@ -58,6 +58,7 @@
     }
   ],
   "variants": [
+    {"label": "popup", "fields": {"view": "popup"}},
     {
       "label": "sticky",
       "fields": {

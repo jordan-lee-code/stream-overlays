@@ -100,6 +100,7 @@
     "clip-shoutout": { sections: [["A shoutout (the real one plays the clip)", [["Show it", event("clip", function () { return { id: "PretendClip", name: "Mossy", title: "That boss fight", seconds: 6 }; })]]]] },
     "move-edge": { sections: [["Where a seam would be (a real move slides it)", [["Split screen", event("move-edge", function () { return { lines: [{ flat: false, before: false, at: 0.5 }] }; })],
       ["Stacked", event("move-edge", function () { return { lines: [{ flat: true, before: false, at: 0.5 }] }; })], ["Take it away", event("move-edge", function () { return { lines: [] }; })]]]] },
+    "chat-aquarium": { sections: [["Something happens", [["Somebody chats", message("hello everyone!", "viewer", "Pip")], ["Somebody else", message("look at the little guys", "viewer", "Rowan")], ["500 bits of food", bits(500)], ["Raid of 25", raid(25)], ["A sub", sub()]]]] },
     "emote-wall": { sections: [["Emotes", [["A message with emotes", message("Kappa Kappa", "viewer", null, { emotes: [emote("Kappa", "25"), emote("Kappa", "25")] })], ["A raid shower", raid(25)]]]] },
     "raid-welcome": { sections: [["A raid", [["25 raiders", raid(25)], ["One friend", raid(1)], ["A big one", raid(500)]]]] },
     "my-overlay": { sections: [["Something happens", [["Follow", follow()], ["Raid", raid(25)], ["500 bits", bits(500, "lovely stream")]]]] },

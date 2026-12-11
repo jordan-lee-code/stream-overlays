@@ -15,6 +15,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 | As it is now | The overlay as it has always looked |
 | Sticky note | A yellow note stuck on at an angle |
 | Speech bubble | A bubble, as if somebody is saying it |
+| Old computer pop-up | A pop-up window with a title bar and an OK button for show |
 
 ## Features
 

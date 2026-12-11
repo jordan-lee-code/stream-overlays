@@ -67,6 +67,7 @@
     }
   ],
   "variants": [
+    {"label": "receipt", "fields": {"view": "receipt"}},
     {
       "label": "timeline",
       "fields": {
