@@ -43,7 +43,7 @@ LABELS = {
     "!pos": "Request positions", "!queue": "Show queue", "!svol": "Spotify volume",
     "!splay": "Resume playback", "!spause": "Pause playback", "!togglesr": "Toggle requests",
     "!playlist": "Current playlist", "!sblock": "Block a song", "!sunblock": "Unblock a song",
-    "!scommands": "List commands",
+    "!supdate": "Update the bot", "!scommands": "List commands",
 }
 
 

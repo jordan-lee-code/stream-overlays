@@ -120,9 +120,10 @@ The broadcaster can use every command. Subscribers includes T1, T2, T3, and foun
 | `!sdrop <@name, number, link or song name>` | Mods | Removes someone else's song: that person's most recent pending request, the song at that number in `!queue`, or the one matching a link or part of its name. If several songs match, it lists them and removes none |
 | `!pos` | Mods, VIPs, subs, followers | Shows the user's request positions in Spotify's visible queue |
 | `!queue` | Mods, VIPs, subs, followers | Shows the first five tracks, excluding tracks marked for skipping |
-| `!svol [0–100]` | Everyone to see it, mods to set it | `!svol` shows the active device's volume when Spotify reports one. `!svol 35` sets it, and only moderators and the broadcaster can. `!svol update`, for them too, downloads the newest version and restarts the app with the bot running, which takes about ten seconds. It needs the app opened with `Open-Song-Requests` or `start.sh` |
+| `!svol [0–100]` | Everyone to see it, mods to set it | `!svol` shows the active device's volume when Spotify reports one. `!svol 35` sets it, and only moderators and the broadcaster can. |
 | `!splay` | Mods | Resumes playback |
 | `!spause` | Mods | Pauses playback |
+| `!supdate` | Mods | Downloads the newest version and restarts the app with the bot running, which takes about ten seconds. It needs the app opened with `Open-Song-Requests` or `start.sh` |
 | `!togglesr` | Mods | Toggles requests and attempts to pause or resume the configured Twitch reward |
 | `!playlist` | Everyone | Shows the current playlist's link and its name when Spotify makes the metadata available |
 | `!sblock [link or Artist - Title]` | Mods | Blocks a song from being requested. With nothing after it, blocks the song that is playing and skips it |

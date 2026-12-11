@@ -450,7 +450,7 @@ class UpdateFromChatTests(ControlCase):
         with unittest.mock.patch.object(sr.updater, "check", check), \
                 unittest.mock.patch.object(sr.updater, "is_checkout", lambda root: checkout), \
                 unittest.mock.patch.dict(sr.os.environ, {"SONG_REQUESTS_LAUNCHER": launcher}):
-            said = self.say(bot, "9", "!svol update", badges=badges)
+            said = self.say(bot, "9", "!supdate", badges=badges)
         return bot, said, looked
 
     def test_a_moderator_updates_and_the_app_is_asked_to_open_again_after_the_reply(self):
@@ -464,7 +464,7 @@ class UpdateFromChatTests(ControlCase):
 
     def test_viewers_cannot(self):
         bot, said, looked = self.asked({"state": "ready", "version": "1.0.0", "latest": "1.1.0"}, badges="")
-        self.assertIn("only moderators", said)
+        self.assertIn("permission", said)
         self.assertEqual((looked, bot.after_reply), ([], None))
 
     def test_nothing_restarts_when_there_is_nothing_newer_or_it_cannot(self):
