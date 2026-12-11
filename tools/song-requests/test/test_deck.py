@@ -462,6 +462,12 @@ class UpdateFromChatTests(ControlCase):
         bot.after_reply()
         self.assertEqual((bot.restart_wanted, stopped), (True, [True]))
 
+    def test_a_moderator_can_ask_which_version_is_running(self):
+        bot = self.deck()
+        said = self.say(bot, "9", "!sversion", badges="moderator/1")
+        self.assertEqual(said, f"/me Song Requests {bot.version}.")
+        self.assertRegex(bot.version, r"^\d+\.\d+\.\d+$")
+
     def test_viewers_cannot(self):
         bot, said, looked = self.asked({"state": "ready", "version": "1.0.0", "latest": "1.1.0"}, badges="")
         self.assertIn("permission", said)

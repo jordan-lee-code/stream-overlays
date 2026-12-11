@@ -237,6 +237,7 @@ class App:
                                     lambda: self.dashboard_seen)
         self.updates = selfupdate.Updates(HERE, self.data.settings, self.restart)
         self.songs.update_app = self.update_from_chat
+        self.songs.version = self.updates.status()["version"]
         self.web = server.Server(self, port)
         self.port = self.web.server_address[1]
         self.public, self.public_problem = None, ""

@@ -59,7 +59,7 @@ PERMISSIONS = {
     "!snext": "mod", "!sremove": "supporter", "!sdrop": "mod", "!pos": "follower",
     "!queue": "follower", "!svol": "everyone", "!splay": "mod",
     "!spause": "mod", "!togglesr": "mod", "!playlist": "everyone",
-    "!sblock": "mod", "!sunblock": "mod", "!supdate": "mod", "!scommands": "everyone",
+    "!sblock": "mod", "!sunblock": "mod", "!supdate": "mod", "!sversion": "mod", "!scommands": "everyone",
 }
 REPLIES = {
     "!sr": {"added": "/me {song} requested by @{user} has been added to the queue.",
@@ -116,6 +116,7 @@ REPLIES = {
                  "latest": "/me The bot is up to date, on {version}.",
                  "later": "/me {version} is downloaded and goes in the next time the app is opened.",
                  "failed": "/me The bot couldn't update just now. The log says why."},
+    "!sversion": {"version": "/me {app} {version}."},
     "!scommands": {"list": "@{user} you can use {commands}. Type help after any of them to see what it does."},
 }
 HELP = {
@@ -136,6 +137,7 @@ HELP = {
     "!sblock": "{name} blocks the song playing now, or the link or Artist - Title after it.",
     "!sunblock": "{name} followed by a link or part of the name lets a blocked song be requested again.",
     "!supdate": "{name} downloads the newest version of the bot and restarts with it.",
+    "!sversion": "{name} says which version of the bot is running.",
     "!scommands": "{name} lists the commands you can use.",
 }
 for _command, _text in HELP.items():
@@ -665,6 +667,7 @@ class Bot:
         self.last_volume = None                             # the volume Spotify last reported or was last set to, and when
         self.player_state, self.feed_paused = None, False   # the player as last read and when, and whether the queue view is waiting
         self.fading, self.volume_at = collections.deque(), None   # steps of a fade still to send as (when, volume), and the volume last sent
+        self.version = updater.read_version(ROOT)             # where the bot keeps its files, which is where its code is, on its own
         self.after_reply, self.restart_wanted, self.stop = None, False, (lambda: None)   # for an update asked from chat
         self.sleep, self.owed_after = time.sleep, 0.0        # a pause between fade steps, and when to try an owed volume again
         self.volume_pending = None                          # (volume reached, volume it began from, taps, when to send) while buttons are being tapped
@@ -683,6 +686,11 @@ class Bot:
             return self.config_path.stat().st_mtime_ns
         except OSError:
             return None
+
+    def running_version(self):
+        """What is running and its version, as !sversion says it. Read when the app opened, not now: an update that has only
+        been downloaded is not the one answering."""
+        return "Song Requests", self.version
 
     def update_app(self):
         """A moderator has asked for the newest version from chat. Returns which reply to give, and the version it is about. When
@@ -1546,6 +1554,9 @@ class Bot:
             }[command]
             self.press(path, method)
             return self.reply(command, key, user=user)
+        if command == "!sversion":
+            app, version = self.running_version()
+            return self.reply(command, "version", app=app, version=version)
         if command == "!supdate":
             key, version = self.update_app()
             return self.reply(command, key, version=version)
