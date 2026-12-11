@@ -223,3 +223,11 @@
 #rm-app.v-sticky * {color:#3a3200!important;text-shadow:none!important}
 #rm-app.v-bubble {border-radius:2em!important;position:relative;margin-bottom:1.2em!important}
 #rm-app.v-bubble::before {content:'';position:absolute;left:2.4em;bottom:-1em;border:1em solid transparent;border-top-color:var(--w-bg);border-bottom:0;border-left:0}
+/* A pop-up window on an old computer, with a title bar and an OK button that is only for show. */
+#rm-app.v-popup {background:#c6c6c6!important;color:#111!important;border:.14em solid!important;border-color:#fff #444 #444 #fff!important;border-radius:0!important;box-shadow:.3em .3em 0 rgba(0,0,0,.4)!important;
+  font-family:Tahoma,"Segoe UI",sans-serif!important;padding:.2em!important;width:min(94%,170cqh);margin:0 auto}
+#rm-app.v-popup * {color:#111!important;text-shadow:none!important;font-family:Tahoma,"Segoe UI",sans-serif!important}
+#rm-app.v-popup::before {content:'Reminder.exe';display:block;text-align:left;padding:.1em .5em;font-size:.75em;font-weight:700;color:#fff;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M0 0h12v12H0z' fill='%23c6c6c6'/%3E%3Cpath d='M3 3l6 6M9 3l-6 6' stroke='%23111' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right .25em center/1em 1em,linear-gradient(90deg,var(--w-accent),#1d1b6b);text-shadow:0 1px 2px #000}
+#rm-app.v-popup .rm-row {background:none!important;border:0!important}
+#rm-app.v-popup .rm-list::after {content:'OK';align-self:center;display:block;width:4em;margin:.25em auto .15em;padding:.05em 0;text-align:center;font-size:.75em;font-weight:700;border:.14em solid;border-color:#fff #444 #444 #fff;outline:.07em solid #111}

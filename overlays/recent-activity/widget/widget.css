@@ -235,3 +235,11 @@
 #ac-app.v-timeline .ac-row::before {content:'';position:absolute;left:-1.28em;top:50%;width:.55em;height:.55em;margin-top:-.28em;border-radius:50%;background:var(--w-accent)}
 #ac-app.v-chips .ac-list {display:flex!important;flex-wrap:wrap;gap:.35em;justify-content:center}
 #ac-app.v-chips .ac-row {width:auto!important;border-radius:999px!important;padding:.2em .8em!important;background:rgba(127,127,127,.3);margin:0!important;zoom:.85}
+/* A till receipt: black on white paper, a torn edge at the foot, and thanks printed at the bottom. */
+#ac-app.v-receipt {background:#fbfaf5!important;color:#222!important;border:0!important;border-radius:0!important;box-shadow:none!important;font-family:"Courier New",Courier,monospace!important;padding:.7em .9em 1.4em!important;
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/1em 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/1em 100%}
+#ac-app.v-receipt * {color:#222!important;text-shadow:none!important;font-family:"Courier New",Courier,monospace!important}
+#ac-app.v-receipt .ac-title {text-align:center;text-transform:uppercase;border-bottom:.12em dashed #777;padding-bottom:.35em}
+#ac-app.v-receipt .ac-row {background:none!important;border:0!important;border-radius:0!important;border-bottom:.08em dotted #aaa!important;margin:0!important;padding:.15em 0!important}
+#ac-app.v-receipt .ac-tag {background:none!important;border:0!important;padding:0!important;text-transform:uppercase;font-weight:700}
+#ac-app.v-receipt .ac-list::after {content:'*** THANK YOU ***';display:block;text-align:center;padding-top:.5em;font-weight:700;font-size:.85em}

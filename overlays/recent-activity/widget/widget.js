@@ -642,7 +642,7 @@
   // Another arrangement of the same card, chosen under How it's shown.
   window.addEventListener("onWidgetLoad", function (obj) {
     var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("ac-app");
-    if (card && card.classList) ["timeline", "chips"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+    if (card && card.classList) ["timeline", "chips", "receipt"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
   });
 
   window.addEventListener("onWidgetLoad", function (obj) {

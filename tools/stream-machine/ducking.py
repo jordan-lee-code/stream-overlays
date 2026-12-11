@@ -17,8 +17,9 @@ MOST = 40
 
 
 class Ducking:
-    def __init__(self, settings, spotify, clock=time.monotonic):
+    def __init__(self, settings, spotify, clock=time.monotonic, faded=lambda action: False):
         self.settings, self.spotify, self.clock = settings, spotify, clock
+        self.faded = faded                # does a pause or a play with a fade, when the song bot is there to
         self.lock, self.wake, self.stopped = threading.Lock(), threading.Event(), threading.Event()
         self.playing = {}                 # who -> when they last said so
         self.held = False                 # the music was paused here
@@ -76,12 +77,16 @@ class Ducking:
     def ask(self, path, method="GET"):
         return self.spotify().api(PLAYER + path, method=method)
 
+    def press(self, action):
+        if not self.faded(action):
+            self.ask("/" + action, "PUT")
+
     def pause(self):
         if self.held:
             return
         try:
             if (self.ask("/currently-playing") or {}).get("is_playing") is True:
-                self.ask("/pause", "PUT")
+                self.press("pause")
                 self.held = True
             self.problem = ""
         except ValueError:
@@ -93,7 +98,7 @@ class Ducking:
         self.held = False
         try:
             if (self.ask("/currently-playing") or {}).get("is_playing") is not True:
-                self.ask("/play", "PUT")
+                self.press("play")
         except (SystemExit, Exception) as error:
             self.problem = f"Spotify could not be started again. {error}"[:300]
 

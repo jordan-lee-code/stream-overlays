@@ -8,7 +8,8 @@
       "standard": "As it is now",
       "stacked": "Cover on top",
       "vinyl": "Spinning record",
-      "strip": "Slim strip"
+      "strip": "Slim strip",
+      "cassette": "Cassette tape"
     }
   },
   "source": {

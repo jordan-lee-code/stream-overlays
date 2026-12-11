@@ -11,5 +11,5 @@
   "colorPanel": {"type": "colorpicker", "label": "Colour behind", "value": "#12101A", "group": "Look"},
   "borderWidth": {"type": "number", "label": "Border, in pixels", "value": 4, "min": 0, "max": 30, "step": 1, "group": "Look"},
   "radius": {"type": "number", "label": "Corner roundness, in pixels", "value": 14, "min": 0, "max": 60, "step": 1, "group": "Look"},
-  "view": {"type": "dropdown", "label": "How it's shown", "value": "standard", "options": {"standard": "As it is now", "full": "Clip fills the source", "polaroid": "Polaroid"}, "group": "Look"}
+  "view": {"type": "dropdown", "label": "How it's shown", "value": "standard", "options": {"standard": "As it is now", "full": "Clip fills the source", "polaroid": "Polaroid", "tv": "An old TV"}, "group": "Look"}
 }

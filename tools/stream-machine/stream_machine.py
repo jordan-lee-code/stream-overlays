@@ -198,7 +198,7 @@ class App:
         self.beat = beat.Beat(self.data.settings, self.obs, self.hub, self.instances)
         self.walkons = walkons.WalkOns(self.data.settings, self.hub, self.account, self.history, self.chatbot.announce,
                                        lambda ident: self.canvases.has(ident) or ident in self.instances())
-        self.ducking = ducking.Ducking(self.data.settings, lambda: self.songs.spotify())
+        self.ducking = ducking.Ducking(self.data.settings, lambda: self.songs.spotify(), faded=lambda action: self.songs.faded(action))
         self.turns = turns.Turns(self.ducking)
         self.moves = moves.Moves(self.data.settings, Document(Path(self.data.folder) / "moves.json"), self.obs, self.turns)
         self.turns.watch = self.moves.turn

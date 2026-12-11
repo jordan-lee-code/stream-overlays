@@ -7,7 +7,8 @@
     "options": {
       "standard": "As it is now",
       "sticky": "Sticky note",
-      "bubble": "Speech bubble"
+      "bubble": "Speech bubble",
+      "popup": "Old computer pop-up"
     }
   },
   "command": {
