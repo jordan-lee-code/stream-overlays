@@ -94,7 +94,7 @@ class Songs:
         self.state, self.detail = "off", ""
         self.spotify_note = ""
         self.spotify_changed = lambda: None                  # told when Spotify is connected or disconnected
-        self.update_app = None                               # what !svol update does here, which is to update this app
+        self.update_app = None                               # what !supdate does here, which is to update this app
         self.held, self.looked = None, (-1e9, None, None)    # the one Spotify connection, and the last look
         self.local, self.local_after, self.web_now = None, 0.0, None   # Spotify on this computer, when to try it again, the last web look
         self.looking = threading.Lock()

@@ -157,10 +157,10 @@ class InTheApp(AppCase):
         self.app.updates.look = lambda download_now=None: {"state": "ready", "version": "1.0.0", "latest": "1.1.0"}
         self.app.updates.status = lambda: {"version": "1.0.0", "canRestart": True}
         self.app.history.live = lambda: True
-        self.assertEqual(bot.update_app(), ("update_later", "1.1.0"))
+        self.assertEqual(bot.update_app(), ("later", "1.1.0"))
         self.assertIsNone(bot.after_reply)
         self.app.history.live = lambda: False
-        self.assertEqual(bot.update_app(), ("update_now", "1.1.0"))
+        self.assertEqual(bot.update_app(), ("now", "1.1.0"))
         self.assertEqual(bot.after_reply, self.app.restart)
 
     def test_a_moderators_update_is_answered_in_chat_before_anything_restarts(self):
@@ -170,7 +170,7 @@ class InTheApp(AppCase):
         self.app.updates.status = lambda: {"version": "1.0.0", "canRestart": True}
         self.app.history.live = lambda: False
         self.app.restart = lambda: order.append(any("Updating to 1.1.0" in line for line in self.line.sent))
-        self.line.say("@user-id=7;badges=moderator/1 :m!m@m PRIVMSG #streamer :!svol update")
+        self.line.say("@user-id=7;badges=moderator/1 :m!m@m PRIVMSG #streamer :!supdate")
         self.assertTrue(until(lambda: order), self.line.sent)
         self.assertEqual(order, [True], "chat had been told first")
 

@@ -59,7 +59,7 @@ PERMISSIONS = {
     "!snext": "mod", "!sremove": "supporter", "!sdrop": "mod", "!pos": "follower",
     "!queue": "follower", "!svol": "everyone", "!splay": "mod",
     "!spause": "mod", "!togglesr": "mod", "!playlist": "everyone",
-    "!sblock": "mod", "!sunblock": "mod", "!scommands": "everyone",
+    "!sblock": "mod", "!sunblock": "mod", "!supdate": "mod", "!scommands": "everyone",
 }
 REPLIES = {
     "!sr": {"added": "/me {song} requested by @{user} has been added to the queue.",
@@ -101,11 +101,6 @@ REPLIES = {
     "!svol": {"current": "/me Spotify volume at {volume}%",
               "set": "/me Spotify volume set to {volume}%",
               "denied": "@{user} only moderators and the broadcaster can change the volume.",
-              "update_now": "/me Updating to {version}. The bot will be back in about ten seconds.",
-              "update_latest": "/me The bot is up to date, on {version}.",
-              "update_later": "/me {version} is downloaded and goes in the next time the app is opened.",
-              "update_failed": "/me The bot couldn't update just now. The log says why.",
-              "update_denied": "@{user} only moderators and the broadcaster can update the bot.",
               "unavailable": "Spotify hasn't reported a volume for the current device."},
     "!splay": {"resumed": "/me Playback resumed."},
     "!spause": {"paused": "/me Playback stopped."},
@@ -117,6 +112,10 @@ REPLIES = {
                 "empty": "@{user} use it with a track link or Artist - Title, or while a song is playing."},
     "!sunblock": {"removed": "/me {song} can be requested again.",
                   "missing": "@{user} I couldn't find that song in the blocked list."},
+    "!supdate": {"now": "/me Updating to {version}. The bot will be back in about ten seconds.",
+                 "latest": "/me The bot is up to date, on {version}.",
+                 "later": "/me {version} is downloaded and goes in the next time the app is opened.",
+                 "failed": "/me The bot couldn't update just now. The log says why."},
     "!scommands": {"list": "@{user} you can use {commands}. Type help after any of them to see what it does."},
 }
 HELP = {
@@ -129,13 +128,14 @@ HELP = {
     "!sdrop": "{name} followed by @name, a queue number, a song link or part of its name removes that song.",
     "!pos": "{name} shows where your requests are in the queue.",
     "!queue": "{name} shows the next few songs.",
-    "!svol": "{name} shows the volume, and a moderator can follow it with 0 to 100 to set it, or with update to update the bot.",
+    "!svol": "{name} shows the volume, and a moderator can follow it with 0 to 100 to set it.",
     "!splay": "{name} resumes the music.",
     "!spause": "{name} pauses the music.",
     "!togglesr": "{name} turns song requests on or off.",
     "!playlist": "{name} shows the playlist that is playing.",
     "!sblock": "{name} blocks the song playing now, or the link or Artist - Title after it.",
     "!sunblock": "{name} followed by a link or part of the name lets a blocked song be requested again.",
+    "!supdate": "{name} downloads the newest version of the bot and restarts with it.",
     "!scommands": "{name} lists the commands you can use.",
 }
 for _command, _text in HELP.items():
@@ -689,17 +689,17 @@ class Bot:
         the app can open itself again, it is left to do so once the reply has been sent."""
         if updater.is_checkout(ROOT):
             LOG.warning("Not updating from chat: this is a copy of the project, which does not update itself.")
-            return "update_failed", updater.read_version(ROOT)
+            return "failed", updater.read_version(ROOT)
         found = updater.check(ROOT, download_now=True)
         if found["state"] == "current":
-            return "update_latest", found["version"]
+            return "latest", found["version"]
         if found["state"] != "ready":
             LOG.warning("Not updating from chat: %s", found.get("message") or found["state"])
-            return "update_failed", found["version"]
+            return "failed", found["version"]
         if os.environ.get("SONG_REQUESTS_LAUNCHER") != "1":
-            return "update_later", found["latest"]                 # only the app can open itself again
+            return "later", found["latest"]                 # only the app can open itself again
         self.after_reply = self.leave_to_update
-        return "update_now", found["latest"]
+        return "now", found["latest"]
 
     def leave_to_update(self):
         LOG.info("Stopping so that the update can be put in place, as asked from chat.")
@@ -1546,12 +1546,10 @@ class Bot:
             }[command]
             self.press(path, method)
             return self.reply(command, key, user=user)
+        if command == "!supdate":
+            key, version = self.update_app()
+            return self.reply(command, key, version=version)
         if command == "!svol":
-            if argument.strip().lower() == "update":
-                if not self.permissions(tags, "mod", command):
-                    return self.reply(command, "update_denied", user=user)
-                key, version = self.update_app()
-                return self.reply(command, key, user=user, version=version)
             if argument:
                 if not self.permissions(tags, "mod", command):
                     return self.reply(command, "denied", user=user)

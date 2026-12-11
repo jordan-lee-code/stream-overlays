@@ -1723,20 +1723,20 @@ class App:
         threading.Timer(0.5, self.close).start()           # a moment, so that whoever asked hears the answer
 
     def update_from_chat(self, bot):
-        """!svol update, as the song bot asks it here. Restarting takes every overlay down for a moment, so while the stream is
+        """!supdate, as the song bot asks it here. Restarting takes every overlay down for a moment, so while the stream is
         live the new version is only downloaded, and goes in the next time the app is opened."""
         found = self.updates.look(download_now=True)
         version = found.get("latest") or found.get("version") or self.updates.status()["version"]
         if found.get("state") == "current":
-            return "update_latest", version
+            return "latest", version
         if found.get("state") != "ready":
             bot_log = self.songs.sr.LOG
             bot_log.warning("Not updating from chat: %s", found.get("message") or found.get("state"))
-            return "update_failed", version
+            return "failed", version
         if self.history.live() or not self.updates.status()["canRestart"]:
-            return "update_later", version
+            return "later", version
         bot.after_reply = self.restart
-        return "update_now", version
+        return "now", version
 
     def restart(self):
         self.exit_code = RESTART
