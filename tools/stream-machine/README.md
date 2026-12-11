@@ -51,6 +51,8 @@ The [Song Request Bot](../song-requests/) is built in, running its own code, so 
 
 If you already use the separate bot, close it first or chat is answered twice. **Coming from the Song Request Bot** brings across your commands, limits, reward, Spotify sign-in and blocked songs. Once Stream Machine has used that Spotify sign-in, the old bot may need connecting again.
 
+`!svol update` from a moderator updates Stream Machine itself. While you are live it only downloads, and the new version goes in the next time the app is opened, so your overlays are never taken down mid-stream.
+
 A **Song Queue** overlay added here reads its queue from the app by itself while song requests are on. What each command does is listed in the [bot's README](../song-requests/).
 
 ## Addresses that stay put

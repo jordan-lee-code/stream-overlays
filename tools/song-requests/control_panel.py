@@ -1388,6 +1388,12 @@ class ControlPanel:
                 stopped = self.status.get() == "stopping…"
                 self.child = None
                 self.connected = False
+                if action == "run" and value == launcher.RESTART and os.environ.get("SONG_REQUESTS_LAUNCHER") == "1":
+                    # A moderator asked for an update from chat. The bot has stopped, so the app opens again, update in
+                    # place, with the bot started. Nothing is asked, because there may be nobody at this computer.
+                    self.exit_code = launcher.RESTART_AND_RESUME
+                    self.window.destroy()
+                    return
                 if action == "run":
                     self.last_exit_error = value != 0 and not stopped
                 self.refresh_health()

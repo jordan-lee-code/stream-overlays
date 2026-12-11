@@ -51,6 +51,7 @@ FADE_MIN = 20            # the smallest volume change, in points, that is faded 
 FADE_GAP = 0.3           # seconds between the steps of a fade
 PLAYBACK_GAP = 0.15      # seconds between the steps of a fade round a pause, play or skip, which somebody is waiting on
 FADE_LAND = 0.7          # seconds after the last step down before pressing, because a volume sent to Spotify takes a moment to be heard
+UPDATE_EXIT = 75         # the bot stopped so that an update can be put in place; the app reads this and opens again
 OWED_RETRY = 30          # seconds before trying again to give back a volume that could not be restored after a fade
 VOLUME_MEMORY = 15       # seconds the bot trusts the volume it set itself, so pressing volume up again does not ask Spotify first
 PERMISSIONS = {
@@ -100,6 +101,11 @@ REPLIES = {
     "!svol": {"current": "/me Spotify volume at {volume}%",
               "set": "/me Spotify volume set to {volume}%",
               "denied": "@{user} only moderators and the broadcaster can change the volume.",
+              "update_now": "/me Updating to {version}. The bot will be back in about ten seconds.",
+              "update_latest": "/me The bot is up to date, on {version}.",
+              "update_later": "/me {version} is downloaded and goes in the next time the app is opened.",
+              "update_failed": "/me The bot couldn't update just now. The log says why.",
+              "update_denied": "@{user} only moderators and the broadcaster can update the bot.",
               "unavailable": "Spotify hasn't reported a volume for the current device."},
     "!splay": {"resumed": "/me Playback resumed."},
     "!spause": {"paused": "/me Playback stopped."},
@@ -123,7 +129,7 @@ HELP = {
     "!sdrop": "{name} followed by @name, a queue number, a song link or part of its name removes that song.",
     "!pos": "{name} shows where your requests are in the queue.",
     "!queue": "{name} shows the next few songs.",
-    "!svol": "{name} shows the volume, and a moderator can follow it with 0 to 100 to set it.",
+    "!svol": "{name} shows the volume, and a moderator can follow it with 0 to 100 to set it, or with update to update the bot.",
     "!splay": "{name} resumes the music.",
     "!spause": "{name} pauses the music.",
     "!togglesr": "{name} turns song requests on or off.",
@@ -659,6 +665,7 @@ class Bot:
         self.last_volume = None                             # the volume Spotify last reported or was last set to, and when
         self.player_state, self.feed_paused = None, False   # the player as last read and when, and whether the queue view is waiting
         self.fading, self.volume_at = collections.deque(), None   # steps of a fade still to send as (when, volume), and the volume last sent
+        self.after_reply, self.restart_wanted, self.stop = None, False, (lambda: None)   # for an update asked from chat
         self.sleep, self.owed_after = time.sleep, 0.0        # a pause between fade steps, and when to try an owed volume again
         self.volume_pending = None                          # (volume reached, volume it began from, taps, when to send) while buttons are being tapped
         self.local_said, self.local_gone = None, False
@@ -676,6 +683,28 @@ class Bot:
             return self.config_path.stat().st_mtime_ns
         except OSError:
             return None
+
+    def update_app(self):
+        """A moderator has asked for the newest version from chat. Returns which reply to give, and the version it is about. When
+        the app can open itself again, it is left to do so once the reply has been sent."""
+        if updater.is_checkout(ROOT):
+            LOG.warning("Not updating from chat: this is a copy of the project, which does not update itself.")
+            return "update_failed", updater.read_version(ROOT)
+        found = updater.check(ROOT, download_now=True)
+        if found["state"] == "current":
+            return "update_latest", found["version"]
+        if found["state"] != "ready":
+            LOG.warning("Not updating from chat: %s", found.get("message") or found["state"])
+            return "update_failed", found["version"]
+        if os.environ.get("SONG_REQUESTS_LAUNCHER") != "1":
+            return "update_later", found["latest"]                 # only the app can open itself again
+        self.after_reply = self.leave_to_update
+        return "update_now", found["latest"]
+
+    def leave_to_update(self):
+        LOG.info("Stopping so that the update can be put in place, as asked from chat.")
+        self.restart_wanted = True
+        self.stop()
 
     def reload_settings(self):
         """Pick up changes the app saved to config.json, without restarting. Sign-in details are not
@@ -1518,6 +1547,11 @@ class Bot:
             self.press(path, method)
             return self.reply(command, key, user=user)
         if command == "!svol":
+            if argument.strip().lower() == "update":
+                if not self.permissions(tags, "mod", command):
+                    return self.reply(command, "update_denied", user=user)
+                key, version = self.update_app()
+                return self.reply(command, key, user=user, version=version)
             if argument:
                 if not self.permissions(tags, "mod", command):
                     return self.reply(command, "denied", user=user)
@@ -2022,6 +2056,7 @@ def serve_chat(bot, stopped=None, tasks=None, status=None, feed=True):
         except queue.Full:
             pass
     bot.poke = wake
+    bot.stop = stopped.set
 
     def handle_events():
         while not stopped.is_set():
@@ -2077,6 +2112,10 @@ def serve_chat(bot, stopped=None, tasks=None, status=None, feed=True):
                         respond(f"PRIVMSG {channel} :{clean}")
                     except OSError:
                         LOG.info("Chat disconnected before the reply could be sent.")
+                # Something that has to wait until chat has been answered, such as restarting.
+                after, bot.after_reply = bot.after_reply, None
+                if after:
+                    after()
             try:
                 bot.check_removals()
             except (Exception, SystemExit) as error:
@@ -2459,6 +2498,8 @@ def main():
     else:
         spotify.access()
         serve_chat(bot)
+        if bot.restart_wanted:
+            raise SystemExit(UPDATE_EXIT)
 
 
 if __name__ == "__main__":
