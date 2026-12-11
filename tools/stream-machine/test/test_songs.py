@@ -184,6 +184,10 @@ class InTheApp(AppCase):
         self.assertEqual([one[:2] for one in done], [("pause", "PUT"), ("play", "PUT")])
         self.assertNotIn(threading.current_thread(), [one[2] for one in done], "the bot's own thread moves the volume")
 
+    def test_the_version_given_in_chat_is_this_apps(self):
+        self.connected()
+        self.assertEqual(self.app.songs.bot.running_version(), ("Stream Machine", self.app.updates.status()["version"]))
+
     def test_without_a_running_bot_the_caller_presses_for_itself(self):
         self.assertFalse(self.app.songs.faded("pause"))
 

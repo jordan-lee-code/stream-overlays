@@ -123,6 +123,7 @@ The broadcaster can use every command. Subscribers includes T1, T2, T3, and foun
 | `!svol [0–100]` | Everyone to see it, mods to set it | `!svol` shows the active device's volume when Spotify reports one. `!svol 35` sets it, and only moderators and the broadcaster can. |
 | `!splay` | Mods | Resumes playback |
 | `!spause` | Mods | Pauses playback |
+| `!sversion` | Mods | Says which version is running, so you can tell whether an update has gone in |
 | `!supdate` | Mods | Downloads the newest version and restarts the app with the bot running, which takes about ten seconds. It needs the app opened with `Open-Song-Requests` or `start.sh` |
 | `!togglesr` | Mods | Toggles requests and attempts to pause or resume the configured Twitch reward |
 | `!playlist` | Everyone | Shows the current playlist's link and its name when Spotify makes the metadata available |

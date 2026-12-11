@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`!sversion` says which version is running.** A moderator can check from chat whether `!supdate` took, without asking the streamer to look. In Stream Machine it gives Stream Machine's version. **To update:** type `!supdate`, or open the app again.
 - **The update command is now `!supdate`.** It was `!svol update`, which sat oddly under the volume command. Moderators and the broadcaster can use it, and it can be renamed or restricted on the Commands tab like any other. **To update:** open the app again, or type `!svol update` once if you are on 1.10.0.
 - **Stream Machine 0.2.0** brings the Chat Aquarium, the new bit alert screens, the newer layouts, the playback fade and `!svol update` to installed copies. **To update:** use the update on the dashboard, or open the app again.
 - **Pausing now really does fade in the song request bot.** The bot could think its own fade had made it busy, so a pause soon after a skip cut straight off, and the press could also arrive before the volume had finished coming down. **To update:** nothing to do, the app updates itself to 1.10.0 when it is next opened.

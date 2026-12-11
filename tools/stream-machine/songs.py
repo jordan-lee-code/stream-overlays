@@ -95,6 +95,7 @@ class Songs:
         self.spotify_note = ""
         self.spotify_changed = lambda: None                  # told when Spotify is connected or disconnected
         self.update_app = None                               # what !supdate does here, which is to update this app
+        self.version = ""                                    # this app's version, which is what !sversion says here
         self.held, self.looked = None, (-1e9, None, None)    # the one Spotify connection, and the last look
         self.local, self.local_after, self.web_now = None, 0.0, None   # Spotify on this computer, when to try it again, the last web look
         self.looking = threading.Lock()
@@ -372,6 +373,8 @@ class Songs:
         spotify = self.spotify()
         spotify.access()
         bot = sr.Bot(config, spotify, twitch, {"user_id": found["user_id"], "login": found["login"]})
+        if self.version:
+            bot.running_version = lambda: ("Stream Machine", self.version)
         if self.update_app:
             # Here there is no separate bot to update: it is part of this app, so the app is what is updated.
             bot.update_app = lambda: self.update_app(bot)
