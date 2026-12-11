@@ -179,7 +179,16 @@ Counting starts when the app does. **Fill in past bits from Twitch** brings in T
 
 Add the **Bit Alerts** overlay, then set up amounts on the **Bit alerts** page. An amount can be exact or "that many or more", an exact one winning, with a heading and volume of its own.
 
-Under **How it's shown**, **A video feed, like a phone** plays each cheer's video in a tall pretend feed: the cheer's name and message where a caption would be, buttons down the side drawn for show, and black bars above and below a wide video. **How the video feed gets to the cheer's video** is either one swipe up to it, or a quick flick past a few of your other videos first. When more cheers are waiting, the phone stays up and swipes on to the next.
+**How it's shown** also has some pretend screens for the video to turn up on, each with the cheer's name and message worked in:
+
+- **A video feed, like a phone:** swipes up to the video, or flicks past a few of your others first. A wide video gets black bars.
+- **A pretend LIVE, with your chat:** the cheer arrives as a gift and a comment, with your real chat underneath and hearts floating up. The viewer count is made up.
+- **A group chat:** somebody types, and the video lands as their message.
+- **Channel surfing on an old TV:** static, a few other channels, then the cheer's video.
+- **Pop-up chaos:** each cheer opens another window on an old computer, and they pile up while more are waiting. Give this one a large browser source, such as the whole screen.
+- **A VHS tape:** the tape goes in, the picture wobbles into place, and it rewinds on the way out.
+
+Their settings are under **Pretend screens** and **Video feed**, including a text size of their own.
 
 Each amount has a folder named after it, `Bit alerts/101`. Everything in it can play: a cheer of that amount picks one at random, never the same one twice running while there is another. There is nothing to select. Add files from the page, several at once if you like, or drop them into the folder, which **Open its folder** shows. A file added while you are live counts from the next cheer, and an amount with an empty folder shows nothing.
 
@@ -297,6 +306,8 @@ It is sealed off from the app by the browser's sandbox: it cannot read or change
 **Clip Shoutout** plays one of their clips when you shout somebody out, for a raid or `!so`, picked from their most watched of the last few months and in its turn with everything else. The **Shoutouts** page can play any channel's, to try it. It uses Twitch's own player.
 
 **Raid Welcome** is a big hello for raiders: their name and how many they brought, their picture, what they were playing, confetti and a sound of your choosing. While it is open, the Alert Box leaves raids to it.
+
+**Chat Aquarium** gives everybody who chats a fish in their own colour, which says what they said in a bubble. A raid arrives as a shoal, bits drop food the fish swim to, and a sub turns that person's fish golden. It can sit see-through over your stream, or fill the screen with water for a break scene.
 
 **Emote Wall** shows the emotes chat uses, floating, raining, bouncing or popping, with a shower for raids, subs and bits, and a limit on how many are on screen.
 

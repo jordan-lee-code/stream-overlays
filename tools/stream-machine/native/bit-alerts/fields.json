@@ -17,7 +17,13 @@
   "cText": {"type": "colorpicker", "label": "Text colour", "value": "#E8EEFF", "group": "Look"},
   "cAccent": {"type": "colorpicker", "label": "Colour of the amount", "value": "#BF94FF", "group": "Look"},
   "colorPanel": {"type": "colorpicker", "label": "Colour behind the video", "value": "#12101A", "group": "Look"},
-  "view": {"type": "dropdown", "label": "How it's shown", "value": "standard", "options": {"standard": "As it is now", "below": "Words under the video", "beside": "Words beside the video", "feed": "A video feed, like a phone"}, "group": "Frame"},
+  "view": {"type": "dropdown", "label": "How it's shown", "value": "standard", "options": {"standard": "As it is now", "below": "Words under the video", "beside": "Words beside the video", "feed": "A video feed, like a phone", "live": "A pretend LIVE, with your chat", "chat": "A group chat", "tv": "Channel surfing on an old TV", "windows": "Pop-up chaos", "vhs": "A VHS tape"}, "group": "Frame"},
   "feedScroll": {"type": "dropdown", "label": "How the video feed gets to the cheer's video", "value": "one", "options": {"one": "One swipe up to it", "flick": "A quick flick past a few others first"}, "group": "Video feed"},
-  "feedFlicks": {"type": "number", "label": "How many videos a flick goes past", "value": 3, "min": 1, "max": 6, "step": 1, "group": "Video feed"}
+  "feedFlicks": {"type": "number", "label": "How many videos a flick goes past", "value": 3, "min": 1, "max": 6, "step": 1, "group": "Video feed"},
+  "tvChannels": {"type": "number", "label": "How many channels the TV clicks past", "value": 2, "min": 0, "max": 5, "step": 1, "group": "Pretend screens"},
+  "liveName": {"type": "text", "label": "Name at the top of the pretend LIVE (empty for your channel's)", "value": "", "group": "Pretend screens"},
+  "chatName": {"type": "text", "label": "Name of the group chat", "value": "the group chat", "group": "Pretend screens"},
+  "chatBubble": {"type": "colorpicker", "label": "Group chat: colour of your chat's bubbles", "value": "#262832", "group": "Pretend screens"},
+  "chatCheerBubble": {"type": "colorpicker", "label": "Group chat: colour of the cheerer's bubble", "value": "#5B3FA6", "group": "Pretend screens"},
+  "lookScale": {"type": "number", "label": "Text size in the feed and the other pretend screens (percent)", "value": 100, "min": 50, "max": 250, "step": 5, "group": "Pretend screens"}
 }
