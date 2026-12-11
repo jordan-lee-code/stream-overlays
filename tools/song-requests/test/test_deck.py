@@ -310,6 +310,119 @@ class FadeTests(ControlCase):
             sr.limit_settings({"limits": {"volume_fade_curve": 2}})
 
 
+class PlaybackFadeTests(ControlCase):
+    def faded(self, volume=80, playing=True, **limits):
+        bot = self.deck(Recording(volume=volume, playing=playing), **{"fade_playback": 1, "volume_fade_steps": 4, "volume_fade_curve": 0, **limits})
+        self.slept = []
+        bot.sleep = self.slept.append
+        return bot
+
+    def did(self):
+        return [call[1].rsplit("/", 1)[1] if call[2] is None else call[2] for call in self.spotify.sent()]
+
+    def refuse(self, when):
+        """Spotify turns down any request for which when(path, volume) is true."""
+        usual = self.spotify.api
+
+        def api(url, method="GET", query=None, **kwargs):
+            if method != "GET" and when(url.replace(sr.SPOTIFY, ""), (query or {}).get("volume_percent")):
+                raise sr.ApiError(403, {})
+            return usual(url, method, query, **kwargs)
+        self.spotify.api = api
+
+    def test_pause_fades_out_and_leaves_the_volume_as_it_was(self):
+        bot = self.faded()
+        self.assertEqual(bot.control("pause"), "Paused.")
+        self.assertEqual(self.did(), [60, 40, 20, 0, "pause", 80])
+        self.assertEqual(self.spotify.volume, 80)
+        self.assertEqual(bot.deck_status()["volume"], 80)
+
+    def test_play_starts_silent_and_fades_in(self):
+        bot = self.faded(playing=False)
+        bot.control("play")
+        self.assertEqual(self.did(), [0, "play", 20, 40, 60, 80])
+
+    def test_a_skip_fades_out_and_in_again(self):
+        for action in ("next", "previous"):
+            bot = self.faded()
+            bot.control(action)
+            self.assertEqual(self.did(), [60, 40, 20, 0, action, 20, 40, 60, 80])
+            self.assertEqual(len(self.slept), 6)
+            self.assertLess(sum(self.slept), 2)
+
+    def test_play_pause_fades_whichever_way_it_goes(self):
+        bot = self.faded(playing=False)
+        self.assertEqual(bot.control("playpause"), "Playing.")
+        self.assertEqual(self.did()[:2], [0, "play"])
+
+    def test_chat_commands_fade_too(self):
+        bot = self.faded()
+        self.assertIn("skipped", self.say(bot, "1", "!snext", badges="moderator/1"))
+        self.assertEqual(self.did(), [60, 40, 20, 0, "next", 20, 40, 60, 80])
+
+    def test_nothing_is_faded_when_there_is_nothing_to_fade(self):
+        for playing, action in ((False, "pause"), (False, "next"), (True, "play")):
+            bot = self.faded(playing=playing)
+            bot.control(action)
+            self.assertEqual(self.did(), [action])
+        bot = self.faded(volume=0)
+        bot.control("next")
+        self.assertEqual(self.did(), ["next"])
+
+    def test_it_can_be_switched_off(self):
+        for limits in ({"fade_playback": 0}, {"volume_fade_steps": 1}):
+            bot = self.faded(**limits)
+            bot.control("next")
+            self.assertEqual(self.did(), ["next"])
+
+    def test_a_busy_bot_just_presses(self):
+        bot = self.faded(background_budget=3)
+        for _ in range(3):
+            bot.count_request("GET", "/me/player")
+            bot.recent.append((time.monotonic(), "GET /me/player"))
+        bot.control("next")
+        self.assertEqual(self.did(), ["next"])
+
+    def test_a_device_without_volume_control_is_still_pressed(self):
+        bot = self.faded()
+        self.refuse(lambda path, volume: path == "/me/player/volume")
+        bot.control("next")
+        self.assertEqual(self.did(), ["next"])
+        self.assertIsNone(bot.state.get("volume_owed"))
+
+    def test_the_volume_comes_back_when_the_press_fails(self):
+        bot = self.faded()
+        self.refuse(lambda path, volume: path == "/me/player/next")
+        with self.assertRaises(sr.ChatError):
+            bot.control("next")
+        self.assertEqual(self.spotify.volume, 80)
+
+    def test_a_volume_that_could_not_be_given_back_is_tried_again(self):
+        bot = self.faded()
+        usual = self.spotify.api
+        self.refuse(lambda path, volume: volume == 80)
+        bot.control("pause")
+        self.assertEqual((self.spotify.volume, bot.state["volume_owed"]), (0, 80))
+        self.spotify.api = usual
+        bot.run_fade()                                  # not straight away
+        self.assertEqual(self.spotify.volume, 0)
+        bot.owed_after = 0
+        bot.run_fade()
+        self.assertEqual((self.spotify.volume, bot.state.get("volume_owed")), (80, None))
+
+    def test_stopping_part_way_down_still_presses_and_owes_the_volume(self):
+        bot = self.faded()
+        usual = self.spotify.api
+        self.refuse(lambda path, volume: volume == 40)
+        bot.control("next")
+        self.assertEqual(self.did(), [60, "next"])
+        self.assertEqual(bot.state["volume_owed"], 80)
+        self.spotify.api = usual
+        bot.owed_after = 0
+        bot.run_fade()
+        self.assertEqual(self.spotify.volume, 80)
+
+
 class AddressTests(ControlCase):
     def start(self, bot):
         original = sr.ThreadingHTTPServer
