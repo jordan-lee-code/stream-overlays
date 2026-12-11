@@ -347,7 +347,7 @@ class PlaybackFadeTests(ControlCase):
             bot = self.faded()
             bot.control(action)
             self.assertEqual(self.did(), [60, 40, 20, 0, action, 20, 40, 60, 80])
-            self.assertEqual(len(self.slept), 6)
+            self.assertEqual(len(self.slept), 7)                  # three gaps down, a moment to land, three gaps up
             self.assertLess(sum(self.slept), 2)
 
     def test_play_pause_fades_whichever_way_it_goes(self):
@@ -374,6 +374,22 @@ class PlaybackFadeTests(ControlCase):
             bot = self.faded(**limits)
             bot.control("next")
             self.assertEqual(self.did(), ["next"])
+
+    def test_a_pause_straight_after_a_skip_still_fades(self):
+        bot = self.faded()                              # with the usual busy limit
+        bot.control("next")
+        bot.control("previous")
+        del self.spotify.calls[:]
+        bot.control("pause")
+        self.assertEqual(self.did(), [60, 40, 20, 0, "pause", 80])
+
+    def test_the_music_has_time_to_reach_silence_before_it_is_paused(self):
+        bot = self.faded()
+        bot.sleep = lambda seconds: self.spotify.calls.append(("sleep", seconds, None))
+        bot.control("pause")
+        order = [call[:2] for call in self.spotify.calls]
+        pause = order.index(("PUT", "/me/player/pause"))
+        self.assertEqual(order[pause - 1], ("sleep", sr.FADE_LAND))
 
     def test_a_busy_bot_just_presses(self):
         bot = self.faded(background_budget=3)
@@ -421,6 +437,44 @@ class PlaybackFadeTests(ControlCase):
         bot.owed_after = 0
         bot.run_fade()
         self.assertEqual(self.spotify.volume, 80)
+
+
+class UpdateFromChatTests(ControlCase):
+    def asked(self, found, launcher="1", badges="moderator/1", checkout=False):
+        bot = self.deck()
+        looked = []
+
+        def check(root, download_now=False, **_):
+            looked.append(download_now)
+            return found
+        with unittest.mock.patch.object(sr.updater, "check", check), \
+                unittest.mock.patch.object(sr.updater, "is_checkout", lambda root: checkout), \
+                unittest.mock.patch.dict(sr.os.environ, {"SONG_REQUESTS_LAUNCHER": launcher}):
+            said = self.say(bot, "9", "!svol update", badges=badges)
+        return bot, said, looked
+
+    def test_a_moderator_updates_and_the_app_is_asked_to_open_again_after_the_reply(self):
+        bot, said, looked = self.asked({"state": "ready", "version": "1.0.0", "latest": "1.1.0"})
+        self.assertEqual((said, looked), ("/me Updating to 1.1.0. The bot will be back in about ten seconds.", [True]))
+        self.assertFalse(bot.restart_wanted, "not until chat has been told")
+        stopped = []
+        bot.stop = lambda: stopped.append(True)
+        bot.after_reply()
+        self.assertEqual((bot.restart_wanted, stopped), (True, [True]))
+
+    def test_viewers_cannot(self):
+        bot, said, looked = self.asked({"state": "ready", "version": "1.0.0", "latest": "1.1.0"}, badges="")
+        self.assertIn("only moderators", said)
+        self.assertEqual((looked, bot.after_reply), ([], None))
+
+    def test_nothing_restarts_when_there_is_nothing_newer_or_it_cannot(self):
+        for found, extra, words in (({"state": "current", "version": "1.0.0"}, {}, "up to date, on 1.0.0"),
+                                    ({"state": "error", "version": "1.0.0", "message": "no network"}, {}, "couldn't update"),
+                                    ({"state": "ready", "version": "1.0.0", "latest": "1.1.0"}, {"launcher": ""}, "next time"),
+                                    ({"state": "ready", "version": "1.0.0", "latest": "1.1.0"}, {"checkout": True}, "couldn't update")):
+            bot, said, _ = self.asked(found, **extra)
+            self.assertIn(words, said)
+            self.assertIsNone(bot.after_reply)
 
 
 class AddressTests(ControlCase):
