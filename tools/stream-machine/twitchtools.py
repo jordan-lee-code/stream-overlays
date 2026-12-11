@@ -38,6 +38,7 @@ class StreamTools:
     def __init__(self, account, settings, clock=time.time):
         self.account, self.settings, self.clock = account, settings, clock
         self.names = {}                           # id -> name, for categories that have been searched for
+        self.category_changed = lambda ident: None           # told when the category is changed from here
         self.kept, self.at = None, 0
 
     def me(self):
@@ -140,6 +141,7 @@ class StreamTools:
         self.ask("channels?broadcaster_id=" + self.me(), "PATCH", body)
         if game is not None:
             self.remember(str(game), self.name_of(str(game)), True)
+            self.category_changed(str(game))
         return self.done("Changed.")
 
     def poll(self, title, options, length):

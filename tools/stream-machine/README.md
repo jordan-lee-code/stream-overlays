@@ -173,6 +173,12 @@ Anyone can ask: `!quote` for one at random, `!quote 3` by number, `!quote pizza`
 
 Each command on the **Chat bot** page is set to **Say** (into chat), **Mention** (with the asker's name on the front), **Reply** (to their message) or **Whisper** (to them alone). The ready-made ones that answer a question, such as `!uptime`, `!followage` and your links, reply; the ones meant for everybody, such as `!hug` and the counters, are said. The app's own commands (`!points`, `!subs`, `!watchtime` and the like) reply unless you choose otherwise. Whispers need signing in again and a verified phone number on the account, Twitch limits them, and one that cannot be sent is never put in chat instead.
 
+## Tags
+
+On the **Tags** page, give each category you stream its own tags. They go on your channel when you change to that category, whether you change it here, from the dock or on Twitch itself, and they replace the tags that were there. Tick the box on a category to top it up to Twitch's 10 with tags picked at random from your own list, freshly each time. Twitch takes only letters and numbers in a tag, so `cozy gaming` becomes `CozyGaming`. A category with nothing set up leaves your tags as they are.
+
+If you signed in to Twitch before this, nothing needs doing: it uses the same permission as changing the title.
+
 ## Subs, bits and watch time
 
 The **Supporters** page shows who has given what and watched how long. The app counts who has given how many, and chat can ask: `!subs` and `!bits` (or `!bit`) for your own count, or with a name for somebody else's, and `!topsubs` and `!topbits` for the top ten of each. A sub counts for whoever paid for it, their own or one they gave; anything anonymous counts for nobody. `!watchtime` (or with a name) says how long somebody has watched: while you are live, everybody in chat is credited about once a minute, leaving out you and the bots listed under loyalty points. `!followage` is one of the ready-made commands. The lists, all time and this stream, are on the **Supporters** page, where the commands can be switched off.

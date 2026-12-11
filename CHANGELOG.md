@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Stream Machine can change your tags with your category.** On the new **Tags** page, give each category its tags and, if you like, top them up with ones picked at random from a list of your own. **To update:** use the update on the dashboard, or open the app again.
 - **`!sversion` says which version is running.** A moderator can check from chat whether `!supdate` took, without asking the streamer to look. In Stream Machine it gives Stream Machine's version. **To update:** type `!supdate`, or open the app again.
 - **The update command is now `!supdate`.** It was `!svol update`, which sat oddly under the volume command. Moderators and the broadcaster can use it, and it can be renamed or restricted on the Commands tab like any other. **To update:** open the app again, or type `!svol update` once if you are on 1.10.0.
 - **Stream Machine 0.2.0** brings the Chat Aquarium, the new bit alert screens, the newer layouts, the playback fade and `!svol update` to installed copies. **To update:** use the update on the dashboard, or open the app again.

@@ -80,6 +80,7 @@ import turns            # noqa: E402
 import cutting          # noqa: E402
 import tips             # noqa: E402
 import tunnel           # noqa: E402
+import tags             # noqa: E402
 import twitchtools      # noqa: E402
 import walkons          # noqa: E402
 import window           # noqa: E402
@@ -121,6 +122,8 @@ class App:
         self.dock = dock.Dock(self.data.settings)
         self.autobackup = autobackup.AutoBackup(self.data.folder, self.data.settings)
         self.stream = twitchtools.StreamTools(self.account, self.data.settings)
+        self.tags = tags.Tags(self.data.settings, self.stream)
+        self.stream.category_changed = self.tags.moved_to
         self.history = history.History(self.data.history)
         self.hub.watchers.append(self.history.event)
         self.chatbot = chatbot.ChatBot(self.account, self.data.settings, self.history.live)
@@ -386,6 +389,8 @@ class App:
             self.hypetrain.twitch(kind, event)
             if kind.endswith(".begin"):
                 self.triggers.fire("hype-train")
+        elif kind == "channel.update":                        # changed in Twitch's own pages, or by anything else
+            threading.Thread(target=self.tags.moved_to, args=(event.get("category_id", ""),), daemon=True).start()
         elif kind == "channel.ad_break.begin":
             self.ads.began(event)
         elif kind.startswith("stream."):
