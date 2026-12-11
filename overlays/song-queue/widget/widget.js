@@ -4,15 +4,14 @@
   "use strict";
 
   var PRESETS = {
-    glass: { panel: "rgba(0, 0, 0, 0.55)", text: "#FFFFFF", accent: "#FFFFFF", track: "rgba(255, 255, 255, 0.2)", alarm: "#D64545", font: "BioRhyme" },
-    textonly: { panel: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", track: "rgba(255, 255, 255, 0.28)", alarm: "#FF6B6B", font: "BioRhyme" },
-    frost: { panel: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", track: "rgba(0, 0, 0, 0.14)", alarm: "#C0392B", font: "BioRhyme" },
-    midnight: { panel: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", track: "rgba(127, 168, 255, 0.22)", alarm: "#FF6B6B", font: "BioRhyme" },
-    sunset: { panel: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", track: "rgba(255, 154, 90, 0.24)", alarm: "#FF4D4D", font: "BioRhyme" },
-    forest: { panel: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", track: "rgba(111, 214, 160, 0.22)", alarm: "#FF7A59", font: "BioRhyme" },
-    ocean: { panel: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", track: "rgba(76, 211, 224, 0.22)", alarm: "#FF6B6B", font: "BioRhyme" },
-    rose: { panel: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", track: "rgba(255, 143, 184, 0.24)", alarm: "#FF4D6D", font: "BioRhyme" },
-    neon: { panel: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", track: "rgba(0, 240, 255, 0.2)", alarm: "#FF3366", font: "BioRhyme" },
+    midnight: { panel: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", track: "rgba(127, 168, 255, 0.22)", alarm: "#FF6B6B", font: "Nunito" },
+    textonly: { panel: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", track: "rgba(255, 255, 255, 0.28)", alarm: "#FF6B6B", font: "Nunito" },
+    frost: { panel: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", track: "rgba(0, 0, 0, 0.14)", alarm: "#C0392B", font: "Nunito" },
+    sunset: { panel: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", track: "rgba(255, 154, 90, 0.24)", alarm: "#FF4D4D", font: "Nunito" },
+    forest: { panel: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", track: "rgba(111, 214, 160, 0.22)", alarm: "#FF7A59", font: "Nunito" },
+    ocean: { panel: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", track: "rgba(76, 211, 224, 0.22)", alarm: "#FF6B6B", font: "Nunito" },
+    rose: { panel: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", track: "rgba(255, 143, 184, 0.24)", alarm: "#FF4D6D", font: "Nunito" },
+    neon: { panel: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", track: "rgba(0, 240, 255, 0.2)", alarm: "#FF3366", font: "Nunito" },
     cosycabin: { panel: "#F5ECD6", text: "#57442E", accent: "#7C6142", track: "rgba(0, 0, 0, 0.11)", alarm: "#C05746", font: "Chicle" },
     pastel: { panel: "#FFF6E9", text: "#6B4F3A", accent: "#BF684C", track: "rgba(0, 0, 0, 0.11)", alarm: "#F4587A", font: "Baloo 2" },
     celestial: { panel: "#2E1A47", text: "#F3ECFF", accent: "#E8C06B", track: "rgba(255, 255, 255, 0.18)", alarm: "#B5495B", font: "Cinzel" },
@@ -167,17 +166,17 @@
       whoCanManage: str(f.whoCanManage, "mods"),
       title: txt(f.title, d.title || ""),
       showTitle: bool(f.showTitle, true),
-      themePreset: str(f.themePreset, "glass"),
-      colorPanel: str(f.colorPanel, "#000000"),
+      themePreset: str(f.themePreset, "midnight"),
+      colorPanel: str(f.colorPanel, "#0A122E"),
       panelGradient: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
       panelSway: bool(f.panelGradientSway, false) && bool(f.animate, true),
       panelOpacity: num(f.panelOpacity, 0.55),
       usePanelOpacity: bool(f.usePanelOpacity, false),
-      cText: str(f.cText, "#FFFFFF"),
-      cAccent: str(f.cAccent, "#FFFFFF"),
+      cText: str(f.cText, "#E8EEFF"),
+      cAccent: str(f.cAccent, "#89AFFF"),
       cTrack: str(f.cTrack, "#444444"),
       cWarn: str(f.cWarn, "#D64545"),
-      fontFamily: str(f.fontFamily, "BioRhyme"),
+      fontFamily: str(f.fontFamily, "Nunito"),
       radius: Math.max(0, num(f.radius, 24)),
       borderWidth: Math.max(0, num(f.borderWidth, 0)),
       borderColor: str(f.borderColor, "#FFFFFF"),
@@ -577,6 +576,12 @@
     var ids = { root: "sq-root", app: "sq-app", title: "sq-title", now: "sq-now", nowLabel: "sq-now-label", nowSong: "sq-now-song", nowSub: "sq-now-sub", list: "sq-list", note: "sq-note" };
     for (var k in ids) { if (ids.hasOwnProperty(k)) el[k] = byId(ids[k]); }
   }
+
+  // Another arrangement of the same card, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (obj) {
+    var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("sq-app");
+    if (card && card.classList) ["tickets", "record"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+  });
 
   window.addEventListener("onWidgetLoad", function (obj) {
     cfg = readConfig((obj && obj.detail && obj.detail.fieldData) || {});

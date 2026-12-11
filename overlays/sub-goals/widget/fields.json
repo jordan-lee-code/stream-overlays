@@ -1,8 +1,21 @@
 {
+  "goalView": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "ring": "Rings",
+      "column": "Upright bars",
+      "jar": "Jars of coins",
+      "rocket": "Rockets to the moon"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word. Anyone can type it alone, or with list, to show the panel. Mods use it with the words below.",
-    "value": "!incentive",
+    "value": "!subgoals",
     "group": "Commands"
   },
   "whoCanManage": {
@@ -13,66 +26,6 @@
       "broadcaster": "Broadcaster only",
       "mods": "Broadcaster + moderators"
     },
-    "group": "Commands"
-  },
-  "verbAdd": {
-    "type": "text",
-    "label": "Word to add a goal (!incentive add 15 chat confessions)",
-    "value": "add",
-    "group": "Commands"
-  },
-  "verbRemove": {
-    "type": "text",
-    "label": "Word to remove a goal, by number or part of its name",
-    "value": "remove",
-    "group": "Commands"
-  },
-  "verbClear": {
-    "type": "text",
-    "label": "Word to remove every goal",
-    "value": "clear",
-    "group": "Commands"
-  },
-  "verbSubs": {
-    "type": "text",
-    "label": "Word to adjust the sub count (+3, -2, set 12)",
-    "value": "subs",
-    "group": "Commands"
-  },
-  "verbBits": {
-    "type": "text",
-    "label": "Word to add bits from somewhere else (+500)",
-    "value": "bits",
-    "group": "Commands"
-  },
-  "verbTip": {
-    "type": "text",
-    "label": "Word to add a tip from somewhere else (5 or 12.50)",
-    "value": "tip",
-    "group": "Commands"
-  },
-  "verbReset": {
-    "type": "text",
-    "label": "Word to zero the count and re-open every goal",
-    "value": "reset",
-    "group": "Commands"
-  },
-  "verbStart": {
-    "type": "text",
-    "label": "Word to start tracking subs and bits",
-    "value": "start",
-    "group": "Commands"
-  },
-  "verbStop": {
-    "type": "text",
-    "label": "Word to stop tracking subs and bits",
-    "value": "stop",
-    "group": "Commands"
-  },
-  "verbList": {
-    "type": "text",
-    "label": "Word to show the panel",
-    "value": "list",
     "group": "Commands"
   },
   "countNewSubs": {
@@ -247,12 +200,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (pick Custom to use your own colours and font below)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
+      "midnight": "Midnight blue (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -279,7 +231,7 @@
   "fontFamily": {
     "type": "googleFont",
     "label": "Font (used when the style preset is Custom)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "title": {
@@ -334,7 +286,7 @@
   "titleFont": {
     "type": "googleFont",
     "label": "Font for the title (only used when the box above is ticked)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "totalWeight": {
@@ -359,7 +311,7 @@
   "totalFont": {
     "type": "googleFont",
     "label": "Font for the sub count (only used when the box above is ticked)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "usePanelOpacity": {
@@ -619,7 +571,7 @@
   "colorPanel": {
     "type": "colorpicker",
     "label": "Panel colour (used when the style preset is Custom)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Custom colours"
   },
   "usePanelGradient": {
@@ -649,7 +601,7 @@
   "cText": {
     "type": "colorpicker",
     "label": "Text colour for the goal being worked on (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#E8EEFF",
     "group": "Custom colours"
   },
   "colorWaiting": {
@@ -667,7 +619,7 @@
   "cAccent": {
     "type": "colorpicker",
     "label": "Progress bar colour (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#89AFFF",
     "group": "Custom colours"
   },
   "cTrack": {

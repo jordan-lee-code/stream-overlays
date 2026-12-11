@@ -1,25 +1,42 @@
 # Spin Wheel Overlay
 
-A StreamElements custom widget: a spinning wheel for giveaways, raffles and forfeits. Viewers type `!enter` or `!join` to put their name on the wheel, and the streamer types `!spin` to draw a winner live.
+A StreamElements custom widget: a spinning wheel for giveaways, raffles and forfeits. Viewers type `!enter` or `!join` to put their name on the wheel, and the streamer types `!wheel spin` to draw a winner live.
 
 <p align="center"><img src="docs/raffle.png" alt="A semicircle wheel in shades of white and grey with nine viewer names, status pills and a toast saying fern joined" width="480"></p>
 
 It started as a raffle and grew into a wheel that also runs forfeit spins, weighted odds for subscribers, a "Truth or..." question round, and a wheel that spins itself when a goal is reached. It is one self-contained widget in plain JavaScript, with no dependencies and nothing to install.
 
+## Other ways to show a draw
+
+**How a draw is shown**, under the Wheel settings, swaps the wheel for something else. The winner is chosen the same way, with the same odds, whichever you pick.
+
+| Choice | What you see |
+|---|---|
+| Wheel | The spinning wheel, as before |
+| Slot machine | Three reels that stop one after another on the winner |
+| Name reel | One drum of names rolling to a stop |
+| Case opening | A strip of cards sliding past a marker |
+| Name board | Every name at once, with a light hopping between them |
+| Mystery cards | Face down cards shuffle, then one turns over |
+| Plinko board | A ball bounces down through pegs into the winner's slot |
+| Marble race | Marbles roll along their lanes, and the winner's crosses first |
+
+The name board shows up to 48 names, the cards up to 12, plinko up to 9 and the marble race up to 8; with more entries the winner is still drawn from all of them.
+
 ## Features
 
-- Giveaway raffle: viewers join with `!enter` or `!join`, their name lands on the wheel with a small toast, and `!spin` draws a winner with a reveal and confetti.
+- Giveaway raffle: viewers join with `!enter` or `!join`, their name lands on the wheel with a small toast, and `!wheel spin` draws a winner with a reveal and confetti.
 - Forfeits mode: a wheel of things chat makes you do, starting empty and built live from chat. Forfeits can be crossed off as they are landed on, and the wheel can spin itself on a bits, subs, follows or donation trigger.
 - Truth or... mode: chat submits questions, the wheel draws one, and it stays on screen while it is answered. A set number of lifelines lets the streamer skip questions, and moderators can delete an inappropriate one for free.
 - Entry limits: keep a giveaway to followers and subscribers, and ask for a follow by a date you choose.
 - Subscriber-weighted odds: give subscribers and VIPs extra slots, reflected both in the maths and in how wide their slice is.
 - Goal auto-spin: spin on each new sub, every N followers, or when cumulative bits or tips cross a threshold, with an optional progress bar.
-- Multi-winner draws: `!spin 3` draws several distinct winners in a row.
+- Multi-winner draws: `!wheel spin 3` draws several distinct winners in a row.
 - Entry countdown: optionally close entries automatically after a set number of seconds.
 - Recent-winner cooldown: keep the last few winners out of the next draws.
 - Re-roll and re-show: put the last winner back and draw again, or re-show the most recent winner.
 - Chat colours and idle drift: slices can use each viewer's chat colour, and the wheel drifts slowly while it waits.
-- A shared look: the default is a see-through black theme with white and grey slices and BioRhyme text, the same as the other overlays in this set.
+- A shared look: the default is a see-through midnight blue theme with blue slices and Nunito text, the same as the other overlays in this set.
 - Customisable: around 180 settings cover the wording of every label, the shape and colours of every part, the text, sounds and animation.
 - Saved: entrants, mode, recent winners, lifelines and a running countdown are saved, so a refresh mid-giveaway loses nothing.
 - Testable offline: a local dev harness and an automated test script.
@@ -28,11 +45,11 @@ It started as a raffle and grew into a wheel that also runs forfeit spins, weigh
 
 ## Screenshots
 
-**Forfeits mode.** A wheel of forfeits built live with `!spin forfeit add`, shown here as a full circle. Long labels are made smaller to fit, shortened only if they still do not, and shown in full in the reveal.
+**Forfeits mode.** A wheel of forfeits built live with `!wheel add forfeit`, shown here as a full circle. Long labels are made smaller to fit, shortened only if they still do not, and shown in full in the reveal.
 
 <p><img src="docs/forfeits.png" alt="A full circle wheel with six forfeits in shades of white and grey" width="420"></p>
 
-**Your own look.** Every part is a setting. This one uses custom slice colours, a thicker rim, white dividers, rounder pills and a pink theme. You can also pick any of the twenty-three [style presets](#style-presets) with one setting.
+**Your own look.** Every part is a setting. This one uses custom slice colours, a thicker rim, white dividers, rounder pills and a pink theme. You can also pick any of the twenty-two [style presets](#style-presets) with one setting.
 
 <p><img src="docs/custom.png" alt="A full circle wheel with pastel slices, a pink rim and pointer" width="420"></p>
 
@@ -42,16 +59,15 @@ It started as a raffle and grew into a wheel that also runs forfeit spins, weigh
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -89,28 +105,28 @@ If you would rather import, `npm run build` writes `dist/spinning-wheel.overlay.
 
 ## Chat commands
 
-Viewers join a giveaway with `!enter` or `!join`. Everything else starts with `!spin`. You can change the join words and the command word in the settings.
+Viewers join a giveaway with `!enter` or `!join`. Everything else starts with `!wheel`. You can change the join words and the command word in the settings.
 
 | Command | Who | What it does |
 | --- | --- | --- |
 | `!enter` or `!join` | anyone | Joins the giveaway (giveaway mode, while entries are open). |
-| `!spin` | broadcaster, mods | Spins and draws a winner. |
-| `!spin 3` | broadcaster, mods | Draws several winners in one go. |
-| `!spin open` | broadcaster, mods | Opens entries. |
-| `!spin close` | broadcaster, mods | Closes entries. |
-| `!spin clear` | broadcaster, mods | Removes everyone from the wheel. |
-| `!spin remove Alice` | broadcaster, mods | Removes one entrant. |
-| `!spin add Alice, Bob` | broadcaster, mods | Adds entrants by hand, comma separated. |
-| `!spin reroll` | broadcaster, mods | Puts the last winner back and draws again. |
-| `!spin winner` | broadcaster, mods | Re-shows the most recent winner. |
-| `!spin mode giveaway`, `forfeits` or `questions` | broadcaster, mods | Switches wheel mode. |
-| `!spin forfeit add Karaoke, Pyjama party` | broadcaster, mods | Forfeits: adds one or more, comma separated. |
-| `!spin forfeit remove Karaoke` | broadcaster, mods | Forfeits: removes one by name. |
-| `!spin forfeit clear` | broadcaster, mods | Forfeits: clears the wheel. |
-| `!spin ask What was your first job?` | anyone | Truth or...: submits a question. |
-| `!spin skip` | broadcaster, mods | Truth or...: skips the current question, spending a lifeline. |
-| `!spin delete` | mods | Truth or...: removes the current question for free. |
-| `!spin lives reset` | broadcaster, mods | Truth or...: tops the lifelines back up. |
+| `!wheel spin` | broadcaster, mods | Spins and draws a winner. |
+| `!wheel spin 3` | broadcaster, mods | Draws several winners in one go. |
+| `!wheel open` | broadcaster, mods | Opens entries. |
+| `!wheel close` | broadcaster, mods | Closes entries. |
+| `!wheel clear` | broadcaster, mods | Removes everyone from the wheel. |
+| `!wheel remove Alice` | broadcaster, mods | Removes one entrant. |
+| `!wheel add Alice, Bob` | broadcaster, mods | Adds entrants by hand, comma separated. |
+| `!wheel reroll` | broadcaster, mods | Puts the last winner back and draws again. |
+| `!wheel show winner` | broadcaster, mods | Re-shows the most recent winner. |
+| `!wheel set mode giveaway`, `forfeits` or `questions` | broadcaster, mods | Switches wheel mode. |
+| `!wheel add forfeit Karaoke, Pyjama party` | broadcaster, mods | Forfeits: adds one or more, comma separated. |
+| `!wheel remove forfeit Karaoke` | broadcaster, mods | Forfeits: removes one by name. |
+| `!wheel clear forfeits` | broadcaster, mods | Forfeits: clears the wheel. |
+| `!wheel ask What was your first job?` | anyone | Truth or...: submits a question. |
+| `!wheel skip` | broadcaster, mods | Truth or...: skips the current question, spending a lifeline. |
+| `!wheel delete` | mods | Truth or...: removes the current question for free. |
+| `!wheel reset lives` | broadcaster, mods | Truth or...: tops the lifelines back up. |
 
 Whether moderators can use the streamer commands, or only the broadcaster, is a setting.
 
@@ -121,7 +137,7 @@ Two settings under **Rules** control who can join a giveaway. Both are off to be
 - **Only followers and subscribers may enter.** Anyone with a subscriber badge gets straight in, and everyone else has to follow you.
 - **Must have followed on or before this date.** Write it as `YYYY-MM-DD`, so `2026-11-29` lets in anyone who followed by the end of 29 November, on the clock of the computer showing the overlay. **Everyone has to meet it, subscribers, VIPs and moderators included.** Filling in a date asks for a follow even if the first setting is unticked.
 
-If **Only subscribers may enter** is also ticked, it still applies, so an entrant has to pass both. A VIP or moderator who neither follows nor subscribes stays out of a followers-only giveaway. You can always get in with `!enter`, and names you add with `!spin add` are not checked. These settings leave Truth or... mode alone.
+If **Only subscribers may enter** is also ticked, it still applies, so an entrant has to pass both. A VIP or moderator who neither follows nor subscribes stays out of a followers-only giveaway. You can always get in with `!enter`, and names you add with `!wheel add` are not checked. These settings leave Truth or... mode alone.
 
 ### Setting up the follow check
 
@@ -138,25 +154,25 @@ For each person who needs checking, your channel name, their username and your t
 
 A name joins the wheel a moment after its `!enter` or `!join`. Most DecAPI answers have come in under a second, but some have taken more than 15. If there is no answer after 2 seconds, the wheel asks again, up to three times in all, and uses whichever answer arrives first. It waits up to 45 seconds for each, so give the last entrants a little while before you draw. DecAPI limits how fast it can be asked, so the wheel checks four people at a time and sends up to 90 requests a minute, repeats included. Anyone over that waits their turn. Someone who typed while entries were open still gets in if their check finishes after entries close.
 
-While anyone is waiting, a **Checking** pill shows how many, and **a giveaway can't be drawn** until every check has finished. That covers `!spin`, the Spin button and re-roll. `!spin` doesn't queue itself, so run it again once the pill has gone. A goal spin waits and then runs by itself, and so does the next draw of a `!spin 3` if someone joins part way through. **Close entries with `!spin close` before you draw**, so new joiners can't keep the wheel waiting.
+While anyone is waiting, a **Checking** pill shows how many, and **a giveaway can't be drawn** until every check has finished. That covers `!wheel spin`, the Spin button and re-roll. `!wheel spin` doesn't queue itself, so run it again once the pill has gone. A goal spin waits and then runs by itself, and so does the next draw of a `!wheel spin 3` if someone joins part way through. **Close entries with `!wheel close` before you draw**, so new joiners can't keep the wheel waiting.
 
 People who don't qualify are left off without any message. If the check itself fails, nobody who needs it is added, and the overlay shows **Can't check follows, see settings**. Look at the date, token and channel name first. They can type `!enter` again once it's sorted.
 
 ## Forfeits mode
 
-Switch with `!spin mode forfeits`. The wheel starts empty and is built live: `!spin forfeit add Karaoke hour, Pyjama party` adds one or more forfeits (each optionally `label|weight|#colour`), `!spin forfeit remove` takes one out and `!spin forfeit clear` empties the wheel. Forfeits are saved, so a refresh keeps what has been built. By default a forfeit is **crossed off** once it is landed on, so the wheel works like a bucket list to spin through. Turn that off if forfeits should stay and repeat.
+Switch with `!wheel set mode forfeits`. The wheel starts empty and is built live: `!wheel add forfeit Karaoke hour, Pyjama party` adds one or more forfeits (each optionally `label|weight|#colour`), `!wheel remove forfeit` takes one out and `!wheel clear forfeits` empties the wheel. Forfeits are saved, so a refresh keeps what has been built. By default a forfeit is **crossed off** once it is landed on, so the wheel works like a bucket list to spin through. Turn that off if forfeits should stay and repeat.
 
 The forfeit wheel can spin itself. In the **Goal auto-spin** group, turn on auto-spin and choose a trigger: each new subscriber, every N followers, bits or a StreamElements donation. For bits and donations, **Cumulative** adds them up until they reach the threshold and then spins, carrying the remainder. **Each** spins once for every individual cheer or donation that meets the threshold. Auto-spin works in any mode.
 
 ## Truth or... mode
 
-Chat submits questions with `!spin ask`, and the wheel draws one that stays on screen while it is answered. A set number of **lifelines** (4 by default) lets the streamer pass on a question with `!spin skip`, and moderators can use `!spin delete` on an inappropriate one without it costing a lifeline. Showing who asked is a toggle. What happens if a question is not answered is left to the streamer, and nothing in the widget names or encourages a consequence.
+Chat submits questions with `!wheel ask`, and the wheel draws one that stays on screen while it is answered. A set number of **lifelines** (4 by default) lets the streamer pass on a question with `!wheel skip`, and moderators can use `!wheel delete` on an inappropriate one without it costing a lifeline. Showing who asked is a toggle. What happens if a question is not answered is left to the streamer, and nothing in the widget names or encourages a consequence.
 
 ## Theming
 
-The default look is *Soft black*: see-through black pills and cards, white text in BioRhyme, and slices in shades of white and grey. In the **Look** and **Custom colours** groups you can:
+The default look is *Midnight blue*: see-through midnight blue pills and cards, pale text in Nunito, and slices in shades of blue. In the **Look** and **Custom colours** groups you can:
 
-- Pick a **style preset**: one of the twenty-three shared presets (see [Style presets](#style-presets)). A preset sets the whole palette and font at once, and colours every part (pills, toast, winner card, goal bar, hub) from its own tones.
+- Pick a **style preset**: one of the twenty-two shared presets (see [Style presets](#style-presets)). A preset sets the whole palette and font at once, and colours every part (pills, toast, winner card, goal bar, hub) from its own tones.
 - Set the style preset to **Custom** to use your own colours and font. There is a colour picker for the panel (with an opacity), the text, the accent, the pointer, each of the six slices, and every individual part: pills, the joined toast, the winner card and its label, the empty-wheel message, the goal bar, the hub, the outline and the names on light and dark slices.
 - Choose the **wheel shape**: *Semicircle* (the default) shows only the top half so it takes about half the height, which suits tucking it along an edge of a scene, and *Full circle* is the classic wheel. Both spin and draw the same way.
 
@@ -177,7 +193,7 @@ Every setting has a plain label in StreamElements, grouped as follows.
 | Wheel | The shape, idle drift, chat-colour slices, the rim and divider thickness, the size and boldness of the names, the hub ring and a shadow. |
 | Pills and cards | The roundness, padding and tilt of pills, the toast and the winner card, the goal bar's thickness, an outer frame, an outline, tails and shadows. |
 | Text | The size and boldness of the empty-wheel message, toast, pills, goal label, winner label, winner name, line under the winner and lifelines. |
-| Look and Custom colours | One of the twenty-three shared style presets (Soft black by default) or Custom colours and font, with a colour for every part. A checkbox in Custom colours also lets the Panel opacity apply to any preset, not only Custom. |
+| Look and Custom colours | One of the twenty-two shared style presets (Midnight blue by default) or Custom colours and font, with a colour for every part. A checkbox in Custom colours also lets the Panel opacity apply to any preset, not only Custom. |
 | Decorations | The shape, where they go, how many, how big, how solid (the Decoration opacity, which is its own setting and not the panel's, and 1 is fully solid), their colour, and how they move. |
 | Animation | One switch for all animation, the spin and winner display times, and how long the toast, card, goal bar and countdown pulse take. |
 | Sounds | A sound and volume for someone joining, each tick and the winner, plus a master mute. |
@@ -252,7 +268,7 @@ The widget uses the StreamElements events `onWidgetLoad`, `onEventReceived` (`me
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

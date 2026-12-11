@@ -3,7 +3,7 @@
  * the picture in each README. It needs Chromium (or Chrome) on the machine.
  *
  * What to draw comes from docs/gallery.json in the overlay's folder:
- *   { "width": 400, "height": 270, "fields": { "goal": 25 }, "script": "chat('!count +12');" }
+ *   { "width": 400, "height": 270, "fields": { "goal": 25 }, "script": "chat('!count add 12');" }
  * `fields` are settings to override. `script` runs shortly after the widget loads, with these
  * helpers: se(listener, event), chat(text, { nick, mod, broadcaster }), sub(event), cheer(bits, who),
  * tip(amount, who), gift(count) and button(field).
@@ -17,7 +17,7 @@ const { spawnSync } = require("child_process");
 const K = require("./presets");
 
 const BACKDROP = "linear-gradient(135deg,#3b4a73,#6d4f87 55%,#c9809a)";
-const FONTS = "https://fonts.googleapis.com/css2?family=BioRhyme:wght@400;700;800&family=Chicle&family=Baloo+2:wght@400;700;800&family=Cinzel:wght@400;700&family=Quicksand:wght@400;700&family=Fredoka:wght@400;700;800&family=Almendra:wght@400;700&family=Lobster&display=swap";
+const FONTS = "https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&family=Chicle&family=Baloo+2:wght@400;700;800&family=Cinzel:wght@400;700&family=Quicksand:wght@400;700&family=Fredoka:wght@400;700;800&family=Almendra:wght@400;700&family=Lobster&display=swap";
 
 function findChromium(preferred) {
   const candidates = [preferred, process.env.CHROMIUM, "chromium", "chromium-browser", "google-chrome", "google-chrome-stable"].filter(Boolean);

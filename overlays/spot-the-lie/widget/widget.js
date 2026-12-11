@@ -147,62 +147,56 @@
 
   /* Style presets. The same twenty-two, with the same colours, in every overlay in this
      set, generated from one table so they cannot drift apart, so any preset looks
-     like one family across a whole stream. The default, Soft black, is a see-through
-     black panel with white text. */
+     like one family across a whole stream. The default, Midnight blue, is a see-through
+     dark blue panel with pale text. */
   var PRESETS = {
-    glass: {
-      bg: "rgba(0, 0, 0, 0.55)", text: "#FFFFFF", accent: "#FFFFFF", onAccent: "#111111",
-      row: "rgba(255, 255, 255, 0.12)", track: "rgba(255, 255, 255, 0.2)",
-      segs: ["#FFFFFF", "#D9D9D9", "#BFBFBF", "#EDEDED", "#A6A6A6", "#CCCCCC", "#F5F5F5", "#B3B3B3"],
-      font: "BioRhyme"
+    midnight: {
+      bg: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", onAccent: "#0A122E",
+      row: "rgba(127, 168, 255, 0.12)", track: "rgba(127, 168, 255, 0.22)",
+      segs: ["#7FA8FF", "#4F77D6", "#A9C4FF", "#3A5BB0", "#C9DAFF", "#6A90E8", "#8FB0FF", "#2B4690"],
+      font: "Nunito"
     },
     textonly: {
       bg: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", onAccent: "#111111",
       row: "rgba(255, 255, 255, 0.12)", track: "rgba(255, 255, 255, 0.28)",
       segs: ["#FFFFFF", "#D9D9D9", "#BFBFBF", "#EDEDED", "#A6A6A6", "#CCCCCC", "#F5F5F5", "#B3B3B3"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     frost: {
       bg: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", onAccent: "#FFFFFF",
       row: "rgba(0, 0, 0, 0.07)", track: "rgba(0, 0, 0, 0.14)",
       segs: ["#1B2130", "#3A4256", "#5B6478", "#2A3248", "#7A839A", "#454E64", "#1F2840", "#69728A"],
-      font: "BioRhyme"
-    },
-    midnight: {
-      bg: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", onAccent: "#0A122E",
-      row: "rgba(127, 168, 255, 0.12)", track: "rgba(127, 168, 255, 0.22)",
-      segs: ["#7FA8FF", "#4F77D6", "#A9C4FF", "#3A5BB0", "#C9DAFF", "#6A90E8", "#8FB0FF", "#2B4690"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     sunset: {
       bg: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", onAccent: "#30122A",
       row: "rgba(255, 154, 90, 0.12)", track: "rgba(255, 154, 90, 0.24)",
       segs: ["#FF9A5A", "#FF6B8A", "#FFC27A", "#E0508F", "#FFD9A0", "#FF7F6B", "#F4A261", "#C44581"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     forest: {
       bg: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", onAccent: "#0C241C",
       row: "rgba(111, 214, 160, 0.12)", track: "rgba(111, 214, 160, 0.22)",
       segs: ["#6FD6A0", "#3FAE7C", "#9BEBC1", "#2E8C62", "#C4F5DA", "#59C48C", "#7FE0AE", "#237052"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     ocean: {
       bg: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", onAccent: "#06242F",
       row: "rgba(76, 211, 224, 0.12)", track: "rgba(76, 211, 224, 0.22)",
       segs: ["#4CD3E0", "#2FA4B8", "#8FEAF2", "#1F7F96", "#B8F3F8", "#3DBBCB", "#6BDDE8", "#16647A"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     rose: {
       bg: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", onAccent: "#3A0E22",
       row: "rgba(255, 143, 184, 0.12)", track: "rgba(255, 143, 184, 0.24)",
       segs: ["#FF8FB8", "#E0558C", "#FFB3D1", "#C23C74", "#FFD3E3", "#F06FA2", "#FF9DC3", "#A82B62"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     neon: {
       bg: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", onAccent: "#040410",
       row: "rgba(0, 240, 255, 0.10)", track: "rgba(0, 240, 255, 0.2)",
       segs: ["#00F0FF", "#FF2BD6", "#B6FF00", "#FFB300", "#7A5CFF", "#00FF9C", "#FF4D4D", "#4DA3FF"],
-      font: "BioRhyme"
+      font: "Nunito"
     },
     cosycabin: {
       bg: "#F5ECD6", text: "#57442E", accent: "#7C6142", onAccent: "#F5ECD6",
@@ -296,7 +290,7 @@
       bgimg: "linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.55)), linear-gradient(135deg, #000000, #A3A3A3, #FFFFFF, #800080)"
     }
   };
-  var BASE = PRESETS.glass;
+  var BASE = PRESETS.midnight;
 
   var LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
   var MAX_OPTIONS = 8;
@@ -334,7 +328,7 @@
   var praiseShown = "";                   // the list on screen, so drawing again does not restart its scroll
   var rounds = [];                        // who spotted each revealed lie, which is what the leaderboard adds up
   var ROUNDS_KEPT = 500;
-  var SERVER_COMMANDS = { "!lie": "step", "!lieprev": "prev", "!lienext": "next", "!liereset": "reset", "!lierefresh": "refresh" };
+  var SERVER_COMMANDS = { next: "step", back: "prev", skip: "next", reset: "reset", reload: "refresh" };   // chat action -> the server's word
 
   function cmd(v, dflt) {
     return str(v, dflt).toLowerCase().trim();
@@ -344,7 +338,7 @@
     f = f || {};
     cfg = {
       decor: readDecor(f),
-      cmd: cmd(f.command, "!vote"),
+      cmd: cmd(f.command, "!lie"),
       whoCanManage: str(f.whoCanManage, "mods"),
       duration: clamp(Math.round(num(f.duration, 45)), 5, 600),
       allowChangeVote: bool(f.allowChangeVote, true),
@@ -373,16 +367,16 @@
       showHint: bool(f.showHint, true),
       debug: bool(f.debug, false),
       scale: clamp(Math.round(num(f.scale, 100)), 25, 400) / 100,
-      themePreset: str(f.themePreset, "glass"),
+      themePreset: str(f.themePreset, "midnight"),
       panelOpacity: clamp(num(f.panelOpacity, 0.55), 0, 1),
       usePanelOpacity: bool(f.usePanelOpacity, false),
       fontFamily: str(f.fontFamily, BASE.font),
       colors: {
-        bg: str(f.colorPanel, "#000000"),
+        bg: str(f.colorPanel, "#0A122E"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
         sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
-        text: str(f.cText, "#FFFFFF"),
-        accent: str(f.cAccent, "#FFFFFF")
+        text: str(f.cText, "#E8EEFF"),
+        accent: str(f.cAccent, "#89AFFF")
       },
       urgentSeconds: clamp(Math.round(num(f.urgentSeconds, 5)), 0, 60),
       words: {
@@ -590,7 +584,7 @@
   }
 
   // BioRhyme is variable, so ask for its whole weight range.
-  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800" };
+  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800", "Nunito": ":wght@200..1000" };
 
   function loadFont(name, id) {
     if (!name) return;
@@ -1517,7 +1511,7 @@
     rowsDrawn = same;
 
     el.options.innerHTML = rows.map(function (row, i) {
-      return '<li class="' + row.cls + '" style="--seg:' + segColor(i) + '"' +
+      return '<li class="' + row.cls + '" style="--seg:' + escapeHtml(segColor(i)) + '"' +
         ' data-index="' + i + '" data-votes="' + row.votes + '" data-pct="' + row.pct + '">' +
         '<span class="vote-key">' + LETTERS[i] + '</span>' +
         (keysOnly ? "" : '<span class="vote-label">' + escapeHtml(poll.options[i].label) + '</span>') +
@@ -1683,37 +1677,37 @@
     var roles = rolesOf(data);
     var manage = canManage(roles);
     // Without a key these are left for a chatbot to handle.
-    if (cfg.serverKey && cfg.serverUrl && Object.prototype.hasOwnProperty.call(SERVER_COMMANDS, first)) {
-      if (manage && !rest) sendCommand(SERVER_COMMANDS[first], data.msgId);
+    var action = rest.toLowerCase();
+    if (first === cfg.cmd && cfg.serverKey && cfg.serverUrl && Object.prototype.hasOwnProperty.call(SERVER_COMMANDS, action)) {
+      if (manage) sendCommand(SERVER_COMMANDS[action], data.msgId);
       return;
     }
-    // Commands come first, so they are never counted as votes. A verb only counts when it is the whole line.
+    // Commands first, so a poll option that happens to look like a command word can never be voted for by accident. Every one
+    // is the command word, an action, and then what it acts on.
     if (first === cfg.cmd) {
       if (!manage) return;
-      var verb = rest.toLowerCase();
-      var ext = /^extend(?:\s+(\d+))?$/.exec(verb);
-      var rev = /^reveal\s+([a-h]|[1-8])$/.exec(verb);
-      if (rev) revealLie(rev[1], "", "");
-      else if (verb === "end") endPoll("manual");
-      else if (verb === "cancel") cancelPoll();
-      else if (verb === "restart") restartPoll();
-      else if (verb === "undo") undo();
-      else if (ext) extendPoll(ext[1] ? num(ext[1], 15) : 15);
-      else if (verb === "results") {
+      var parts = rest.split(/\s+/), verb = String(parts[0] || "").toLowerCase();
+      var more = rest.replace(/^\S+\s*/, "").trim(), what = more.toLowerCase();
+      if (verb === "start") {
+        var parsed = parseStart(more);
+        if (parsed) startPoll(parsed.labels, parsed.duration);
+      }
+      else if (verb === "add") { if (!what || /^\d+$/.test(what)) extendPoll(what ? num(what, 15) : 15); }
+      else if (verb === "reveal") { if (/^([a-h]|[1-8])$/.test(what)) revealLie(what, "", ""); }
+      else if (verb === "show" && what === "scores") showScores();
+      else if (verb === "clear" && what === "scores") clearScores();
+      else if (verb === "show" && what === "results") {
         if (poll && poll.result) {
           if (poll.status === "board") delete poll.praising;   // from the leaderboard, the reveal plays again
           poll.status = "ended"; render(); scheduleHide();
         }
-      } else if (verb === "scores") {
-        showScores();
-      } else if (verb === "scores clear") {
-        clearScores();
-      } else if (verb === "hide") {
-        if (poll) { poll.status = "hidden"; stopTicking(); saveState(); render(); }
-      } else {
-        var parsed = parseStart(rest);
-        if (parsed) startPoll(parsed.labels, parsed.duration);
       }
+      else if (what) return;
+      else if (verb === "end") endPoll("manual");
+      else if (verb === "cancel") cancelPoll();
+      else if (verb === "restart") restartPoll();
+      else if (verb === "undo") undo();
+      else if (verb === "hide") { if (poll) { poll.status = "hidden"; stopTicking(); saveState(); render(); } }
       return;
     }
 
@@ -1744,6 +1738,11 @@
     var event = obj.detail.event || {};
     if (listener === "message") handleMessage(event.data || {});
     else if (listener === "widget-button") handleButton(event.field);
+    // Stream Machine hands each step of the round straight over, in place of an address to ask. StreamElements never sends this.
+    else if (listener === "lie-state") {
+      if (followRev === null) followRev = -1;     // there was nothing before it to have missed
+      applyState(event);
+    }
   });
 
   // ---- decorations, shared by every overlay in this set ----
@@ -1838,6 +1837,12 @@
     host.insertBefore(layer, host.firstChild);
   }
   // ---- end of the decorations ----
+
+  // Another arrangement of the same card, chosen under How it's shown.
+  window.addEventListener("onWidgetLoad", function (obj) {
+    var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("vote-card");
+    if (card && card.classList) ["cards", "paper"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+  });
 
   window.addEventListener("onWidgetLoad", function (obj) {
     var fieldData = (obj && obj.detail && obj.detail.fieldData) || {};

@@ -1,0 +1,10 @@
+{
+  "title": "Recent Activity",
+  "description": "Recent Activity counted by Stream Machine, full from the moment it opens.",
+  "category": "chat",
+  "base": "recent-activity",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

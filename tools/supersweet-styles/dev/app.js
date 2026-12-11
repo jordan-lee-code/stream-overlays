@@ -6,7 +6,7 @@
   var M = window.SSBMapping;
   var FILES = [{ file: "supersweet-timer.css", title: "Timer" }, { file: "supersweet-info.css", title: "Info panels" }, { file: "supersweet-task-list.css", title: "Task list" }];
   var KEY = "supersweet-styles-design";
-  var presets = [], base = {}, design = { themePreset: "glass" }, from = "", mapped = null, fontLink = null;
+  var presets = [], base = {}, design = { themePreset: "midnight" }, from = "", mapped = null, fontLink = null;
   var $ = function (id) { return document.getElementById(id); };
 
   function say(text) { $("loaded").textContent = text; }
@@ -52,6 +52,9 @@
     s.setProperty("--ss-font", v.font); s.setProperty("--ss-weight", v.weight); s.setProperty("--ss-heading-weight", v.headingWeight);
     s.setProperty("--ss-sparkles", sparkles ? "block" : "none"); s.setProperty("--ss-sparkle-color", v.sparkleColor); s.setProperty("--ss-sparkle-opacity", v.sparkleOpacity);
     s.setProperty("--ratio", v.radiusRatio);
+    var shape = M.SHAPES[v.shape];
+    ["bar", "underline", "heading-case", "tick-corner", "ring-corner"].forEach(function (n) { s.setProperty("--ss-" + n, shape[n]); });
+    s.setProperty("--ss-heading-band", v.band);
     $("sketch").classList.toggle("lower", o.lowercase);
     if (mapped.fontImport) {
       if (!fontLink) { fontLink = document.createElement("link"); fontLink.rel = "stylesheet"; document.head.appendChild(fontLink); }
@@ -149,7 +152,7 @@
       var saved = null;
       try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { saved = null; }
       if (saved && saved.settings && typeof saved.settings === "object") { setDesign(saved.settings, saved.from, true); say("Using the design from last time" + (saved.from ? " (" + saved.from + ")" : "") + "."); }
-      else setDesign({ themePreset: "glass" }, "", true);
+      else setDesign({ themePreset: "midnight" }, "", true);
     }).catch(function () { say("Could not load the style presets. Open this page from the website, or from a web server in the tool's folder."); });
   }
 

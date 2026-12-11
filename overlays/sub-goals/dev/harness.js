@@ -378,7 +378,7 @@
       '<h2>Chat commands</h2>' +
       '<div class="row">' +
         '<input id="chat-user" type="text" value="Streamer" placeholder="username">' +
-        '<input id="chat-text" type="text" value="!incentive add 15 chat confessions" placeholder="command">' +
+        '<input id="chat-text" type="text" value="!subgoals add incentive 15 chat confessions" placeholder="command">' +
       '</div>' +
       '<div class="row">' +
         '<label><input type="checkbox" id="r-broadcaster" checked> broadcaster</label>' +
@@ -386,27 +386,27 @@
       '</div>' +
       '<div class="row"><button id="send-chat" class="go">Send message</button></div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!incentive add 5 karaoke">add 5 karaoke</button>' +
-        '<button class="alt" data-cmd="!incentive add 10 playing a game">add 10 game</button>' +
-        '<button class="alt" data-cmd="!incentive add 15 chat confessions">add 15 confessions</button>' +
+        '<button class="alt" data-cmd="!subgoals add incentive 5 karaoke">add 5 karaoke</button>' +
+        '<button class="alt" data-cmd="!subgoals add incentive 10 playing a game">add 10 game</button>' +
+        '<button class="alt" data-cmd="!subgoals add incentive 15 chat confessions">add 15 confessions</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!incentive remove 1">remove 1</button>' +
-        '<button class="alt" data-cmd="!incentive remove game">remove game</button>' +
-        '<button class="alt" data-cmd="!incentive list">list</button>' +
-        '<button class="alt" data-cmd="!incentive clear">clear</button>' +
+        '<button class="alt" data-cmd="!subgoals remove incentive 1">remove 1</button>' +
+        '<button class="alt" data-cmd="!subgoals remove incentive game">remove game</button>' +
+        '<button class="alt" data-cmd="!subgoals show incentives">list</button>' +
+        '<button class="alt" data-cmd="!subgoals clear incentives">clear</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!incentive subs +1">subs +1</button>' +
-        '<button class="alt" data-cmd="!incentive subs -1">subs -1</button>' +
-        '<button class="alt" data-cmd="!incentive subs set 4">subs set 4</button>' +
-        '<button class="alt" data-cmd="!incentive bits +300">bits +300</button>' +
-        '<button class="alt" data-cmd="!incentive tip 5">tip 5</button>' +
-        '<button class="alt" data-cmd="!incentive reset">reset</button>' +
+        '<button class="alt" data-cmd="!subgoals add subs 1">subs +1</button>' +
+        '<button class="alt" data-cmd="!subgoals subtract subs 1">subs -1</button>' +
+        '<button class="alt" data-cmd="!subgoals set subs 4">subs set 4</button>' +
+        '<button class="alt" data-cmd="!subgoals add bits 300">bits +300</button>' +
+        '<button class="alt" data-cmd="!subgoals add tips 5">tip 5</button>' +
+        '<button class="alt" data-cmd="!subgoals reset subs">reset</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!incentive start">start</button>' +
-        '<button class="alt" data-cmd="!incentive stop">stop</button>' +
+        '<button class="alt" data-cmd="!subgoals start subs">start</button>' +
+        '<button class="alt" data-cmd="!subgoals stop subs">stop</button>' +
       '</div>'+
       '<p class="hint">The quick buttons send as the broadcaster. Untick broadcaster and tick mod (or neither) to feel the permissions.</p>' +
       '<h2>Every setting (re-applies on change)</h2>' +

@@ -74,7 +74,7 @@ function readConfig(env, signIn) {
     seToken: text("WHEEL_SE_TOKEN", ""),
     who: text("WHEEL_WHO", "followers").toLowerCase(),
     followedBy: text("WHEEL_FOLLOWED_BY", ""),
-    command: text("WHEEL_COMMAND", "!spin").toLowerCase() || "!spin",
+    command: text("WHEEL_COMMAND", "!giveaway").toLowerCase() || "!giveaway",
     joinWords: words("WHEEL_JOIN_WORDS", "!enter, !join"),
     whoCanSpin: text("WHEEL_WHO_CAN_SPIN", "mods").toLowerCase(),
     confirm: flag("WHEEL_CONFIRM", true),
@@ -213,7 +213,7 @@ function parseLine(line) {
   return out;
 }
 // Some chat tools add a character you can't see when the same thing is typed twice, to get it past Twitch's block on
-// repeats. Left in, it would turn "!spin" into a command nothing knows.
+// repeats. Left in, it would turn "!giveaway spin" into a command nothing knows.
 const HIDDEN = /[\u034f\u200b-\u200f\u2060\ufeff]|\udb40[\udc00-\udc7f]/g;
 const withoutHidden = (text) => String(text).replace(HIDDEN, "").trim();
 
@@ -737,7 +737,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   function dropSpin() { timers.clearTimeout(spinTimer); spinTimer = null; waitingSpin = null; }
   function holdSpin(run) {
     waitingSpin = run;
-    answer("A " + cfg.command + " is in the queue, one moment");
+    answer("A " + cfg.command + " spin is in the queue, one moment");
     if (spinTimer) return;
     spinTimer = timers.setTimeout(() => {
       const next = waitingSpin;
@@ -890,7 +890,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     if (!typed) { notice(followRule()); replies.confirm(followDay() ? "The follow date is " + dayInWords(followDay()) + "." : "There's no follow date."); return; }
     const m = /^(\d{4})(\d{2})(\d{2})$/.exec(typed) || /^(\d{4})-(\d{2})-(\d{2})$/.exec(typed);
     const day = typed === "off" ? "" : m ? m[1] + "-" + m[2] + "-" + m[3] : null;
-    if (day === null || (day && deadline(day) === null)) { answer("That isn't a date. Try " + cfg.command + " follows 20261128, or off"); return; }
+    if (day === null || (day && deadline(day) === null)) { answer("That isn't a date. Try " + cfg.command + " set follows 20261128, or off"); return; }
     if (day !== followDay()) changeRules(() => { data.followedBy = day; }, !!day);
     notice(day ? followRule() : "Follow date removed");
     replies.followDateSet(day);
@@ -899,7 +899,7 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
   function setWho(arg) {
     const typed = arg.trim().toLowerCase();
     if (!typed) { notice(whoRule()); replies.confirm(ruleSentence()); return; }
-    if (WHO.indexOf(typed) === -1) { answer("Try " + cfg.command + " who followers, subscribers or anyone"); return; }
+    if (WHO.indexOf(typed) === -1) { answer("Try " + cfg.command + " set who followers, subscribers or anyone"); return; }
     const was = who();
     if (typed !== was) changeRules(() => { data.who = typed; }, typed === "subscribers" || (typed === "followers" && was === "anyone"));
     // Kept even when nothing changes, so that chat's choice stays if the settings file is edited later.
@@ -1015,6 +1015,15 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     replies.confirm("The wheel is unlocked, and can be spun again.");
   }
 
+  /* Chat writes !giveaway, an action, then what it acts on. This says what that asks for inside, or null for anything else. */
+  function asked(action, rest) {
+    const words = rest.split(" "), what = (words[0] || "").toLowerCase(), more = words.slice(1).join(" ");
+    if (action === "spin") return /^\d*$/.test(rest) ? [rest, ""] : null;
+    if (action === "show") return !more && /^(entries|winner|who|follows)$/.test(what) ? [what, ""] : null;
+    if (action === "set") return more && (what === "who" || what === "follows") ? [what, more] : null;
+    return /^(open|close|lock|unlock|clear|wipe|remove|ban|unban|add|reroll)$/.test(action) ? [action, rest] : null;
+  }
+
   function manage(verb, arg) {
     if (/^\d*$/.test(verb) && !arg) draw(Number(verb) || 1);
     else if (verb === "open") {
@@ -1079,7 +1088,8 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       // So that a command that seems to have done nothing can be traced.
       log("Command: " + m.text + (m.hadHidden ? " (sent with a hidden character, which was ignored)" : ""));
       const verb = (parts[1] || "").toLowerCase(), arg = parts.slice(2).join(" ");
-      manage(verb, arg);
+      const wanted = asked(verb, arg);
+      if (wanted) manage(wanted[0], wanted[1]);
     } else if (cfg.joinWords.indexOf(first) !== -1) {
       // Only names written with an @ count, so "!enter please" still enters whoever typed it.
       const others = parts.slice(1).filter((w) => /^@[a-z0-9_]{1,25},?$/i.test(w)).map((w) => w.replace(/[@,]/g, "").toLowerCase());

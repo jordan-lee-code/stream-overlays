@@ -1,6 +1,6 @@
 # Super Sweet Bot Styles
 
-Three stylesheets for Super Sweet Bot's browser sources: the **timer**, the **info** panels and the **task list**. They give you a clean, simple look and put everything you would want to change in one block of named settings at the top of each file, so you can make them yours without reading the rest.
+Three stylesheets for Super Sweet Bot's browser sources: the **timer**, the **info** panels and the **task list**. They give you a clean, simple look in the overlays' Midnight blue and put everything you would want to change in one block of named settings at the top of each file, so you can make them yours without reading the rest.
 
 - `supersweet-timer.css`
 - `supersweet-info.css`
@@ -31,6 +31,8 @@ If you already use these overlays, the **style maker** (the button on this tool'
 
 It shows what it made and a small sketch of the look (a sketch, not Super Sweet Bot itself), and you can turn the sparkles on or off or make everything lowercase before you copy or download the files. Everything happens in your browser: nothing is uploaded.
 
+A theme saved in Stream Machine works too: download it from the theme editor and choose it as a design file.
+
 A few things do not carry over, because these stylesheets are simpler than the overlays. Sparkles are the only decoration, so hearts, stars and the others become sparkles. A flag preset's stripes are used as the box's background, and a widget that can only take one colour shows that colour. The soft glow of the style with no box is not included. The style maker lists anything like this under **What it makes**.
 
 ## Using one
@@ -48,14 +50,20 @@ Each file starts with a block like this. Change the value after the colon, and l
 | `--ss-font` | The font. Use any font installed on your computer, or add a web font (see below). | your system's font |
 | `--ss-weight` | How bold the words are. 400 is regular, 700 bold, 800 extra bold. | 700 |
 | `--ss-heading-weight` | How bold the headings are. | 800 |
-| `--ss-text` | The colour of the words. | white |
-| `--ss-panel` | The box behind everything. The last number is how see-through it is, from 0 to 1. | black at 70% |
-| `--ss-accent` | The task boxes and the rings round the backlog numbers. | white |
-| `--ss-line` | The line under each heading. | dark grey |
-| `--ss-corner` | How round the corners are. Bigger is rounder, 0 is square. | a gentle curve |
+| `--ss-text` | The colour of the words. | pale blue |
+| `--ss-panel` | The box behind everything. The last number is how see-through it is, from 0 to 1. | midnight blue at 72% |
+| `--ss-accent` | The task boxes and the rings round the backlog numbers. | periwinkle |
+| `--ss-line` | The line under each heading. | a faint blue |
+| `--ss-corner` | How round the corners are. Bigger is rounder, 0 is square. | square |
+| `--ss-bar`, `--ss-bar-color` | A stripe down the left of the box, and its colour. 0 for no stripe. | a periwinkle stripe |
+| `--ss-heading-band` | A block of colour behind a heading. | a faint blue |
+| `--ss-underline` | How thick the line under a heading is. | 0 |
+| `--ss-heading-case` | Capital letters in headings. | uppercase |
+| `--ss-tick-corner`, `--ss-ring-corner` | The shape of the task boxes and the backlog numbers: 50% is a circle, 0 is square. | circles and squares |
+| `--ss-sparkle-shape` | The picture each sparkle is cut to. | a dot |
 | `--ss-letter-spacing` | The space between the letters of a heading. | a little |
 | `--ss-sparkles` | `none` for no sparkles, `block` to turn on drifting sparkles behind the words. | `none` |
-| `--ss-sparkle-color` | The colour of the sparkles. | white |
+| `--ss-sparkle-color` | The colour of the sparkles. | periwinkle |
 | `--ss-sparkle-opacity` | How bright the sparkles get, 0 to 1. | 0.84 |
 
 Not every setting is in every file, because not every widget has every part.

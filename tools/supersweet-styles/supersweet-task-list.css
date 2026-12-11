@@ -15,15 +15,22 @@ html {
   --ss-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --ss-weight: 700;                              /* the tasks: 400 is regular, 700 bold, 800 extra bold */
   --ss-heading-weight: 800;                      /* the heading and the count */
-  --ss-text: #ffffff;                            /* the colour of the words */
-  --ss-panel: rgba(0, 0, 0, 0.7);                /* the box: the last number is how see-through it is, 0 to 1 */
-  --ss-accent: #ffffff;                          /* the task boxes, filled with this colour when a task is done */
-  --ss-line: #444444;                            /* the line under the heading */
-  --ss-corner: calc((100vw - 2 * var(--padding, 16px)) * 0.029);   /* how round the corners are: bigger is rounder, 0 is square */
+  --ss-text: #E8EEFF;                            /* the colour of the words */
+  --ss-panel: rgba(10, 18, 46, 0.72);            /* the box: the last number is how see-through it is, 0 to 1 */
+  --ss-accent: #89AFFF;                          /* the task boxes, filled with this colour when a task is done */
+  --ss-line: rgba(127, 168, 255, 0.22);          /* the line under the heading */
+  --ss-corner: 0;                                                  /* how round the corners are: bigger is rounder, 0 is square */
   --ss-letter-spacing: 0.06em;                   /* the space between the letters of the heading */
   --ss-sparkles: none;                           /* none for no sparkles, block to turn the drifting sparkles on */
-  --ss-sparkle-color: #ffffff;                   /* the sparkles' colour, when they are on */
+  --ss-sparkle-color: #89AFFF;                   /* the sparkles' colour, when they are on */
   --ss-sparkle-opacity: 0.84;                    /* how bright they get, 0 to 1 */
+  --ss-bar: 0.35rem;                             /* a stripe down the left of the box: 0 for none */
+  --ss-bar-color: #89AFFF;                       /* the stripe's colour */
+  --ss-heading-band: rgba(137, 175, 255, 0.18);  /* a block of colour behind a heading: transparent for none */
+  --ss-underline: 0;                             /* how thick the line under a heading is: 0 for none */
+  --ss-heading-case: uppercase;                  /* uppercase, lowercase, capitalize or inherit */
+  --ss-tick-corner: 50%;                         /* the task boxes: 50% is a circle, 0 is square */
+  --ss-sparkle-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E");/* the picture each sparkle is cut to */
   /* ---------------------------------------------------------- end of CUSTOMISE */
 }
 
@@ -33,7 +40,7 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
 #main-container {
   background: var(--ss-panel) !important;
   border-radius: var(--ss-corner) !important;
-  box-shadow: none !important;
+  box-shadow: inset var(--ss-bar) 0 0 var(--ss-bar-color) !important;
   isolation: isolate;
 }
 #main-container *:not(#message-system):not(#message-system *) {
@@ -47,7 +54,7 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
 #task-list::-webkit-scrollbar { display: none; }
 
 /* Heading and count. The count and both headings (the list's name and the command hint that takes turns with it) share one size. */
-#header { color: var(--ss-text) !important; }
+#header { color: var(--ss-text) !important; background: var(--ss-heading-band) !important; text-transform: var(--ss-heading-case); }
 #header .title, #header .stats { height: calc(var(--font-size) * 1.25) !important; }
 #header .title .task-list-title, #header .stats .stats-value {
   font-size: calc(var(--font-size) * 1.27) !important;
@@ -64,7 +71,7 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
   left: 1.1rem;
   right: 1.1rem;
   bottom: 0.45rem;
-  height: 0.2rem;
+  height: var(--ss-underline);
   border-radius: 999px;
   background: var(--ss-line);
 }
@@ -90,10 +97,10 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
   width: 0.86rem !important;
   height: 0.86rem !important;
   border: 0.12rem solid var(--ss-accent) !important;
-  border-radius: 0.2rem;
+  border-radius: var(--ss-tick-corner);
 }
 .task-row.mark .task-checkmark {
-  /* The tick is dark. For a white tick, change %23000 to %23fff in the next line. */
+  /* The tick is dark, and the style maker turns it white for a dark accent. By hand: change %23000 to %23fff in the next line. */
   background: var(--ss-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5L6.5 12L13 4.5' fill='none' stroke='%23000' stroke-width='2.2'/%3E%3C/svg%3E") center / contain no-repeat !important;
 }
 
@@ -118,8 +125,8 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
   aspect-ratio: 1;
   pointer-events: none;
   background: var(--ss-sparkle-color);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: var(--ss-sparkle-shape) center / contain no-repeat;
+  mask: var(--ss-sparkle-shape) center / contain no-repeat;
   opacity: 0;
   animation: ss-drift 7s linear infinite;
 }

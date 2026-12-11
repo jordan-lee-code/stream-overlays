@@ -70,5 +70,19 @@
         "animate": false
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "notebook",
+      "fields": {
+        "view": "notebook"
+      }
+    },
+    {
+      "label": "pills",
+      "fields": {
+        "view": "pills"
+      }
+    }
   ]
 }

@@ -4,7 +4,7 @@ These are the patterns the overlays in this set follow, written down so a new ov
 
 ## Style presets
 
-Every overlay offers the same twenty-three presets, with the same colours and fonts, in the same order, under a setting called `themePreset` whose default is `glass` (Soft black). The last choice is `custom`, which uses the overlay's own colour pickers and font instead. The colour pickers are ignored for every other choice.
+Every overlay offers the same twenty-two presets, with the same colours and fonts, in the same order, under a setting called `themePreset` whose default is `midnight` (Midnight blue). The last choice is `custom`, which uses the overlay's own colour pickers and font instead. The colour pickers are ignored for every other choice.
 
 The table lives in [`src/presets.js`](../src/presets.js). Each overlay holds a generated copy in its widget, in the shape its own code reads, and the sync tool keeps the two in step.
 
@@ -76,7 +76,7 @@ StreamElements sends an empty string for a field the streamer has cleared. A wor
 
 ## Commands
 
-- One base word with verbs after it: `!reminder 15m clean room`, `!hype add 50`, `!leaderboard reset bits`.
+- Every command is `!overlay action [what] [value]`: one word of the overlay's own, an action word, then what it acts on and how much, as in `!reminder add 15m clean room`, `!hype add 50` and `!leaderboard reset bits`. The word on its own does nothing. `COMMANDS.md` lists them all.
 - The bare base word is safe for anyone and does something harmless, such as making the title pop. Everything else needs `whoCanManage`.
 - The base word matches whole words only, so `!sax` is not `!sa`.
 - Anything unreadable changes nothing and says nothing.

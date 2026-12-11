@@ -32,15 +32,15 @@ button[disabled] { opacity: 0.5; cursor: default; }
 .notes { margin: 10px 0 4px; padding-left: 20px; color: var(--warn); }
 .notes:empty { display: none; }
 #stage { background: linear-gradient(135deg, #3b4a73, #6d4f87 55%, #c9809a); border-radius: 12px; padding: 30px; display: flex; justify-content: center; }
-#sketch { position: relative; isolation: isolate; width: 360px; padding: 16px 20px 18px; color: var(--ss-text); background: var(--ss-panel); border-radius: calc(var(--ratio, 1) * 24px); font-family: var(--ss-font); font-weight: var(--ss-weight); }
-#sketch .head { font-size: 1.25rem; font-weight: var(--ss-heading-weight); display: flex; justify-content: space-between; letter-spacing: 0.04em; }
-#sketch .line { height: 3px; border-radius: 999px; background: var(--ss-line); margin: 8px 0 12px; }
+#sketch { position: relative; isolation: isolate; width: 360px; padding: 16px 20px 18px; color: var(--ss-text); background: var(--ss-panel); border-radius: calc(var(--ratio, 1) * 24px); box-shadow: inset var(--ss-bar, 0) 0 0 var(--ss-accent); font-family: var(--ss-font); font-weight: var(--ss-weight); }
+#sketch .head { font-size: 1.25rem; font-weight: var(--ss-heading-weight); display: flex; justify-content: space-between; letter-spacing: 0.04em; background: var(--ss-heading-band, transparent); text-transform: var(--ss-heading-case, none); }
+#sketch .line { height: var(--ss-underline, 3px); border-radius: 999px; background: var(--ss-line); margin: 8px 0 12px; }
 #sketch .task { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
-#sketch .task i { width: 15px; height: 15px; border: 2px solid var(--ss-accent); border-radius: 3px; flex: 0 0 auto; }
+#sketch .task i { width: 15px; height: 15px; border: 2px solid var(--ss-accent); border-radius: var(--ss-tick-corner, 3px); flex: 0 0 auto; }
 #sketch .task.done i { background: var(--ss-accent); }
 #sketch .task.done span { opacity: 0.6; text-decoration: line-through; }
 #sketch .ring { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-#sketch .ring b { width: 24px; height: 24px; border: 2px solid var(--ss-accent); border-radius: 50%; display: grid; place-items: center; font-size: 0.8rem; font-weight: var(--ss-heading-weight); }
+#sketch .ring b { width: 24px; height: 24px; border: 2px solid var(--ss-accent); border-radius: var(--ss-ring-corner, 50%); display: grid; place-items: center; font-size: 0.8rem; font-weight: var(--ss-heading-weight); }
 #sketch.lower, #sketch.lower * { text-transform: lowercase; }
 #sketch::before, #sketch::after { display: var(--ss-sparkles); content: ""; position: absolute; z-index: -1; aspect-ratio: 1; pointer-events: none; background: var(--ss-sparkle-color);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;

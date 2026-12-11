@@ -84,7 +84,7 @@ const names = () => E("lb-list").children.filter(li => li.className.indexOf("lb-
   await load({ mode: "rotate", rotateSeconds: 3 });
   boss("!leaderboard show tips"); ok(heading() === "Top tippers", "!leaderboard show tips pins a board");
   await skip(3100); ok(heading() === "Top tippers", "and the rotation stays off while pinned");
-  boss("!leaderboard rotate"); ok(true, "!leaderboard rotate lets it move again");
+  boss("!leaderboard resume"); ok(true, "!leaderboard rotate lets it move again");
   button("btnNext"); const first = heading(); button("btnNext"); ok(heading() !== first, "the Next button moves to another board");
   button("btnRotate"); ok(true, "and the Rotate button resumes");
   await load({ mode: "gifts" }); boss("!leaderboard show bits"); ok(heading() === "Top gifters", "a fixed board cannot be pinned elsewhere");

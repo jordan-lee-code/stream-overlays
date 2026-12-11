@@ -1,8 +1,20 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "dial": "Dial gauge",
+      "tower": "Strength tower",
+      "kettle": "Kettle coming to the boil"
+    }
+  },
   "command": {
     "type": "text",
-    "label": "Command word. Anyone can type it alone to make the bar pop. Mods can adjust it (!bar +5, !bar set 42) or give it a verb: lock, unlock, nope, fill, sub, bits, on, off, reset",
-    "value": "!bar",
+    "label": "Command word, followed by an action: show, hide, add, subtract, set, set level, fill, nope, lock, unlock, reset, test subs or test bits",
+    "value": "!rage",
     "group": "Commands"
   },
   "whoCanManage": {
@@ -701,12 +713,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (pick Custom to use your own colours below)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
+      "midnight": "Midnight blue (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -733,13 +744,13 @@
   "fontFamily": {
     "type": "googleFont",
     "label": "Font",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "colorPanel": {
     "type": "colorpicker",
     "label": "Card colour (used when the preset is Custom)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Custom colours"
   },
   "usePanelGradient": {
@@ -778,13 +789,13 @@
   "cText": {
     "type": "colorpicker",
     "label": "Text colour (used when the preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#E8EEFF",
     "group": "Custom colours"
   },
   "cAccent": {
     "type": "colorpicker",
     "label": "Accent colour (used when the preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#89AFFF",
     "group": "Custom colours"
   },
   "colorFillFrom": {

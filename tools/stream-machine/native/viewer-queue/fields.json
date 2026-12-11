@@ -1,0 +1,12 @@
+{
+  "view": {"type": "dropdown", "label": "How it's shown", "value": "standard", "group": "What shows", "options": {"standard": "As it is now", "seats": "Seats in a lobby"}},
+  "most": {"type": "number", "label": "How many waiting to show", "value": 8, "min": 1, "max": 30, "step": 1, "group": "What shows"},
+  "showHow": {"type": "checkbox", "label": "Say how to join", "value": true, "group": "What shows"},
+  "showWhenEmpty": {"type": "checkbox", "label": "Stay up while closed and empty", "value": true, "group": "What shows"},
+  "scale": {"type": "number", "label": "Text size (percent)", "value": 100, "min": 50, "max": 250, "step": 5, "group": "Look"},
+  "fontFamily": {"type": "googleFont", "label": "Font", "value": "Baloo 2", "group": "Look"},
+  "cText": {"type": "colorpicker", "label": "Text colour", "value": "#E8EEFF", "group": "Look"},
+  "cAccent": {"type": "colorpicker", "label": "Heading colour", "value": "#BF94FF", "group": "Look"},
+  "colorPanel": {"type": "colorpicker", "label": "Colour behind", "value": "#12101A", "group": "Look"},
+  "radius": {"type": "number", "label": "Corner roundness, in pixels", "value": 16, "min": 0, "max": 100, "step": 1, "group": "Look"}
+}

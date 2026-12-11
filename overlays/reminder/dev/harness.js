@@ -14,24 +14,24 @@
       "hint": "Sent as the broadcaster. Skip ahead with the time machine to see them arrive.",
       "buttons": [
         {
-          "label": "!reminder 15m clean room",
+          "label": "!reminder add 15m clean room",
           "kind": "chat",
-          "text": "!reminder 15m clean room"
+          "text": "!reminder add 15m clean room"
         },
         {
-          "label": "!reminder 1m stretch",
+          "label": "!reminder add 1m stretch",
           "kind": "chat",
-          "text": "!reminder 1m stretch"
+          "text": "!reminder add 1m stretch"
         },
         {
-          "label": "!reminder 2m drink some water",
+          "label": "!reminder add 2m drink some water",
           "kind": "chat",
-          "text": "!reminder 2m drink some water"
+          "text": "!reminder add 2m drink some water"
         },
         {
-          "label": "!reminder 10m call mum",
+          "label": "!reminder add 10m call mum",
           "kind": "chat",
-          "text": "!reminder 10m call mum"
+          "text": "!reminder add 10m call mum"
         },
         {
           "label": "!reminder snooze 5m",
@@ -39,9 +39,9 @@
           "text": "!reminder snooze 5m"
         },
         {
-          "label": "!reminder cancel 1",
+          "label": "!reminder remove 1",
           "kind": "chat",
-          "text": "!reminder cancel 1"
+          "text": "!reminder remove 1"
         },
         {
           "label": "!reminder clear",
@@ -54,14 +54,14 @@
           "text": "!reminder clear all"
         },
         {
-          "label": "!reminder",
+          "label": "!reminder show",
           "kind": "chat",
-          "text": "!reminder"
+          "text": "!reminder show"
         }
       ]
     }
   ],
-  "chatDefault": "!reminder 15m clean room"
+  "chatDefault": "!reminder add 15m clean room"
 };
   var PREFIX = "se_" + CFG.store + "_";
   var offsetMs = 0;

@@ -2,11 +2,22 @@
 
 A StreamElements custom widget for a streamer playing something punishing, where chat gets to take the run away. A bar sits on the overlay and fills as people spend subs, bits, donations and channel points. When it fills all the way, the run resets.
 
-<p align="center"><img src="docs/filling.png" alt="A soft black bar card reading Points to reset the run, 42 of 100, with the subs, bits and money left to go" width="500"></p>
+<p align="center"><img src="docs/filling.png" alt="A midnight blue bar card reading Points to reset the run, 42 of 100, with the subs, bits and money left to go" width="500"></p>
 
 Two things soften it. Chat can spend channel points to **lock** the bar for a few minutes, which freezes it. And when the bar fills, there is a 90 second window in which anyone can **save the run** by subscribing or redeeming a reward, which puts the bar back to zero.
 
 It is one self-contained widget in plain JavaScript, with no dependencies and nothing to install.
+
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Dial gauge | A needle sweeping round a dial |
+| Strength tower | A fairground tower with a bell at the top |
+| Kettle coming to the boil | Water rising, then bubbles and steam |
 
 ## Features
 
@@ -43,16 +54,15 @@ It is one self-contained widget in plain JavaScript, with no dependencies and no
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -115,7 +125,7 @@ Each time a run really does reset, the next bar is 1.5 times as big, and what it
 | Points to save it | 25 | 38 | 56 | 84 | 127 | 190 |
 | Points to end it outright | 500 | 500 | 500 | 500 | 1,000 | 1,000 |
 
-Only a reset that actually happens counts. A saved run keeps the same bar. A moderator's `!bar reset` clears the bar without shrinking it, and `!bar reset 1` (or the **Back to the first bar** button) starts the climb over; `!bar reset 3` jumps to the third bar. The growth is a setting: 2 doubles each bar, and 1 means they never grow.
+Only a reset that actually happens counts. A saved run keeps the same bar. A moderator's `!rage reset` clears the bar without shrinking it, and `!rage set level 1` (or the **Back to the first bar** button) starts the climb over; `!rage set level 3` jumps to the third bar. The growth is a setting: 2 doubles each bar, and 1 means they never grow.
 
 ## The lock
 
@@ -190,7 +200,7 @@ Channel point rewards have to be created by hand on Twitch, in the Creator Dashb
 
 **Push Back the Bar** is the one thing viewers can buy that takes points off the bar, a tenth of a bar's worth each time. It only works while the bar is filling, and setting its amount to 0 turns the reward off. **Save the Run** wants no cooldown at all, since it is useless except inside the window and somebody may need to buy it more than once. Because titles are matched on their start, several rewards can share a title and pool, but each one counts as one of the five whatever it cost.
 
-An overlay widget can ignore a redemption but cannot refund one, so on streams where the bar is not in play, switch the rewards off on Twitch as well as running `!bar off`.
+An overlay widget can ignore a redemption but cannot refund one, so on streams where the bar is not in play, switch the rewards off on Twitch as well as running `!rage hide`.
 
 **Before the first stream.** StreamElements has not documented channel point redemptions for custom widgets. The widget is written against the shape a working community widget produces, with the title, cost and username on `event.data` and a fallback to the raw Twitch payload underneath. So the **Log every event to the browser console** setting is on by default. Take one real redeem of each reward on a quiet stream, open the browser source console, look for the `[rage-bar]` lines, and turn the setting off once you can see the title and cost coming through. Subs, bits and donations use documented events and are not in doubt.
 
@@ -200,23 +210,23 @@ Everything can be driven from chat by the broadcaster and moderators. These skip
 
 | Command | What it does |
 | --- | --- |
-| `!bar` | Anyone: draws the eye to the bar. |
-| `!bar +5` or `!bar -5` | Nudges it up or down. |
-| `!bar set 30` or `!bar =30` | Sets it outright, decimals allowed. |
-| `!bar lock 60` | Locks it for a minute. A bare number is seconds, and `90s`, `5m`, `1h` and `1m30s` also work. |
-| `!bar unlock` | Takes the lock straight off. |
-| `!bar fill` | Fills it and starts the clock. |
-| `!bar nope` | Saves the run by hand. |
-| `!bar reset` | Clears everything to an empty, unlocked bar at its current size. |
-| `!bar reset 1` | Goes back to the first bar (`!bar reset 3` jumps to the third). |
-| `!bar sub 5` | Pretends five tier 1 subs arrived, through exactly the route a real gift takes (`!bar sub 3 t3` for tier 3, `!bar sub -1` to take one back). |
-| `!bar bits 500` | Adds 500 bits by hand, as a real cheer would (`!bar bits -500` takes them back off). |
-| `!bar off` | Switches the bar off for a stream that is not this game. |
-| `!bar on` | Switches it back on, carrying on from where it stopped. |
+| `!rage show` | Anyone: draws the eye to the bar. |
+| `!rage add 5` or `!rage subtract 5` | Nudges it up or down. |
+| `!rage set 30` or `!rage set 30` | Sets it outright, decimals allowed. |
+| `!rage lock 60` | Locks it for a minute. A bare number is seconds, and `90s`, `5m`, `1h` and `1m30s` also work. |
+| `!rage unlock` | Takes the lock straight off. |
+| `!rage fill` | Fills it and starts the clock. |
+| `!rage nope` | Saves the run by hand. |
+| `!rage reset` | Clears everything to an empty, unlocked bar at its current size. |
+| `!rage set level 1` | Goes back to the first bar (`!rage set level 3` jumps to the third). |
+| `!rage test subs 5` | Pretends five tier 1 subs arrived, through exactly the route a real gift takes (`!rage test subs 3 t3` for tier 3, `!rage test subs -1` to take one back). |
+| `!rage test bits 500` | Adds 500 bits by hand, as a real cheer would (`!rage test bits -500` takes them back off). |
+| `!rage hide` | Switches the bar off for a stream that is not this game. |
+| `!rage show` | Switches it back on, carrying on from where it stopped. |
 
-**`!bar off` is for every other stream.** While it is off nothing chat spends reaches the bar: subs, gift bombs, bits, tips and redeems are all ignored, including a gift big enough to end a run. The card fades and says `switched off`, or disappears entirely if **Hide the bar while it is switched off** is ticked. Time stands still while it is off, so a lock with three minutes left still has three minutes left when it comes back, and the frozen state survives a browser-source refresh. Moderator commands still work while it is off.
+**`!rage hide` is for every other stream.** While it is off nothing chat spends reaches the bar: subs, gift bombs, bits, tips and redeems are all ignored, including a gift big enough to end a run. The card fades and says `switched off`, or disappears entirely if **Hide the bar while it is switched off** is ticked. Time stands still while it is off, so a lock with three minutes left still has three minutes left when it comes back, and the frozen state survives a browser-source refresh. Moderator commands still work while it is off.
 
-`!bar sub` makes the quickest way to rehearse the whole sequence on the real overlay: `!bar sub 99`, then `!bar sub` to tip it over, then a few more to save it. Whether moderators can use the commands, or only the broadcaster, is a setting.
+`!rage test subs` makes the quickest way to rehearse the whole sequence on the real overlay: `!rage test subs 99`, then `!rage test subs` to tip it over, then a few more to save it. Whether moderators can use the commands, or only the broadcaster, is a setting.
 
 ## Configuration
 
@@ -233,7 +243,7 @@ Every setting has a plain label in StreamElements, grouped as follows.
 | Wording | Every word in the line under the bar, the readouts and the floating text. |
 | Card | Corner roundness, padding, spacing, tilt, an outer frame, an outline, shadows, the tail and the bar's thickness. |
 | Text | The size and boldness of the heading, countdown, readout, line and floating text. |
-| Look and Custom colours | One of the twenty-three shared style presets (Soft black by default) or Custom colours and font, with a colour for every part. A checkbox in Custom colours also lets the Panel opacity apply to any preset, not only Custom. |
+| Look and Custom colours | One of the twenty-two shared style presets (Midnight blue by default) or Custom colours and font, with a colour for every part. A checkbox in Custom colours also lets the Panel opacity apply to any preset, not only Custom. |
 | Decorations | The shape, where they go, how many, how big, how solid (the Decoration opacity, which is its own setting and not the panel's, and 1 is fully solid), their colour, and how they move. |
 | Animation | One switch for all animation, and how long the fill, swell, floating text, glow, save window pulse and shake take. |
 | Sounds | A sound and volume for a contribution, a lock, a lock breaking, the bar filling, a save and a reset, plus a master mute. |
@@ -262,7 +272,7 @@ A browser that refuses to autoplay audio is caught and ignored. The **Manual con
 
 ## When the browser source is not running
 
-If OBS is closed during the save window and comes back later, the bar returns **still full, with a fresh window and whatever chat had already chipped in**, so a run nobody paid for is not thrown away. If it is stale, `!bar reset` clears it.
+If OBS is closed during the save window and comes back later, the bar returns **still full, with a fresh window and whatever chat had already chipped in**, so a run nobody paid for is not thrown away. If it is stale, `!rage reset` clears it.
 
 If two copies of the widget run at once, which happens when the StreamElements overlay editor is left open beside OBS, they answer the same events and write to the same saved state. The second to load says so in the browser source console. Close one.
 
@@ -325,7 +335,7 @@ The widget uses the StreamElements events `onWidgetLoad`, `onEventReceived` (`su
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

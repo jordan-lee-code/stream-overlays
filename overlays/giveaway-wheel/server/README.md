@@ -140,33 +140,33 @@ In the widget's settings, put your service's address in **Service, Your service'
 
 ## Before you go live
 
-1. Check that nothing else on the channel answers `!enter`, `!join` or `!spin`, including the older Spin Wheel widget and any chatbot command.
-2. Type `!spin clear`, then `!spin open`.
+1. Check that nothing else on the channel answers `!enter`, `!join` or `!giveaway spin`, including the older Spin Wheel widget and any chatbot command.
+2. Type `!giveaway clear`, then `!giveaway open`.
 3. Ask someone who qualifies to type `!enter`. They should appear on the wheel.
 4. Ask someone who does not. The bot should tell them why.
-5. Type `!spin` to draw, then `!spin clear`.
+5. Type `!giveaway spin` to draw, then `!giveaway clear`.
 
 ## Settings
 
 These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-server` after a change.
 
-**You only need `WHEEL_SE_TOKEN`.** Change who may enter and the follow date [from chat](../README.md#changing-the-rules-from-chat), which checks everyone on the list again. Changing them in this file instead checks nobody again, so type `!spin clear` when you start a giveaway that way.
+**You only need `WHEEL_SE_TOKEN`.** Change who may enter and the follow date [from chat](../README.md#changing-the-rules-from-chat), which checks everyone on the list again. Changing them in this file instead checks nobody again, so type `!giveaway clear` when you start a giveaway that way.
 
 | Name | What it does |
 | --- | --- |
 | `WHEEL_SE_TOKEN` | The channel's StreamElements JWT token, which also says which channel this is. Empty means no replies, and then `WHEEL_CHANNEL` is needed. |
 | `WHEEL_CHANNEL` | Optional. The channel's login name. If you set it as well as the token, replies stay off unless the two match. |
 | `WHEEL_TWITCH_CLIENT_ID` | Optional. The Client ID is saved when you sign in, and this is used instead if you set it. |
-| `WHEEL_WHO` | `followers` (the default, where subscribers get straight in), `subscribers` or `anyone`. Once `!spin who` has been used with one of these, chat's choice is used and this setting is ignored. |
-| `WHEEL_FOLLOWED_BY` | Optional, as `YYYY-MM-DD`. Everyone, subscribers, VIPs and moderators included, must have followed by the end of that day, on this computer's clock. The broadcaster is never checked. Once `!spin follows` has been used with a date or `off`, chat's choice is used and this setting is ignored. |
+| `WHEEL_WHO` | `followers` (the default, where subscribers get straight in), `subscribers` or `anyone`. Once `!giveaway show who` has been used with one of these, chat's choice is used and this setting is ignored. |
+| `WHEEL_FOLLOWED_BY` | Optional, as `YYYY-MM-DD`. Everyone, subscribers, VIPs and moderators included, must have followed by the end of that day, on this computer's clock. The broadcaster is never checked. Once `!giveaway show follows` has been used with a date or `off`, chat's choice is used and this setting is ignored. |
 | `WHEEL_START_OPEN` | `1` opens entries the first time the service runs. After that it remembers. |
-| `WHEEL_REMOVE_WINNER` | `1` (the default) takes a winner off the list. They can join again after the next `!spin open` or `!spin clear`. |
+| `WHEEL_REMOVE_WINNER` | `1` (the default) takes a winner off the list. They can join again after the next `!giveaway open` or `!giveaway clear`. |
 | `WHEEL_SUB_WEIGHT`, `WHEEL_VIP_WEIGHT` | Slots for subscribers and VIPs, 1 unless you change them. |
 | `WHEEL_MAX_ENTRIES` | The most entries, or 0 for no limit. |
 | `WHEEL_WHO_CAN_SPIN` | `mods` (the default) or `broadcaster`. |
-| `WHEEL_COMMAND`, `WHEEL_JOIN_WORDS` | `!spin`, and `!enter, !join`. |
+| `WHEEL_COMMAND`, `WHEEL_JOIN_WORDS` | `!giveaway`, and `!enter, !join`. |
 | `WHEEL_SAY_NOT_FOLLOWING`, `WHEEL_SAY_TOO_LATE`, `WHEEL_SAY_NOT_SUBSCRIBER` | What the bot says. `{names}` is who it is for and `{date}` is the follow date. |
-| `WHEEL_SAY_FOLLOW_DATE`, `WHEEL_SAY_FOLLOW_OFF` | What the bot says when `!spin follows` sets or removes the date. `{date}` is the new date. Set one to nothing to say nothing. |
+| `WHEEL_SAY_FOLLOW_DATE`, `WHEEL_SAY_FOLLOW_OFF` | What the bot says when `!giveaway show follows` sets or removes the date. `{date}` is the new date. Set one to nothing to say nothing. |
 | `WHEEL_CONFIRM` | `1` (the default) has the bot [answer commands](../README.md#what-the-bot-says-back) from the broadcaster and moderators. `0` turns those answers off. Replies to people turned away, and to winners, carry on. |
 | `WHEEL_SAY_ENTERED` | What the bot says to people who get in with a join word. `{names}` is who got in. Set it to nothing to say nothing. |
 | `WHEEL_SAY_MISSED` | What the bot says after chat has been out of reach with entries open. `{join}` is the join word. Set it to nothing to say nothing. |
@@ -179,7 +179,7 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 
 ## What it keeps, and what others can see
 
-- `wheel-state.json` holds the list, including who was turned away and why, the recent draws, and anyone you have banned. Back it up if the giveaway matters. `!spin wipe` removes the names from it, apart from bans, which stay until `!spin unban`, and it doesn't reach copies you have made.
+- `wheel-state.json` holds the list, including who was turned away and why, the recent draws, and anyone you have banned. Back it up if the giveaway matters. `!giveaway wipe` removes the names from it, apart from bans, which stay until `!giveaway unban`, and it doesn't reach copies you have made.
 - `twitch-token.json` is your Twitch sign-in. Keep it private.
 - `wheel-alive.json` notes when chat was last connected, so that a restart knows how long it was away.
 - The log (`journalctl -u wheel-server`) shows each draw and each message StreamElements accepted, with viewers' names. A message can say why someone was turned away.
@@ -194,11 +194,11 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 | "This sign-in cannot see the channel's followers" | Sign in again (step 5) as the channel or one of its moderators. |
 | "Replies are off: the StreamElements token belongs to..." | The token is from another channel than `WHEEL_CHANNEL`. Use the giveaway channel's own. |
 | "The channel isn't known yet" | The token was refused, isn't a Twitch channel's, or StreamElements couldn't be reached. The service keeps trying. Fix the token, then restart. |
-| `/health` shows the wrong channel | The token is for another account. Replace it with the giveaway channel's own, then restart and type `!spin wipe`. |
+| `/health` shows the wrong channel | The token is for another account. Replace it with the giveaway channel's own, then restart and type `!giveaway wipe`. |
 | "A bot message that StreamElements accepted wasn't seen in chat" | `journalctl -u wheel-server \| grep "Not seen"` shows which. Check that the StreamElements bot isn't muted, timed out or being held by chat's filters. If you can see the message in chat, that is a fault in this check, so please report it. It clears when the next message is seen. |
 | "StreamElements did not post a reply" | Check the StreamElements bot is in the channel's chat, and that the token is current. |
 | "Twitch would not renew the sign-in" | Run step 5 again, then restart the service. |
 | The wheel says it can't reach the service | Open the public `/health` address, then check `systemctl status wheel-server cloudflared`. |
-| People are stuck being checked | `/health` says why. They are kept and checked once it is fixed. `!spin remove name` drops one. |
+| People are stuck being checked | `/health` says why. They are kept and checked once it is fixed. `!giveaway remove name` drops one. |
 
 Chat sent while the service is off, or while its connection to Twitch is down, is not read later. If that happens during a giveaway, ask people to type `!enter` again: nobody gets a second entry.

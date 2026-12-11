@@ -1,0 +1,10 @@
+{
+  "title": "Leaderboard",
+  "description": "The Leaderboard counted by Stream Machine: top gifters, cheerers and tippers.",
+  "category": "chat",
+  "base": "leaderboard",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

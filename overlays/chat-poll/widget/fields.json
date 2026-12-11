@@ -1,8 +1,21 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "columns": "Columns",
+      "donut": "Donut",
+      "race": "Horse race",
+      "tug": "Tug of war (two options)"
+    }
+  },
   "command": {
     "type": "text",
-    "label": "Command word. A mod types it with the options to start a poll (!vote Truth A, Truth B, The lie), or with a verb: end, cancel, restart, undo, extend 20, results, hide",
-    "value": "!vote",
+    "label": "Command word, followed by an action: start (with the options, such as !poll start Pizza, Tacos), end, add (seconds), restart, cancel, undo, show results or hide",
+    "value": "!poll",
     "group": "Commands"
   },
   "whoCanManage": {
@@ -58,7 +71,7 @@
   },
   "reopenSeconds": {
     "type": "number",
-    "label": "Seconds given back when !voteundo reopens a finished poll",
+    "label": "Seconds given back when undo reopens a finished poll",
     "value": 15,
     "min": 5,
     "max": 300,
@@ -336,7 +349,7 @@
   "titleFont": {
     "type": "googleFont",
     "label": "Font for the heading (only used when the box above is ticked)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Text"
   },
   "timerScale": {
@@ -510,12 +523,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (pick Custom to use your own colours below)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
+      "midnight": "Midnight blue (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -542,13 +554,13 @@
   "fontFamily": {
     "type": "googleFont",
     "label": "Font",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "colorPanel": {
     "type": "colorpicker",
     "label": "Panel colour (used when the preset is Custom)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Custom colours"
   },
   "usePanelGradient": {
@@ -587,13 +599,13 @@
   "cText": {
     "type": "colorpicker",
     "label": "Text colour (used when the preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#E8EEFF",
     "group": "Custom colours"
   },
   "cAccent": {
     "type": "colorpicker",
     "label": "Accent colour (used when the preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#89AFFF",
     "group": "Custom colours"
   },
   "colorOnAccent": {

@@ -69,9 +69,9 @@
             "text": "!task clear all"
           },
           {
-            "label": "!task",
+            "label": "!task show",
             "kind": "chat",
-            "text": "!task"
+            "text": "!task show"
           }
         ]
       }

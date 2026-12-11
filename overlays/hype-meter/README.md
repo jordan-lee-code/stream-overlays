@@ -2,9 +2,20 @@
 
 A StreamElements custom widget that turns chat energy into a meter. Messages, subs, gifted subs, bits, tips, follows and raids fill a bar, and each full bar is a new level with a name, a banner and a sound. When the stream goes quiet the meter slowly falls.
 
-<p align="center"><img src="docs/default.png" alt="A soft black rounded card titled Hype with the level name Hyped, a half full bar and five level dots" width="380"></p>
+<p align="center"><img src="docs/default.png" alt="A midnight blue rounded card titled Hype with the level name Hyped, a half full bar and five level dots" width="380"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Twitch has its own Hype Train; this one is yours to style and tune, and it works on any stream.
+
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Dial gauge | A needle sweeping round a dial |
+| Strength tower | A fairground tower with a bell at the top |
+| Kettle coming to the boil | Water rising, then bubbles and steam |
 
 ## Features
 
@@ -38,16 +49,15 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -109,12 +119,12 @@ When nothing has happened for the **delay** (30 seconds by default), the meter s
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!hype` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!hype show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
 | `!hype add 50` | Adds 50 points. |
-| `!hype level 3` | Jumps to level 3 with an empty bar. |
+| `!hype set level 3` | Jumps to level 3 with an empty bar. |
 | `!hype reset` | Back to level 1. |
 | `!hype pause` and `!hype resume` | Stops earning and falling, for example between games. |
 
@@ -190,13 +200,13 @@ The widget uses the StreamElements events `onWidgetLoad` and `onEventReceived` w
 
 The meter only falls while the widget is on screen and running, so time spent with the browser source closed does not count as quiet.
 
-A StreamElements widget can read chat but cannot write to it, so `!hype` makes the title pop instead of replying.
+A StreamElements widget can read chat but cannot write to it, so `!hype show` makes the title pop instead of replying.
 
 The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

@@ -33,6 +33,9 @@ function findChromium() {
 
 // Runs in the page: how far the visible content goes past the stage, at the bottom and the right.
 const MEASURE = `setTimeout(function () {
+  // A wheel turns on a square canvas whose corners are empty, so it is measured standing upright, not part way round.
+  var wheel = document.getElementById("wheel-canvas");
+  if (wheel) { if (wheel.getAnimations) wheel.getAnimations().forEach(function (a) { a.cancel(); }); wheel.style.transform = "none"; }
   var st = document.getElementById("stage"), sr = st.getBoundingClientRect(), root = st.firstElementChild, bottom = 0, right = 0;
   function visible(e) {
     var r = e.getBoundingClientRect(), L = r.left, T = r.top, R = r.right, B = r.bottom;
@@ -59,7 +62,7 @@ function measure(chromium, tmp, target, w, h, index) {
   return new Promise((resolve, reject) => {
     const name = target.name, dir = path.join(ROOT, "overlays", name), cfg = JSON.parse(fs.readFileSync(path.join(dir, "docs", "gallery.json"), "utf8"));
     const file = path.join(tmp, "page-" + index + ".html");
-    fs.writeFileSync(file, page(dir, { key: "glass" }, Object.assign({}, cfg.fields || {}, target.fields, { themePreset: "glass" }), (target.script !== undefined ? target.script : (cfg.script || "")) + ";" + MEASURE, w, h, cfg.setup));
+    fs.writeFileSync(file, page(dir, { key: "midnight" }, Object.assign({}, cfg.fields || {}, target.fields, { themePreset: "midnight" }), (target.script !== undefined ? target.script : (cfg.script || "")) + ";" + MEASURE, w, h, cfg.setup));
     execFile(chromium, ["--headless", "--no-sandbox", "--disable-gpu", "--virtual-time-budget=6000", "--user-data-dir=" + path.join(tmp, "profile-" + index), "--dump-dom", "file://" + file],
       { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, timeout: 90000 }, (err, dom) => {
         const m = !err && /<title>([^<]*)<\/title>/.exec(dom || "");

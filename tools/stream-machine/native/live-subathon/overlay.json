@@ -1,0 +1,10 @@
+{
+  "title": "Subathon",
+  "description": "The Subathon timer and goals counted by Stream Machine, so closing OBS loses nothing.",
+  "category": "goals",
+  "base": "subathon",
+  "replay": true,
+  "keep": "reset",
+  "force": {},
+  "without": []
+}

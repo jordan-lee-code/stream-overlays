@@ -105,9 +105,9 @@
       "hint": "Sent as the broadcaster.",
       "buttons": [
         {
-          "label": "!hype",
+          "label": "!hype show",
           "kind": "chat",
-          "text": "!hype"
+          "text": "!hype show"
         },
         {
           "label": "!hype add 25",
@@ -120,9 +120,9 @@
           "text": "!hype add 100"
         },
         {
-          "label": "!hype level 3",
+          "label": "!hype set level 3",
           "kind": "chat",
-          "text": "!hype level 3"
+          "text": "!hype set level 3"
         },
         {
           "label": "!hype reset",

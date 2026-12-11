@@ -1,23 +1,34 @@
 # Camera Overlay
 
-A StreamElements custom widget for your camera. It sits in front of the camera as a framed window the camera shows through, with a nameplate joined to it, and when you need privacy you, or a moderator, type `!camera off` in chat and the window is covered at once, so you can protect yourself in a sensitive moment or step away without leaving a frozen face on screen. `!camera on` brings the camera back.
+A StreamElements custom widget for your camera. It sits in front of the camera as a framed window the camera shows through, with a nameplate joined to it, and when you need privacy you, or a moderator, type `!camera hide` in chat and the window is covered at once, so you can protect yourself in a sensitive moment or step away without leaving a frozen face on screen. `!camera show` brings the camera back.
 
-<p align="center"><img src="docs/live.png" alt="A white rounded frame round an empty window, with a soft black nameplate joined beneath it showing the name Mina, a small she/her tag, the line Cosy games and good company and the line Thanks for being here" width="420"></p>
+<p align="center"><img src="docs/live.png" alt="A white rounded frame round an empty window, with a midnight blue nameplate joined beneath it showing the name Mina, a small she/her tag, the line Cosy games and good company and the line Thanks for being here" width="420"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. It uses the same style presets as the rest of the set, so it sits with your other overlays and matches them. It replaces the Over Camera and Under Camera overlays, which did the two halves of this separately, as two widgets in two layers.
+
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Polaroid | A thick white photo border with your name underneath |
+| Floating name tag | The name sits over the corner of the picture |
+| Neon frame | A glowing outline in your accent colour |
 
 ## Features
 
 - A window for the camera, framed: the widget goes in front of your camera, and the window is where the camera shows through. It takes whatever room the nameplate leaves, or keeps a shape you choose (16 by 9, 4 by 3, 3 by 2, square or portrait), and resizing the box resizes the window, the frame and the nameplate together. It can be a rounded rectangle or a circle.
 - A frame in any preset: a ring round the window in the preset's accent colour, in its flag's stripes for a pride preset, in the panel's colour, or in any colour you pick, with a thickness you choose.
-- Cover from chat: `!camera off`, `!camera brb`, `!camera away` or `!camera cover` with a message of your own, and `!camera on` to uncover. The cover fills the window, inside the frame, and the nameplate stays on screen. Only you and your moderators can use the commands.
+- Cover from chat: `!camera hide`, `!camera cover brb`, `!camera cover away` or `!camera cover` with a message of your own, and `!camera show` to uncover. The cover fills the window, inside the frame, and the nameplate stays on screen. Only you and your moderators can use the commands.
 - Covers instantly, uncovers gently: a cover that faded in would show the camera while it ran, so it appears at once, and only lifting it eases away.
 - A nameplate: your name, your pronouns as a small tag, in brackets or as plain text, a line about your stream, and up to twenty rotating lines, above or below the window.
-- Countdowns: `!camera brb 5m` puts a countdown on the cover. It never lifts the cover by itself unless you ask it to.
+- Countdowns: `!camera cover brb 5m` puts a countdown on the cover. It never lifts the cover by itself unless you ask it to.
 - Safe by default: it starts covered and stays covered until it knows what state it was in, and a refresh of the browser source cannot flash the camera. Every protection is described below, and tested.
 - Sounds, icons and wording: a sound for covering and uncovering, an icon for each cover, and every message is a setting.
 - Remembers: a covered camera is still covered after a refresh, with its message and countdown.
-- All twenty-three style presets, including the seven pride flags.
+- All twenty-two style presets, including the seven pride flags.
 - Scales with the box: the text scales with the window, and if the box is too short for the nameplate, it shrinks to fit.
 - Customisable: around sixty settings cover the commands, safety, wording, icons, nameplate, window, frame, sizes, shape, outline, colours, fonts, sounds and animation.
 - An outer frame in the accent colour, on by default in every preset, and switched off with one checkbox (the flag's stripes in the pride presets).
@@ -25,13 +36,13 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Screenshots
 
-**Covered.** `!camera brb 12m` fills the window with the cover, here in Pastel sage. The frame stays round it, and the nameplate stays below.
+**Covered.** `!camera cover brb 12m` fills the window with the cover, here in Pastel sage. The frame stays round it, and the nameplate stays below.
 
 <p><img src="docs/brb.png" alt="A pale green window framed in green and filled with a cover showing a coffee cup, the words Be right back and a countdown, with the nameplate beneath it" width="420"></p>
 
-**Off.** `!camera off` in the default look.
+**Off.** `!camera hide` in the default look.
 
-<p><img src="docs/off.png" alt="A soft black cover in a white frame with a padlock, the words Camera off and Back soon, above the nameplate" width="420"></p>
+<p><img src="docs/off.png" alt="A midnight blue cover in a white frame with a padlock, the words Camera off and Back soon, above the nameplate" width="420"></p>
 
 **A message of your own, in a circle.** For a round camera, with the nameplate above.
 
@@ -47,16 +58,15 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -88,7 +98,7 @@ Choose **Custom** to use the colour pickers and font instead. They are ignored w
 3. Click **Done**. The settings are grouped into Commands, Safety, Wording, Icons, Plate, Rotating lines, Camera window, Frame, Size, Look, Custom colours, Manual controls, Sounds and Troubleshooting.
 4. Put the widget **in front of your camera** in the layer order, and size it so the window is exactly where the camera is. Resize the box and the window follows, so drag it until the window is the size of your camera. If you want the window to keep the camera's shape, choose it under Camera window.
 5. Type your name and pronouns under Plate, and your lines under Rotating lines.
-6. **Test it before you go live.** Type `!camera off` as yourself and look at your stream. The cover should fill the window, edge to edge, with no strip of camera showing. Then `!camera on`.
+6. **Test it before you go live.** Type `!camera hide` as yourself and look at your stream. The cover should fill the window, edge to edge, with no strip of camera showing. Then `!camera show`.
 
 ## The camera window and the frame
 
@@ -106,7 +116,7 @@ The window is empty while the camera is live, so your camera shows through it, a
 | How thick the frame is | A percent of the window's width, so it scales with the window. |
 | The frame's colour | **The preset's**: its accent colour, or its flag in stripes for a pride preset. **The panel's colour**, made solid. Or **a colour you pick**. |
 
-The cover takes up the window and nothing more, so **the window has to be exactly over your camera**. A window smaller than the camera leaves a strip of it uncovered, so size the box until the window is at least as large as the camera, and check it with `!camera off` before you go live.
+The cover takes up the window and nothing more, so **the window has to be exactly over your camera**. A window smaller than the camera leaves a strip of it uncovered, so size the box until the window is at least as large as the camera, and check it with `!camera hide` before you go live.
 
 ## Commands
 
@@ -114,26 +124,26 @@ The command word is a setting. Only the broadcaster and, by default, moderators 
 
 | Command | What it does |
 | --- | --- |
-| `!camera off` | Covers the camera, at once, and keeps it covered until someone says `on`. It never lifts itself. |
-| `!camera on` | Uncovers the camera. `!camera live` does the same. |
-| `!camera brb` | Covers it with a be right back message. |
-| `!camera brb 5m` | The same, with a countdown. A time can be `5m`, `90s`, `1h30m`, `2:30` (minutes and seconds) or a bare `5` for minutes, up to twelve hours. |
-| `!camera away 10m` | Covers it with an away message, with or without a countdown. |
+| `!camera hide` | Covers the camera, at once, and keeps it covered until someone says `on`. It never lifts itself. |
+| `!camera show` | Uncovers the camera. |
+| `!camera cover brb` | Covers it with a be right back message. |
+| `!camera cover brb 5m` | The same, with a countdown. A time can be `5m`, `90s`, `1h30m`, `2:30` (minutes and seconds) or a bare `5` for minutes, up to twelve hours. |
+| `!camera cover away 10m` | Covers it with an away message, with or without a countdown. |
 | `!camera cover Doorbell!` | Covers it with a message you choose, up to 120 characters. With nothing after it, it covers as `off` would. |
 
 The bare `!camera` does nothing, because there is nothing to show while the camera is live.
 
-**A command that covers always covers.** If you type a time that cannot be read, such as `!camera brb soon`, or one that cannot be right, such as 99999 hours, the camera is still covered, just without a countdown. Covering the camera should never fail because of a typing mistake.
+**A command that covers always covers.** If you type a time that cannot be read, such as `!camera cover brb soon`, or one that cannot be right, such as 99999 hours, the camera is still covered, just without a countdown. Covering the camera should never fail because of a typing mistake.
 
 A StreamElements widget can read chat but cannot write to it, so nothing is said back. If you want chat to see what happened, add a chatbot command of your own that says it.
 
 ## How it protects you
 
-- **Solid.** The cover is the preset's panel colour with the transparency taken out, in all twenty-three presets and for a custom colour however see-through it is set, and a test checks every one.
+- **Solid.** The cover is the preset's panel colour with the transparency taken out, in all twenty-two presets and for a custom colour however see-through it is set, and a test checks every one.
 - **Instant.** Covering has no fade, because a fade would show the camera while it ran. Uncovering fades away over a third of a second.
 - **No flash on a refresh.** The widget is covered, over the whole of its box and not just the window, from the first moment, and stays covered until the saved state and the fonts have loaded. If the saved state is that the camera was covered, it stays covered, and if it was showing, the cover lifts. A moderator's command that arrives before the state is known waits and cannot uncover the camera by accident.
 - **The window cannot move under the cover.** The size of the window depends on the height of the nameplate, so the whole-box cover waits for the fonts, which decide that height, and every rotating line shares the same space, so a longer line never changes the nameplate's height and moves the window the camera sits in.
-- **A silent store stays covered.** If the saved state has not arrived after three seconds, it stops waiting but stays covered, because it cannot know whether it was safe to show the camera. `!camera on` lifts it. Untick **Stay covered until the saved state and the fonts have loaded** under Safety if you would rather it showed the camera in that case, which also means a refresh can show the camera for a moment.
+- **A silent store stays covered.** If the saved state has not arrived after three seconds, it stops waiting but stays covered, because it cannot know whether it was safe to show the camera. `!camera show` lifts it. Untick **Stay covered until the saved state and the fonts have loaded** under Safety if you would rather it showed the camera in that case, which also means a refresh can show the camera for a moment.
 - **Fonts that never load.** If the fonts have not loaded after three seconds, and the saved state said the camera was showing, it is shown, so a blocked font service cannot keep your camera covered for good. A camera that was covered stays covered.
 - **Countdowns do not lift the cover.** At zero it says you are back any moment and stays covered, until a moderator or you say `on`. Tick **lift the cover by itself** under Safety if you want a brb to end on its own.
 
@@ -242,13 +252,13 @@ docs/     screenshots used in this README
 
 The widget uses the StreamElements events `onWidgetLoad`, `onEventReceived` (chat messages and the manual buttons) and `SE_API.store` to remember its state.
 
-It has not been run on a live stream. Test it with `!camera off` before you go live, as described above, and check that the cover lies edge to edge over your camera.
+It has not been run on a live stream. Test it with `!camera hide` before you go live, as described above, and check that the cover lies edge to edge over your camera.
 
 The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

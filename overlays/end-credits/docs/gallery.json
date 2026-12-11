@@ -2,14 +2,14 @@
   "width": 640,
   "height": 360,
   "fields": {},
-  "script": "chat('!credits sample');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=H*0.28;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();",
+  "script": "chat('!credits test');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=H*0.28;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();",
   "pictures": [
     {
       "file": "default.png",
       "width": 640,
       "height": 360,
       "fields": {},
-      "script": "chat('!credits sample');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=H*0.28;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();"
+      "script": "chat('!credits test');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=H*0.28;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();"
     },
     {
       "file": "names.png",
@@ -18,14 +18,14 @@
       "fields": {
         "columns": 3
       },
-      "script": "chat('!credits sample');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=-h*0.30;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();"
+      "script": "chat('!credits test');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=-h*0.30;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();"
     },
     {
       "file": "end.png",
       "width": 640,
       "height": 360,
       "fields": {},
-      "script": "chat('!credits sample');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=H*0.52-h;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();"
+      "script": "chat('!credits test');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=H*0.52-h;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();"
     },
     {
       "file": "custom.png",
@@ -42,7 +42,7 @@
         "endLine": "Until next time",
         "columns": 3
       },
-      "script": "chat('!credits sample');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=H*0.28;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();"
+      "script": "chat('!credits test');(function(){var r=document.getElementById('ec-roll'),H=document.getElementById('ec-root').clientHeight,h=r.offsetHeight,d=parseFloat(r.style.animationDuration),y=H*0.28;r.style.animationPlayState='paused';r.style.animationDelay=(-(H-y)/(H+h)*d)+'s';})();"
     },
     {
       "file": "decorations.png",
@@ -54,6 +54,26 @@
         "decorationCount": 10,
         "themePreset": "celestial",
         "decorationMotion": "still"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "label": "side",
+      "fields": {
+        "view": "side"
+      }
+    },
+    {
+      "label": "crawl",
+      "fields": {
+        "view": "crawl"
+      }
+    },
+    {
+      "label": "film",
+      "fields": {
+        "view": "film"
       }
     }
   ]

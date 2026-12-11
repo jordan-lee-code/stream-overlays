@@ -2,9 +2,20 @@
 
 A StreamElements custom widget that shows what you are playing: the track, the artist, the album art and how far through it you are, in the same style presets as the rest of the set. It reads from Last.fm, from the Tuna plugin for OBS, from Spotify directly, or from Pear Desktop for YouTube Music, so whichever player you use, there is a way in.
 
-<p align="center"><img src="docs/default.png" alt="A soft black rounded card with a pink and purple album cover on the left, the small line Now playing, the title Golden Hour, the artist Mina and the Lanterns, and a progress bar from 1:25 to 3:34" width="420"></p>
+<p align="center"><img src="docs/default.png" alt="A midnight blue rounded card with a pink and purple album cover on the left, the small line Now playing, the title Golden Hour, the artist Mina and the Lanterns, and a progress bar from 1:25 to 3:34" width="420"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Moderators and you can hide it from chat for a song you would rather not have on screen. It does not play, control or record any music: it only reads what is playing.
+
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Cover on top | A large cover with the words under it |
+| Spinning record | The cover becomes a record that turns |
+| Slim strip | A thin single row, out of the way |
 
 ## Features
 
@@ -12,8 +23,8 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 - The album art, the title, the artist and, if you like, the album, with a small line above that says Now playing or Paused in your own words, or none at all, since it can be switched off. The title and the artist are large enough to read from across the room, and each has its own size setting.
 - A progress bar with the times, which keeps moving between reads, so it stays smooth. It needs a source that says how far through the track it is, which is every source except Last.fm.
 - A track that is paused can stay on the card with its own line, or count as nothing playing. When nothing is playing the card fades away, or says what you choose, such as "Nothing on right now".
-- Hide and show it from chat: `!nowplaying off` and `!nowplaying on`, for you and your moderators. It stays hidden if the overlay is refreshed.
-- All twenty-three style presets, including the seven pride flags, which also stripe the progress bar.
+- Hide and show it from chat: `!nowplaying hide` and `!nowplaying show`, for you and your moderators. It stays hidden if the overlay is refreshed.
+- All twenty-two style presets, including the seven pride flags, which also stripe the progress bar.
 - Round or square album art, and sizes you can set.
 - The card keeps the size you gave it. Each of the title, the artist and the album is one line, so a long name never makes the card taller or wider, and one that does not fit scrolls along its line to the end, waits there, and goes again from the start, or, if you choose Smoothly back and forth, slides back the way it came. Every line that scrolls takes the same time for the whole trip, however long the name is, so a name only just too long drifts calmly instead of zipping back and forth, and the title and the artist finish together. The Scroll time setting is that time in seconds, 12 by default, and with Animate off a long name is cut short with dots instead.
 - Scales with the box: the text scales with the width of the box you draw, and if the box is too short for the card it shrinks to fit.
@@ -37,16 +48,15 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -128,9 +138,9 @@ The refresh token is a key, and the settings of a StreamElements widget can be r
 
 | Command | What it does |
 | --- | --- |
-| `!nowplaying off` (or `hide`) | Hides the card. It stays hidden, even after the overlay is refreshed. |
-| `!nowplaying on` (or `show`) | Shows it again. |
-| `!nowplaying refresh` (or `now`) | Reads what is playing straight away. |
+| `!nowplaying hide` | Hides the card. It stays hidden, even after the overlay is refreshed. |
+| `!nowplaying show` | Shows it again. |
+| `!nowplaying refresh` | Reads what is playing straight away. |
 
 You and your moderators can use it, or only you, with **Who can hide and show the card**, and the command word is a setting. The bare word does nothing, and viewers cannot use any of it. The same three things are buttons under Manual controls.
 
@@ -232,7 +242,7 @@ The JavaScript is plain ES5, so it can be pasted straight into the StreamElement
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

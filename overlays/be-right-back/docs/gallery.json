@@ -4,7 +4,7 @@
   "fields": {
     "animate": false
   },
-  "script": "chat('!brb at 20:00');",
+  "script": "chat('!brb start at 20:00');",
   "pictures": [
     {
       "file": "default.png",
@@ -13,7 +13,7 @@
       "fields": {
         "animate": false
       },
-      "script": "chat('!brb at 20:00');"
+      "script": "chat('!brb start at 20:00');"
     },
     {
       "file": "away.png",
@@ -22,7 +22,7 @@
       "fields": {
         "animate": false
       },
-      "script": "chat('!brb');__t+=192000;"
+      "script": "chat('!brb start');__t+=192000;"
     },
     {
       "file": "late.png",
@@ -31,7 +31,7 @@
       "fields": {
         "animate": false
       },
-      "script": "chat('!brb 1s');__t+=2000;"
+      "script": "chat('!brb start 1s');__t+=2000;"
     },
     {
       "file": "stretched.png",
@@ -41,7 +41,7 @@
         "animate": false,
         "themePreset": "trans"
       },
-      "script": "chat('!brb at 21:00');"
+      "script": "chat('!brb start at 21:00');"
     },
     {
       "file": "custom.png",
@@ -60,7 +60,7 @@
         "showReturn": false,
         "messages": "Settle in with a warm drink"
       },
-      "script": "chat('!brb at 20:00');"
+      "script": "chat('!brb start at 20:00');"
     },
     {
       "file": "decorations.png",
@@ -75,5 +75,25 @@
       }
     }
   ],
-  "setup": "var __t=(function(){var d=new Date();d.setHours(19,55,28,0);return d.getTime();})();Date.now=function(){return __t;};"
+  "setup": "var __t=(function(){var d=new Date();d.setHours(19,55,28,0);return d.getTime();})();Date.now=function(){return __t;};",
+  "variants": [
+    {
+      "label": "corner",
+      "fields": {
+        "view": "corner"
+      }
+    },
+    {
+      "label": "lower",
+      "fields": {
+        "view": "lower"
+      }
+    },
+    {
+      "label": "side",
+      "fields": {
+        "view": "side"
+      }
+    }
+  ]
 }

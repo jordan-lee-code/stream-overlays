@@ -32,7 +32,7 @@
   --w-accent: #FFFFFF;
   --w-track: #444444;
   --w-alarm: #D64545;
-  --w-font: "BioRhyme", Georgia, serif;
+  --w-font: "Nunito", system-ui, sans-serif;
   --w-radius: 24px;
   --w-inset: max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
   --w-pad: 0.5;
@@ -205,3 +205,6 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.lb-board.has-view .lb-list { display: none; }

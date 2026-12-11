@@ -1,7 +1,17 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "squatter": "A little squatting figure"
+    }
+  },
   "command": {
     "type": "text",
-    "label": "Command word. Anyone can type it alone to make the sticker pop. Mods can adjust it: !squats -5, !squats set 30, !squats reset, !squats lock, !squats unlock",
+    "label": "Command word, followed by an action: show, add, subtract, set, reset, lock or unlock",
     "value": "!squats",
     "group": "Commands"
   },
@@ -270,12 +280,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (pick Custom to use your own colours below)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
+      "midnight": "Midnight blue (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -302,13 +311,13 @@
   "fontFamily": {
     "type": "googleFont",
     "label": "Font",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "colorPanel": {
     "type": "colorpicker",
     "label": "Box colour (used when the preset is Custom)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Custom colours"
   },
   "usePanelGradient": {
@@ -347,7 +356,7 @@
   "cText": {
     "type": "colorpicker",
     "label": "Light tone: the number, caption, outline and padlock (used when the preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#E8EEFF",
     "group": "Custom colours"
   },
   "colorCount": {

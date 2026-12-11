@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stream Machine control</title>
+  <link rel="stylesheet" href="/web/control.css">
+  <link rel="stylesheet" href="/web/appearance.css">
+</head>
+<body>
+  <div id="top">
+    <header><span id="status" class="dot">Starting</span><span class="grow"></span><span id="numbers" class="soft" hidden></span><span id="live" hidden>LIVE</span><button id="stop-all" type="button" class="stop">&#x25A0; Stop everything</button><button id="gear" type="button" aria-expanded="false" hidden>Settings</button></header>
+    <nav id="tabs" aria-label="Parts of the dock">
+      <button type="button" data-tab="live"><i aria-hidden="true">&#x25B6;</i>Live</button>
+      <button type="button" data-tab="sounds"><i aria-hidden="true">&#x266A;</i>Sounds</button>
+      <button type="button" data-tab="keys"><i aria-hidden="true">&#x2328;</i>Keys</button>
+      <button type="button" data-tab="overlays"><i aria-hidden="true">&#x25A3;</i>Overlays</button>
+      <button type="button" data-tab="stream"><i aria-hidden="true">&#x270E;</i>Stream</button>
+      <button type="button" data-tab="feed"><i aria-hidden="true">&#x2261;</i>Feed</button>
+    </nav>
+  </div>
+  <p id="said" role="status" aria-live="polite"></p>
+  <div id="settings" hidden><div></div></div>
+  <div id="main">
+  <section id="adbreak" data-tab="live" hidden><h2>Ads</h2><div></div></section>
+  <section id="after" data-tab="live"><h2>How that stream went</h2><div></div></section>
+  <section id="asked" data-tab="live"><h2>Asked for with points</h2><div></div></section>
+  <section id="bitfire" data-tab="live"><h2>Bit alerts</h2><div></div></section>
+  <section id="quick" data-tab="live"><h2>Quick buttons</h2><div></div></section>
+  <section id="bots" data-tab="live"><h2>Bots</h2><div></div></section>
+  <section id="modes" data-tab="live"><h2>Chat modes</h2><div></div></section>
+  <section id="hypetrain" data-tab="live"><h2>Hype Train</h2><div></div></section>
+  <section id="songs" data-tab="live"><h2>Song requests</h2><div></div></section>
+  <section id="sounds" data-tab="sounds"><h2>Sounds</h2><div></div></section>
+  <section id="deck" data-tab="keys"><h2>Stream Deck keys</h2><div></div></section>
+  <section id="rewards" data-tab="sounds"><h2>Rewards</h2><div></div></section>
+  <section id="alerts" data-tab="overlays"><h2>Alerts and overlays</h2><div></div></section>
+  <section id="stream" data-tab="stream"><h2>Title and category</h2><div></div></section>
+  <section id="polls" data-tab="stream"><h2>Polls and predictions</h2><div></div></section>
+  <section id="ads" data-tab="stream"><h2>Ads</h2><div></div></section>
+  <section id="chat" data-tab="stream"><h2>Chat</h2><div></div></section>
+  <section id="mod" data-tab="stream"><h2>Moderators</h2><div></div></section>
+  <section id="recent" data-tab="feed"><h2>Just happened</h2><div></div></section>
+  </div>
+  <script src="/web/control.js"></script>
+</body>
+</html>

@@ -14,29 +14,29 @@
       "hint": "Sent as the broadcaster.",
       "buttons": [
         {
-          "label": "!camera off",
+          "label": "!camera hide",
           "kind": "chat",
-          "text": "!camera off"
+          "text": "!camera hide"
         },
         {
-          "label": "!camera on",
+          "label": "!camera show",
           "kind": "chat",
-          "text": "!camera on"
+          "text": "!camera show"
         },
         {
-          "label": "!camera brb",
+          "label": "!camera cover brb",
           "kind": "chat",
-          "text": "!camera brb"
+          "text": "!camera cover brb"
         },
         {
-          "label": "!camera brb 5m",
+          "label": "!camera cover brb 5m",
           "kind": "chat",
-          "text": "!camera brb 5m"
+          "text": "!camera cover brb 5m"
         },
         {
-          "label": "!camera away 10m",
+          "label": "!camera cover away 10m",
           "kind": "chat",
-          "text": "!camera away 10m"
+          "text": "!camera cover away 10m"
         },
         {
           "label": "!camera cover Doorbell!",
@@ -50,15 +50,15 @@
       "hint": "Nothing happens, and nobody but you and your moderators can lift or lower the cover.",
       "buttons": [
         {
-          "label": "!camera off (viewer)",
+          "label": "!camera hide (viewer)",
           "kind": "chat",
-          "text": "!camera off",
+          "text": "!camera hide",
           "role": "viewer"
         },
         {
-          "label": "!camera on (viewer)",
+          "label": "!camera show (viewer)",
           "kind": "chat",
-          "text": "!camera on",
+          "text": "!camera show",
           "role": "viewer"
         }
       ]
@@ -67,21 +67,21 @@
       "title": "As a moderator",
       "buttons": [
         {
-          "label": "!camera off (mod)",
+          "label": "!camera hide (mod)",
           "kind": "chat",
-          "text": "!camera off",
+          "text": "!camera hide",
           "role": "mod"
         },
         {
-          "label": "!camera on (mod)",
+          "label": "!camera show (mod)",
           "kind": "chat",
-          "text": "!camera on",
+          "text": "!camera show",
           "role": "mod"
         }
       ]
     }
   ],
-  "chatDefault": "!camera off"
+  "chatDefault": "!camera hide"
 };
   var PREFIX = "se_" + CFG.store + "_";
   var offsetMs = 0;

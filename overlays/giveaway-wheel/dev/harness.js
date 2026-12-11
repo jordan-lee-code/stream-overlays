@@ -164,7 +164,7 @@
     }
   }
   function drawSome(count) {
-    if (service.locked) { say("The wheel is locked. Type !spin unlock first"); return; }
+    if (service.locked) { say("The wheel is locked. Type !giveaway unlock first"); return; }
     if (service.checking) { say("Can't spin yet, still checking " + service.checking); return; }
     var left = service.entries.slice(), rounds = [];
     if (!left.length) { say("There is nobody on the wheel yet"); return; }
@@ -319,14 +319,14 @@
       '</div>' +
       '<h2>Draw</h2>' +
       '<div class="row">' +
-        '<button id="draw1" class="go">!spin</button>' +
-        '<button id="draw3" class="go">!spin 3</button>' +
-        '<button id="again" class="alt">!spin winner</button>' +
+        '<button id="draw1" class="go">!giveaway spin</button>' +
+        '<button id="draw3" class="go">!giveaway spin 3</button>' +
+        '<button id="again" class="alt">!giveaway show winner</button>' +
       '</div>' +
       '<div class="row">' +
         '<button id="toggle" class="alt">Open or close entries</button>' +
         '<button id="lock" class="alt">Lock or unlock the wheel</button>' +
-        '<button id="clear" class="alt">!spin clear</button>' +
+        '<button id="clear" class="alt">!giveaway clear</button>' +
       '</div>' +
       '<h2>When something is wrong</h2>' +
       '<div class="row"><label><input type="checkbox" id="down"> the service can\'t be reached</label></div>' +

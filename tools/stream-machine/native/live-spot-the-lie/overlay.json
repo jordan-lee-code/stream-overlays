@@ -1,0 +1,17 @@
+{
+  "title": "Two Truths and a Lie",
+  "description": "Two Truths and a Lie, run and counted by Stream Machine: chat votes, the app reveals the lie from your running order, and the spotters' leaderboard is kept.",
+  "category": "games",
+  "base": "spot-the-lie",
+  "replay": true,
+  "keep": "reset",
+  "force": {
+    "serverUrl": "",
+    "serverKey": ""
+  },
+  "without": [
+    "serverUrl",
+    "serverKey",
+    "followSeconds"
+  ]
+}

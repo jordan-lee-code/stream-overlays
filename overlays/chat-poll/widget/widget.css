@@ -9,7 +9,7 @@
   --bg: rgba(0, 0, 0, 0.55);
   --text: #FFFFFF;
   --accent: #FFFFFF;
-  --font: "BioRhyme", "Georgia", serif;
+  --font: "Nunito", "Georgia", serif;
   --scale: 1;
 
   /* Every value below is set from the editor Fields by widget.js. Sizes in em are
@@ -518,3 +518,8 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.vote-card.has-view .vote-options { display: none; }
+.vote-card.has-view { width: 100%; }
+.vote-card .ov svg { max-height: 44cqh; }

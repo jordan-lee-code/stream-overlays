@@ -9,7 +9,7 @@
   --bg: #FFFFFF;
   --text: #FFFFFF;
   --accent: rgba(0, 0, 0, 0.55);
-  --font: "BioRhyme", "Georgia", serif;
+  --font: "Nunito", "Georgia", serif;
 
   /* The sticker and its parts. Sizes are percentages of the box's smaller side. */
   --c-count: var(--bg);
@@ -323,3 +323,8 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.squat-sticker.has-view .squat-count, .squat-sticker.has-view .squat-label { display: none; }
+.squat-sticker.has-view { width: 90%; }
+.squat-sticker .ov svg { max-height: 62cqh; }

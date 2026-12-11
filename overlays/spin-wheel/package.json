@@ -30,7 +30,7 @@
   "funding": "https://ko-fi.com/journeyingjordan",
   "overlay-kit": {
     "exceptions": {
-      "enterCommand": "Joining is what viewers type most, so it has short words of its own, !enter and !join, apart from the !spin command the streamer and mods use."
+      "enterCommand": "Joining is what viewers type most, so it has short words of its own, !enter and !join, apart from the !wheel command the streamer and mods use."
     }
   },
   "scripts": {

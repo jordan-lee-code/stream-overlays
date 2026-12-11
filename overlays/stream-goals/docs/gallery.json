@@ -67,5 +67,31 @@
         "animate": false
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "ring",
+      "fields": {
+        "goalView": "ring"
+      }
+    },
+    {
+      "label": "column",
+      "fields": {
+        "goalView": "column"
+      }
+    },
+    {
+      "label": "jar",
+      "fields": {
+        "goalView": "jar"
+      }
+    },
+    {
+      "label": "rocket",
+      "fields": {
+        "goalView": "rocket"
+      }
+    }
   ]
 }

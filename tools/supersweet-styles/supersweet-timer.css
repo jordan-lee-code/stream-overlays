@@ -15,12 +15,15 @@ html {
   --ss-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --ss-weight: 700;                              /* the words: 400 is regular, 700 bold, 800 extra bold */
   --ss-digit-weight: 800;                        /* the numbers of the time */
-  --ss-text: #ffffff;                            /* the colour of the time and the words */
-  --ss-panel: rgba(0, 0, 0, 0.7);                /* the box: the last number is how see-through it is, 0 to 1 */
-  --ss-corner: 0.95rem;                          /* how round the corners are: bigger is rounder, 0 is square */
+  --ss-text: #E8EEFF;                            /* the colour of the time and the words */
+  --ss-panel: rgba(10, 18, 46, 0.72);            /* the box: the last number is how see-through it is, 0 to 1 */
+  --ss-corner: 0;                                /* how round the corners are: bigger is rounder, 0 is square */
   --ss-sparkles: none;                           /* none for no sparkles, block to turn the drifting sparkles on */
-  --ss-sparkle-color: #ffffff;                   /* the sparkles' colour, when they are on */
+  --ss-sparkle-color: #89AFFF;                   /* the sparkles' colour, when they are on */
   --ss-sparkle-opacity: 0.84;                    /* how bright they get, 0 to 1 */
+  --ss-bar: 0.35rem;                             /* a stripe down the left of the box: 0 for none */
+  --ss-bar-color: #89AFFF;                       /* the stripe's colour */
+  --ss-sparkle-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E");/* the picture each sparkle is cut to */
   /* ---------------------------------------------------------- end of CUSTOMISE */
 }
 
@@ -33,7 +36,7 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
 #info-panel {
   border-radius: var(--ss-corner) !important;
   background: var(--ss-panel) !important;
-  box-shadow: none !important;
+  box-shadow: inset var(--ss-bar) 0 0 var(--ss-bar-color) !important;
   isolation: isolate;
 }
 #info-panel #info-panel-content-wrapper { color: var(--ss-text) !important; }
@@ -55,8 +58,8 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
   aspect-ratio: 1;
   pointer-events: none;
   background: var(--ss-sparkle-color);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: var(--ss-sparkle-shape) center / contain no-repeat;
+  mask: var(--ss-sparkle-shape) center / contain no-repeat;
   opacity: 0;
   animation: ss-drift 7s linear infinite;
 }

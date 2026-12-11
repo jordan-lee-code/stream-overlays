@@ -13,7 +13,7 @@
   --fill-from: #D9D9D9;
   --fill-to: #FFFFFF;
   --alarm: #D64545;
-  --font: "BioRhyme", "Georgia", serif;
+  --font: "Nunito", "Georgia", serif;
 
   /* Every value below is set from the editor Fields by widget.js. Sizes are
      percentages of the box's smaller side, so the whole card scales with the box. */
@@ -476,3 +476,8 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.rage-card.has-view .rage-track { display: none; }
+.rage-card .ov { --ov-accent: var(--fill-to, var(--accent)) !important; }
+.rage-card .ov svg { max-height: 44cqh; }

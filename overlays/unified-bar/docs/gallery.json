@@ -1,0 +1,93 @@
+{
+  "width": 960,
+  "height": 72,
+  "tileWidth": 640,
+  "fields": {
+    "animate": false,
+    "rotateSeconds": 600,
+    "urgentSeconds": 0,
+    "subsTarget": 300,
+    "subsStep": 0,
+    "slot3": "topbits"
+  },
+  "script": "se('hype-train',{phase:'ready',kickoff:{},stream:{trains:1,level:9},best:{level:9}});se('bar-music',{playing:false});cheer(2000,'dogstimarnold');gift(77);",
+  "pictures": [
+    {
+      "file": "default.png",
+      "width": 1920,
+      "height": 124,
+      "base": "scene",
+      "fields": {
+        "animate": false,
+        "rotateSeconds": 600,
+        "urgentSeconds": 0,
+        "subsTarget": 300,
+        "subsStep": 0,
+        "slot3": "topbits",
+        "themePreset": "midnight"
+      }
+    },
+    {
+      "file": "narrow.png",
+      "width": 1100,
+      "height": 100,
+      "base": "scene",
+      "fields": {
+        "animate": false,
+        "rotateSeconds": 600,
+        "urgentSeconds": 0,
+        "subsTarget": 300,
+        "subsStep": 0,
+        "slot3": "topbits",
+        "themePreset": "pastelpink",
+        "slot4": "clock"
+      }
+    },
+    {
+      "file": "column.png",
+      "width": 480,
+      "height": 600,
+      "base": "scene",
+      "fields": {
+        "animate": false,
+        "rotateSeconds": 600,
+        "urgentSeconds": 0,
+        "subsTarget": 300,
+        "subsStep": 0,
+        "slot3": "topbits",
+        "themePreset": "midnight",
+        "direction": "down"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "label": "as a column",
+      "fields": {
+        "direction": "down"
+      }
+    },
+    {
+      "label": "as a column, six parts, as tall as its cards",
+      "fields": {
+        "direction": "down",
+        "fillBox": false,
+        "slot4": "music",
+        "slot5": "clock",
+        "slot6": "message"
+      }
+    },
+    {
+      "label": "pills",
+      "fields": {
+        "view": "pills"
+      }
+    },
+    {
+      "label": "line",
+      "fields": {
+        "view": "line"
+      }
+    }
+  ]
+}

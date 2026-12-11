@@ -2,9 +2,19 @@
 
 A StreamElements custom widget for the things you keep telling people. One small panel takes turns showing your socials and your chat commands, one at a time: your Discord, your Twitch, `!lurk`, `!socials`, whatever you find yourself typing again and again. It fades from one to the next every few seconds, with a dot for each and a thin bar that fills while one stays.
 
-<p align="center"><img src="docs/default.png" alt="A rounded soft black panel with the small title Find me online, the word Discord large above discord.gg/yourinvite, four dots with the second lit, and a thin bar" width="420"></p>
+<p align="center"><img src="docs/default.png" alt="A rounded midnight blue panel with the small title Find me online, the word Discord large above discord.gg/yourinvite, four dots with the second lit, and a thin bar" width="420"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Up to twelve entries are written in the settings, and nothing else needs setting up.
+
+## Other layouts
+
+**How it's shown**, in the Look settings, rearranges the card. What it says and every command stay the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Side tab | The heading runs down a coloured tab on the left |
+| Sticky note | A yellow note held up with tape |
 
 ## Features
 
@@ -14,7 +24,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 - A card that keeps its size: every entry sits in the same space, so the panel is as tall as its tallest entry and never jumps as they take turns.
 - A way to arrive: fade, slide in, or straight away, with a dot for each entry and a bar that fills while one stays.
 - Steered from chat: `!panel next`, `prev`, `go 3`, `pause`, `resume`, `off` and `on`, for the moment you want to dwell on one, or hide the panel.
-- Gone when you want: `!panel off` hides the whole widget and leaves its box empty, and it stays off through a refresh.
+- Gone when you want: `!panel hide` hides the whole widget and leaves its box empty, and it stays off through a refresh.
 - Moderator control: the streamer, and by default moderators, can steer it. Viewers cannot.
 - Customisable: around 45 settings cover the entries, timing, sizes, shape, outline, colours, fonts and animation.
 - Tests and a dev harness: a local harness with a time machine and an automated test script.
@@ -55,17 +65,17 @@ A blank entry is skipped. Entries take turns in the order you wrote them, or shu
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!panel` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!panel show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
 | `!panel next` | Moves on now, and the entry's time starts again. |
-| `!panel prev` | Goes back one. |
-| `!panel go 3` | Jumps to the third entry as you wrote it. |
+| `!panel back` | Goes back one. |
+| `!panel show 3` | Jumps to the third entry as you wrote it. |
 | `!panel pause` | Holds on the entry showing, for as long as you like, even through a refresh. |
 | `!panel resume` | Lets it carry on. |
-| `!panel off` | Hides the whole panel. |
-| `!panel on` | Brings it back. |
+| `!panel hide` | Hides the whole panel. |
+| `!panel show` | Brings it back. |
 
 **Decorations.** Snowflakes behind the words, here in the Soft white preset.
 
@@ -73,16 +83,15 @@ The command word is a setting. Viewers can type the bare `!panel` to make the ti
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -181,7 +190,7 @@ The JavaScript is plain ES5, so it can be pasted straight into the StreamElement
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Stream Start Countdown Overlay](../start-countdown): a full-screen starting soon countdown you set from chat.
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.

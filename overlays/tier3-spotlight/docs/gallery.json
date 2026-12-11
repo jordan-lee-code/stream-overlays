@@ -1,0 +1,41 @@
+{
+  "width": 420,
+  "height": 190,
+  "fields": {
+    "animate": false,
+    "seconds": 600
+  },
+  "script": "se('tier3-roster',{people:[{name:'Mossy_Fern'},{name:'PipTheBrave',gift:true},{name:'Juniper'}]});",
+  "pictures": [
+    {
+      "file": "default.png",
+      "width": 420,
+      "height": 190,
+      "base": "scene",
+      "fields": {
+        "animate": false,
+        "seconds": 600
+      }
+    }
+  ],
+  "variants": [
+    {
+      "label": "marquee",
+      "fields": {
+        "view": "marquee"
+      }
+    },
+    {
+      "label": "medal",
+      "fields": {
+        "view": "medal"
+      }
+    },
+    {
+      "label": "lower",
+      "fields": {
+        "view": "lower"
+      }
+    }
+  ]
+}

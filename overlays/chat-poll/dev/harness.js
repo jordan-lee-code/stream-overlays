@@ -353,15 +353,15 @@
       '<div id="look-panel"></div>' +
       '<h2>Start a poll</h2>' +
       '<div class="row">' +
-        '<input id="poll-text" class="wide" type="text" value="!vote Truth A, Truth B, The lie">' +
+        '<input id="poll-text" class="wide" type="text" value="!poll start Truth A, Truth B, The lie">' +
       '</div>' +
       '<div class="row">' +
         '<button id="poll-start" class="go">Send as broadcaster</button>' +
-        '<button class="alt" data-poll="!vote 10s Quick A, Quick B">10s poll</button>' +
+        '<button class="alt" data-poll="!poll start 10s Quick A, Quick B">10s poll</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-poll="!vote Truth A, Truth B, The lie">3 options</button>' +
-        '<button class="alt" data-poll="!vote A, B, C, D, E, F">6 options</button>' +
+        '<button class="alt" data-poll="!poll start Truth A, Truth B, The lie">3 options</button>' +
+        '<button class="alt" data-poll="!poll start A, B, C, D, E, F">6 options</button>' +
       '</div>' +
       '<p class="hint">A leading <code>60s</code> sets the length for that poll. Options are ' +
       'comma-separated, two to eight of them, duplicates dropped.</p>' +
@@ -391,17 +391,17 @@
 
       '<h2>Running the poll</h2>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!vote extend 20">+20 seconds</button>' +
-        '<button class="alt" data-cmd="!vote end">End now</button>' +
+        '<button class="alt" data-cmd="!poll add 20">+20 seconds</button>' +
+        '<button class="alt" data-cmd="!poll end">End now</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!vote restart">Restart</button>' +
-        '<button class="alt" data-cmd="!vote cancel">Cancel</button>' +
-        '<button class="alt" data-cmd="!vote undo">Undo</button>' +
+        '<button class="alt" data-cmd="!poll restart">Restart</button>' +
+        '<button class="alt" data-cmd="!poll cancel">Cancel</button>' +
+        '<button class="alt" data-cmd="!poll undo">Undo</button>' +
       '</div>' +
       '<div class="row">' +
-        '<button class="alt" data-cmd="!vote results">Re-show result</button>' +
-        '<button class="alt" data-cmd="!vote hide">Hide</button>' +
+        '<button class="alt" data-cmd="!poll show results">Re-show result</button>' +
+        '<button class="alt" data-cmd="!poll hide">Hide</button>' +
       '</div>' +
       '<p class="hint">Undo walks backwards through everything: ending, cancelling, restarting, ' +
       'and a poll being replaced by a newer one. Press it a few times in a row and watch it ' +
@@ -409,8 +409,8 @@
 
       '<h2>Permissions</h2>' +
       '<div class="row">' +
-        '<button class="alt" id="try-viewer">Try !vote as a viewer</button>' +
-        '<button class="alt" id="try-mod">Try !vote as a mod</button>' +
+        '<button class="alt" id="try-viewer">Try !poll start as a viewer</button>' +
+        '<button class="alt" id="try-mod">Try !poll start as a mod</button>' +
       '</div>' +
       '<p class="hint">A viewer should be ignored. A mod should work, unless you set the widget ' +
       'to broadcaster-only below.</p>' +
@@ -444,10 +444,10 @@
     };
     document.getElementById("sim-stop").onclick = stopSim;
     document.getElementById("try-viewer").onclick = function () {
-      sendChat("!vote Sneaky A, Sneaky B", { nick: "Randomer" });
+      sendChat("!poll start Sneaky A, Sneaky B", { nick: "Randomer" });
     };
     document.getElementById("try-mod").onclick = function () {
-      sendChat("!vote Mod A, Mod B", { nick: "Marlow", mod: true });
+      sendChat("!poll start Mod A, Mod B", { nick: "Marlow", mod: true });
     };
 
     // A rush that is still running would bleed its votes into whatever comes

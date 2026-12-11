@@ -1,0 +1,26 @@
+{
+  "title": "Stream Goals",
+  "description": "Stream Goals counted by Stream Machine: subs, bits, tips and follows towards their goals.",
+  "category": "goals",
+  "base": "stream-goals",
+  "replay": true,
+  "keep": "stream",
+  "force": {
+    "resetMode": "manual"
+  },
+  "without": [
+    "resetMode",
+    "gapHours",
+    "targetSubs",
+    "raiseSubs",
+    "growthSubs",
+    "targetBits",
+    "raiseBits",
+    "growthBits"
+  ],
+  "corrections": {
+    "bits": "set bits",
+    "subs": "set subs"
+  },
+  "goals": true
+}

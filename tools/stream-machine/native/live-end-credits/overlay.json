@@ -1,0 +1,10 @@
+{
+  "title": "End Credits",
+  "description": "End Credits counted by Stream Machine, with everyone from the whole stream.",
+  "category": "start-end",
+  "base": "end-credits",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

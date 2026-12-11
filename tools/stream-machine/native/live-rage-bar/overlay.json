@@ -1,0 +1,10 @@
+{
+  "title": "Rage Bar",
+  "description": "The Rage Bar counted by Stream Machine.",
+  "category": "goals",
+  "base": "rage-bar",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

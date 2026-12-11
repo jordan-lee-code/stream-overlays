@@ -28,14 +28,14 @@ function asection(title) { later = later.then(() => console.log("\n[" + title + 
 
 console.log("\n[the table]");
 test("there are twenty-two presets with unique keys and labels", () => {
-  assert.strictEqual(K.PRESETS.length, 23);
-  assert.strictEqual(new Set(K.PRESETS.map(x => x.key)).size, 23);
-  assert.strictEqual(new Set(K.PRESETS.map(x => x.label)).size, 23);
+  assert.strictEqual(K.PRESETS.length, 22);
+  assert.strictEqual(new Set(K.PRESETS.map(x => x.key)).size, 22);
+  assert.strictEqual(new Set(K.PRESETS.map(x => x.label)).size, 22);
 });
-test("Soft black is first and the default", () => assert.strictEqual(K.PRESETS[0].key, "glass"));
+test("Midnight blue is first and the default", () => assert.strictEqual(K.PRESETS[0].key, "midnight"));
 test("the dropdown lists every preset and ends with Custom", () => {
   const keys = Object.keys(K.options());
-  assert.strictEqual(keys.length, 24);
+  assert.strictEqual(keys.length, 23);
   assert.strictEqual(keys[keys.length - 1], "custom");
 });
 test("every preset has eight option colours and a font", () => K.PRESETS.forEach(x => {
@@ -202,7 +202,7 @@ asection("the website");
       assert.ok(page.indexOf('href="' + n + '/dev/"') !== -1, n + " is not mentioned");
       if (word && section) assert.ok(section.indexOf("Command word: <code>" + word + "</code>") !== -1, n + " does not name " + word + " as its command word");
     });
-    ["!lie</code>", "!lierefresh</code>", "!brb meeting 30m", "!brb custom", "!spin ask What", "!chatfeed hide NoisyBot"].forEach(c => assert.ok(page.indexOf("<code>" + c) !== -1, c + " is missing"));
+    ["!lie next</code>", "!lie reload</code>", "!brb start meeting 30m", "!brb start custom", "!wheel ask What", "!chatfeed hide NoisyBot"].forEach(c => assert.ok(page.indexOf("<code>" + c) !== -1, c + " is missing"));
     assert.ok(page.indexOf("href=\"#meetings\"") === -1 && page.indexOf("server/README.md") === -1, "a link into a README would lead nowhere");
   });
   atest("command tables are read from a README, once each, with who can use them", () => {
@@ -317,15 +317,50 @@ asection("the website");
     assert.ok(page.indexOf("<img src=x") === -1 && page.indexOf("<h1>The Bot</h1>") !== -1 && page.indexOf("<h2>Start</h2>") !== -1, "the page is wrong or let markup through");
     assert.ok(fs.readFileSync(path.join(out, "index.html"), "utf8").indexOf("A &lt;b&gt;bot&lt;/b&gt;") !== -1, "the card did not escape the description");
   });
+  atest("a tool that serves the overlays takes their widget files in its zip, and nothing else of theirs", () => {
+    const fake = fs.mkdtempSync(path.join(os.tmpdir(), "server-root-"));
+    const dir = path.join(fake, "tools", "host"), one = path.join(fake, "overlays", "thing");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(path.join(one, "widget"), { recursive: true });
+    fs.mkdirSync(path.join(one, "test"));
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ tool: { title: "Host", zip: "host.zip", unzipsTo: "host", overlays: true } }));
+    fs.writeFileSync(path.join(dir, ".gitignore"), "overlays/\n");
+    fs.writeFileSync(path.join(one, "package.json"), JSON.stringify({ description: "A StreamElements custom widget that shows a thing.", category: "info", repository: "SOMEWHERE" }));
+    fs.writeFileSync(path.join(one, "README.md"), "# The Thing Overlay\n");
+    fs.writeFileSync(path.join(one, "widget", "fields.json"), "{}");
+    fs.writeFileSync(path.join(one, "test", "test-widget.js"), "TESTFILE");
+    fs.mkdirSync(path.join(fake, "kit", "shared"), { recursive: true });
+    fs.writeFileSync(path.join(fake, "kit", "shared", "design-panel.js"), "DESIGNCODE");
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), "server-out-"));
+    site.build(out, fake);
+    const zipped = fs.readFileSync(path.join(out, "tools", "host", "host.zip")).toString("latin1");
+    assert.ok(zipped.indexOf("host/overlays/thing/widget/fields.json") !== -1, "the widget is missing");
+    assert.ok(zipped.indexOf('{"title":"The Thing","description":"Shows a thing.","category":"info"}') !== -1, "the words about it are wrong");
+    assert.ok(zipped.indexOf("TESTFILE") === -1 && zipped.indexOf("SOMEWHERE") === -1, "more than the widget went in");
+    assert.ok(zipped.indexOf("host/overlays/design-panel.js") !== -1 && zipped.indexOf("DESIGNCODE") !== -1, "the code that reads themes is missing");
+  });
+  atest("Stream Machine's download holds everything it runs on, and says what that is", () => {
+    const tool = site.describeTool(repoRoot, "stream-machine");
+    const entries = site.toolEntries(tool), names = entries.map(e => e.name);
+    ["launcher.py", "selfupdate.py", "VERSION", "LICENSE", "FILES.txt", "songbot/song_requests.py", "songbot/updater.py", "songbot/local_player.py", "overlays/design-panel.js", "overlays/sub-goals/widget/widget.js"]
+      .forEach(f => assert.ok(names.indexOf("stream-machine/" + f) !== -1, f + " is missing"));
+    assert.ok(!names.some(n => /\/(data|test|release|updates)\/|__pycache__/.test(n)), "something that should stay behind went in");
+    const listed = entries.filter(e => e.name === "stream-machine/FILES.txt")[0].data.toString().trim().split("\n");
+    assert.deepStrictEqual(listed.sort(), names.map(n => n.slice("stream-machine/".length)).sort());
+  });
   atest("nothing the website serves links back to where its code is kept", () => {
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).reduce((all, e) => all.concat(e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]), []);
     // One exception, on purpose: the song request app updates itself from this repository's releases, so its updater.py, which is
     // inside the app's download, has to hold that address. It is the three lines below and nothing else, and it is a web address the
     // app contacts, not a link anyone is sent to. Anything more than that, anywhere, still fails.
     const UPDATER = ['REPO = "jordan-lee-code/stream-overlays"', "https://api.github.com/repos/{REPO}/releases?per_page=30", "https://github.com/{REPO}/releases/download/"];
+    // And one more of the same kind: Stream Machine downloads its speech engine, which is another project's, from that
+    // project's releases when someone asks for the natural voices. Exactly this line, and nothing of ours.
+    const ENGINE = ['RELEASES = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"',
+      'RELEASES = "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/"'];     // and FFmpeg, likewise
     walk(outDir).filter(f => !/\.png$/.test(f)).forEach(f => {
       let text = fs.readFileSync(f, "utf8");
-      if (/tools[\\/]song-requests[\\/].*\.zip$/.test(f)) UPDATER.forEach(line => { text = text.split(line).join(""); });
+      if (/tools[\\/](song-requests|stream-machine)[\\/].*\.zip$/.test(f)) UPDATER.concat(ENGINE).forEach(line => { text = text.split(line).join(""); });
       assert.ok(!/github\.(com|io)|jordan-lee-code/i.test(text), path.relative(outDir, f) + " links to the code");
     });
   });
@@ -759,8 +794,8 @@ test("sync brings a repo in line, keeps the code around the table, and a second 
   sync(dir);
   const widget = fs.readFileSync(path.join(dir, "widget/widget.js"), "utf8");
   assert.ok(widget.indexOf("faegreen:") !== -1 && widget.indexOf("var after = 1;") !== -1 && widget.indexOf("old: 1") === -1);
-  assert.strictEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "widget/fields.json"), "utf8")).themePreset.options).length, 24);
-  assert.ok(fs.readFileSync(path.join(dir, "test/test-widget.js"), "utf8").indexOf("=== 24") !== -1);
+  assert.strictEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(dir, "widget/fields.json"), "utf8")).themePreset.options).length, 23);
+  assert.ok(fs.readFileSync(path.join(dir, "test/test-widget.js"), "utf8").indexOf("=== 23") !== -1);
   assert.strictEqual(fs.readFileSync(path.join(dir, "test/mock.js"), "utf8"), fs.readFileSync(path.join(__dirname, "../shared/mock.js"), "utf8"));
   assert.strictEqual(fs.readFileSync(path.join(dir, "test/clock.js"), "utf8"), fs.readFileSync(path.join(__dirname, "../shared/clock.js"), "utf8"));
   assert.deepStrictEqual(sync(dir, { check: true }).changes, []);
@@ -867,13 +902,16 @@ asection("Mix It Up");
     assert.strictEqual(fs.readFileSync(path.join(outDir2, "mixitup.js"), "utf8"), fs.readFileSync(path.join(__dirname, "../shared/mixitup.js"), "utf8"));
   });
   atest("no overlay uses anything from StreamElements that the adapter does not provide", () => {
+    // Neither StreamElements nor Mix It Up knows of Hype Trains, who is subscribed or what is playing. These are what Stream
+    // Machine tells the overlays that show them, and their READMEs say what needs it.
+    const fromStreamMachine = { "hype-train": ["hype-train"], "tier3-spotlight": ["tier3-roster"], "unified-bar": ["hype-train", "tier3-roster", "bar-music", "bar-queue", "goal-feed", "goal-bits"], "spot-the-lie": ["lie-state"], "transitions": ["stream-stop"] };
     const provided = ["message", "subscriber-latest", "cheer-latest", "tip-latest", "follower-latest", "raid-latest", "widget-button", "redemption-latest"];
     names.forEach(n => {
       const src = fs.readFileSync(path.join(repoRoot, "overlays", n, "widget", "widget.js"), "utf8");
       (src.match(/SE_API\.[a-zA-Z]+/g) || []).forEach(x => assert.ok(x === "SE_API.store", n + " uses " + x + " which Mix It Up has no equivalent for"));
       (src.match(/\b(?:d|obj)\.detail\.[a-zA-Z]+/g) || []).forEach(x => assert.ok(/(fieldData|listener|event|channel)$/.test(x), n + " reads " + x + " from what StreamElements sends"));
       (src.match(/listener === "([a-z:-]+)"/g) || []).concat(src.match(/case "([a-z:-]+-latest)"/g) || []).forEach(x => {
-        const l = /"([^"]+)"/.exec(x)[1]; assert.ok(provided.indexOf(l) !== -1, n + " listens for " + l);
+        const l = /"([^"]+)"/.exec(x)[1]; assert.ok(provided.indexOf(l) !== -1 || (fromStreamMachine[n] || []).indexOf(l) !== -1, n + " listens for " + l);
       });
     });
   });

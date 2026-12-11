@@ -2,9 +2,19 @@
 
 A StreamElements custom widget that keeps leaderboards for your top gifters, cheerers and tippers, and rotates through them on stream. People like seeing their name on one.
 
-<p align="center"><img src="docs/default.png" alt="A soft black rounded card titled Top gifters with five names and their gift totals" width="340"></p>
+<p align="center"><img src="docs/default.png" alt="A midnight blue rounded card titled Top gifters with five names and their gift totals" width="340"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Totals are kept per person across streams until you reset them.
+
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Podium for the top three | First, second and third on steps |
+| Race lanes | Names that slide past one another as they overtake |
 
 ## Features
 
@@ -40,16 +50,15 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -93,7 +102,7 @@ Names are matched ignoring case. Anonymous gifters and cheerers are left out unl
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!leaderboard` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!leaderboard show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
@@ -102,7 +111,7 @@ The command word is a setting. Viewers can type the bare `!leaderboard` to make 
 | `!leaderboard reset` | Clears every board. |
 | `!leaderboard reset bits` | Clears one board. |
 | `!leaderboard show tips` | Pins one board, so it stops rotating. |
-| `!leaderboard rotate` | Starts rotating again. |
+| `!leaderboard resume` | Starts rotating again. |
 
 ## Rotating
 
@@ -179,13 +188,13 @@ The widget uses the StreamElements events `onWidgetLoad` and `onEventReceived` w
 
 Totals are kept until you reset them, so a board covers every stream since then. Use `!leaderboard reset` at the start of a subathon or a month if you want a fresh one.
 
-A StreamElements widget can read chat but cannot write to it, so `!leaderboard` makes the title pop instead of replying.
+A StreamElements widget can read chat but cannot write to it, so `!leaderboard show` makes the title pop instead of replying.
 
 The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

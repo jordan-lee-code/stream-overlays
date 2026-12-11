@@ -147,7 +147,7 @@ function skip() {
 function stepAlong() {
   const state = readState();
   const row = findRow(state.current);
-  if (!row) return "That is everyone in the running order. !liereset starts again.";
+  if (!row) return "That is everyone in the running order. !lie reset starts again.";
 
   if (state.stage === 0) {
     move(state, { current: row.number, stage: 1, shown: { number: row.number, who: row.username, answers: answersOf(row) } }, { number: row.number, part: "who" });
@@ -182,7 +182,15 @@ async function pullFromSource() {
   return "Pulled a fresh running order: " + rows.length + " people." + partly();
 }
 
+// The actions as chat writes them after !lie, which a chatbot passes on as say=. Their meaning differs from q=, where "next"
+// has always meant skip, so they have a name of their own and q= is left as it was.
+const SAID = { next: "step", skip: "skip", back: "back", reset: "reset", reload: "refresh" };
+
 function readQuery(params) {
+  if (params.get("say") !== null) {
+    const said = String(params.get("say")).trim().toLowerCase();
+    return { number: 0, what: Object.prototype.hasOwnProperty.call(SAID, said) ? SAID[said] : "unknown" };
+  }
   const text = ["q", "n", "what", "a"].map((k) => params.get(k)).filter((v) => v !== null).join(" ").toLowerCase();
   const number = (text.match(/\d+/) || [])[0];
   let what = "both";
@@ -223,6 +231,7 @@ async function answer(params) {
   if (asked.what === "step") return stepAlong();
   if (asked.what === "back") return goBack();
   if (asked.what === "skip") return skip();
+  if (asked.what === "unknown") return "Try !lie next, !lie skip, !lie back, !lie reset or !lie reload.";
 
   // Looking one up by number replies in chat and leaves both the round and the overlay where they are.
   const number = asked.number || readState().current;

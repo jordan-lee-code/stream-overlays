@@ -115,9 +115,9 @@
       "hint": "Sent as the broadcaster.",
       "buttons": [
         {
-          "label": "!activity",
+          "label": "!activity show",
           "kind": "chat",
-          "text": "!activity"
+          "text": "!activity show"
         },
         {
           "label": "!activity clear",

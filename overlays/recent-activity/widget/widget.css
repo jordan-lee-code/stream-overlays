@@ -32,7 +32,7 @@
   --w-accent: #FFFFFF;
   --w-track: #444444;
   --w-alarm: #D64545;
-  --w-font: "BioRhyme", Georgia, serif;
+  --w-font: "Nunito", system-ui, sans-serif;
   --w-radius: 24px;
   --w-inset: max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
   --w-pad: 0.5;
@@ -228,3 +228,10 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#ac-app.v-timeline .ac-list {border-left:.18em solid var(--w-accent);margin-left:.6em!important;padding-left:.9em!important}
+#ac-app.v-timeline .ac-row {position:relative}
+#ac-app.v-timeline .ac-row::before {content:'';position:absolute;left:-1.28em;top:50%;width:.55em;height:.55em;margin-top:-.28em;border-radius:50%;background:var(--w-accent)}
+#ac-app.v-chips .ac-list {display:flex!important;flex-wrap:wrap;gap:.35em;justify-content:center}
+#ac-app.v-chips .ac-row {width:auto!important;border-radius:999px!important;padding:.2em .8em!important;background:rgba(127,127,127,.3);margin:0!important;zoom:.85}

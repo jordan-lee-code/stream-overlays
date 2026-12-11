@@ -42,7 +42,7 @@
   --sa-text: #FFFFFF;
   --sa-accent: #FFFFFF;
   --sa-alarm: #D64545;
-  --sa-font: "BioRhyme", Georgia, serif;
+  --sa-font: "Nunito", system-ui, sans-serif;
   --sa-radius: 24px;
   --sa-pad: 0.12em;
   --sa-clock-size: 15cqw;
@@ -242,3 +242,8 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* A picture takes the place of these while one is showing. */
+.subathon-app.has-view .subathon-clock { display: none; }
+.subathon-app .ov svg { max-height: 34vh; }
+.subathon-app .ov { width: 92%; margin: 0 auto; }

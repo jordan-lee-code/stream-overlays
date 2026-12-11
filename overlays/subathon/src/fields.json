@@ -1,4 +1,5 @@
 {
+  "tmView": {"type": "dropdown", "label": "How it's shown", "value": "standard", "group": "Clock: Look", "options": {"standard": "As it is now", "flip": "Flip clock", "hourglass": "Hourglass", "candle": "Burning candle"}},
   "tmCommand": {
     "type": "text",
     "label": "Command word",

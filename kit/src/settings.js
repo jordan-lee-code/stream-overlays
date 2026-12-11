@@ -11,7 +11,7 @@ const STANDARD = {
   whoCanManage: { type: "dropdown" },
   title: { type: "text" },
   showTitle: { type: "checkbox" },
-  themePreset: { type: "dropdown", value: "glass" },
+  themePreset: { type: "dropdown", value: "midnight" },
   fontFamily: { type: "googleFont" },
   weight: { type: "number" },
   radius: { type: "number" },

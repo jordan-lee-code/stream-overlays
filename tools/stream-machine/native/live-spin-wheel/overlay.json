@@ -1,0 +1,10 @@
+{
+  "title": "Spin Wheel",
+  "description": "The Spin Wheel counted by Stream Machine, entries and winners and all.",
+  "category": "chat",
+  "base": "spin-wheel",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

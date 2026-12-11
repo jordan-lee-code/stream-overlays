@@ -2,9 +2,18 @@
 
 A StreamElements custom widget that keeps a running squat count, driven by gifted sub bombs. For every whole block of gifted subs (5 by default) it adds a block of squats (5 by default), and the streamer or a moderator can adjust it from chat.
 
-<p align="center"><img src="docs/default.png" alt="A soft black rounded sticker showing the number 15 and the caption squats" width="340"></p>
+<p align="center"><img src="docs/default.png" alt="A midnight blue rounded sticker showing the number 15 and the caption squats" width="340"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install.
+
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| A little squatting figure | A figure who squats each time the count changes |
 
 ## Features
 
@@ -13,7 +22,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 - Chat control: adjust, set, reset, lock and unlock the count from chat, for the broadcaster or moderators.
 - A lock for the workout: stop new gifts adding to the pile while squats are being done, while manual changes keep working.
 - Scales to its box: the number fills whatever size you draw the widget in StreamElements.
-- A shared look: the default is a see-through black panel with white text in BioRhyme, the same as the other overlays in this set.
+- A shared look: the default is a see-through midnight blue panel with pale text in Nunito, the same as the other overlays in this set.
 - Customisable: around 60 settings cover the shape, spacing, outline, shadows, tilt, sizes, weights and colours of every part of the sticker, the floating text, sounds and animation.
 - Counting options: carry leftover subs between gifts, count single gifts, new subs and resubs, and cap the count.
 - Sounds: optional sounds when a gift adds squats and when the count is locked or unlocked.
@@ -28,7 +37,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 <p><img src="docs/locked.png" alt="The sticker with a small padlock in its corner" width="340"></p>
 
-**Your own look.** Every part is a setting. This one uses custom colours, an outline, rounder corners, a tilt, a lighter caption and a tail. You can also pick any of the twenty-three [style presets](#style-presets) with one setting.
+**Your own look.** Every part is a setting. This one uses custom colours, an outline, rounder corners, a tilt, a lighter caption and a tail. You can also pick any of the twenty-two [style presets](#style-presets) with one setting.
 
 <p><img src="docs/custom.png" alt="A pink sticker with a light outline, a tilt and the caption squats today" width="340"></p>
 
@@ -38,16 +47,15 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -102,19 +110,19 @@ Every command word is configurable. The defaults are:
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `!squats` | anyone | Gives the sticker a small pop. It is always on screen. |
-| `!squats -5` | broadcaster, mods | Takes 5 off. |
-| `!squats +5` or `!squats 5` | broadcaster, mods | Adds 5. |
-| `!squats set 30` or `!squats =30` | broadcaster, mods | Sets the count to an exact number. |
+| `!squats show` | anyone | Gives the sticker a small pop. It is always on screen. |
+| `!squats subtract 5` | broadcaster, mods | Takes 5 off. |
+| `!squats add 5` or `!squats add 5` | broadcaster, mods | Adds 5. |
+| `!squats set 30` or `!squats set 30` | broadcaster, mods | Sets the count to an exact number. |
 | `!squats reset` | broadcaster, mods | Puts the count back to zero. |
 | `!squats lock` | broadcaster, mods | Stops gifted subs adding to the count. |
 | `!squats unlock` | broadcaster, mods | Lets gifted subs count again. |
 
-Any whole number works after `!squats`. Whether moderators can adjust, lock and reset, or only the broadcaster, is a setting.
+Any whole number works after `add`, `subtract` or `set`. Whether moderators can adjust, lock and reset, or only the broadcaster, is a setting.
 
 ## Locking the count
 
-While locked, gifted subs add nothing and a small padlock appears on the sticker. Everything done by hand keeps working: `!squats -5` takes squats off as they are completed, `!squats set 20` corrects the number, and `!squats reset` clears it. `!squats unlock` lets the pile grow again. The lock is saved with the count, and the padlock can be hidden in the Look group while the lock still holds.
+While locked, gifted subs add nothing and a small padlock appears on the sticker. Everything done by hand keeps working: `!squats subtract 5` takes squats off as they are completed, `!squats set 20` corrects the number, and `!squats reset` clears it. `!squats unlock` lets the pile grow again. The lock is saved with the count, and the padlock can be hidden in the Look group while the lock still holds.
 
 ## Configuration
 
@@ -127,7 +135,7 @@ Every setting has a plain label in StreamElements, grouped as follows.
 | Look | A caption under the number, the floating `+N` (its prefix, suffix and how long it stays), the padlock, and the tail. |
 | Sticker | The size of the number, caption and floating text, corner roundness, padding, the gap between number and caption, tilt, an outer frame, an outline and shadows. |
 | Text | The boldness of the number, caption and floating text, and the caption's opacity and letter spacing. |
-| Look and Custom colours | One of the twenty-three shared style presets (Soft black by default) or Custom colours and font, with separate colours for the box, number, caption, outline, padlock and floating text, and an opacity for the box. A checkbox in Custom colours also lets the Panel opacity apply to any preset, not only Custom. |
+| Look and Custom colours | One of the twenty-two shared style presets (Midnight blue by default) or Custom colours and font, with separate colours for the box, number, caption, outline, padlock and floating text, and an opacity for the box. A checkbox in Custom colours also lets the Panel opacity apply to any preset, not only Custom. |
 | Decorations | The shape, where they go, how many, how big, how solid (the Decoration opacity, which is its own setting and not the panel's, and 1 is fully solid), their colour, and how they move. |
 | Animation | One switch for all animation, how far the sticker swells when the count changes, and how long that takes. |
 | Sounds | A sound and volume for a gift adding squats, for locking and for unlocking, plus a master mute. |
@@ -141,7 +149,7 @@ The full list, with defaults, is in [`widget/fields.json`](widget/fields.json). 
 
 ## Chat replies and reminders
 
-A StreamElements widget can read chat but cannot write to it, so `!squats` only shows a pop on the sticker, with no reply. If you would like chat to see the number, add a StreamElements **chatbot command** with the same name that reads it out.
+A StreamElements widget can read chat but cannot write to it, so `!squats show` only shows a pop on the sticker, with no reply. If you would like chat to see the number, add a StreamElements **chatbot command** with the same name that reads it out.
 
 A recurring reminder such as "It's time for 20 squats!" also comes from the chatbot, as a **Timer** under Chatbot, Timers, with an interval of 60 minutes. A Timer fires on an interval from when the bot is active, so it lands roughly every hour of stream, not on the clock hour.
 
@@ -194,7 +202,7 @@ The JavaScript is plain ES5, so it can be pasted straight into the StreamElement
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

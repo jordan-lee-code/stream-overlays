@@ -1,14 +1,25 @@
 # Stream Start Countdown Overlay
 
-A StreamElements custom widget for the minutes before you go live. Type `!countdown 10m`, or `!countdown at 20:30`, and a big clock counts down on a "Starting soon" screen with a bar that fills as it goes, the time you start, and a few friendly lines that take turns underneath. When it reaches zero the headline changes to "We're live!" and stays until you clear it.
+A StreamElements custom widget for the minutes before you go live. Type `!countdown start 10m`, or `!countdown start at 20:30`, and a big clock counts down on a "Starting soon" screen with a bar that fills as it goes, the time you start, and a few friendly lines that take turns underneath. When it reaches zero the headline changes to "We're live!" and stays until you clear it.
 
 <p align="center"><img src="docs/default.png" alt="A full-screen starting soon card with a large clock reading 04:32, a bar, the words Starting at 20:00 and a friendly line underneath, in a white frame" width="640"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. It is designed around a full 1920 by 1080 scene, and it stretches to any box you draw for it.
 
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Flip clock | Cards that flip as the time changes |
+| Hourglass | Sand running down, with the time underneath |
+| Burning candle | A candle that burns lower, with the time underneath |
+
 ## Features
 
-- Set from chat: `!countdown 10m`, or a time of day with `!countdown at 20:30` or `at 8pm`.
+- Set from chat: `!countdown start 10m`, or a time of day with `!countdown start at 20:30` or `at 8pm`.
 - Made for a full screen, and happy in any box: every size is a share of the box's width at 16 by 9, or of its height if the box is short for its width, so it never runs off the edge in a square, a tall strip or a small window.
 - A clock, a bar and the start time: the clock counts down, the bar fills, and "Starting at 20:00" says when, on a 24-hour or 12-hour clock.
 - Lines that take turns: "Grab a drink and get comfy", "Say hi in chat", or whatever you like, changing every few seconds.
@@ -52,16 +63,16 @@ The widget reads Twitch chat through StreamElements, so it works as soon as it i
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!countdown` to make the headline pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!countdown show` to make the headline pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
-| `!countdown 10m` | Starts a countdown that ends in ten minutes. |
-| `!countdown at 20:30` | Starts one that ends at the next 20:30 on the computer running the overlay. `8pm` and `8:30 pm` work too. |
+| `!countdown start 10m` | Starts a countdown that ends in ten minutes. |
+| `!countdown start at 20:30` | Starts one that ends at the next 20:30 on the computer running the overlay. `8pm` and `8:30 pm` work too. |
 | `!countdown start` | Starts one of the default length. `start 15m` gives its own length. |
 | `!countdown add 5m` | Pushes the start back by five minutes. Adding to a countdown that is not running starts one. |
-| `!countdown less 2m` | Brings the start forward by two minutes. |
-| `!countdown live` | Goes live now. `now` does the same. |
+| `!countdown subtract 2m` | Brings the start forward by two minutes. |
+| `!countdown end` | Goes live now. `now` does the same. |
 | `!countdown stop` | Clears the countdown and goes back to the headline. `clear` does the same. |
 
 **Writing a length of time.** `90s`, `10m`, `1h30m`, `1d`, `1.5h`, `1:30:00` (hours, minutes, seconds), `5:00` (minutes and seconds), or a bare number, which is minutes. A countdown can be set up to two days ahead.
@@ -84,16 +95,15 @@ Under the clock, a line from your list takes its turn every few seconds, fading 
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -199,7 +209,7 @@ The JavaScript is plain ES5, so it can be pasted straight into the StreamElement
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Rotating Panel Overlay](../rotating-panel): socials and chat commands that take turns on one panel.
 - [Reminder Overlay](../reminder): reminders you set from chat, which stay on screen until cleared.

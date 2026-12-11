@@ -15,15 +15,22 @@ html {
   --ss-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --ss-weight: 700;                              /* the words: 400 is regular, 700 bold, 800 extra bold */
   --ss-heading-weight: 800;                      /* the headings */
-  --ss-text: #ffffff;                            /* the colour of the words */
-  --ss-panel: rgba(0, 0, 0, 0.7);                /* the two boxes: the last number is how see-through they are, 0 to 1 */
-  --ss-accent: #ffffff;                          /* the ring round the backlog numbers, and the task boxes */
-  --ss-line: #444444;                            /* the line under each heading */
-  --ss-corner: calc((100vw - 16px) * 0.0275);    /* how round the corners are: bigger is rounder, 0 is square */
+  --ss-text: #E8EEFF;                            /* the colour of the words */
+  --ss-panel: rgba(10, 18, 46, 0.72);            /* the two boxes: the last number is how see-through they are, 0 to 1 */
+  --ss-accent: #89AFFF;                          /* the ring round the backlog numbers, and the task boxes */
+  --ss-line: rgba(127, 168, 255, 0.22);          /* the line under each heading */
+  --ss-corner: 0;                                /* how round the corners are: bigger is rounder, 0 is square */
   --ss-letter-spacing: 0.04em;                   /* the space between the letters of a heading */
   --ss-sparkles: none;                           /* none for no sparkles, block to turn the drifting sparkles on */
-  --ss-sparkle-color: #ffffff;                   /* the sparkles' colour, when they are on */
+  --ss-sparkle-color: #89AFFF;                   /* the sparkles' colour, when they are on */
   --ss-sparkle-opacity: 0.84;                    /* how bright they get, 0 to 1 */
+  --ss-bar: 0.35rem;                             /* a stripe down the left of the box: 0 for none */
+  --ss-bar-color: #89AFFF;                       /* the stripe's colour */
+  --ss-heading-band: rgba(137, 175, 255, 0.18);  /* a block of colour behind a heading: transparent for none */
+  --ss-underline: 0;                             /* how thick the line under a heading is: 0 for none */
+  --ss-heading-case: uppercase;                  /* uppercase, lowercase, capitalize or inherit */
+  --ss-ring-corner: 0;                           /* the backlog numbers: 50% is a circle, 0 is square */
+  --ss-sparkle-shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3C/svg%3E");/* the picture each sparkle is cut to */
   /* ---------------------------------------------------------- end of CUSTOMISE */
 
   /* Super Sweet Bot's own settings, filled in from the ones above. */
@@ -34,8 +41,8 @@ html {
   --headline-shadow-color: transparent !important;
   --project-box-color: var(--ss-accent) !important;
   --backlog-circle-color: transparent !important;
-  --backlog-empty-circle-color: rgba(255, 255, 255, 0.18) !important;
-  --task-row-flash-color: rgba(255, 255, 255, 0.35) !important;
+  --backlog-empty-circle-color: var(--ss-line) !important;
+  --task-row-flash-color: var(--ss-line) !important;
   --task-row-flash-filter: none !important;
   --corner-radius: var(--ss-corner) !important;
 }
@@ -45,12 +52,13 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
 #main-container, #main-container *:not(.sparkle) { font-family: var(--ss-font) !important; }
 
 /* The two panels */
-#main-container .panel { background: var(--ss-panel) !important; box-shadow: none !important; isolation: isolate; }
+#main-container .panel { background: var(--ss-panel) !important; box-shadow: inset var(--ss-bar) 0 0 var(--ss-bar-color) !important; isolation: isolate; }
 .panel .effects-overlay { box-shadow: none !important; }
 
 /* Headings */
 #main-container h1 {
-  background: transparent !important;
+  background: var(--ss-heading-band) !important;
+  text-transform: var(--ss-heading-case);
   box-shadow: none !important;
   font-size: calc(var(--font-size) * 1.05) !important;
   font-weight: var(--ss-heading-weight) !important;
@@ -63,7 +71,7 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
   left: 1.1rem;
   right: 1.1rem;
   bottom: 0.1rem;
-  height: 0.2rem;
+  height: var(--ss-underline);
   border-radius: 999px;
   background: var(--ss-line);
 }
@@ -74,6 +82,7 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
 #main-container .task-row .task-row-content .mono.bl {
   box-sizing: border-box;
   border: 0.12rem solid var(--ss-accent);
+  border-radius: var(--ss-ring-corner) !important;
   font-size: 0.8rem;
   line-height: 1.36rem;
   font-weight: var(--ss-heading-weight);
@@ -101,8 +110,8 @@ body { background: rgba(0, 0, 0, 0) !important; margin: 0 !important; overflow: 
   aspect-ratio: 1;
   pointer-events: none;
   background: var(--ss-sparkle-color);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: var(--ss-sparkle-shape) center / contain no-repeat;
+  mask: var(--ss-sparkle-shape) center / contain no-repeat;
   opacity: 0;
   animation: ss-drift 7s linear infinite;
 }

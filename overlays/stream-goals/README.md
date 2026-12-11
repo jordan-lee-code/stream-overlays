@@ -2,9 +2,21 @@
 
 A StreamElements custom widget that shows this stream's goals, such as 50 new subs and 5,000 bits, with a bar for each. It starts again by itself for every new stream, so you never have to remember to reset it, and when a goal is reached it can raise itself to a stretch goal.
 
-<p align="center"><img src="docs/default.png" alt="A soft black rounded card titled Stream goals with a sub goal at 37 of 50, a bits goal at 3,200 of 5,000 and a tip goal named new pc at $1,250 of $5,000, each with a bar" width="380"></p>
+<p align="center"><img src="docs/default.png" alt="A midnight blue rounded card titled Stream goals with a sub goal at 37 of 50, a bits goal at 3,200 of 5,000 and a tip goal named new pc at $1,250 of $5,000, each with a bar" width="380"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. For named goals that unlock rewards, such as "15 subs unlocks chat confessions", see the [Sub Goals Overlay](../sub-goals).
+
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Rings | A ring that closes as each goal fills |
+| Upright bars | A bar for each goal, filling upward |
+| Jars of coins | A jar for each goal |
+| Rockets to the moon | A rocket that climbs as the goal fills |
 
 ## Features
 
@@ -40,16 +52,15 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -104,7 +115,7 @@ Each goal has a **raise** amount. When the goal is reached it shows the reached 
 
 ## Chat commands
 
-The command word is a setting. Viewers can type the bare `!goals` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. Viewers can type `!goals show` to make the title pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
@@ -113,7 +124,7 @@ The command word is a setting. Viewers can type the bare `!goals` to make the ti
 | `!goals add tips 5.50` | Adds money to the tip goal. |
 | `!goals reset` | Starts every goal again. |
 | `!goals pause` and `!goals resume` | Stops and starts counting, for example before you go live. |
-| `!goals snapshot` and `!goals snapshot hide` | Shows, or hides, a snapshot for troubleshooting (see [Troubleshooting with a snapshot](#troubleshooting-with-a-snapshot)). |
+| `!goals show snapshot` and `!goals hide snapshot` | Shows, or hides, a snapshot for troubleshooting (see [Troubleshooting with a snapshot](#troubleshooting-with-a-snapshot)). |
 
 An amount is a number: `500`, `5.50` or `5,50`. For tips it can also have a currency sign in front or behind, such as `$5`, or the symbol you set for tips, such as `5 kr`. Anything else is refused and changes nothing, and is never guessed at. That includes `1,250` (a comma could mean a thousands separator or a decimal, and a wrong guess would add the wrong number), `1e3` and `1k`.
 
@@ -209,7 +220,7 @@ The harness must be served over http (opening it as a file will not work), and f
 
 When something looks wrong on stream, you can bring it into the dev page exactly as it was, settings, counts and time included, so it can be looked at calmly and tried again.
 
-1. On the overlay, press **Show a snapshot for troubleshooting** under Troubleshooting, or type `!goals snapshot` as a moderator. A box of text appears over the widget, already selected. It is also copied to the clipboard where the browser allows it, and written to the browser console, so it can be copied from there as well. In OBS, right-click the source and choose Interact to select and copy it. It hides again by itself after three minutes, or with `!goals snapshot hide`.
+1. On the overlay, press **Show a snapshot for troubleshooting** under Troubleshooting, or type `!goals show snapshot` as a moderator. A box of text appears over the widget, already selected. It is also copied to the clipboard where the browser allows it, and written to the browser console, so it can be copied from there as well. In OBS, right-click the source and choose Interact to select and copy it. It hides again by itself after three minutes, or with `!goals hide snapshot`.
 2. On the dev page, paste it into the **Troubleshooting import** panel and press **Load this**. The settings and the saved counts are put back, and the page's clock is set to when the snapshot was taken, so a goal part way through a stream is not treated as the start of a new one. A whole line copied from the console works as it is.
 
 If the button shows nothing, or the browser will not let it copy, the **Data** tab of the StreamElements widget editor works too. Copy everything in it and paste it into the same panel. It brings across the settings only, with no counts and no clock, and leaves the counts on the dev page as they were. A Data tab that holds the settings of another widget changes nothing.
@@ -241,13 +252,13 @@ It cannot see when a stream starts, so a new stream is recognised by a quiet gap
 
 Time only counts while the widget is running. A browser source that is closed does not note that it is alive, which is what lets the next load see the gap.
 
-A StreamElements widget can read chat but cannot write to it, so `!goals` makes the title pop instead of replying.
+A StreamElements widget can read chat but cannot write to it, so `!goals show` makes the title pop instead of replying.
 
 The JavaScript is plain ES5, so it can be pasted straight into the StreamElements editor.
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

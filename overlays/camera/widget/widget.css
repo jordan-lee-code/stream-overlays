@@ -10,7 +10,7 @@
   --w-accent: #FFFFFF;
   --w-track: #444444;
   --w-alarm: #D64545;
-  --w-font: "BioRhyme", Georgia, serif;
+  --w-font: "Nunito", system-ui, sans-serif;
   --w-radius: 24px;
   --w-pad: 0.5;
   --w-weight: 800;
@@ -300,3 +300,13 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#cam-root.v-polaroid .cam-col {background:#fbf8f1;padding:2.4% 2.4% 1%;box-sizing:border-box;overflow:hidden;transform:scale(.97);box-shadow:0 .4em 1.2em rgba(0,0,0,.45)}
+#cam-root.v-polaroid .cam-app {background:transparent!important;border:0!important;box-shadow:none!important;color:#2a2733!important}
+#cam-root.v-polaroid .cam-app * {color:#2a2733!important;text-shadow:none!important}
+#cam-root.v-polaroid .cam-ring {border-width:1px!important}
+#cam-root.v-tag .cam-col {position:relative}
+#cam-root.v-tag .cam-app {position:absolute!important;zoom:.72;left:4%;bottom:5%;width:auto!important;max-width:80%;margin:0!important;z-index:5}
+#cam-root.v-neon .cam-ring {box-shadow:0 0 1.2em var(--w-accent),inset 0 0 1.2em var(--w-accent)!important}
+#cam-root.v-neon .cam-app {text-shadow:0 0 .6em var(--w-accent)}

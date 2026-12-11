@@ -1,4 +1,16 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "polaroid": "Polaroid",
+      "tag": "Floating name tag",
+      "neon": "Neon frame"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word. Moderators and you type it with off, on, brb [time], away [time] or cover <message>",
@@ -281,12 +293,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (the same twenty-two are in every overlay in this set)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
+      "midnight": "Midnight blue (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -313,7 +324,7 @@
   "fontFamily": {
     "type": "googleFont",
     "label": "Font (used when the style preset is Custom)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "weight": {
@@ -385,7 +396,7 @@
   "colorPanel": {
     "type": "colorpicker",
     "label": "Panel colour (used when the style preset is Custom)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Custom colours"
   },
   "usePanelGradient": {
@@ -424,13 +435,13 @@
   "cText": {
     "type": "colorpicker",
     "label": "Text (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#E8EEFF",
     "group": "Custom colours"
   },
   "cAccent": {
     "type": "colorpicker",
     "label": "Accent: the rotating line and the pronoun tag text (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#89AFFF",
     "group": "Custom colours"
   },
   "cTrack": {

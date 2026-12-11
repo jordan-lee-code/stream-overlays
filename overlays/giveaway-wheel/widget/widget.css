@@ -15,7 +15,7 @@
   --seg-d: #EDEDED;
   --seg-e: #A6A6A6;
   --seg-f: #CCCCCC;
-  --font: "BioRhyme", "Georgia", serif;
+  --font: "Nunito", "Georgia", serif;
 
   /* Colours of the parts that sit over the scene. Each follows the theme unless
      the preset is Custom, where every one has its own picker. */
@@ -628,3 +628,9 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Another layout takes the wheel's place. */
+#wheel-app.has-layout .wheel-clip, #wheel-app.has-layout .wheel-pointer, #wheel-app.has-layout .wheel-hub { visibility: hidden; }
+#wheel-app.has-layout .wheel-stage { height: var(--d); position: relative; }
+#wheel-app.has-layout.is-empty .wl { visibility: hidden; }
+#wheel-app.has-layout.is-empty .wheel-empty { visibility: visible; }

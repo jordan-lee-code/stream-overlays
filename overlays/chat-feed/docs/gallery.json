@@ -70,5 +70,25 @@
         "animate": false
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "bubbles",
+      "fields": {
+        "view": "bubbles"
+      }
+    },
+    {
+      "label": "zigzag",
+      "fields": {
+        "view": "zigzag"
+      }
+    },
+    {
+      "label": "terminal",
+      "fields": {
+        "view": "terminal"
+      }
+    }
   ]
 }

@@ -1,4 +1,15 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "tally": "Tally marks",
+      "flip": "Flip cards"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word",
@@ -24,7 +35,7 @@
   },
   "step": {
     "type": "number",
-    "label": "Amount for a bare !count + or !count -",
+    "label": "Amount for !count add or !count subtract with no number",
     "value": 1,
     "min": 1,
     "max": 1000,
@@ -218,12 +229,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (the same twenty-two are in every overlay in this set)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
+      "midnight": "Midnight blue (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -250,7 +260,7 @@
   "fontFamily": {
     "type": "googleFont",
     "label": "Font (used when the style preset is Custom)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "weight": {
@@ -328,7 +338,7 @@
   "colorPanel": {
     "type": "colorpicker",
     "label": "Panel colour (used when the style preset is Custom)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Custom colours"
   },
   "usePanelGradient": {
@@ -367,13 +377,13 @@
   "cText": {
     "type": "colorpicker",
     "label": "Text (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#E8EEFF",
     "group": "Custom colours"
   },
   "cAccent": {
     "type": "colorpicker",
     "label": "Accent (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#89AFFF",
     "group": "Custom colours"
   },
   "cTrack": {

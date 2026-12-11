@@ -61,5 +61,19 @@
         "animate": false
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "podium",
+      "fields": {
+        "view": "podium"
+      }
+    },
+    {
+      "label": "lanes",
+      "fields": {
+        "view": "lanes"
+      }
+    }
   ]
 }

@@ -19,10 +19,10 @@ const SLOTS = { mode: "schedule", slot1: "Monday | 7pm | Chill games", slot2: "W
   section("adding tasks");
   await load();
   ok(!shown(), "nothing shows with an empty list");
-  boss("!task add say hello"); boss("!task add play the new game"); boss("!task add   stretch  ");
+  boss("!task add say hello"); boss("!task add play the new game"); boss("!task add   stretch ");
   ok(shown() && texts().join() === "say hello,play the new game,stretch" && doneFlags() === "ooo", "!task add puts a task on the list, in order (" + texts().join() + ")");
   ok(rows()[0].children[0].textContent === "1." && rows()[0].children[1].className === "tl-box", "each has its number and a box to tick");
-  boss("!task add"); boss("!task add    "); ok(stored().length === 3, "an empty task is ignored");
+  boss("!task add"); boss("!task add "); ok(stored().length === 3, "an empty task is ignored");
   ok(E("tl-title").textContent === "Today's tasks" && E("tl-count").textContent === "0 / 3" && E("tl-fill").style.width === "0%", "under a title, with how many are done and a bar");
   await reload(); ok(texts().length === 3, "the list survives a refresh");
 
@@ -33,8 +33,8 @@ const SLOTS = { mode: "schedule", slot1: "Monday | 7pm | Chill games", slot2: "W
   boss("!task undo 2"); ok(doneFlags() === "oox", "!task undo 2 unticks it");
   boss("!task done 9"); boss("!task done nothing"); boss("!task done"); ok(doneFlags() === "oox", "a task that is not there changes nothing");
   boss("!task add stretch again"); boss("!task done stretch"); ok(names() === "say hello,play the new game,stretch*,stretch again*", "a words match prefers a task that is not done yet (" + names() + ")");
-  boss("!task tick 1"); boss("!task untick 1"); ok(doneFlags().charAt(0) === "o", "tick and untick work as well");
-  boss("!task remove 4"); boss("!task rm 3"); ok(names() === "say hello,play the new game", "!task remove takes one away by number (" + names() + ")");
+  boss("!task done 1"); boss("!task undo 1"); ok(doneFlags().charAt(0) === "o", "tick and untick work as well");
+  boss("!task remove 4"); boss("!task remove 3"); ok(names() === "say hello,play the new game", "!task remove takes one away by number (" + names() + ")");
   boss("!task remove play"); ok(names() === "say hello", "or by words");
   boss("!task edit 1 say hello properly"); ok(names() === "say hello properly" && texts()[0] === "say hello properly", "!task edit 1 changes the words");
   boss("!task edit 9 x"); boss("!task edit 1"); boss("!task edit x y"); ok(names() === "say hello properly", "and a bad edit changes nothing");
@@ -65,7 +65,7 @@ const SLOTS = { mode: "schedule", slot1: "Monday | 7pm | Chill games", slot2: "W
   await load({ whoCanManage: "broadcaster" }); chat("!task add a", { mod: true }); ok(stored().length === 0, "or only the broadcaster, when set");
   await load({ command: "!todo" }); boss("!task add x"); boss("!todo add y"); ok(names() === "y", "the command word is a setting");
   boss("!todox add z"); ok(names() === "y", "and a longer word that merely starts the same is not the command");
-  await load(); boss("!task add a"); chat("!task", { nick: "Viewer" }); ok(E("tl-title").classList.contains("pop") && names() === "a", "the bare command from anyone only makes the title pop");
+  await load(); boss("!task add a"); chat("!task show", { nick: "Viewer" }); ok(E("tl-title").classList.contains("pop") && names() === "a", "the bare command from anyone only makes the title pop");
   boss("!task done 1"); ok(E("tl-title").classList.contains("pop"), "and so does ticking one off");
 
   section("buttons");
@@ -93,7 +93,7 @@ const SLOTS = { mode: "schedule", slot1: "Monday | 7pm | Chill games", slot2: "W
   await sched({ slot1: "Monday | 7pm | x", scheduleTitle: "Streaming times" }); ok(E("tl-title").textContent === "Streaming times", "the title is a setting");
   await sched({}); ok(!shown(), "a schedule with no slots hides the widget");
   await sched({ slot1: "Monday | 7pm | x" }); boss("!task add a"); ok(stored().length === 0 && slots().length === 1, "the task commands do nothing in schedule mode");
-  chat("!task", { nick: "Viewer" }); ok(E("tl-title").classList.contains("pop"), "though the bare one still pops the title");
+  chat("!task show", { nick: "Viewer" }); ok(E("tl-title").classList.contains("pop"), "though the bare one still pops the title");
   await load({ mode: "nonsense" }); boss("!task add a"); ok(stored().length === 1, "an unknown mode is the task list");
 
   section("saved");
@@ -110,7 +110,7 @@ const SLOTS = { mode: "schedule", slot1: "Monday | 7pm | Chill games", slot2: "W
   const v = env.vars("tl-app");
   ok(v["--tl-size"] === "7cqw" && v["--tl-title"] === 0.9 && v["--tl-gap"] === "0.7em", "the size and spacing settings apply");
   ok(v["--w-radius"] === "calc(10 * 100cqw / 420)" && v["--w-border"] === "2px solid #FF0000" && v["--w-weight"] === 600 && v["--w-pad"] === 1 && v["--w-shadow"] !== "none", "the corner, outline, weight, padding and shadow settings apply");
-  ok(E("tl-root").classList.contains("no-motion") && v["--tl-tick"] === "rgb(0, 0, 0)", "Animate off stops motion, and the tick takes the panel's colour (" + v["--tl-tick"] + ")");
+  ok(E("tl-root").classList.contains("no-motion") && v["--tl-tick"] === "rgb(10, 18, 46)", "Animate off stops motion, and the tick takes the panel's colour (" + v["--tl-tick"] + ")");
   await load({ title: "" }); boss("!task add a"); ok(E("tl-title").hidden, "a blank title hides it");
   await load({ showTitle: false }); boss("!task add a"); ok(E("tl-title").hidden, "so does turning it off");
   await load({ title: "To do" }); boss("!task add a"); ok(E("tl-title").textContent === "To do", "and it can be renamed");

@@ -6,7 +6,7 @@
     "goal": 25,
     "flashSeconds": 60
   },
-  "script": "chat('!count +12');",
+  "script": "chat('!count add 12');",
   "pictures": [
     {
       "file": "default.png",
@@ -17,7 +17,7 @@
         "title": "Deaths",
         "flashSeconds": 60
       },
-      "script": "for(var i=0;i<12;i++)chat('!count +1');"
+      "script": "for(var i=0;i<12;i++)chat('!count add 1');"
     },
     {
       "file": "goal.png",
@@ -29,7 +29,7 @@
         "goal": 25,
         "flashSeconds": 60
       },
-      "script": "chat('!count +12');"
+      "script": "chat('!count add 12');"
     },
     {
       "file": "custom.png",
@@ -52,7 +52,7 @@
         "goal": 10,
         "flashSeconds": 60
       },
-      "script": "chat('!count +4');"
+      "script": "chat('!count add 4');"
     },
     {
       "file": "decorations.png",
@@ -65,6 +65,20 @@
         "themePreset": "pastelsage",
         "animate": false,
         "decorationPlacement": "edges"
+      }
+    }
+  ],
+  "variants": [
+    {
+      "label": "tally",
+      "fields": {
+        "view": "tally"
+      }
+    },
+    {
+      "label": "flip",
+      "fields": {
+        "view": "flip"
       }
     }
   ]

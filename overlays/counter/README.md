@@ -1,15 +1,25 @@
 # Chat Counter Overlay
 
-A StreamElements custom widget: a counter that chat commands change, for deaths, wins, fails or anything else worth counting. The streamer or a moderator types `!count +1`, and the number pops.
+A StreamElements custom widget: a counter that chat commands change, for deaths, wins, fails or anything else worth counting. The streamer or a moderator types `!count add 1`, and the number pops.
 
-<p align="center"><img src="docs/default.png" alt="A soft black rounded card with the title Deaths and the number 12" width="340"></p>
+<p align="center"><img src="docs/default.png" alt="A midnight blue rounded card with the title Deaths and the number 12" width="340"></p>
 
 It is a single self-contained widget in plain JavaScript, with no dependencies and nothing to install. Add one widget per thing you want to count, and give each its own command word.
+
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Tally marks | Marks in fives, up to a hundred |
+| Flip cards | Cards that flip as the number changes |
 
 ## Features
 
 - Stays put in OBS: the panel is always as tall as the box you draw, with its content in the middle, so it does not grow or shrink as entries come and go. Untick Fill the height of the box for a panel as tall as its content.
-- Chat commands: `!count +1`, `-1`, `+5`, `set 50`, `reset`, `undo`, `lock` and `unlock`, for the broadcaster or moderators.
+- Chat commands: `!count add 1`, `-1`, `+5`, `set 50`, `reset`, `undo`, `lock` and `unlock`, for the broadcaster or moderators.
 - Undo: the last 20 changes can be taken back, so a mistyped number is easy to fix.
 - A goal and a bar: optionally count towards a number, with a bar under it and a message when it is reached.
 - Milestones: a message and a sound every 10, 25 or whatever you choose.
@@ -39,16 +49,15 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -84,14 +93,14 @@ The widget reads Twitch chat and events through StreamElements, so it works as s
 
 ## Chat commands
 
-The command word is a setting. The defaults are below. Viewers can type the bare `!count` to make the number pop, and everything else needs the broadcaster or, by default, a moderator.
+The command word is a setting. The defaults are below. Viewers can type `!count show` to make the number pop, and everything else needs the broadcaster or, by default, a moderator.
 
 | Command | What it does |
 | --- | --- |
-| `!count +1` or `!count 1` | Adds one. Any whole number works. |
-| `!count -3` | Takes three off. |
-| `!count +` and `!count -` | Add or take off one step (1 by default, a setting). |
-| `!count set 50` or `!count =50` | Sets an exact number. |
+| `!count add 1` or `!count add 1` | Adds one. Any whole number works. |
+| `!count subtract 3` | Takes three off. |
+| `!count add` and `!count subtract` | Add or take off one step (1 by default, a setting). |
+| `!count set 50` or `!count set 50` | Sets an exact number. |
 | `!count undo` | Reverses the last change, up to 20 of them. |
 | `!count reset` | Back to the starting value, and clears the undo history. |
 | `!count lock` and `!count unlock` | Stops every change, from chat and from the buttons, until unlocked. |
@@ -172,7 +181,7 @@ docs/     screenshots used in this README
 
 The widget uses the StreamElements events `onWidgetLoad` and `onEventReceived` with `message` and `widget-button`, and `SE_API.store`.
 
-A StreamElements widget can read chat but cannot write to it, so `!count` makes the number pop instead of replying. If you would like chat to see the number, add a StreamElements chatbot command with the same name that reads it out.
+A StreamElements widget can read chat but cannot write to it, so `!count show` makes the number pop instead of replying. If you would like chat to see the number, add a StreamElements chatbot command with the same name that reads it out.
 
 The number is saved per widget, so two counters need two widgets, each with its own command word.
 
@@ -180,7 +189,7 @@ The JavaScript is plain ES5, so it can be pasted straight into the StreamElement
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Sub Goals Overlay](../sub-goals): sub and bits goals that fill as chat reaches them.
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.

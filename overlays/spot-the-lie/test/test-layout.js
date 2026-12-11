@@ -70,7 +70,7 @@ window.dispatchEvent(new CustomEvent("onWidgetLoad",{detail:{fieldData:${JSON.st
 function chat(t){window.dispatchEvent(new CustomEvent("onEventReceived",{detail:{listener:"message",
   event:{data:{text:t,nick:"streamer",displayName:"Streamer",badges:[{type:"broadcaster"}],tags:{}}}}}));}
 setTimeout(function(){
-  chat(${JSON.stringify("!vote 600s " + scenario.options)});
+  chat(${JSON.stringify("!lie start 600s " + scenario.options)});
   ${scenario.votes ? `for(var v=0;v<${scenario.votes};v++){
     window.dispatchEvent(new CustomEvent("onEventReceived",{detail:{listener:"message",
       event:{data:{text:String(${scenario.allOnOne ? "1" : "(v%" + (scenario.optionCount || 4) + ")+1"}),nick:"v"+v,displayName:"v"+v,badges:[],tags:{}}}}}));
@@ -217,7 +217,7 @@ function look(name){
 (async function(){
   await document.fonts.ready; await wait(60);
   if(answers){ served={rev:2,number:5,who:"${LONG_NAME}",letter:"",lie:"",answers:answers}; await wait(1300); }
-  else { chat("!vote 600s"); await wait(300); }
+  else { chat("!lie start 600s"); await wait(300); }
   await settled(); look("vote open");
   chat("a","a_very_long_viewer_name_indeed_it_is"); for(var v=0;v<999;v++) chat("a","v"+v); await wait(300); await settled(); look("1000 votes");
   served={rev:3,number:5,who:"${LONG_NAME}",letter:"",lie:"",answers:answers||[]}; await wait(1300); await settled(); look("long name");

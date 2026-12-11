@@ -141,9 +141,9 @@
     c.appendChild(box);
     ["broadcaster", "mod", "viewer"].forEach(function (r) { c.appendChild(btn("Send as " + r, function () { chat(box.value, r); })); });
     c.appendChild(el("p", { "class": "hint", text: "Quick commands:" }));
-    ["!subathon pause", "!subathon resume", "!subathon add 30m", "!subathon subtract 10m", "!subathon powerup 2 30m", "!subathon powerup off",
-      "!subathon sleep", "!subathon wake", "!subathon lock", "!subathon unlock", "!subathon release", "!subathon day 3", "!subathon day +1",
-      "!incentive tip 5", "!incentive add 5 karaoke", "!incentive add 10 play a game", "!incentive add 15 chat confessions", "!incentive stop", "!incentive start"
+    ["!subathon pause", "!subathon resume", "!subathon add 30m", "!subathon subtract 10m", "!subathon set powerup 2 30m", "!subathon set powerup off",
+      "!subathon sleep", "!subathon wake", "!subathon lock", "!subathon unlock", "!subathon release", "!subathon set day 3", "!subathon set day +1",
+      "!subathon add tips 5", "!subathon add incentive 5 karaoke", "!subathon add incentive 10 play a game", "!subathon add incentive 15 chat confessions", "!subathon stop subs", "!subathon resume subs"
     ].forEach(function (t) { c.appendChild(btn(t, function () { chat(t, "broadcaster"); })); });
 
     c.appendChild(el("h2", { text: "Saved state" }));

@@ -1,0 +1,57 @@
+/* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+#me-app { position: fixed; inset: 0; overflow: hidden; pointer-events: none; --wide: 18px; --one: #bf94ff; --two: #ffffff; }
+.me-line { position: absolute; top: 0; bottom: 0; width: var(--wide); margin-left: calc(var(--wide) / -2); }
+.me-line.flat { left: 0; right: 0; bottom: auto; width: auto; height: var(--wide); margin: calc(var(--wide) / -2) 0 0; }
+.me-line > i { position: absolute; inset: 0; display: block; }
+
+.s-pull > i { background: var(--one); box-shadow: 0 0 calc(var(--wide) * 1.4) rgba(0, 0, 0, .55); }
+.s-pull > i::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--wide) * 3); height: calc(var(--wide) * 6); transform: translate(-50%, -50%); border-radius: 999px; background: var(--one); box-shadow: 0 0 calc(var(--wide)) rgba(0, 0, 0, .45); }
+.s-pull > i::after { content: ""; position: absolute; left: 50%; top: 50%; width: calc(var(--wide) * .8); height: calc(var(--wide) * .8); margin: calc(var(--wide) * -.4) 0 0 calc(var(--wide) * -.4); border-left: calc(var(--wide) * .28) solid var(--two); border-bottom: calc(var(--wide) * .28) solid var(--two); transform: rotate(45deg); }
+.s-pull.before > i::after { transform: rotate(225deg); }
+.s-pull.flat > i::before { width: calc(var(--wide) * 6); height: calc(var(--wide) * 3); }
+.s-pull.flat > i::after { transform: rotate(135deg); }
+.s-pull.flat.before > i::after { transform: rotate(-45deg); }
+
+.s-glow > i { background: var(--two); left: 35%; right: 35%; box-shadow: 0 0 calc(var(--wide) * .6) var(--one), 0 0 calc(var(--wide) * 1.8) var(--one), 0 0 calc(var(--wide) * 3) var(--one); }
+.s-glow.flat > i { left: 0; right: 0; top: 35%; bottom: 35%; }
+
+.s-ribbon > i { background: repeating-linear-gradient(45deg, var(--one) 0 calc(var(--wide) * .7), var(--two) calc(var(--wide) * .7) calc(var(--wide) * 1.4)); box-shadow: 0 0 var(--wide) rgba(0, 0, 0, .45); }
+
+.s-film > i { background: repeating-linear-gradient(#111 0 6px, #f4f1e8 6px 18px, #111 18px 24px) center / 46% 100% no-repeat, #111; }
+.s-film.flat > i { background: repeating-linear-gradient(90deg, #111 0 6px, #f4f1e8 6px 18px, #111 18px 24px) center / 100% 46% no-repeat, #111; }
+
+/* A torn paper edge, ragged on the side of the picture being left. */
+.s-torn > i { background: #fbf8f1; clip-path: polygon(30% 0, 100% 0, 100% 100%, 35% 100%, 5% 94%, 40% 88%, 0 80%, 32% 73%, 8% 66%, 45% 58%, 4% 50%, 36% 43%, 0 35%, 40% 28%, 10% 20%, 38% 12%, 6% 6%); filter: drop-shadow(0 0 6px rgba(0, 0, 0, .5)); }
+.s-torn.before > i { transform: scaleX(-1); }
+.s-torn.flat > i { clip-path: polygon(0 30%, 0 100%, 100% 100%, 100% 35%, 94% 5%, 88% 40%, 80% 0, 73% 32%, 66% 8%, 58% 45%, 50% 4%, 43% 36%, 35% 0, 28% 40%, 20% 10%, 12% 38%, 6% 6%); }
+.s-torn.flat.before > i { transform: scaleY(-1); }
+
+/* Only a shadow, cast by the new picture, so that it seems to slide in over the top. */
+.s-shadow > i { left: -150%; right: 50%; background: linear-gradient(90deg, transparent, rgba(0, 0, 0, .65)); }
+.s-shadow.before > i { left: 50%; right: -150%; background: linear-gradient(270deg, transparent, rgba(0, 0, 0, .65)); }
+.s-shadow.flat > i { left: 0; right: 0; top: -150%; bottom: 50%; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .65)); }
+.s-shadow.flat.before > i { top: 50%; bottom: -150%; background: linear-gradient(0deg, transparent, rgba(0, 0, 0, .65)); }
+
+/* Along a side of the screen, wholly inside it. */
+.me-line.lip-left { left: 0; margin-left: 0; }
+.me-line.lip-right { left: auto; right: 0; margin-left: 0; }
+.me-line.lip-top { top: 0; margin-top: 0; }
+.me-line.lip-bottom { top: auto; bottom: 0; margin-top: 0; }
+
+/* A frame round a small picture that sits over a large one. */
+.me-box { position: absolute; box-sizing: border-box; margin: 0; border: calc(var(--wide) * .5) solid var(--one); box-shadow: 0 0 calc(var(--wide) * 1.2) rgba(0, 0, 0, .55); }
+.me-box > i { display: none; }
+.me-box.s-glow { border-color: var(--two); box-shadow: 0 0 var(--wide) var(--one), 0 0 calc(var(--wide) * 2.4) var(--one), inset 0 0 var(--wide) var(--one); }
+.me-box.s-ribbon { border-image: repeating-linear-gradient(45deg, var(--one) 0 calc(var(--wide) * .7), var(--two) calc(var(--wide) * .7) calc(var(--wide) * 1.4)) 24; }
+.me-box.s-film { border-color: #111; border-style: solid; outline: 3px dashed #f4f1e8; outline-offset: calc(var(--wide) * -.35); }
+.me-box.s-torn { border-color: #fbf8f1; }
+.me-box.s-shadow { border-width: 0; box-shadow: 0 0 calc(var(--wide) * 2.5) rgba(0, 0, 0, .8); }
+
+/* A source being picked up, carried and dropped: a frame and a shadow that deepen while it is held, and a pointer that has
+   hold of it. */
+.me-grab { position: absolute; box-sizing: border-box; border: calc(var(--wide) * .35) solid var(--one); box-shadow: 0 .4vh 1.2vh rgba(0, 0, 0, .4); }
+.me-grab > i { position: absolute; inset: auto; left: 50%; top: 50%; width: 4.2vmin; height: 5.4vmin; background: var(--one); clip-path: polygon(0 0, 100% 66%, 58% 70%, 80% 96%, 60% 100%, 40% 74%, 0 100%); filter: drop-shadow(0 0 3px var(--two)) drop-shadow(0 .4vh .5vh rgba(0, 0, 0, .6)); }
+.me-grab.held { box-shadow: 0 2.2vh 4.5vh rgba(0, 0, 0, .65); }
+.me-grab.held > i { transform: scale(.88); }
+.me-grab.alone > i { display: none; }

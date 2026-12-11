@@ -9,7 +9,7 @@
     "lines": "Thanks for being here | Drink some water | Be kind in chat",
     "aspect": "16:9"
   },
-  "script": "chat('!camera brb 12m');",
+  "script": "chat('!camera cover brb 12m');",
   "variants": [
     {
       "label": "live",
@@ -19,7 +19,7 @@
     {
       "label": "off",
       "fields": {},
-      "script": "chat('!camera off');"
+      "script": "chat('!camera hide');"
     },
     {
       "label": "4:3",
@@ -57,6 +57,24 @@
       "fields": {
         "showFrame": false
       }
+    },
+    {
+      "label": "polaroid",
+      "fields": {
+        "view": "polaroid"
+      }
+    },
+    {
+      "label": "tag",
+      "fields": {
+        "view": "tag"
+      }
+    },
+    {
+      "label": "neon",
+      "fields": {
+        "view": "neon"
+      }
     }
   ],
   "pictures": [
@@ -86,7 +104,7 @@
         "aspect": "16:9",
         "themePreset": "pastelsage"
       },
-      "script": "chat('!camera brb 12m');"
+      "script": "chat('!camera cover brb 12m');"
     },
     {
       "file": "off.png",
@@ -100,7 +118,7 @@
         "lines": "Thanks for being here | Drink some water | Be kind in chat",
         "aspect": "16:9"
       },
-      "script": "chat('!camera off');"
+      "script": "chat('!camera hide');"
     },
     {
       "file": "circle.png",
@@ -133,7 +151,7 @@
         "themePreset": "trans",
         "frameWidth": 2.5
       },
-      "script": "chat('!camera away 5m');"
+      "script": "chat('!camera cover away 5m');"
     },
     {
       "file": "decorations.png",

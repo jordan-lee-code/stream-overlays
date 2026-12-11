@@ -1,6 +1,6 @@
 # Stream Overlays
 
-A set of overlays for Twitch streams, for StreamElements and Mix It Up. Each is plain JavaScript with no dependencies and nothing to install: with StreamElements you paste its four files into a custom widget, and with Mix It Up you bring in one widget. They share one design, twenty-three style presets including seven pride flags, so they look like one family on a stream.
+A set of overlays for Twitch streams, for StreamElements and Mix It Up. Each is plain JavaScript with no dependencies and nothing to install: with StreamElements you paste its four files into a custom widget, and with Mix It Up you bring in one widget. They share one design, twenty-two style presets including seven pride flags, so they look like one family on a stream.
 
 **Goals and counters**
 
@@ -28,12 +28,18 @@ A set of overlays for Twitch streams, for StreamElements and Mix It Up. Each is 
 
 | Overlay | What it does |
 | --- | --- |
+| [Alert Box](overlays/alert-box) | Follows, subs, gifts, bits, tips, raids and redemptions, one at a time, with your words, pictures and sounds. |
 | [Reminder](overlays/reminder) | Reminders you set from chat, which stay on screen until cleared. |
 | [Camera](overlays/camera) | A framed window for your camera with a nameplate, and a cover that you and your moderators control from chat: off, brb, away, or a message of your own. |
 | [Now Playing](overlays/now-playing) | What you are playing, from Last.fm, Tuna, Spotify or Pear Desktop, with album art and a progress bar. |
 | [Song Queue](overlays/song-queue) | The song request bot's queue: what is playing, what is next and who asked for each song. Needs the [song request bot](tools/song-requests). |
 | [Rotating Panel](overlays/rotating-panel) | One panel that takes turns showing your socials and chat commands. |
 | [Task List and Schedule](overlays/task-list) | A task list you tick off from chat, or a weekly schedule with today's slot highlighted. |
+| [Tier 3 Spotlight](overlays/tier3-spotlight) | Takes turns showing your Tier 3 subscribers, and welcomes each new one. |
+| [Background](overlays/background) | A simple background in your theme's colours, to sit behind everything else. |
+| [Transitions](overlays/transitions) | Curtains, wipes, an iris and more, to cover the screen between one thing and the next |
+| [Unified Bar](overlays/unified-bar) | One bar, or column, of up to six parts, where cards and other overlays drop in, drop out and take turns. |
+| [Hype Train](overlays/hype-train) | Whether a Twitch Hype Train can start, how close chat is to one, and the level it reaches. Needs Stream Machine. |
 | [Local Time](overlays/local-time) | The time in any timezone, with a line above it such as Local timezone: GMT. |
 | [Socials Bar](overlays/socials-bar) | A horizontal bar of your social logos and handles, rotating on the left, with Ko-fi on the right. |
 
@@ -53,6 +59,8 @@ These work alongside a separate service that you run yourself, so they take more
 | --- | --- |
 | [Giveaway Wheel](overlays/giveaway-wheel) | A giveaway wheel backed by a service you run, which collects entries while the overlay is closed, checks who may enter and replies to anyone who can't. |
 | [Two Truths and a Lie](overlays/spot-the-lie) | Chat votes on the lie, and an [answer server you host](overlays/spot-the-lie/server/README.md) reveals it. Without the server, you can reveal it by hand. |
+
+Every chat command is written `!overlay action [what] [value]`. [COMMANDS.md](COMMANDS.md) lists them all, with what the old ones became.
 
 ## Using an overlay
 
@@ -191,6 +199,8 @@ The style presets, the contrast rules every preset has to meet, and the standard
 ## Tools
 
 Apps that sit beside the overlays rather than inside StreamElements or Mix It Up. The website lists them below the overlays, each with a page and a zip to download.
+
+**Stream Machine.** [`tools/stream-machine`](tools/stream-machine) is a small Python app for your streaming computer that serves these overlays to OBS as browser sources, fed straight from Twitch and your StreamElements, Streamlabs or Ko-fi tips, with a dashboard that has every setting, a live preview and themes, an OBS dock, a chat bot and the song request bot built in. Your StreamElements settings can be pasted across, and it keeps itself up to date. It is a first version.
 
 **Song request bot.** [`tools/song-requests`](tools/song-requests) is a small Python app that lets chat request songs for your Spotify queue. Viewers type `!sr` with a Spotify, YouTube, Apple Music, Deezer or SoundCloud link, or just a song name, and the bot replies in chat with roughly how long until it plays. It needs Python 3 and a Spotify Premium account, has a control panel for the limits, commands and a list of blocked songs, and installs nothing.
 

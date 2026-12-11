@@ -15,7 +15,7 @@
   --seg-d: #EDEDED;
   --seg-e: #A6A6A6;
   --seg-f: #CCCCCC;
-  --font: "BioRhyme", "Georgia", serif;
+  --font: "Nunito", "Georgia", serif;
 
   /* Colours of the parts that sit over the scene. Each follows the theme unless
      the preset is Custom, where every one has its own picker. */
@@ -313,9 +313,9 @@
 .status-bar > * { flex: 0 0 auto; white-space: nowrap; }
 /* The three pills that are always there keep steady widths, so new words in one do not push the others along. */
 .status-main > * { text-align: center; }
-.status-main .mode-badge { min-width: 11ch; }
-.status-main .entry-count { min-width: 11ch; font-variant-numeric: tabular-nums; }
-.status-main .open-badge { min-width: 15ch; }
+.status-main .mode-badge { min-width: 13ch; }
+.status-main .entry-count { min-width: 13ch; font-variant-numeric: tabular-nums; }
+.status-main .open-badge { min-width: 18ch; }
 /* Pills that come and go have a row of their own under the others, where they move nothing else. Its room is always
    held, so the wheel is one size with or without them and they never cover it. */
 .status-area { position: relative; align-self: stretch; padding-bottom: calc(var(--pill-row) + 8px); --pill-row: calc(max(8px, calc(18 * var(--u) * var(--pill-scale))) * 1.4 + 2 * var(--pill-pad-v) * var(--u)); }
@@ -627,3 +627,9 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Another layout takes the wheel's place. */
+#wheel-app.has-layout .wheel-clip, #wheel-app.has-layout .wheel-pointer, #wheel-app.has-layout .wheel-hub { visibility: hidden; }
+#wheel-app.has-layout .wheel-stage { height: var(--d); position: relative; }
+#wheel-app.has-layout.is-empty .wl { visibility: hidden; }
+#wheel-app.has-layout.is-empty .wheel-empty { visibility: visible; }

@@ -33,7 +33,7 @@
   --w-text: #FFFFFF;
   --w-accent: #FFFFFF;
   --w-track: #444444;
-  --w-font: "BioRhyme", Georgia, serif;
+  --w-font: "Nunito", system-ui, sans-serif;
   --w-radius: 24px;
   --w-inset: max(0px, calc((var(--w-radius) - 5.714cqw) * 0.36));   /* the least room round the content that keeps its corners inside the panel's rounded ones */
   --w-pad: 0.5;
@@ -114,11 +114,12 @@
   background: var(--w-track);
   overflow: hidden;
 }
-.rp-fill { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--w-flag, var(--w-accent)); box-shadow: var(--w-edge, none); }
+.rp-fill { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left center; border-radius: inherit; background: var(--w-flag, var(--w-accent)); box-shadow: var(--w-edge, none); }
 .rp-fill.run { animation: rp-run var(--rp-dur, 8s) linear forwards; }
 #rp-app.paused .rp-fill { animation-play-state: paused; }
 
-@keyframes rp-run { from { width: 0; } to { width: 100%; } }
+/* Stretched rather than widened, so the page is not laid out again on every frame. */
+@keyframes rp-run { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes rp-pop {
   0% { transform: scale(0.88); }
   55% { transform: scale(1.07); }
@@ -236,3 +237,10 @@
   100% { --pg-angle: 254deg; }
 }
 /* ---- end of the decorations ---- */
+
+/* Other layouts, chosen under How it's shown. */
+#rp-app.v-tab {position:relative;padding-left:3em!important}
+#rp-app.v-tab .rp-title {position:absolute;left:0;top:0;bottom:0;width:2.2em;margin:0!important;writing-mode:vertical-rl;transform:rotate(180deg);display:flex!important;align-items:center;justify-content:center;background:var(--w-accent);color:#14141f!important;text-shadow:none!important;font-size:.75em;overflow:hidden}
+#rp-app.v-note {background:#ffe97a!important;color:#3a3200!important;border:0!important;border-radius:.15em!important}
+#rp-app.v-note::before { content: ""; position: absolute; left: 50%; top: -.35em; width: 5em; height: 1em; margin-left: -2.5em; background: rgba(255, 255, 255, .55); transform: rotate(-3deg); }
+#rp-app.v-note * {color:#3a3200!important;text-shadow:none!important}

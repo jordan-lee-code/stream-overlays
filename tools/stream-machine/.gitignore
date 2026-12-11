@@ -1,0 +1,7 @@
+data/
+overlays/
+songbot/
+updates/
+FILES.txt
+__pycache__/
+*.log

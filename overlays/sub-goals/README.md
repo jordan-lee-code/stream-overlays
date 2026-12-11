@@ -4,7 +4,19 @@ A StreamElements custom widget that shows the goals chat is working towards, suc
 
 ![The overlay showing two reached goals, one in progress and one waiting](docs/screenshot.png)
 
-Goals are added live from chat with `!incentive add 15 chat confessions`. The widget is plain JavaScript with no dependencies and nothing to install, and almost everything about how it looks and what it says can be changed from the StreamElements settings.
+Goals are added live from chat with `!subgoals add incentive 15 chat confessions`. The widget is plain JavaScript with no dependencies and nothing to install, and almost everything about how it looks and what it says can be changed from the StreamElements settings.
+
+## Other ways to show it
+
+**How it's shown**, in the Look settings, swaps the usual picture for another. What is counted, and every command, stays the same.
+
+| Choice | What you see |
+|---|---|
+| As it is now | The overlay as it has always looked |
+| Rings | A ring that closes as each goal fills |
+| Upright bars | A bar for each goal, filling upward |
+| Jars of coins | A jar for each goal |
+| Rockets to the moon | A rocket that climbs as the goal fills |
 
 ## Features
 
@@ -28,7 +40,7 @@ The overlay sits over your scene with a see-through panel. These are all taken f
 
 <p><img src="docs/bits.png" alt="The bits strip at the bottom of the panel showing +350 bits counting up towards the next sub, with a full bar" width="440"></p>
 
-**Tracking paused.** `!incentive stop` ignores new subs and bits, so goals can be set up before going live. A note appears beside the count.
+**Tracking paused.** `!subgoals stop subs` ignores new subs and bits, so goals can be set up before going live. A note appears beside the count.
 
 <p><img src="docs/paused.png" alt="The overlay with tracking paused, showing 0 subs (paused) and four goals" width="440"></p>
 
@@ -46,16 +58,15 @@ The overlay sits over your scene with a see-through panel. These are all taken f
 
 ## Style presets
 
-One setting picks the look. The same twenty-three presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
+One setting picks the look. The same twenty-two presets, with the same colours, are in every overlay in this set, so overlays from this set match whichever you choose. This is how each one looks in this overlay. The presets are defined once, in the [kit](../../kit), and a test keeps this overlay in step with it.
 
-<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-three style presets: Soft black, Text only, Soft white, Midnight blue, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
+<p><img src="docs/presets.png" alt="A grid of this overlay in each of the twenty-two style presets: Midnight blue, Text only, Soft white, Sunset, Forest, Ocean, Rose, Neon, Cosy cabin, Cosy summer pastel, Celestial, Pastel goth, Pastel pink, Pastel sage, Fae green, Rainbow pride, Trans pride, Bi pride, Pan pride, Non-binary pride, Lesbian pride and Ace pride" width="760"></p>
 
 | Preset | Look |
 | --- | --- |
-| Soft black (default) | See-through black with white text. |
+| Midnight blue (default) | Deep navy with a periwinkle accent. |
 | Text only (no box) | No box, frame or shadow: just the words, with a soft dark halo so they read over any picture. |
 | Soft white | Frosted white with dark text. |
-| Midnight blue | Deep navy with a periwinkle accent. |
 | Sunset | Deep plum with orange and coral. |
 | Forest | Deep green with a mint accent. |
 | Ocean | Deep teal with an aqua accent. |
@@ -92,23 +103,23 @@ If you prefer to import, run `npm run build` to generate `dist/incentives.overla
 
 ## Chat commands
 
-The command word is `!incentive` by default. The broadcaster and moderators can use everything except showing the panel, and the broadcaster alone can be chosen in the settings. Every word below can be renamed in the settings.
+The command word is `!subgoals show incentives` by default. The broadcaster and moderators can use everything except showing the panel, and the broadcaster alone can be chosen in the settings. Every word below can be renamed in the settings.
 
 | Command | What it does |
 | --- | --- |
-| `!incentive add 15 chat confessions` | Adds a goal: the number of subs needed, then its name. |
-| `!incentive remove 2` | Removes the second goal in the order shown. |
-| `!incentive remove karaoke` | Removes the nearest goal whose name contains that text. |
-| `!incentive clear` | Removes every goal. |
-| `!incentive subs +3` | Adjusts the sub count. Also `-3`, `set 12` and `=12`. |
-| `!incentive bits +500` | Adds bits from somewhere else. They use your bits rate and play the bits animation. |
-| `!incentive reset` | Sets the count back to zero and re-opens every goal, ready for a new stream. |
-| `!incentive tip 5` | Adds a tip from somewhere else (`12.50` or `$12.50`). It uses your tip rate and plays the strip. |
-| `!incentive stop` | Pauses tracking. New subs and bits are ignored until you start it again. |
-| `!incentive start` | Resumes tracking. |
-| `!incentive` or `!incentive list` | Shows the panel. Anyone can use this. |
+| `!subgoals add incentive 15 chat confessions` | Adds a goal: the number of subs needed, then its name. |
+| `!subgoals remove incentive 2` | Removes the second goal in the order shown. |
+| `!subgoals remove incentive karaoke` | Removes the nearest goal whose name contains that text. |
+| `!subgoals clear incentives` | Removes every goal. |
+| `!subgoals add subs 3` | Adjusts the sub count. Also `-3`, `set 12` and `=12`. |
+| `!subgoals add bits 500` | Adds bits from somewhere else. They use your bits rate and play the bits animation. |
+| `!subgoals reset subs` | Sets the count back to zero and re-opens every goal, ready for a new stream. |
+| `!subgoals add tips 5` | Adds a tip from somewhere else (`12.50` or `$12.50`). It uses your tip rate and plays the strip. |
+| `!subgoals stop subs` | Pauses tracking. New subs and bits are ignored until you start it again. |
+| `!subgoals start subs` | Resumes tracking. |
+| `!subgoals show incentives` or `!subgoals show incentives` | Shows the panel. Anyone can use this. |
 
-A widget can read chat but cannot write to it, so `!incentive list` only shows the panel. A StreamElements chatbot command can reply in chat if you would like the goals read out.
+A widget can read chat but cannot write to it, so `!subgoals show incentives` only shows the panel. A StreamElements chatbot command can reply in chat if you would like the goals read out.
 
 ## How counting works
 
@@ -142,7 +153,7 @@ Every setting has a plain label in StreamElements, grouped as follows.
 | Tips | The tip amount that counts as one sub, the currency symbol for the strip, whether it goes before or after the amount, and a comma or point for the decimal. |
 | Goals | How many show at once, their order, whether reached goals stay, and the celebration time. |
 | Wording | The words for sub and subs, the celebrating text, the reached text and the paused note. |
-| Look | The style preset (one of twenty-three, or Custom), the font, the heading, panel shape and padding, bar thickness and spacing, the thank you message, and the switch for animation. |
+| Look | The style preset (one of twenty-two, or Custom), the font, the heading, panel shape and padding, bar thickness and spacing, the thank you message, and the switch for animation. |
 | Custom colours | A colour for each part, used when the preset is Custom. A checkbox there also lets the Panel opacity apply to any preset, not only Custom. |
 | Decorations | The shape, where they go, how many, how big, how solid (the Decoration opacity, which is its own setting and not the panel's, and 1 is fully solid), their colour, and how they move. |
 | Manual controls | Buttons to add example goals, adjust the count, start or stop tracking, reset and clear. |
@@ -159,7 +170,7 @@ The full list, with defaults, is in [`widget/fields.json`](widget/fields.json).
 
 Each of the three sounds has an upload box in the Sounds group, so there is nothing to host yourself. Leave a box empty for no sound.
 
-A gift bomb plays the sub sound once, not once per recipient, and a bomb that reaches several goals plays the goal sound once. When a sub or cheer is what reaches a goal, only the goal sound plays, unless you untick that option. Manual `!incentive subs` corrections are silent.
+A gift bomb plays the sub sound once, not once per recipient, and a bomb that reaches several goals plays the goal sound once. When a sub or cheer is what reaches a goal, only the goal sound plays, unless you untick that option. Manual `!subgoals subs` corrections are silent.
 
 A browser may refuse to play sound until someone has interacted with the page, which can happen in an editor preview. An OBS browser source plays sounds without that.
 
@@ -185,7 +196,7 @@ window.addEventListener("subgoals:counted", function (e) {
 | `who` | The gifter or subscriber, or the person who cheered or tipped. |
 | `subs` | The running sub total after this event. |
 
-Nothing is announced while tracking is stopped, for subs or bits the settings do not count, or for manual corrections such as `!incentive subs +5`. The [Subathon Overlay](../subathon) is built this way: it embeds this widget unchanged and adds time to its clock from these announcements.
+Nothing is announced while tracking is stopped, for subs or bits the settings do not count, or for manual corrections such as `!subgoals add subs 5`. The [Subathon Overlay](../subathon) is built this way: it embeds this widget unchanged and adds time to its clock from these announcements.
 
 ## Using it with Mix It Up
 
@@ -238,7 +249,7 @@ The JavaScript is plain ES5, so it can be pasted straight into the StreamElement
 
 ## Related overlays
 
-These overlays share the same default look and the same twenty-three style presets, so they sit together on one stream.
+These overlays share the same default look and the same twenty-two style presets, so they sit together on one stream.
 
 - [Subathon Overlay](../subathon): a subathon clock with a cap, power-ups and sub goals.
 - [Spin Wheel Overlay](../spin-wheel): a wheel for giveaways, raffles and forfeits.

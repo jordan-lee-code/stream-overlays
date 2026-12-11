@@ -55,6 +55,8 @@ Object.keys(goalFields).forEach(function (k) {
   if (merged[k]) { console.error("Field name clash with the module: " + k); process.exit(1); }
   const f = Object.assign({}, goalFields[k]);
   f.group = "Goals: " + f.group;
+  // The clock and the goals are one overlay to whoever is typing, so they answer to one word.
+  if (k === "command") f.value = "!subathon";
   merged[k] = f;
 });
 out("fields.json", JSON.stringify(merged, null, 2) + "\n");

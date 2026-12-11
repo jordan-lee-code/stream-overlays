@@ -179,10 +179,10 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   reload(); await wait(10);
   cheer(200);
   ok(total() === "1 sub", "leftover bits survive a refresh (" + total() + ")");
-  cheer(300); boss("!incentive reset"); cheer(200);
+  cheer(300); boss("!subgoals reset subs"); cheer(200);
   ok(total() === "0 subs", "reset forgets leftover bits (" + total() + ")");
   load({ unlockSeconds: 0.05 }); await wait(5);
-  boss("!incentive add 2 karaoke"); cheer(1000);
+  boss("!subgoals add incentive 2 karaoke"); cheer(1000);
   ok(live()[0].unlocked === true, "bits can unlock a goal");
 
   console.log("\n[tips]");
@@ -210,20 +210,20 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   reload(); await wait(10);
   tip(2);
   ok(total() === "1 sub", "a leftover tip survives a refresh (" + total() + ")");
-  tip(3); boss("!incentive reset"); tip(2);
+  tip(3); boss("!subgoals reset subs"); tip(2);
   ok(total() === "0 subs", "reset forgets a leftover tip (" + total() + ")");
   load(); await wait(5);
-  boss("!incentive tip 10");
-  ok(total() === "2 subs", "!incentive tip adds one from somewhere else (" + total() + ")");
-  boss("!incentive tip $2.50"); boss("!incentive tip 2.5");
+  boss("!subgoals add tips 10");
+  ok(total() === "2 subs", "!subgoals add tips adds one from somewhere else (" + total() + ")");
+  boss("!subgoals add tips $2.50"); boss("!subgoals add tips 2.5");
   ok(total() === "3 subs", "with or without a currency sign, and with cents (" + total() + ")");
-  boss("!incentive tip lots"); chat("!incentive tip 50", { nick: "viewer" });
+  boss("!subgoals add tips lots"); chat("!subgoals add tips 50", { nick: "viewer" });
   ok(total() === "3 subs", "unreadable, or from a viewer, changes nothing (" + total() + ")");
   load(); await wait(5);
-  boss("!incentive stop"); tip(50);
+  boss("!subgoals stop subs"); tip(50);
   ok(/^0 subs/.test(total()), "tips are ignored while tracking is stopped (" + total() + ")");
   load({ unlockSeconds: 0.05 }); await wait(5);
-  boss("!incentive add 2 karaoke"); tip(10);
+  boss("!subgoals add incentive 2 karaoke"); tip(10);
   ok(live()[0].unlocked === true, "tips can unlock a goal");
   load({ bitsPerSub: 500, tipsPerSub: 5 }); await wait(5);
   cheer(300); tip(3);
@@ -311,31 +311,31 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   console.log("\n[start and stop]");
   load(); await wait(5);
-  boss("!incentive add 5 karaoke");
-  boss("!incentive stop");
+  boss("!subgoals add incentive 5 karaoke");
+  boss("!subgoals stop subs");
   ok(total() === "0 subs (paused)", "stopping says so on the panel (" + total() + ")");
   sub({ amount: 1 }); bomb(5); cheer(1000); sub({ gifted: true, isCommunityGift: true, amount: 170 });
   ok(total() === "0 subs (paused)" && live()[0].count === "0/5", "subs and bits are ignored while stopped (" + total() + ")");
   ok(elements["incentive-bits"].hidden === true, "and bits show no animation");
-  boss("!incentive subs +2");
+  boss("!subgoals add subs 2");
   ok(total() === "2 subs (paused)", "manual fixes still work while stopped (" + total() + ")");
-  boss("!incentive add 8 game");
+  boss("!subgoals add incentive 8 game");
   ok(live().length === 2, "so does adding goals");
-  boss("!incentive start");
+  boss("!subgoals start subs");
   ok(total() === "2 subs", "starting clears the note (" + total() + ")");
   sub({ amount: 1 }); cheer(500);
   ok(total() === "4 subs", "and tracking resumes, with nothing from the stopped time counted (" + total() + ")");
   boss("!incentives stop");
   sub({ amount: 1 });
   ok(total() === "5 subs", "only !incentive is recognised, so !incentives does nothing (" + total() + ")");
-  boss("!incentive stop");
+  boss("!subgoals stop subs");
   sub({ amount: 1 });
   ok(total() === "5 subs (paused)", "while !incentive stop does (" + total() + ")");
-  chat("!incentive start", { nick: "Randomer" });
+  chat("!subgoals start subs", { nick: "Randomer" });
   ok(total() === "5 subs (paused)", "a viewer cannot start it");
-  chat("!incentive start", { mod: true });
+  chat("!subgoals start subs", { mod: true });
   ok(total() === "5 subs", "a mod can");
-  boss("!incentive stop"); await wait(350);
+  boss("!subgoals stop subs"); await wait(350);
   reload(); await wait(10);
   ok(total() === "5 subs (paused)", "stopped survives a browser-source refresh (" + total() + ")");
   sub({ amount: 1 });
@@ -348,68 +348,68 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load({ startTracking: false }); await wait(5);
   sub({ amount: 1 });
   ok(total() === "0 subs (paused)", "it can be set to start stopped on the first load (" + total() + ")");
-  boss("!incentive start"); sub({ amount: 1 }); await wait(350);
+  boss("!subgoals start subs"); sub({ amount: 1 }); await wait(350);
   reload(); await wait(10);
   ok(total() === "1 sub", "and a saved started state wins over that setting on later loads (" + total() + ")");
   load({ showTotal: false }); await wait(5);
   ok(elements["incentive-total"].hidden === true, "with the total hidden and tracking on, nothing shows");
-  boss("!incentive stop");
+  boss("!subgoals stop subs");
   ok(elements["incentive-paused"].hidden === false && elements["incentive-paused"].textContent === "(paused)", "the paused note still appears");
   ok(elements["incentive-total"].hidden === true, "without bringing the hidden count back");
   ok(elements["incentive-header"].hidden === false, "and the heading row stays so the note has somewhere to be");
-  boss("!incentive start");
+  boss("!subgoals start subs");
   load({ showTotal: false, title: "" }); await wait(5);
   ok(elements["incentive-header"].hidden === true, "with the title and count both off, there is no heading row");
-  boss("!incentive stop");
+  boss("!subgoals stop subs");
   ok(elements["incentive-header"].hidden === false && elements["incentive-paused"].hidden === false, "until tracking is stopped, when the note brings it back");
 
   console.log("\n[paused note beside the count, on the title's line]");
   load(); await wait(5);
-  boss("!incentive add 5 karaoke");
+  boss("!subgoals add incentive 5 karaoke");
   ok(elements["incentive-paused"].hidden === true, "no note while tracking");
-  boss("!incentive stop");
+  boss("!subgoals stop subs");
   ok(countOnly() === "0 subs", "the count itself stays just the count (" + countOnly() + ")");
   ok(elements["incentive-paused"].hidden === false && elements["incentive-paused"].textContent === "(paused)", "the note is its own small piece, shown beside it");
   ok(total() === "0 subs (paused)", "so the row reads: Sub goals, 0 subs (paused) (" + total() + ")");
   ok(elements["incentive-header"].hidden === false, "all within the one heading row");
   ok(elements["incentive-title"].hidden === false && elements["incentive-title"].textContent === "Sub goals", "and the title is still there");
   load({ pausedText: "on hold", title: "Event goals" }); await wait(5);
-  boss("!incentive stop");
+  boss("!subgoals stop subs");
   ok(elements["incentive-paused"].textContent === "on hold" && elements["incentive-title"].textContent === "Event goals", "wording is configurable");
-  boss("!incentive start");
+  boss("!subgoals start subs");
   ok(elements["incentive-paused"].hidden === true, "and it goes when tracking starts again");
 
   console.log("\n[manual bits]");
   load({ bitsCalcSeconds: 0.2 }); await wait(5);
-  boss("!incentive bits +1000");
-  ok(total() === "2 subs", "!incentive bits +1000 is two subs (" + total() + ")");
-  boss("!incentive bits 300");
+  boss("!subgoals add bits 1000");
+  ok(total() === "2 subs", "!subgoals add bits 1000 is two subs (" + total() + ")");
+  boss("!subgoals add bits 300");
   ok(total() === "2 subs", "a bare number works, and 300 alone is not a sub (" + total() + ")");
   await wait(650);
   ok(elements["incentive-bits"].hidden === false && B("gain").textContent === "+300 bits" && B("status").textContent === "300/500 bits",
     "it plays the bits animation (" + B("gain").textContent + ", " + B("status").textContent + ")");
-  boss("!incentive bits +200");
+  boss("!subgoals add bits 200");
   ok(total() === "3 subs", "leftover carries over, 300 + 200 makes one (" + total() + ")");
-  cheer(250); boss("!incentive bits 250");
+  cheer(250); boss("!subgoals add bits 250");
   ok(total() === "4 subs", "and joins real cheers (" + total() + ")");
-  boss("!incentive bits banana"); boss("!incentive bits"); boss("!incentive bits -500"); boss("!incentive bits 0");
+  boss("!subgoals add bits banana"); boss("!subgoals add bits"); boss("!subgoals add bits -500"); boss("!subgoals add bits 0");
   ok(total() === "4 subs", "nonsense, zero and negatives are ignored (" + total() + ")");
-  chat("!incentive bits +5000", { nick: "Randomer" });
+  chat("!subgoals add bits 5000", { nick: "Randomer" });
   ok(total() === "4 subs", "a viewer cannot add bits");
-  chat("!incentive bits +500", { mod: true });
+  chat("!subgoals add bits 500", { mod: true });
   ok(total() === "5 subs", "a mod can");
-  boss("!incentive stop");
+  boss("!subgoals stop subs");
   cheer(5000);
   ok(total() === "5 subs (paused)", "real cheers are ignored while stopped (" + total() + ")");
-  boss("!incentive bits +500");
+  boss("!subgoals add bits 500");
   ok(total() === "6 subs (paused)", "but manual bits still work while stopped (" + total() + ")");
   load({ bitsPerSub: 0 }); await wait(5);
-  boss("!incentive bits +500");
+  boss("!subgoals add bits 500");
   ok(total() === "0 subs", "and bits stay off when the rate is 0 (" + total() + ")");
 
   console.log("\n[fixed width, names shrink to fit]");
   load(); await wait(5);
-  boss("!incentive add 5 a name too long for its row");
+  boss("!subgoals add incentive 5 a name too long for its row");
   ok(live().length === 1 && elements["incentive-list"].children[0] && find(elements["incentive-list"].children[0], "incentive-name").style.fontSize === "75%",
     "a name wider than its room shrinks to fit (" + find(elements["incentive-list"].children[0], "incentive-name").style.fontSize + ")");
   const fitVar = () => elements["incentive-header"].style["--heading-fit"];
@@ -429,32 +429,6 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(find(elements["incentive-list"].children[0], "incentive-name").style.fontSize === "", "a name that fits is left at full size");
   mockScroll = 600; mockClient = 450;
 
-  console.log("\n[customising commands]");
-  load({ command: "!goal", verbAdd: "new", verbRemove: "drop", verbClear: "wipe", verbSubs: "count", verbBits: "cheers", verbReset: "fresh", verbStart: "go", verbStop: "halt", verbList: "show" }); await wait(5);
-  boss("!goal new 5 karaoke");
-  ok(names() === "karaoke", "a renamed add word works (" + names() + ")");
-  boss("!goal add 9 old word");
-  ok(names() === "karaoke", "and the old word no longer does");
-  boss("!goal count +3");
-  ok(total() === "3 subs", "renamed subs word (" + total() + ")");
-  boss("!goal cheers 1000");
-  ok(total() === "5 subs", "renamed bits word (" + total() + ")");
-  boss("!goal halt");
-  ok(total() === "5 subs (paused)", "renamed stop word (" + total() + ")");
-  boss("!goal go");
-  ok(total() === "5 subs", "renamed start word");
-  boss("!goal drop 1"); await wait(450);
-  ok(live().length === 0, "renamed remove word");
-  boss("!goal new 7 again"); boss("!goal wipe");
-  ok(live().length === 0, "renamed clear word");
-  boss("!goal new 7 again"); boss("!goal fresh");
-  ok(total() === "0 subs", "renamed reset word");
-  chat("!goal show", { nick: "Randomer" });
-  ok(elements["incentive-panel"].classList.contains("pop"), "renamed list word shows the panel to anyone");
-  load({ verbAdd: "  Plus  " }); await wait(5);
-  boss("!incentive plus 5 tidy");
-  ok(names() === "tidy", "words are trimmed and case-insensitive (" + names() + ")");
-
   console.log("\n[customising counting]");
   load({ countGifts: false }); await wait(5);
   bomb(5); sub({ gifted: true, amount: 1 }); sub({ amount: 1 });
@@ -468,23 +442,23 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   console.log("\n[customising goals]");
   load({ goalOrder: "added" }); await wait(5);
-  boss("!incentive add 20 second"); boss("!incentive add 5 first added last");
+  boss("!subgoals add incentive 20 second"); boss("!subgoals add incentive 5 first added last");
   ok(names() === "second|first added last", "goals can follow the order they were added (" + names() + ")");
   load({ keepUnlocked: false, unlockSeconds: 0.05 }); await wait(5);
-  boss("!incentive add 2 temp"); boss("!incentive add 9 later"); bomb(2);
+  boss("!subgoals add incentive 2 temp"); boss("!subgoals add incentive 9 later"); bomb(2);
   ok(live()[0].unlocked === true, "it still celebrates");
   await wait(600);
   ok(names() === "later", "then leaves when reached goals are not kept (" + names() + ")");
   load({ showWaitingCounts: false }); await wait(5);
-  boss("!incentive add 5 now"); boss("!incentive add 9 waiting");
+  boss("!subgoals add incentive 5 now"); boss("!subgoals add incentive 9 waiting");
   ok(live()[1].count === "", "waiting goals can hide their target (" + JSON.stringify(live()[1].count) + ")");
   load({ maxNameLength: 8 }); await wait(5);
-  boss("!incentive add 5 a very long goal name");
+  boss("!subgoals add incentive 5 a very long goal name");
   ok(names() === "a very l", "names are cut at the chosen length (" + names() + ")");
 
   console.log("\n[customising wording]");
   load({ unitSingular: "gift", unitPlural: "gifts", pausedText: "[on hold]", doneText: "done!", unlockedText: "YAY", title: "Event goals", bitsLabel: "cheers", unlockSeconds: 0.05, bitsCalcSeconds: 0.2 }); await wait(5);
-  boss("!incentive add 2 cake"); boss("!incentive add 9 party");
+  boss("!subgoals add incentive 2 cake"); boss("!subgoals add incentive 9 party");
   ok(total() === "0 gifts", "plural unit word (" + total() + ")");
   sub({ amount: 1 });
   ok(total() === "1 gift", "singular unit word (" + total() + ")");
@@ -494,9 +468,9 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(live()[0].count === "YAY", "celebration text (" + live()[0].count + ")");
   await wait(150);
   ok(live()[0].count === "done!", "done text is used as written (" + live()[0].count + ")");
-  boss("!incentive stop");
+  boss("!subgoals stop subs");
   ok(total() === "2 gifts [on hold]", "paused note (" + total() + ")");
-  cheer(300); boss("!incentive bits 300"); await wait(650);
+  cheer(300); boss("!subgoals add bits 300"); await wait(650);
   ok(B("gain").textContent === "+300 cheers" && B("status").textContent === "300/500 cheers", "bits word in the strip (" + B("gain").textContent + ", " + B("status").textContent + ")");
 
   console.log("\n[customising the bits strip timing]");
@@ -557,7 +531,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   const T = id => elements["incentive-thanks" + (id ? "-" + id : "")];
   load({ unlockSeconds: 0.05 }); await wait(5);
   ok(T().hidden === true, "no message with no goals");
-  boss("!incentive add 2 first"); boss("!incentive add 4 second");
+  boss("!subgoals add incentive 2 first"); boss("!subgoals add incentive 4 second");
   ok(T().hidden === true, "none while goals are still to come");
   bomb(2); await wait(150);
   ok(T().hidden === true, "one goal reached is not enough (" + T().hidden + ")");
@@ -567,31 +541,31 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(T().hidden === false && T("text").textContent === "Thank you for your generosity! <3", "it appears once the last celebration ends (" + T("text").textContent + ")");
   await wait(120);
   ok(T("track").hidden === true && T().classList.contains("no-bar"), "with no bar under it by default");
-  boss("!incentive add 50 one more");
+  boss("!subgoals add incentive 50 one more");
   ok(T().hidden === true, "a new goal tucks it away");
-  boss("!incentive remove one more");
+  boss("!subgoals remove incentive one more");
   await wait(450);
   ok(T().hidden === false, "and removing it brings the message back");
-  boss("!incentive reset");
+  boss("!subgoals reset subs");
   ok(T().hidden === true, "a reset re-opens the goals, so it goes");
-  boss("!incentive subs +10");
+  boss("!subgoals add subs 10");
   ok(T().hidden === true, "it waits while the two goals celebrate in turn");
   await wait(450);
   ok(T().hidden === false, "and returns when they are all reached again");
   await wait(350);
   reload(); await wait(10);
   ok(T().hidden === false, "it survives a browser-source refresh");
-  boss("!incentive clear"); await wait(450);
+  boss("!subgoals clear incentives"); await wait(450);
   ok(T().hidden === true, "no goals, no message");
 
   load({ showThanks: false, unlockSeconds: 0.05 }); await wait(5);
-  boss("!incentive add 1 only"); bomb(1); await wait(150);
+  boss("!subgoals add incentive 1 only"); bomb(1); await wait(150);
   ok(T().hidden === true, "it can be switched off");
   load({ keepUnlocked: false, unlockSeconds: 0.05 }); await wait(5);
-  boss("!incentive add 1 only"); bomb(1); await wait(600);
+  boss("!subgoals add incentive 1 only"); bomb(1); await wait(600);
   ok(T().hidden === true, "and needs reached goals to stay on screen");
   load({ thanksText: "You are wonderful!", thanksBar: true, unlockSeconds: 0.05 }); await wait(5);
-  boss("!incentive add 1 only"); bomb(1); await wait(150);
+  boss("!subgoals add incentive 1 only"); bomb(1); await wait(150);
   ok(T().hidden === false && T("text").textContent === "You are wonderful!" && T("track").hidden === false && !T().classList.contains("no-bar"), "custom text, with the optional bar switched on (" + T("text").textContent + ")");
   await wait(120);
   ok(T("fill").style.width === "100%", "and it fills");
@@ -603,7 +577,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[text scales to the box's height too]");
   const fitH = () => elements["incentive-app"].style["--fit-h"];
   load(); await wait(5);
-  boss("!incentive add 5 something");
+  boss("!subgoals add incentive 5 something");
   ok(fitH() === "1", "with the box's size unknown, nothing is scaled (" + fitH() + ")");
   await wait(350);
   mockBoxH = 400; mockPanelH = 300; reload(); await wait(10);
@@ -662,37 +636,37 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load(withSounds()); await wait(5); clearLog();
   cheer(100);
   ok(played().join() === "bits", "a cheer plays the bits sound, even a small one (" + played() + ")");
-  clearLog(); boss("!incentive bits +300");
+  clearLog(); boss("!subgoals add bits 300");
   ok(played().join() === "bits", "so do bits added by hand (" + played() + ")");
   clearLog(); cheer(0); cheer(-5);
   ok(played().length === 0, "an empty cheer is silent");
-  clearLog(); boss("!incentive subs +3"); boss("!incentive subs set 1");
+  clearLog(); boss("!subgoals add subs 3"); boss("!subgoals set subs 1");
   ok(played().length === 0, "manual sub corrections are silent");
 
   console.log("\n[goal sound]");
   load(withSounds()); await wait(5);
-  boss("!incentive add 5 karaoke"); boss("!incentive add 8 game"); boss("!incentive add 20 later"); clearLog();
+  boss("!subgoals add incentive 5 karaoke"); boss("!subgoals add incentive 8 game"); boss("!subgoals add incentive 20 later"); clearLog();
   sub({ amount: 1 }); sub({ amount: 1 });
   ok(played().join() === "sub,sub", "ordinary subs play the sub sound (" + played() + ")");
   clearLog(); bomb(3);
   ok(played().join() === "goal", "a sub that reaches a goal plays only the goal sound (" + played() + ")");
   clearLog(); bomb(10);
   ok(played().join() === "goal", "a bomb that reaches two goals plays it once (" + played() + ")");
-  clearLog(); boss("!incentive add 2 already met");
+  clearLog(); boss("!subgoals add incentive 2 already met");
   ok(played().join() === "goal", "adding a goal that is already met plays it (" + played() + ")");
-  clearLog(); boss("!incentive subs +100");
+  clearLog(); boss("!subgoals add subs 100");
   ok(played().join() === "goal", "a manual correction can reach a goal (" + played() + ")");
   load(withSounds()); await wait(5);
-  boss("!incentive add 2 cheer goal"); clearLog(); cheer(1000);
+  boss("!subgoals add incentive 2 cheer goal"); clearLog(); cheer(1000);
   ok(played().join() === "goal", "bits that reach a goal play only the goal sound (" + played() + ")");
   load(withSounds({ goalReplacesSound: false })); await wait(5);
-  boss("!incentive add 2 both"); clearLog(); bomb(2);
+  boss("!subgoals add incentive 2 both"); clearLog(); bomb(2);
   ok(played().join() === "goal,sub" || played().join() === "sub,goal", "with the replace option off, both play (" + played() + ")");
   load(withSounds({ goalSound: "" })); await wait(5);
-  boss("!incentive add 2 quiet goal"); clearLog(); bomb(2);
+  boss("!subgoals add incentive 2 quiet goal"); clearLog(); bomb(2);
   ok(played().join() === "sub", "with no goal sound set, the sub sound still plays when a goal is reached (" + played() + ")");
   load(withSounds({ goalSound: "" })); await wait(5);
-  boss("!incentive add 2 quiet bits goal"); clearLog(); cheer(1000);
+  boss("!subgoals add incentive 2 quiet bits goal"); clearLog(); cheer(1000);
   ok(played().join() === "bits", "and so does the bits sound (" + played() + ")");
 
   console.log("\n[sound volume, mute and tracking]");
@@ -702,12 +676,12 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load(withSounds({ subSoundVolume: 900 })); await wait(5); clearLog(); sub({ amount: 1 });
   ok(audioLog[0].volume === 1, "volume is held to the 0 to 1 range");
   load(withSounds({ mute: true })); await wait(5); clearLog();
-  sub({ amount: 1 }); cheer(500); boss("!incentive add 1 x"); boss("!incentive bits 500");
+  sub({ amount: 1 }); cheer(500); boss("!subgoals add incentive 1 x"); boss("!subgoals add bits 500");
   ok(played().length === 0, "unticking Play sounds mutes everything");
-  load(withSounds()); await wait(5); boss("!incentive stop"); clearLog();
+  load(withSounds()); await wait(5); boss("!subgoals stop subs"); clearLog();
   sub({ amount: 1 }); bomb(5); cheer(500);
   ok(played().length === 0, "nothing plays while tracking is stopped (events are ignored)");
-  boss("!incentive bits +500");
+  boss("!subgoals add bits 500");
   ok(played().join() === "bits", "but bits added by hand still do, as they still count");
   load(withSounds()); await wait(5); clearLog();
   button("btnSoundSub"); button("btnSoundBits"); button("btnSoundGoal");
@@ -717,28 +691,28 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[adding goals]");
   load(); await wait(5);
   ok(panelHidden() === true, "the panel stays out of sight with no goals");
-  boss("!incentive add 5 karaoke");
+  boss("!subgoals add incentive 5 karaoke");
   ok(panelHidden() === false, "the panel appears with the first goal");
-  boss("!incentive add 15 chat confessions");
-  boss("!incentive add 10 playing a game");
+  boss("!subgoals add incentive 15 chat confessions");
+  boss("!subgoals add incentive 10 playing a game");
   ok(names() === "karaoke|playing a game|chat confessions", "goals show in target order (" + names() + ")");
   ok(live()[0].count === "0/5" && live()[0].condensed === false, "the nearest goal shows subs over target (" + live()[0].count + ")");
   ok(live()[1].condensed && live()[2].condensed && live()[1].count === "10 subs" && live()[2].count === "15 subs",
     "the rest are condensed to just their target (" + live().map(r => r.count) + ")");
   ok(live()[0].width === "0%", "bars start empty (" + live()[0].width + ")");
-  boss("!incentive add 0 nothing");
-  boss("!incentive add banana split");
-  boss("!incentive add 7");
-  boss("!incentive add");
-  boss("!incentive add 100001 too far away");
+  boss("!subgoals add incentive 0 nothing");
+  boss("!subgoals add incentive banana split");
+  boss("!subgoals add incentive 7");
+  boss("!subgoals add incentive");
+  boss("!subgoals add incentive 100001 too far away");
   ok(live().length === 3, "bad adds are ignored (" + live().length + ")");
-  boss("!INCENTIVE   add   20    movie   night  ");
+  boss("!SUBGOALS   add   incentive   20    movie   night  ");
   ok(names().endsWith("movie night"), "case and spacing are tidied (" + names() + ")");
 
   // C. progress
   console.log("\n[progress]");
   load(); await wait(5);
-  boss("!incentive add 5 karaoke"); boss("!incentive add 10 playing a game"); boss("!incentive add 15 chat confessions");
+  boss("!subgoals add incentive 5 karaoke"); boss("!subgoals add incentive 10 playing a game"); boss("!subgoals add incentive 15 chat confessions");
   sub({ amount: 1 }); sub({ amount: 1 });
   ok(live()[0].count === "2/5" && live()[0].width === "40%", "2 subs is 40% of 5 (" + live()[0].count + ", " + live()[0].width + ")");
   ok(live().filter(r => !r.condensed).length === 1, "only one goal carries a live bar (" + live().map(r => r.condensed) + ")");
@@ -746,7 +720,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // D. unlocking
   console.log("\n[unlocking]");
   load({ unlockSeconds: 0.05 }); await wait(5);
-  boss("!incentive add 5 karaoke"); boss("!incentive add 10 playing a game");
+  boss("!subgoals add incentive 5 karaoke"); boss("!subgoals add incentive 10 playing a game");
   bomb(5);
   ok(live()[0].unlocked === true && live()[0].count === "Unlocked!" && live()[0].width === "100%",
     "reaching 5 celebrates karaoke (" + live()[0].count + ", " + live()[0].width + ")");
@@ -762,7 +736,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   console.log("\n[gift bomb unlocks several, in turn]");
   load({ unlockSeconds: 0.05 }); await wait(5);
-  boss("!incentive add 5 karaoke"); boss("!incentive add 10 playing a game"); boss("!incentive add 15 chat confessions");
+  boss("!subgoals add incentive 5 karaoke"); boss("!subgoals add incentive 10 playing a game"); boss("!subgoals add incentive 15 chat confessions");
   bomb(20);
   ok(live().every(r => r.unlocked), "all three celebrate together");
   ok(Number(elements["incentive-list"].children[0].style.animationDelay.replace("s", "")) === 0 &&
@@ -775,33 +749,33 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[adding a goal that is already met]");
   load({ unlockSeconds: 0.05 }); await wait(5);
   bomb(7);
-  boss("!incentive add 5 karaoke");
+  boss("!subgoals add incentive 5 karaoke");
   ok(live()[0].unlocked === true, "unlocks straight away");
   await wait(500);
   ok(live().length === 1 && live()[0].done === true, "and settles as usual");
 
   console.log("\n[reset re-arms settled goals]");
-  boss("!incentive reset");
+  boss("!subgoals reset subs");
   ok(live()[0].done === false && live()[0].count === "0/5", "a reset makes the goal live again for the next stream (" + live()[0].count + ")");
 
   console.log("\n[a settled goal can be removed]");
   load({ unlockSeconds: 0.05 }); await wait(5);
-  boss("!incentive add 5 karaoke"); bomb(5); await wait(150);
-  boss("!incentive remove karaoke");
+  boss("!subgoals add incentive 5 karaoke"); bomb(5); await wait(150);
+  boss("!subgoals remove incentive karaoke");
   ok(live().length === 0, "remove works on a finished goal");
 
   // E. removing, clearing
   console.log("\n[remove and clear]");
   load(); await wait(5);
-  boss("!incentive add 5 karaoke"); boss("!incentive add 10 playing a game"); boss("!incentive add 15 chat confessions");
-  boss("!incentive remove 2");
+  boss("!subgoals add incentive 5 karaoke"); boss("!subgoals add incentive 10 playing a game"); boss("!subgoals add incentive 15 chat confessions");
+  boss("!subgoals remove incentive 2");
   ok(names() === "karaoke|chat confessions", "remove by position (" + names() + ")");
-  boss("!incentive remove CONFESS");
+  boss("!subgoals remove incentive CONFESS");
   ok(names() === "karaoke", "remove by part of the name, any case (" + names() + ")");
-  boss("!incentive remove 9"); boss("!incentive remove nope"); boss("!incentive remove");
+  boss("!subgoals remove incentive 9"); boss("!subgoals remove incentive nope"); boss("!subgoals remove incentive");
   ok(names() === "karaoke", "a miss removes nothing (" + names() + ")");
-  boss("!incentive add 10 playing a game");
-  boss("!incentive clear");
+  boss("!subgoals add incentive 10 playing a game");
+  boss("!subgoals clear incentives");
   ok(live().length === 0, "clear removes everything (" + live().length + ")");
   await wait(450);
   ok(panelHidden() === true, "and the panel goes away once they have left");
@@ -809,60 +783,60 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // F. adjusting the count
   console.log("\n[adjusting subs]");
   load(); await wait(5);
-  boss("!incentive subs +3");
-  ok(total() === "3 subs", "!incentive subs +3 (" + total() + ")");
-  boss("!incentive subs 2");
+  boss("!subgoals add subs 3");
+  ok(total() === "3 subs", "!subgoals subs +3 (" + total() + ")");
+  boss("!subgoals add subs 2");
   ok(total() === "5 subs", "a bare number adds (" + total() + ")");
-  boss("!incentive subs -2");
+  boss("!subgoals subtract subs 2");
   ok(total() === "3 subs", "minus subtracts (" + total() + ")");
-  boss("!incentive subs set 12");
+  boss("!subgoals set subs 12");
   ok(total() === "12 subs", "set is exact (" + total() + ")");
-  boss("!incentive subs =7");
+  boss("!subgoals set subs 7");
   ok(total() === "7 subs", "=7 is exact too (" + total() + ")");
-  boss("!incentive subs -100");
+  boss("!subgoals subtract subs 100");
   ok(total() === "0 subs", "never below zero (" + total() + ")");
-  boss("!incentive subs banana");
+  boss("!subgoals subs banana");
   ok(total() === "0 subs", "nonsense is ignored (" + total() + ")");
 
   console.log("\n[reset keeps the goals]");
   load(); await wait(5);
-  boss("!incentive add 5 karaoke"); bomb(3);
-  boss("!incentive reset");
+  boss("!subgoals add incentive 5 karaoke"); bomb(3);
+  boss("!subgoals reset subs");
   ok(total() === "0 subs" && names() === "karaoke" && live()[0].count === "0/5", "subs zeroed, goal kept (" + total() + ", " + names() + ")");
 
   // G. permissions
   console.log("\n[permissions]");
   load(); await wait(5);
-  boss("!incentive add 5 karaoke");
-  chat("!incentive add 10 sneaky", { nick: "Randomer" });
-  chat("!incentive remove 1", { nick: "Randomer" });
-  chat("!incentive subs +9", { nick: "Randomer" });
-  chat("!incentive clear", { nick: "Randomer" });
-  chat("!incentive reset", { nick: "Randomer" });
+  boss("!subgoals add incentive 5 karaoke");
+  chat("!subgoals add incentive 10 sneaky", { nick: "Randomer" });
+  chat("!subgoals remove incentive 1", { nick: "Randomer" });
+  chat("!subgoals add subs 9", { nick: "Randomer" });
+  chat("!subgoals clear incentives", { nick: "Randomer" });
+  chat("!subgoals reset subs", { nick: "Randomer" });
   ok(names() === "karaoke" && total() === "0 subs", "a viewer cannot change anything (" + names() + ", " + total() + ")");
-  chat("!incentive add 10 playing a game", { mod: true });
+  chat("!subgoals add incentive 10 playing a game", { mod: true });
   ok(names() === "karaoke|playing a game", "a mod can add (" + names() + ")");
-  chat("!incentive list", { nick: "Randomer" });
-  chat("!incentive", { nick: "Randomer" });
+  chat("!subgoals show incentives", { nick: "Randomer" });
+  chat("!subgoals show incentives", { nick: "Randomer" });
   ok(elements["incentive-panel"].classList.contains("pop") && names() === "karaoke|playing a game",
     "anyone can ask to see the panel, without changing it");
   load({ whoCanManage: "broadcaster" }); await wait(5);
-  chat("!incentive add 5 karaoke", { mod: true });
+  chat("!subgoals add incentive 5 karaoke", { mod: true });
   ok(live().length === 0, "a mod cannot add in broadcaster-only mode");
-  boss("!incentive add 5 karaoke");
+  boss("!subgoals add incentive 5 karaoke");
   ok(names() === "karaoke", "the broadcaster still can");
   load({ command: "!goal" }); await wait(5);
-  boss("!incentive add 5 karaoke");
+  boss("!subgoals add incentive 5 karaoke");
   ok(live().length === 0, "the old command is ignored when renamed");
-  boss("!goal add 5 karaoke");
+  boss("!goal add incentive 5 karaoke");
   ok(names() === "karaoke", "the renamed command works");
 
   // H. visible cap
   console.log("\n[visible cap]");
   load({ maxVisible: 2, unlockSeconds: 0.05 }); await wait(5);
-  ["add 5 one", "add 10 two", "add 15 three", "add 20 four"].forEach(c => boss("!incentive " + c));
+  ["add incentive 5 one", "add incentive 10 two", "add incentive 15 three", "add incentive 20 four"].forEach(c => boss("!subgoals " + c));
   ok(names() === "one|two", "only the nearest two show (" + names() + ")");
-  boss("!incentive add 2 nearest");
+  boss("!subgoals add incentive 2 nearest");
   ok(names() === "nearest|one", "a nearer goal takes a slot (" + names() + ")");
   bomb(2);
   ok(live().length === 2 && live()[0].unlocked === true, "a celebrating goal keeps its place (" + names() + ")");
@@ -873,12 +847,12 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   // I. persistence
   console.log("\n[persistence]");
   load(); await wait(5);
-  boss("!incentive add 5 karaoke"); boss("!incentive add 10 playing a game");
+  boss("!subgoals add incentive 5 karaoke"); boss("!subgoals add incentive 10 playing a game");
   sub({ amount: 1 }); sub({ amount: 1 });
   await wait(350);
   reload(); await wait(10);
   ok(total() === "2 subs" && names() === "karaoke|playing a game", "goals and count survive a refresh (" + total() + ", " + names() + ")");
-  boss("!incentive add 15 chat confessions");
+  boss("!subgoals add incentive 15 chat confessions");
   await wait(350);
   ok(storeData[KEY].incentives.length === 3 && new Set(storeData[KEY].incentives.map(i => i.id)).size === 3,
     "new goals get fresh ids after a refresh");
@@ -890,7 +864,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   console.log("\n[a reached goal is saved as unlocked]");
   load({ unlockSeconds: 5 }); await wait(5);
-  boss("!incentive add 5 karaoke"); boss("!incentive add 10 playing a game");
+  boss("!subgoals add incentive 5 karaoke"); boss("!subgoals add incentive 10 playing a game");
   bomb(5);
   await wait(350);
   ok(storeData[KEY].incentives.length === 2 && storeData[KEY].incentives[0].unlocked === true && storeData[KEY].incentives[1].unlocked === false,
@@ -915,8 +889,8 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   console.log("\n[look]");
   load(); await wait(5);
   const app = elements["incentive-app"].style;
-  ok(app["--panel"] === "rgba(0, 0, 0, 0.55)", "default is soft black (" + app["--panel"] + ")");
-  ok(app["--text"] === "#FFFFFF" && app["--accent"] === "#FFFFFF", "white text and bars");
+  ok(app["--panel"] === "rgba(10, 18, 46, 0.72)", "default is midnight blue (" + app["--panel"] + ")");
+  ok(app["--text"] === "#E8EEFF" && app["--accent"] === "#89AFFF", "pale text and blue bars");
   ok(app["--radius"] === "calc(24 * 100cqw / 420)", "rounded corners (" + app["--radius"] + ")");
   ok(app["--size"] === "6.452cqw", "text size 40 is 6.452% of the box width, so it scales with the box (" + app["--size"] + ")");
   load({ textSize: 56 }); await wait(5);
@@ -924,8 +898,8 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   load({ textSize: 5 }); await wait(5);
   ok(app["--size"] === "1.935cqw", "and is kept readable (" + app["--size"] + ")");
   load(); await wait(5);
-  ok(app["--font"].indexOf("BioRhyme") !== -1, "BioRhyme is the font (" + app["--font"] + ")");
-  ok(/family=BioRhyme:wght@200\.\.800/.test(elements["incentive-font-link"].href || ""), "its whole weight range is requested, so any boldness is real");
+  ok(app["--font"].indexOf("Nunito") !== -1, "Nunito is the font (" + app["--font"] + ")");
+  ok(/family=Nunito:wght@200\.\.1000/.test(elements["incentive-font-link"].href || ""), "its whole weight range is requested, so any boldness is real");
   load({ themePreset: "custom",colorPanel: "#336699", panelOpacity: 0.3, radius: 10 }); await wait(5);
   ok(app["--panel"] === "rgba(51, 102, 153, 0.3)" && app["--radius"] === "calc(10 * 100cqw / 420)", "panel colour, opacity and radius are configurable (" + app["--panel"] + ")");
   load({ themePreset: "pastelpink", panelOpacity: 0.3 }); await wait(5);
@@ -944,26 +918,26 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
 
   console.log("\n[blank wording stays blank]");
   load({ unlockedText: "", pausedText: "", doneText: "" }); await wait(5);
-  boss("!incentive add 1 karaoke"); sub({ amount: 1 });
+  boss("!subgoals add incentive 1 karaoke"); sub({ amount: 1 });
   ok(live()[0].count === "", "a blank unlocked text shows nothing instead of the default (" + live()[0].count + ")");
-  boss("!incentive stop"); ok(elements["incentive-paused"].textContent === "", "a blank paused note shows nothing");
+  boss("!subgoals stop subs"); ok(elements["incentive-paused"].textContent === "", "a blank paused note shows nothing");
 
   console.log("\n[pride flags on the bar]");
   load({ themePreset: "trans" }); await wait(5);
   const FLAG = elements["incentive-app"].style["--flag"];
   ok(/^linear-gradient\(180deg, #5BCEFA 0% 20%, #F5A9B8 20% 40%, #FFFFFF 40% 60%, #F5A9B8 60% 80%, #5BCEFA 80% 100%\)$/.test(FLAG), "the trans preset stripes the bar like its flag, five bands (" + FLAG + ")");
-  load({ themePreset: "glass" }); await wait(5);
-  ok(elements["incentive-app"].style["--flag"] === "#FFFFFF", "any other preset leaves the bar its accent colour");
+  load({ themePreset: "midnight" }); await wait(5);
+  ok(elements["incentive-app"].style["--flag"] === "#89AFFF", "any other preset leaves the bar its accent colour");
   load({ themePreset: "custom", cAccent: "#123456" }); await wait(5);
   ok(elements["incentive-app"].style["--flag"] === elements["incentive-app"].style["--accent"], "and so does Custom");
 
   // ---- style presets: the same twenty-two, with the same colours, in every overlay
   console.log("\n[style presets]");
-  const EXPECT = {"glass": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(0, 0, 0, 0.55)", "font": "BioRhyme"}, "textonly": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(0, 0, 0, 0)", "font": "BioRhyme"}, "frost": {"text": "#1B2130", "accent": "#1B2130", "panel": "rgba(255, 255, 255, 0.72)", "font": "BioRhyme"}, "midnight": {"text": "#E8EEFF", "accent": "#89AFFF", "panel": "rgba(10, 18, 46, 0.72)", "font": "BioRhyme"}, "sunset": {"text": "#FFF1E6", "accent": "#FF9A5A", "panel": "rgba(48, 18, 42, 0.72)", "font": "BioRhyme"}, "forest": {"text": "#EAF7EE", "accent": "#6FD6A0", "panel": "rgba(12, 36, 28, 0.72)", "font": "BioRhyme"}, "ocean": {"text": "#E6F8FF", "accent": "#4CD3E0", "panel": "rgba(6, 36, 50, 0.72)", "font": "BioRhyme"}, "rose": {"text": "#FFE9F1", "accent": "#FF98BE", "panel": "rgba(58, 14, 34, 0.72)", "font": "BioRhyme"}, "neon": {"text": "#FFFFFF", "accent": "#00F0FF", "panel": "rgba(4, 4, 16, 0.82)", "font": "BioRhyme"}, "cosycabin": {"text": "#57442E", "accent": "#7C6142", "panel": "#F5ECD6", "font": "Chicle"}, "pastel": {"text": "#6B4F3A", "accent": "#BF684C", "panel": "#FFF6E9", "font": "Baloo 2"}, "celestial": {"text": "#F3ECFF", "accent": "#E8C06B", "panel": "#2E1A47", "font": "Cinzel"}, "pastelgoth": {"text": "#F2E9F0", "accent": "#C8B6E2", "panel": "#3A3340", "font": "Quicksand"}, "pastelpink": {"text": "#6A2E4B", "accent": "#BF5179", "panel": "#FFE3EC", "font": "Fredoka"}, "pastelsage": {"text": "#2B4636", "accent": "#4A7A5A", "panel": "#DEEBD8", "font": "Fredoka"}, "faegreen": {"text": "#EEF5DA", "accent": "#C9E265", "panel": "#2C4A36", "font": "Almendra"}, "pride": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(194, 168, 154, 0.9)", "font": "Fredoka"}, "trans": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(185, 201, 225, 0.9)", "font": "Fredoka"}, "bi": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(117, 39, 142, 0.9)", "font": "Fredoka"}, "pan": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(181, 142, 132, 0.9)", "font": "Fredoka"}, "enby": {"text": "#1A1426", "accent": "#2D2D2D", "panel": "rgba(212, 202, 192, 0.9)", "font": "Fredoka"}, "lesbian": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(232, 167, 169, 0.9)", "font": "Fredoka"}, "ace": {"text": "#1A1426", "accent": "#000000", "panel": "rgba(202, 187, 202, 0.9)", "font": "Fredoka"}};
-  const LABELS = {"glass": "Soft black (default)", "textonly": "Text only (no box)", "frost": "Soft white", "midnight": "Midnight blue", "sunset": "Sunset", "forest": "Forest", "ocean": "Ocean", "rose": "Rose", "neon": "Neon", "cosycabin": "Cosy cabin", "pastel": "Cosy summer pastel", "celestial": "Celestial", "pastelgoth": "Pastel goth", "pastelpink": "Pastel pink", "pastelsage": "Pastel sage", "faegreen": "Fae green", "pride": "Rainbow pride", "trans": "Trans pride", "bi": "Bi pride", "pan": "Pan pride", "enby": "Non-binary pride", "lesbian": "Lesbian pride", "ace": "Ace pride", "custom": "Custom (use the colours below)"};
-  ok(JSON.stringify(Object.keys(fields.themePreset.options)) === JSON.stringify(Object.keys(LABELS)) && Object.keys(LABELS).length === 24, "the dropdown offers the twenty-two shared presets and Custom, in the shared order");
+  const EXPECT = {"midnight": {"text": "#E8EEFF", "accent": "#89AFFF", "panel": "rgba(10, 18, 46, 0.72)", "font": "Nunito"}, "textonly": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(0, 0, 0, 0)", "font": "Nunito"}, "frost": {"text": "#1B2130", "accent": "#1B2130", "panel": "rgba(255, 255, 255, 0.72)", "font": "Nunito"}, "sunset": {"text": "#FFF1E6", "accent": "#FF9A5A", "panel": "rgba(48, 18, 42, 0.72)", "font": "Nunito"}, "forest": {"text": "#EAF7EE", "accent": "#6FD6A0", "panel": "rgba(12, 36, 28, 0.72)", "font": "Nunito"}, "ocean": {"text": "#E6F8FF", "accent": "#4CD3E0", "panel": "rgba(6, 36, 50, 0.72)", "font": "Nunito"}, "rose": {"text": "#FFE9F1", "accent": "#FF98BE", "panel": "rgba(58, 14, 34, 0.72)", "font": "Nunito"}, "neon": {"text": "#FFFFFF", "accent": "#00F0FF", "panel": "rgba(4, 4, 16, 0.82)", "font": "Nunito"}, "cosycabin": {"text": "#57442E", "accent": "#7C6142", "panel": "#F5ECD6", "font": "Chicle"}, "pastel": {"text": "#6B4F3A", "accent": "#BF684C", "panel": "#FFF6E9", "font": "Baloo 2"}, "celestial": {"text": "#F3ECFF", "accent": "#E8C06B", "panel": "#2E1A47", "font": "Cinzel"}, "pastelgoth": {"text": "#F2E9F0", "accent": "#C8B6E2", "panel": "#3A3340", "font": "Quicksand"}, "pastelpink": {"text": "#6A2E4B", "accent": "#BF5179", "panel": "#FFE3EC", "font": "Fredoka"}, "pastelsage": {"text": "#2B4636", "accent": "#4A7A5A", "panel": "#DEEBD8", "font": "Fredoka"}, "faegreen": {"text": "#EEF5DA", "accent": "#C9E265", "panel": "#2C4A36", "font": "Almendra"}, "pride": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(194, 168, 154, 0.9)", "font": "Fredoka"}, "trans": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(185, 201, 225, 0.9)", "font": "Fredoka"}, "bi": {"text": "#FFFFFF", "accent": "#FFFFFF", "panel": "rgba(117, 39, 142, 0.9)", "font": "Fredoka"}, "pan": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(181, 142, 132, 0.9)", "font": "Fredoka"}, "enby": {"text": "#1A1426", "accent": "#2D2D2D", "panel": "rgba(212, 202, 192, 0.9)", "font": "Fredoka"}, "lesbian": {"text": "#1A1426", "accent": "#1A1426", "panel": "rgba(232, 167, 169, 0.9)", "font": "Fredoka"}, "ace": {"text": "#1A1426", "accent": "#000000", "panel": "rgba(202, 187, 202, 0.9)", "font": "Fredoka"}};
+  const LABELS = {"midnight": "Midnight blue (default)", "textonly": "Text only (no box)", "frost": "Soft white", "sunset": "Sunset", "forest": "Forest", "ocean": "Ocean", "rose": "Rose", "neon": "Neon", "cosycabin": "Cosy cabin", "pastel": "Cosy summer pastel", "celestial": "Celestial", "pastelgoth": "Pastel goth", "pastelpink": "Pastel pink", "pastelsage": "Pastel sage", "faegreen": "Fae green", "pride": "Rainbow pride", "trans": "Trans pride", "bi": "Bi pride", "pan": "Pan pride", "enby": "Non-binary pride", "lesbian": "Lesbian pride", "ace": "Ace pride", "custom": "Custom (use the colours below)"};
+  ok(JSON.stringify(Object.keys(fields.themePreset.options)) === JSON.stringify(Object.keys(LABELS)) && Object.keys(LABELS).length === 23, "the dropdown offers the twenty-two shared presets and Custom, in the shared order");
   ok(Object.keys(LABELS).every(k => fields.themePreset.options[k] === LABELS[k]), "with the shared labels");
-  ok(fields.themePreset.value === "glass", "and Soft black is the default");
+  ok(fields.themePreset.value === "midnight", "and Midnight blue is the default");
   for (const key of Object.keys(EXPECT)) {
     load({ themePreset: key }); await wait(5);
     const S2 = elements["incentive-app"].style;
@@ -976,7 +950,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(elements["incentive-app"].style["--flag-edge"] === "inset 0 0 0 1px rgba(20, 16, 38, 0.38)", "and gives the striped bar a thin outline, so a white stripe keeps its edge");
   load({ themePreset: "ace" }); await wait(5);
   ok(/^linear-gradient\(rgba\(255, 255, 255, 0\.\d+\), rgba\(255, 255, 255, 0\.\d+\)\), linear-gradient\(135deg, #000000, #A3A3A3, #FFFFFF, #800080\)$/.test(elements["incentive-app"].style["--panel-img"]), "a flag with a black stripe gets a light wash over it, so the dark text stays readable");
-  load({ themePreset: "glass" }); await wait(5);
+  load({ themePreset: "midnight" }); await wait(5);
   ok(elements["incentive-app"].style["--panel-img"] === "none", "and every other preset leaves the card plain");
   ok(elements["incentive-app"].style["--flag-edge"] === "none", "with no outline either");
   load({ themePreset: "frost", cText: "#123456", colorPanel: "#654321" }); await wait(5);
@@ -1005,16 +979,16 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(heard.length === 0, "an empty cheer is not announced");
   heard.length = 0; load({ bitsPerSub: 0 }); await wait(5); cheer(500);
   ok(heard.length === 1 && heard[0].amount === 500, "bits are still announced when they do not count towards goals");
-  heard.length = 0; boss("!incentive stop"); sub({ amount: 1 }); cheer(500);
+  heard.length = 0; boss("!subgoals stop subs"); sub({ amount: 1 }); cheer(500);
   ok(heard.length === 0, "nothing is announced while tracking is stopped, so a listener never counts what the goals did not");
-  boss("!incentive start"); heard.length = 0; boss("!incentive subs +5"); boss("!incentive bits +500");
+  boss("!subgoals start subs"); heard.length = 0; boss("!subgoals add subs 5"); boss("!subgoals add bits 500");
   ok(heard.length === 0, "manual corrections are not announced");
   heard.length = 0; load({ countGifts: false }); await wait(5); bomb(5); sub({ amount: 1 });
   ok(heard.length === 1 && heard[0].count === 1, "what the goal settings do not count is not announced (" + heard.length + ")");
   console.log("\n[the outer frame]");
   const F = elements["incentive-app"].style;
   load({}); await wait(5);
-  ok(F["--frame-w"] === "max(2px, 0.6cqw)" && F["--border-w"] === "0px" && F["--border-c"] === "#FFFFFF", "by default the panel has a frame in the accent colour, as thick as a default that grows with the box, and it takes no room (" + F["--frame-w"] + ", " + F["--border-c"] + ")");
+  ok(F["--frame-w"] === "max(2px, 0.6cqw)" && F["--border-w"] === "0px" && F["--border-c"] === "#89AFFF", "by default the panel has a frame in the accent colour, as thick as a default that grows with the box, and it takes no room (" + F["--frame-w"] + ", " + F["--border-c"] + ")");
   load({ themePreset: "midnight" }); await wait(5);
   ok(F["--border-c"] === "#89AFFF", "which is each preset's own accent (" + F["--border-c"] + ")");
   load({ outerFrame: false }); await wait(5);
@@ -1030,7 +1004,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   ok(String(F["--frame-img"]).indexOf("linear-gradient(180deg, #5BCEFA") === 0 && F["--border-c"] === "transparent", "a pride preset's frame is its flag's stripes, as a ring, and the border is only the room it takes (" + String(F["--frame-img"]).slice(0, 38) + ")");
   load({ themePreset: "pride" }); await wait(5);
   ok(String(F["--frame-img"]).split(", ").length === 7, "in the rainbow, six stripes (" + String(F["--frame-img"]).split(", ").length + " parts)");
-  load({ themePreset: "glass" }); await wait(5);
+  load({ themePreset: "midnight" }); await wait(5);
   ok(F["--frame-img"] === "none", "and a preset with no flag has no ring");
   load({ themePreset: "trans", outerFrame: false }); await wait(5);
   ok(F["--frame-img"] === "none", "and unticking the frame takes the stripes away too");

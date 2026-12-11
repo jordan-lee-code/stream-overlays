@@ -1,0 +1,10 @@
+{
+  "title": "Sub Goals",
+  "description": "Sub Goals counted by Stream Machine: rewards that unlock as the subs come in.",
+  "category": "goals",
+  "base": "sub-goals",
+  "replay": true,
+  "keep": "stream",
+  "force": {},
+  "without": []
+}

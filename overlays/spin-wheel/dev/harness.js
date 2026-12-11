@@ -209,7 +209,7 @@
   function askRandom() {
     var name = NAMES[Math.floor(Math.random() * NAMES.length)] + Math.floor(Math.random() * 900 + 10);
     var q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
-    sendChat((fieldData.askCommand || "!spin ask") + " " + q, {
+    sendChat((fieldData.askCommand || "!wheel ask") + " " + q, {
       nick: name,
       color: CHAT_COLORS[Math.floor(Math.random() * CHAT_COLORS.length)]
     });
@@ -377,7 +377,7 @@
         '<input id="r-since" type="date">' +
       '</div>' +
       '<div class="row"><button id="send-chat" class="go">Send message</button></div>' +
-      '<p class="hint">Try !enter or !join, then !spin as broadcaster. Mod commands: !spin open, !spin close, !spin clear, !spin remove name, !spin mode forfeits.</p>' +
+      '<p class="hint">Try !enter or !join, then !wheel spin as broadcaster. Mod commands: !wheel open, !wheel close, !wheel clear, !wheel remove name, !wheel set mode forfeits.</p>' +
 
       '<h2>Quick entrants</h2>' +
       '<div class="row">' +
@@ -424,7 +424,7 @@
         '<button data-btn="btnStrike" class="alt">Delete</button>' +
         '<button data-btn="btnResetLives" class="alt">Reset lives</button>' +
       '</div>' +
-      '<p class="hint">Switch the wheel to Truth or... first (Switch mode, or the mode setting below). Chatters use !spin ask your question.</p>' +
+      '<p class="hint">Switch the wheel to Truth or... first (Switch mode, or the mode setting below). Chatters use !wheel ask your question.</p>' +
 
       '<h2>Forfeits</h2>' +
       '<div class="row">' +
@@ -475,14 +475,14 @@
       sendChat(document.getElementById("chat-text").value, opts());
     };
     document.getElementById("spin3").onclick = function () {
-      sendChat("!spin 3", { nick: "Streamer", broadcaster: true });
+      sendChat("!wheel spin 3", { nick: "Streamer", broadcaster: true });
     };
     document.getElementById("ask-random").onclick = askRandom;
     document.getElementById("forfeit-add").onclick = function () {
-      sendChat((fieldData.forfeitAddCommand || "!spin forfeit add") + " " + document.getElementById("forfeit-text").value, { nick: "Streamer", broadcaster: true });
+      sendChat((fieldData.forfeitAddCommand || "!wheel add forfeit") + " " + document.getElementById("forfeit-text").value, { nick: "Streamer", broadcaster: true });
     };
     document.getElementById("forfeit-remove").onclick = function () {
-      sendChat((fieldData.forfeitRemoveCommand || "!spin forfeit remove") + " " + document.getElementById("forfeit-text").value, { nick: "Streamer", broadcaster: true });
+      sendChat((fieldData.forfeitRemoveCommand || "!wheel remove forfeit") + " " + document.getElementById("forfeit-text").value, { nick: "Streamer", broadcaster: true });
     };
     document.getElementById("chat-text").addEventListener("keydown", function (e) {
       if (e.key === "Enter") sendChat(this.value, opts());

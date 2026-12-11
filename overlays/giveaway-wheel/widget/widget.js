@@ -141,61 +141,55 @@
 
   /* Style presets. The same twenty-two, with the same colours, in every overlay in this
      set, generated from one table so they cannot drift apart, so any preset looks
-     like one family across a whole stream. The default, Soft black, is a see-through
-     black panel with white text. */
+     like one family across a whole stream. The default, Midnight blue, is a see-through
+     dark blue panel with pale text. */
   var PRESETS = {
-    glass: {
-      bg: "rgba(0, 0, 0, 0.55)", text: "#FFFFFF", accent: "#FFFFFF", pointer: "#FFFFFF",
-      segs: ["#FFFFFF", "#D9D9D9", "#BFBFBF", "#EDEDED", "#A6A6A6", "#CCCCCC"],
-      font: "BioRhyme",
-      parts: {"pillBg": "rgba(0, 0, 0, 0.55)", "pill": "#FFFFFF", "toastBg": "rgba(0, 0, 0, 0.7)", "toast": "#FFFFFF", "cardBg": "rgba(0, 0, 0, 0.7)", "card": "#FFFFFF", "eyebrowBg": "#FFFFFF", "eyebrow": "#111111", "idle": "#FFFFFF", "goal": "#FFFFFF", "goalTrack": "rgba(255, 255, 255, 0.2)", "goalFrom": "#D9D9D9", "goalTo": "#FFFFFF", "hub": "rgba(0, 0, 0, 0.7)", "hubRing": "#FFFFFF", "spent": "#D64545", "refused": "#D64545", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(0, 0, 0, 0.22)", "border": "transparent"}
+    midnight: {
+      bg: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", pointer: "#89AFFF",
+      segs: ["#7FA8FF", "#4F77D6", "#A9C4FF", "#3A5BB0", "#C9DAFF", "#6A90E8"],
+      font: "Nunito",
+      parts: {"pillBg": "rgba(10, 18, 46, 0.72)", "pill": "#E8EEFF", "toastBg": "rgba(10, 18, 46, 0.88)", "toast": "#E8EEFF", "cardBg": "rgba(10, 18, 46, 0.88)", "card": "#E8EEFF", "eyebrowBg": "#89AFFF", "eyebrow": "#0A122E", "idle": "#E8EEFF", "goal": "#E8EEFF", "goalTrack": "rgba(127, 168, 255, 0.22)", "goalFrom": "#4F77D6", "goalTo": "#A9C4FF", "hub": "rgba(10, 18, 46, 0.88)", "hubRing": "#89AFFF", "spent": "#FF6B6B", "refused": "#FF6B6B", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(10, 18, 46, 0.35)", "border": "transparent"}
     },
     textonly: {
       bg: "rgba(0, 0, 0, 0)", text: "#FFFFFF", accent: "#FFFFFF", pointer: "#FFFFFF",
       segs: ["#FFFFFF", "#D9D9D9", "#BFBFBF", "#EDEDED", "#A6A6A6", "#CCCCCC"],
-      font: "BioRhyme",
+      font: "Nunito",
       parts: {"pillBg": "rgba(0, 0, 0, 0)", "pill": "#FFFFFF", "toastBg": "rgba(0, 0, 0, 0.55)", "toast": "#FFFFFF", "cardBg": "rgba(0, 0, 0, 0.55)", "card": "#FFFFFF", "eyebrowBg": "#FFFFFF", "eyebrow": "#111111", "idle": "#FFFFFF", "goal": "#FFFFFF", "goalTrack": "rgba(255, 255, 255, 0.28)", "goalFrom": "#D9D9D9", "goalTo": "#FFFFFF", "hub": "rgba(0, 0, 0, 0.55)", "hubRing": "#FFFFFF", "spent": "#FF6B6B", "refused": "#FF6B6B", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(0, 0, 0, 0.22)", "border": "transparent"}
     },
     frost: {
       bg: "rgba(255, 255, 255, 0.72)", text: "#1B2130", accent: "#1B2130", pointer: "#1B2130",
       segs: ["#1B2130", "#3A4256", "#5B6478", "#2A3248", "#7A839A", "#454E64"],
-      font: "BioRhyme",
+      font: "Nunito",
       parts: {"pillBg": "rgba(255, 255, 255, 0.72)", "pill": "#1B2130", "toastBg": "rgba(255, 255, 255, 0.88)", "toast": "#1B2130", "cardBg": "rgba(255, 255, 255, 0.88)", "card": "#1B2130", "eyebrowBg": "#1B2130", "eyebrow": "#FFFFFF", "idle": "#1B2130", "goal": "#1B2130", "goalTrack": "rgba(0, 0, 0, 0.14)", "goalFrom": "#5B6478", "goalTo": "#1B2130", "hub": "rgba(255, 255, 255, 0.88)", "hubRing": "#1B2130", "spent": "#C0392B", "refused": "#C0392B", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(255, 255, 255, 0.5)", "border": "transparent"}
-    },
-    midnight: {
-      bg: "rgba(10, 18, 46, 0.72)", text: "#E8EEFF", accent: "#89AFFF", pointer: "#89AFFF",
-      segs: ["#7FA8FF", "#4F77D6", "#A9C4FF", "#3A5BB0", "#C9DAFF", "#6A90E8"],
-      font: "BioRhyme",
-      parts: {"pillBg": "rgba(10, 18, 46, 0.72)", "pill": "#E8EEFF", "toastBg": "rgba(10, 18, 46, 0.88)", "toast": "#E8EEFF", "cardBg": "rgba(10, 18, 46, 0.88)", "card": "#E8EEFF", "eyebrowBg": "#89AFFF", "eyebrow": "#0A122E", "idle": "#E8EEFF", "goal": "#E8EEFF", "goalTrack": "rgba(127, 168, 255, 0.22)", "goalFrom": "#4F77D6", "goalTo": "#A9C4FF", "hub": "rgba(10, 18, 46, 0.88)", "hubRing": "#89AFFF", "spent": "#FF6B6B", "refused": "#FF6B6B", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(10, 18, 46, 0.35)", "border": "transparent"}
     },
     sunset: {
       bg: "rgba(48, 18, 42, 0.72)", text: "#FFF1E6", accent: "#FF9A5A", pointer: "#FF9A5A",
       segs: ["#FF9A5A", "#FF6B8A", "#FFC27A", "#E0508F", "#FFD9A0", "#FF7F6B"],
-      font: "BioRhyme",
+      font: "Nunito",
       parts: {"pillBg": "rgba(48, 18, 42, 0.72)", "pill": "#FFF1E6", "toastBg": "rgba(48, 18, 42, 0.88)", "toast": "#FFF1E6", "cardBg": "rgba(48, 18, 42, 0.88)", "card": "#FFF1E6", "eyebrowBg": "#FF9A5A", "eyebrow": "#30122A", "idle": "#FFF1E6", "goal": "#FFF1E6", "goalTrack": "rgba(255, 154, 90, 0.24)", "goalFrom": "#FF6B8A", "goalTo": "#FFB36B", "hub": "rgba(48, 18, 42, 0.88)", "hubRing": "#FF9A5A", "spent": "#FF4D4D", "refused": "#FF4D4D", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(48, 18, 42, 0.35)", "border": "transparent"}
     },
     forest: {
       bg: "rgba(12, 36, 28, 0.72)", text: "#EAF7EE", accent: "#6FD6A0", pointer: "#6FD6A0",
       segs: ["#6FD6A0", "#3FAE7C", "#9BEBC1", "#2E8C62", "#C4F5DA", "#59C48C"],
-      font: "BioRhyme",
+      font: "Nunito",
       parts: {"pillBg": "rgba(12, 36, 28, 0.72)", "pill": "#EAF7EE", "toastBg": "rgba(12, 36, 28, 0.88)", "toast": "#EAF7EE", "cardBg": "rgba(12, 36, 28, 0.88)", "card": "#EAF7EE", "eyebrowBg": "#6FD6A0", "eyebrow": "#0C241C", "idle": "#EAF7EE", "goal": "#EAF7EE", "goalTrack": "rgba(111, 214, 160, 0.22)", "goalFrom": "#3FAE7C", "goalTo": "#9BEBC1", "hub": "rgba(12, 36, 28, 0.88)", "hubRing": "#6FD6A0", "spent": "#FF7A59", "refused": "#FF7A59", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(12, 36, 28, 0.35)", "border": "transparent"}
     },
     ocean: {
       bg: "rgba(6, 36, 50, 0.72)", text: "#E6F8FF", accent: "#4CD3E0", pointer: "#4CD3E0",
       segs: ["#4CD3E0", "#2FA4B8", "#8FEAF2", "#1F7F96", "#B8F3F8", "#3DBBCB"],
-      font: "BioRhyme",
+      font: "Nunito",
       parts: {"pillBg": "rgba(6, 36, 50, 0.72)", "pill": "#E6F8FF", "toastBg": "rgba(6, 36, 50, 0.88)", "toast": "#E6F8FF", "cardBg": "rgba(6, 36, 50, 0.88)", "card": "#E6F8FF", "eyebrowBg": "#4CD3E0", "eyebrow": "#06242F", "idle": "#E6F8FF", "goal": "#E6F8FF", "goalTrack": "rgba(76, 211, 224, 0.22)", "goalFrom": "#2FA4B8", "goalTo": "#8FEAF2", "hub": "rgba(6, 36, 50, 0.88)", "hubRing": "#4CD3E0", "spent": "#FF6B6B", "refused": "#FF6B6B", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(6, 36, 50, 0.35)", "border": "transparent"}
     },
     rose: {
       bg: "rgba(58, 14, 34, 0.72)", text: "#FFE9F1", accent: "#FF98BE", pointer: "#FF98BE",
       segs: ["#FF8FB8", "#E0558C", "#FFB3D1", "#C23C74", "#FFD3E3", "#F06FA2"],
-      font: "BioRhyme",
+      font: "Nunito",
       parts: {"pillBg": "rgba(58, 14, 34, 0.72)", "pill": "#FFE9F1", "toastBg": "rgba(58, 14, 34, 0.88)", "toast": "#FFE9F1", "cardBg": "rgba(58, 14, 34, 0.88)", "card": "#FFE9F1", "eyebrowBg": "#FF98BE", "eyebrow": "#3A0E22", "idle": "#FFE9F1", "goal": "#FFE9F1", "goalTrack": "rgba(255, 143, 184, 0.24)", "goalFrom": "#E0558C", "goalTo": "#FFB3D1", "hub": "rgba(58, 14, 34, 0.88)", "hubRing": "#FF98BE", "spent": "#FF4D6D", "refused": "#FF4D6D", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(58, 14, 34, 0.35)", "border": "transparent"}
     },
     neon: {
       bg: "rgba(4, 4, 16, 0.82)", text: "#FFFFFF", accent: "#00F0FF", pointer: "#00F0FF",
       segs: ["#00F0FF", "#FF2BD6", "#B6FF00", "#FFB300", "#7A5CFF", "#00FF9C"],
-      font: "BioRhyme",
+      font: "Nunito",
       parts: {"pillBg": "rgba(4, 4, 16, 0.82)", "pill": "#FFFFFF", "toastBg": "rgba(4, 4, 16, 0.92)", "toast": "#FFFFFF", "cardBg": "rgba(4, 4, 16, 0.92)", "card": "#FFFFFF", "eyebrowBg": "#00F0FF", "eyebrow": "#040410", "idle": "#FFFFFF", "goal": "#FFFFFF", "goalTrack": "rgba(0, 240, 255, 0.2)", "goalFrom": "#FF2BD6", "goalTo": "#00F0FF", "hub": "rgba(4, 4, 16, 0.92)", "hubRing": "#00F0FF", "spent": "#FF3366", "refused": "#FF3366", "labelDark": "#111111", "labelLight": "#FFFFFF", "divider": "rgba(4, 4, 16, 0.4)", "border": "transparent"}
     },
     cosycabin: {
@@ -299,7 +293,7 @@
   };
   // The baseline the colour fields default to; a preset shows through only until
   // a picker is changed from this baseline. Cosy cabin is the shipped default.
-  var BASE = PRESETS.glass;
+  var BASE = PRESETS.midnight;
 
   var SIZE = 620; // logical canvas size; backing store scales with DPR
 
@@ -318,6 +312,7 @@
   var link = { run: 0, timer: null, seen: false, failures: 0, drawId: 0, noticeId: 0, replayId: 0, known: {} };
 
   var IDLE_DEG_PER_MS = 0.006; // ~6 degrees/second gentle drift
+  var IDLE_EVERY_MS = 30;
 
   var el = {};
   var ctx = null;
@@ -345,18 +340,19 @@
       showEntryToast: bool(f.showEntryToast, true),
       useChatColors: bool(f.useChatColors, false),
       idleSpin: bool(f.idleSpin, true),
+      layout: /^(slots|reel|strip|board|cards|plinko|marbles)$/.test(String(f.layout || "")) ? String(f.layout) : "wheel",
       wheelShape: str(f.wheelShape, "semicircle"),
       wheelPadding: clamp(num(f.wheelPadding, 0), 0, 200),
-      themePreset: str(f.themePreset, "glass"),
+      themePreset: str(f.themePreset, "midnight"),
       fontFamily: str(f.fontFamily, BASE.font),
       panelOpacity: clamp(num(f.panelOpacity, 0.55), 0, 1),
       usePanelOpacity: bool(f.usePanelOpacity, false),
       colors: {
-        bg: str(f.colorPanel, "#000000"),
+        bg: str(f.colorPanel, "#0A122E"),
         blend: bool(f.usePanelGradient, false) ? str(f.panelGradient, "") : "",
         sway: bool(f.panelGradientSway, false) && bool(f.animate, true),
-        text: str(f.cText, "#FFFFFF"),
-        accent: str(f.cAccent, "#FFFFFF"),
+        text: str(f.cText, "#E8EEFF"),
+        accent: str(f.cAccent, "#89AFFF"),
         pointer: str(f.colorPointer, "#FFFFFF"),
         segs: [
           str(f.colorSegA, BASE.segs[0]),
@@ -609,7 +605,7 @@
   // BioRhyme is a variable font, so ask for its whole weight range and every
   // boldness the settings offer is drawn for real. Other families are requested
   // plainly because single-weight ones (such as Chicle) reject a weight axis.
-  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800" };
+  var FONT_WEIGHTS = { "BioRhyme": ":wght@200..800", "Nunito": ":wght@200..1000" };
 
   function loadFont(name) {
     if (!name) return;
@@ -754,7 +750,25 @@
     return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   }
 
+  // The layout chosen in place of the wheel, or nothing for the wheel itself.
+  var layout = null, layoutKind = "wheel";
+  function useLayout() {
+    var host = el.app ? document.getElementById("wheel-layout") : null, kind = cfg.layout;
+    if (!host || kind === layoutKind) return;
+    if (layout) { layout.stop(); host.textContent = ""; layout = null; }
+    layoutKind = kind;
+    host.hidden = kind === "wheel";
+    el.app.classList.toggle("has-layout", kind !== "wheel");
+    if (kind === "wheel") return;
+    if (!document.getElementById("wl-style")) { var style = document.createElement("style"); style.id = "wl-style"; style.textContent = LAYOUT_CSS; document.head.appendChild(style); }
+    layout = makeLayout(kind, host);
+  }
   function drawWheel() {
+    useLayout();
+    if (layout) { var look = el.app._theme || resolvedTheme(); layout.colours(look.bg, look.accent, function (colour) {
+      var pale = luminance(colour) > 0.6;
+      return { text: pale ? look.parts.labelDark : look.parts.labelLight, shadow: pale ? "none" : "0 .08em .2em rgba(0,0,0,.55)" };
+    }); layout.draw(segments); }
     if (!ctx) return;
     var cx = SIZE / 2, cy = SIZE / 2, R = SIZE / 2 - 6;
     ctx.clearRect(0, 0, SIZE, SIZE);
@@ -868,10 +882,10 @@
     if (winner < 0) { done(); return; }
     var run = link.run;
     state.spinning = true;
+    holdDrift();
     el.app.classList.add("is-spinning");
     updateStatus();
-    var target = rotation + ((360 - ((rotation + segments[winner].mid) % 360)) % 360 + 360) % 360 + 360 * (5 + Math.floor(Math.random() * 3));
-    animateTo(target, cfg.spinDuration, run, function () {
+    show(winner, cfg.spinDuration, run, function () {
       var seg = segments[winner];
       showCard(rounds.length > 1 ? tpl(cfg.words.winnerOf, { n: at + 1, total: rounds.length }) : cfg.words.winner,
         seg.label, seg.weight > 1 ? tpl(cfg.words.drawnFrom, { n: entries.length }) : "");
@@ -887,6 +901,7 @@
   }
 
   function endSpinning() {
+    if (layout) layout.stop();
     state.spinning = false;
     el.app.classList.remove("is-spinning");
     if (latest) entries = latest.entries;
@@ -895,6 +910,14 @@
 
   function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
 
+  // Shows the draw landing on the winner, on the wheel or on whichever layout was chosen.
+  function show(winner, dur, run, landed) {
+    if (!layout) {
+      var target = rotation + ((360 - ((rotation + segments[winner].mid) % 360)) % 360 + 360) % 360 + 360 * (5 + Math.floor(Math.random() * 3));
+      return animateTo(target, dur, run, landed);
+    }
+    layout.spin(segments, winner, dur, playTick, function () { if (run === link.run) landed(); });
+  }
   function animateTo(target, dur, run, landed) {
     var start = rotation;
     var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
@@ -1128,14 +1151,353 @@
   // ---------------------------------------------------------------------------
   // Idle drift: gentle rotation while the wheel is waiting
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // Other ways to show a draw: slot machine, name reel, case opening, name board and mystery cards. The winner is chosen
+  // before any of them moves, exactly as for the wheel, so each only has to arrive at it. Names are only ever shown as words.
+  // ---------------------------------------------------------------------------
+  var LAYOUT_CSS = ".wl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:800;line-height:1.15}" +
+    ".wl[hidden]{display:none}.wl-box{position:relative;width:96%;background:var(--wl-bg);border:.28em solid var(--wl-edge);border-radius:1em;overflow:hidden;box-sizing:border-box}" +
+    ".wl-cell{display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0 .35em;text-align:center;overflow:hidden;text-shadow:0 .08em .2em rgba(0,0,0,.55);color:#fff}" +
+    ".wl-cell span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wl-reels{display:flex;gap:.35em;padding:.35em;height:11em}" +
+    ".wl-window{position:relative;flex:1;min-width:0;overflow:hidden;border-radius:.6em;background:rgba(0,0,0,.35)}.wl-run{position:absolute;left:0;right:0;top:0}" +
+    ".wl-window .wl-cell{height:3.4em;border-bottom:.12em solid rgba(0,0,0,.25)}.wl-line{position:absolute;left:0;right:0;top:50%;height:3.4em;margin-top:-1.7em;border-top:.18em solid #fff;border-bottom:.18em solid #fff;box-shadow:0 0 .9em var(--wl-edge);pointer-events:none}" +
+    ".wl-strip{height:8em}.wl-strip .wl-run{right:auto;display:flex;height:100%;padding:.5em 0;box-sizing:border-box}.wl-strip .wl-cell{flex:0 0 6.4em;width:6.4em;margin:0 .15em;border-radius:.6em}" +
+    ".wl-window.wl-strip .wl-cell{height:100%;border:0}.wl-mark{position:absolute;left:50%;top:0;bottom:0;width:.22em;margin-left:-.11em;background:#fff;box-shadow:0 0 .8em #000;pointer-events:none}" +
+    ".wl-board{display:grid;gap:.3em;padding:.4em;box-sizing:border-box;align-content:center;overflow:hidden;max-height:100%}.wl-board .wl-cell{min-height:2.2em;border-radius:.5em;opacity:.45;transition:transform .08s ease}" +
+    ".wl-board .wl-cell.on{opacity:1;transform:scale(1.08);box-shadow:0 0 0 .16em #fff,0 0 1em var(--wl-edge)}" +
+    ".wl-plinko{height:96%}.wl-peg{position:absolute;width:.5em;height:.5em;margin:-.25em;border-radius:50%;background:#fff;opacity:.55}" +
+    ".wl-ball{position:absolute;width:1.5em;height:1.5em;margin:-.2em 0 0 -.75em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--wl-edge) 70%);box-shadow:0 .1em .4em rgba(0,0,0,.6);z-index:2}" +
+    ".wl-cell.wl-slot{position:absolute;bottom:0;height:24%;padding:.2em 0;border-left:.1em solid rgba(0,0,0,.35);writing-mode:vertical-rl;opacity:.55}.wl-cell.wl-slot span{max-height:100%;text-overflow:ellipsis}" +
+    ".wl-cell.wl-slot.on{opacity:1;height:30%;z-index:1;box-shadow:inset 0 0 0 .28em var(--wl-edge),0 0 1.2em #fff}" +
+    ".wl-race{padding:.3em 0}.wl-lane{position:relative;height:2.2em;border-bottom:.08em dashed rgba(255,255,255,.3)}.wl-name{position:absolute;left:.5em;right:2em;top:0;line-height:2.2em;font-size:.8em;color:#fff;opacity:.85;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 0 .3em #000}" +
+    ".wl-marble{position:absolute;left:0;top:.3em;width:1.6em;height:1.6em;border-radius:50%;box-shadow:inset -.25em -.25em .4em rgba(0,0,0,.45),inset .2em .2em .3em rgba(255,255,255,.6)}.wl-marble.on{box-shadow:0 0 0 .18em #fff,0 0 1em var(--wl-edge)}" +
+    ".wl-finish{position:absolute;top:0;bottom:0;right:5%;width:.5em;background:repeating-linear-gradient(#fff 0 .5em,#111 .5em 1em);opacity:.8}" +
+    ".wl-cards{position:relative;width:96%;height:96%}.wl-card{position:absolute;transition:left .28s ease,top .28s ease,transform .45s ease;transform-style:preserve-3d}" +
+    ".wl-face{position:absolute;inset:0;border-radius:.6em;border:.18em solid var(--wl-edge);backface-visibility:hidden;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0 .2em;overflow:hidden}" +
+    ".wl-back{background:var(--wl-bg);font-size:2em;color:var(--wl-edge)}.wl-front{transform:rotateY(180deg);color:#fff;text-shadow:0 .08em .2em rgba(0,0,0,.55);overflow-wrap:anywhere;text-align:center}" +
+    ".wl-card.flip{transform:rotateY(180deg) scale(1.25);z-index:3}";
+
+  function makeLayout(kind, host) {
+    var frame = 0, spinning = false, serial = 0, ink = null;
+    function node(className, text) {
+      var made = document.createElement("div");
+      made.className = className;
+      if (text !== undefined) { var span = document.createElement("span"); span.textContent = text; made.appendChild(span); }
+      return made;
+    }
+    // A name is written in the colour the wheel would use on that segment, so pale ones can still be read.
+    function paint(made, colour) {
+      made.style.background = colour;
+      if (!ink) return;
+      var found = ink(colour);
+      made.style.color = found.text;
+      made.style.textShadow = found.shadow;
+    }
+    function cell(seg) { var made = node("wl-cell", seg.label); paint(made, seg.color); return made; }
+    function clock() { return window.performance && performance.now ? performance.now() : Date.now(); }
+    function ease(p) { return 1 - Math.pow(1 - p, 3); }
+    function size() {
+      var wide = host.clientWidth || 620;
+      host.style.fontSize = wide / 26 + "px";
+    }
+    function stop() {
+      serial += 1;
+      spinning = false;
+      if (frame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    // Runs `step(p)` from 0 to 1 over `ms`, then `done`.
+    function run(ms, step, done) {
+      var mine = serial, t0 = clock();
+      function tick() {
+        if (mine !== serial) return;
+        var p = Math.min(1, (clock() - t0) / Math.max(1, ms));
+        step(p);
+        if (p < 1) frame = requestAnimationFrame(tick); else { spinning = false; done(); }
+      }
+      frame = requestAnimationFrame(tick);
+    }
+    // A run of names ending a little past the winner, so there is something above and below it when it stops.
+    function sequence(segments, winner, length) {
+      var out = [], i;
+      for (i = 0; i < length; i++) {
+        var pick = Math.floor(Math.random() * segments.length);
+        // The same name twice running reads as a stutter, and beside the winner as a near miss that was not one.
+        if (segments.length > 2) while (segments[pick] === out[i - 1] || (i >= length - 5 && i <= length - 3 && pick === winner)) pick = (pick + 1) % segments.length;
+        out.push(segments[pick]);
+      }
+      out[length - 4] = segments[winner];
+      return { list: out, at: length - 4 };
+    }
+
+    // ---- reels: three for a slot machine, one for a name reel, and sideways for case opening ----------------------------
+    function rollers() { return kind === "slots" ? 3 : 1; }
+    function build(segments, winner) {
+      host.textContent = "";
+      size();
+      var box = node("wl-box"), sideways = kind === "strip", reels = [];
+      var holder = node(sideways ? "wl-window wl-strip" : "wl-reels");
+      box.appendChild(holder);
+      for (var r = 0; r < (sideways ? 1 : rollers()); r++) {
+        var windowNode = sideways ? holder : node("wl-window"), strip = node("wl-run");
+        var found = winner === null ? { list: segments.slice(0, 7), at: Math.min(1, segments.length - 1) } : sequence(segments, winner, 28 + r * 12);
+        while (found.list.length < 7) found.list = found.list.concat(segments);
+        found.list.forEach(function (seg) { strip.appendChild(cell(seg)); });
+        windowNode.appendChild(strip);
+        if (!sideways) { windowNode.appendChild(node("wl-line")); holder.appendChild(windowNode); }
+        reels.push({ strip: strip, at: found.at, view: windowNode });
+      }
+      if (sideways) holder.appendChild(node("wl-mark"));
+      host.appendChild(box);
+      return reels;
+    }
+    function place(reel, index) {
+      var cells = reel.strip.children, sideways = kind === "strip";
+      // Where each name really is, not the first one's size times how far along: rounding would add up down a long reel.
+      function middle(i) {
+        var found = cells[Math.max(0, Math.min(cells.length - 1, i))];
+        var at = sideways ? found.offsetLeft : found.offsetTop, across = sideways ? found.offsetWidth : found.offsetHeight;
+        return at === undefined ? i * 60 + 30 : at + across / 2;
+      }
+      var low = Math.floor(index), part = index - low, at = middle(low) + (middle(low + 1) - middle(low)) * part;
+      var view = sideways ? reel.view.clientWidth || 600 : reel.view.clientHeight || 300;
+      var shift = view / 2 - at;
+      reel.strip.style.transform = sideways ? "translateX(" + shift + "px)" : "translateY(" + shift + "px)";
+    }
+    function spinReels(segments, winner, ms, onTick, done) {
+      var reels = build(segments, winner), left = reels.length;
+      reels.forEach(function (reel, r) {
+        var from = 1, last = from, share = kind === "slots" ? [0.7, 0.85, 1][r] : 1, mine = serial, t0 = clock();
+        place(reel, from);
+        (function tick() {
+          if (mine !== serial) return;
+          var p = Math.min(1, (clock() - t0) / Math.max(1, ms * share)), at = from + (reel.at - from) * ease(p);
+          place(reel, at);
+          if (Math.round(at) !== last) { last = Math.round(at); if (r === reels.length - 1) onTick(); }
+          if (p < 1) { frame = requestAnimationFrame(tick); return; }
+          left -= 1;
+          if (!left) { spinning = false; done(); }
+        }());
+      });
+    }
+
+    // ---- the name board: everybody at once, and a light that hops between them ------------------------------------------
+    function board(segments, winner) {
+      host.textContent = "";
+      size();
+      var shown = segments.slice(0, 48), at = winner;
+      if (winner !== null && winner >= 48) { shown[47] = segments[winner]; at = 47; }
+      var box = node("wl-box"), grid = node("wl-board"), columns = Math.max(1, Math.min(6, Math.ceil(Math.sqrt(shown.length / 1.6))));
+      box.style.maxHeight = "96%";
+      grid.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))";
+      grid.style.fontSize = shown.length > 30 ? ".62em" : shown.length > 16 ? ".78em" : "1em";
+      var cells = shown.map(function (seg) { var made = cell(seg); grid.appendChild(made); return made; });
+      box.appendChild(grid);
+      host.appendChild(box);
+      return { cells: cells, at: at };
+    }
+    function spinBoard(segments, winner, ms, onTick, done) {
+      var made = board(segments, winner), cells = made.cells, count = cells.length;
+      var hops = [], previous = -1;
+      var many = count < 2 ? 1 : 24;
+      for (var i = 0; i < many; i++) {
+        var next = Math.floor(Math.random() * count);
+        if (next === previous && count > 1) next = (next + 1) % count;
+        hops.push(next); previous = next;
+      }
+      hops.push(made.at);
+      var lit = null;
+      run(ms, function (p) {
+        var index = Math.min(hops.length - 1, Math.floor(ease(p) * hops.length));
+        var cellNow = cells[hops[index]];
+        if (cellNow === lit) return;
+        if (lit) lit.classList.remove("on");
+        lit = cellNow; lit.classList.add("on"); onTick();
+      }, done);
+    }
+
+    // ---- mystery cards: face down, shuffled about, then one turned over -------------------------------------------------
+    function deal(segments, winner) {
+      host.textContent = "";
+      size();
+      var count = Math.max(3, Math.min(12, segments.length)), columns = count <= 4 ? 2 : count <= 9 ? 3 : 4, rows = Math.ceil(count / columns);
+      var area = node("wl-cards"), cards = [], spots = [];
+      for (var i = 0; i < count; i++) {
+        spots.push({ left: (i % columns) * (100 / columns) + 2 + "%", top: Math.floor(i / columns) * (100 / rows) + 3 + "%" });
+        var card = node("wl-card"), back = node("wl-face wl-back"), front = node("wl-face wl-front");
+        card.style.width = 100 / columns - 4 + "%"; card.style.height = 100 / rows - 6 + "%";
+        card.style.left = spots[i].left; card.style.top = spots[i].top;
+        back.textContent = "?";
+        card.appendChild(back); card.appendChild(front);
+        area.appendChild(card);
+        cards.push({ node: card, front: front });
+      }
+      host.appendChild(area);
+      return { cards: cards, spots: spots };
+    }
+    function spinCards(segments, winner, ms, onTick, done) {
+      var made = deal(segments, winner), cards = made.cards, spots = made.spots, order = spots.map(function (s, i) { return i; });
+      var shuffles = Math.max(2, Math.min(10, Math.floor(ms * 0.7 / 340))), shuffled = 0, flipped = false;
+      var chosen = Math.floor(Math.random() * cards.length);
+      cards[chosen].front.textContent = segments[winner].label;
+      paint(cards[chosen].front, segments[winner].color);
+      // Driven by the same frames as the other layouts: shuffles for the first part, then one card is turned over.
+      run(ms, function (p) {
+        if (shuffled < shuffles && p >= (shuffled + 1) * 0.7 / (shuffles + 1)) {
+          shuffled += 1;
+          order.sort(function () { return Math.random() - 0.5; });
+          cards.forEach(function (card, i) { card.node.style.left = spots[order[i]].left; card.node.style.top = spots[order[i]].top; });
+          onTick();
+        }
+        if (!flipped && p >= 0.78) { flipped = true; cards[chosen].node.classList.add("flip"); onTick(); }
+      }, done);
+    }
+
+    // ---- plinko: a ball drops through the pegs into the winner's slot ----------------------------------------------------
+    function pegs(segments, winner) {
+      host.textContent = "";
+      size();
+      var count = Math.max(2, Math.min(9, segments.length)), at = Math.floor(Math.random() * count), slots = [], others = [], i;
+      for (i = 0; i < segments.length; i++) if (i !== winner) others.push(segments[i]);
+      others.sort(function () { return Math.random() - 0.5; });
+      for (i = 0; i < count; i++) slots.push(winner !== null && i === at ? segments[winner] : others.length ? others[i % others.length] : segments[0]);
+      var box = node("wl-box wl-plinko"), rows = 8;
+      for (var r = 0; r < rows; r++) for (i = 0; i <= count - (r % 2 ? 0 : 1); i++) {
+        var peg = node("wl-peg");
+        peg.style.left = (i + (r % 2 ? 0 : 0.5)) * 100 / count + "%";
+        peg.style.top = 8 + r * 8 + "%";
+        box.appendChild(peg);
+      }
+      var cells = slots.map(function (seg, n) {
+        var made = cell(seg);
+        made.className = "wl-cell wl-slot";
+        made.style.left = n * 100 / count + "%";
+        made.style.width = 100 / count + "%";
+        box.appendChild(made);
+        return made;
+      });
+      var ball = node("wl-ball");
+      ball.style.left = "50%"; ball.style.top = "2%";
+      box.appendChild(ball);
+      host.appendChild(box);
+      return { ball: ball, cells: cells, at: at, count: count, rows: rows };
+    }
+    function spinPlinko(segments, winner, ms, onTick, done) {
+      var made = pegs(segments, winner), half = 50 / made.count, target = (made.at + 0.5) * 100 / made.count;
+      // Half a slot left or right at each row, always leaving enough rows to still reach the winner.
+      var path = [50], x = 50;
+      for (var r = 0; r < made.rows; r++) {
+        var left = made.rows - r - 1, step = Math.random() < 0.5 ? -half : half;
+        if (Math.abs(target - (x + step)) > left * half + 0.01) step = target > x ? half : -half;
+        x = Math.max(half, Math.min(100 - half, x + step));
+        path.push(x);
+      }
+      path.push(target);
+      var last = -1;
+      run(ms, function (p) {
+        var along = p * (path.length - 1), leg = Math.min(path.length - 2, Math.floor(along)), part = along - leg;
+        if (leg !== last) { last = leg; onTick(); }
+        made.ball.style.left = path[leg] + (path[leg + 1] - path[leg]) * part + "%";
+        var high = function (i) { return i === 0 ? 2 : i >= path.length - 1 ? 72 : 4 + (i - 1) * 8; };
+        made.ball.style.top = high(leg) + (high(leg + 1) - high(leg)) * part * part - Math.sin(Math.PI * part) * 2.5 + "%";
+        if (p >= 1) made.cells[made.at].classList.add("on");
+      }, done);
+    }
+
+    // ---- the marble race: the winner's marble is first over the line ----------------------------------------------------
+    function track(segments, winner) {
+      host.textContent = "";
+      size();
+      var count = Math.max(2, Math.min(8, segments.length)), others = [], i;
+      for (i = 0; i < segments.length; i++) if (i !== winner) others.push(segments[i]);
+      others.sort(function () { return Math.random() - 0.5; });
+      var runners = others.slice(0, count - (winner === null ? 0 : 1)), at = 0;
+      if (winner !== null) { at = Math.floor(Math.random() * (runners.length + 1)); runners.splice(at, 0, segments[winner]); }
+      var box = node("wl-box wl-race"), marbles = runners.map(function (seg) {
+        var lane = node("wl-lane"), name = node("wl-name", seg.label), marble = node("wl-marble");
+        paint(marble, seg.color);
+        lane.appendChild(name); lane.appendChild(marble);
+        box.appendChild(lane);
+        return marble;
+      });
+      box.appendChild(node("wl-finish"));
+      host.appendChild(box);
+      return { marbles: marbles, at: at };
+    }
+    function spinMarbles(segments, winner, ms, onTick, done) {
+      var made = track(segments, winner), last = -1;
+      var runs = made.marbles.map(function (m, i) { return { end: i === made.at ? 1 : 0.7 + Math.random() * 0.24, wave: 2 + Math.random() * 3, phase: Math.random() * 6 }; });
+      run(ms, function (p) {
+        var beat = Math.floor(ease(p) * 20);
+        if (beat !== last) { last = beat; onTick(); }
+        made.marbles.forEach(function (marble, i) {
+          var r = runs[i], along = Math.max(0, Math.min(r.end, ease(p) * r.end + Math.sin(p * r.wave * 3 + r.phase) * 0.09 * (1 - p) * p * 3));
+          // Nobody else may cross before the winner does.
+          if (i !== made.at) along = Math.min(along, 0.95);
+          marble.style.left = along * 91 + "%";
+          marble.style.transform = "rotate(" + along * 900 + "deg)";
+        });
+        if (p >= 1) made.marbles[made.at].classList.add("on");
+      }, done);
+    }
+
+    return {
+      colours: function (back, edge, how) { host.style.setProperty("--wl-bg", back); host.style.setProperty("--wl-edge", edge); ink = how; },
+      // What shows while nothing is being drawn.
+      draw: function (segments) {
+        if (spinning) return;
+        stop();
+        if (!segments.length) { host.textContent = ""; return; }
+        if (kind === "board") board(segments, null);
+        else if (kind === "cards") deal(segments, null);
+        else if (kind === "plinko") pegs(segments, null);
+        else if (kind === "marbles") track(segments, null);
+        else build(segments, null).forEach(function (reel) { place(reel, reel.at); });
+      },
+      spin: function (segments, winner, ms, onTick, done) {
+        stop();
+        spinning = true;
+        // The winner card covers the middle of the picture, so the landing is left to be seen for a moment first. It still counts
+        // as spinning while it waits, so nothing redraws over the result.
+        var mine = serial, landed = function () {
+          spinning = true;
+          setTimeout(function () { if (mine === serial) { spinning = false; done(); } }, Math.min(1400, ms * 0.3));
+        };
+        ({ board: spinBoard, cards: spinCards, plinko: spinPlinko, marbles: spinMarbles }[kind] || spinReels)(segments.slice(), winner, ms, onTick, landed);
+      },
+      stop: stop
+    };
+  }
+  // ---- end of the layouts ----
+
+  // The drift is handed to the browser as one endless turn, which it can show without drawing the wheel again, so a waiting
+  // wheel costs a game next to nothing. Before anything else moves the wheel, the drift is stopped where it has got to.
+  var drift = null;
+  function holdDrift() {
+    if (!drift) return;
+    rotation = (drift.from + (Number(drift.turn.currentTime) || 0) * IDLE_DEG_PER_MS) % 360;
+    el.canvas.style.transform = "rotate(" + rotation + "deg)";
+    drift.turn.cancel();
+    drift = null;
+  }
+  function tendDrift() {
+    if (!cfg.idleSpin || state.spinning || layout) return holdDrift();
+    if (drift) return;
+    var turn = el.canvas.animate([{ transform: "rotate(" + rotation + "deg)" }, { transform: "rotate(" + (rotation + 360) + "deg)" }],
+      { duration: 360 / IDLE_DEG_PER_MS, iterations: Infinity });
+    drift = { from: rotation, turn: turn };
+  }
   function startIdle() {
     if (idleStarted) return;
     idleStarted = true;
-    requestAnimationFrame(idleFrame);
+    if (el.canvas && el.canvas.animate) { tendDrift(); setInterval(tendDrift, 250); }
+    else requestAnimationFrame(idleFrame);       // a browser too old for that turns it a step at a time
   }
   function idleFrame(now) {
     if (!idleLast) idleLast = now;
     var dt = now - idleLast;
+    // Thirty times a second is as smooth as a drift this slow can look, and costs a game half as much as sixty.
+    if (dt > 0 && dt < IDLE_EVERY_MS) { requestAnimationFrame(idleFrame); return; }
     idleLast = now;
     if (cfg.idleSpin && !state.spinning && dt > 0 && dt < 500) {
       rotation = (rotation + dt * IDLE_DEG_PER_MS) % 360;

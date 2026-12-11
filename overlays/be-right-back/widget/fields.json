@@ -1,4 +1,16 @@
 {
+  "view": {
+    "type": "dropdown",
+    "label": "How it's shown",
+    "value": "standard",
+    "group": "Look",
+    "options": {
+      "standard": "As it is now",
+      "corner": "Corner card",
+      "lower": "Lower band",
+      "side": "Side panel"
+    }
+  },
   "command": {
     "type": "text",
     "label": "Command word",
@@ -44,7 +56,7 @@
   },
   "meetingClock": {
     "type": "checkbox",
-    "label": "Show the clock during a meeting. Untick it to also hide the words above it, the bar and the time you will be back. A meeting given a time, such as !brb meeting 30m, still shows them",
+    "label": "Show the clock during a meeting. Untick it to also hide the words above it, the bar and the time you will be back. A meeting given a time, such as !brb start meeting 30m, still shows them",
     "value": true,
     "group": "Break"
   },
@@ -56,7 +68,7 @@
   },
   "showClock": {
     "type": "checkbox",
-    "label": "Show the clock. Untick it to hide it, along with the words above it, the bar and the time you will be back. Giving a time in chat, such as !brb 30m, still shows them",
+    "label": "Show the clock. Untick it to hide it, along with the words above it, the bar and the time you will be back. Giving a time in chat, such as !brb start 30m, still shows them",
     "value": true,
     "group": "Break"
   },
@@ -189,12 +201,11 @@
   "themePreset": {
     "type": "dropdown",
     "label": "Style preset (the same twenty-two are in every overlay in this set)",
-    "value": "glass",
+    "value": "midnight",
     "options": {
-      "glass": "Soft black (default)",
+      "midnight": "Midnight blue (default)",
       "textonly": "Text only (no box)",
       "frost": "Soft white",
-      "midnight": "Midnight blue",
       "sunset": "Sunset",
       "forest": "Forest",
       "ocean": "Ocean",
@@ -221,7 +232,7 @@
   "fontFamily": {
     "type": "googleFont",
     "label": "Font (used when the style preset is Custom)",
-    "value": "BioRhyme",
+    "value": "Nunito",
     "group": "Look"
   },
   "weight": {
@@ -278,7 +289,7 @@
   "colorPanel": {
     "type": "colorpicker",
     "label": "Panel colour (used when the style preset is Custom)",
-    "value": "#000000",
+    "value": "#0A122E",
     "group": "Custom colours"
   },
   "usePanelGradient": {
@@ -317,13 +328,13 @@
   "cText": {
     "type": "colorpicker",
     "label": "Text (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#E8EEFF",
     "group": "Custom colours"
   },
   "cAccent": {
     "type": "colorpicker",
     "label": "Accent (used when the style preset is Custom)",
-    "value": "#FFFFFF",
+    "value": "#89AFFF",
     "group": "Custom colours"
   },
   "cTrack": {

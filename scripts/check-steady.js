@@ -22,11 +22,16 @@ const ALLOWED = {
   camera: [2, "the covered window and the open one are two states of the same frame"],
   subathon: [3, "the goals panel appears once there is a goal, below a clock that stays where it is"]
 };
+// Overlays whose whole job is to move, so there is nothing that should hold still, and why.
+const MOVING = {
+  transitions: "its curtains, slats and stripes are meant to travel across the screen, and there is no panel behind them"
+};
 // The headings, clocks, big numbers and totals that have to hold still while everything around them changes.
+// The alert box has none: each alert is laid out afresh for its own picture and message, inside a panel that stays one size.
 const ANCHORS = {
-  "be-right-back": ["br-title", "br-clock"], camera: ["cam-name", "cam-icon", "cam-text"], "chat-feed": ["cf-title"],
+  "alert-box": [], background: [], "be-right-back": ["br-title", "br-clock"], camera: ["cam-name", "cam-icon", "cam-text"], "chat-feed": ["cf-title"],
   "chat-poll": ["vote-title", "vote-timer", "vote-total"], counter: ["ct-title", "ct-value"], "end-credits": [],
-  "giveaway-wheel": ["mode-badge", "entry-count", "open-badge"], "hype-meter": ["hy-title", "hy-name", "hy-num"], leaderboard: ["lb-heading"],
+  "giveaway-wheel": ["mode-badge", "entry-count", "open-badge"], "hype-meter": ["hy-title", "hy-name", "hy-num"], "hype-train": ["ht-title"], "tier3-spotlight": ["ts-title"], "unified-bar": [], leaderboard: ["lb-heading"],
   "local-time": ["lt-label", "lt-time", "lt-date"], "now-playing": ["np-title", "np-artist"], "rage-bar": ["rage-title"],
   "recent-activity": ["ac-title", "ac-totals"], "song-queue": ["sq-title"], reminder: ["rm-title"], "rotating-panel": ["rp-title"], "socials-bar": [],
   "spin-wheel": ["mode-badge", "entry-count", "open-badge"], "spot-the-lie": ["vote-title", "vote-timer", "vote-total"],
@@ -76,11 +81,11 @@ async function browser(chromium) {
   const tab = await (await fetch("http://127.0.0.1:" + port + "/json/new?about:blank", { method: "PUT" })).json();
   const ws = new WebSocket(tab.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
-  let id = 0; const waiting = {};
-  const send = (method, params) => new Promise(r => { waiting[++id] = r; ws.send(JSON.stringify({ id, method, params: params || {} })); });
+  let id = 0; const waiting = new Map();
+  const send = (method, params) => new Promise(r => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params: params || {} })); });
   ws.onmessage = e => {
     const d = JSON.parse(e.data);
-    if (d.id) waiting[d.id](d.result);
+    if (d.id && waiting.has(d.id)) waiting.get(d.id)(d.result);
     else if (d.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true });
   };
   await send("Page.enable");
@@ -102,8 +107,10 @@ const CONTROLS = `[].filter.call(document.querySelectorAll("#controls button"),f
 
 // In the page: where each anchor is while it can be seen. A place has to last a few samples to count, so that a pop or a
 // slide on its way past is not taken for a new place.
+// A value written into code for the page, with everything that could end a string or a script spelled out.
+const quoted = value => JSON.stringify(value).replace(/[<>\/\u2028\u2029]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
 const watchParts = (ids, takeover) => `window.__parts={};(function(){var last={};setInterval(function(){var st=document.getElementById("stage");if(!st)return;var s=st.getBoundingClientRect();
-${JSON.stringify(ids)}.forEach(function(id){var e=document.getElementById(id),t=${JSON.stringify(takeover||[])};if(!e||e.closest("[hidden]"))return delete last[id];
+${quoted(ids)}.forEach(function(id){var e=document.getElementById(id),t=${quoted(takeover||[])};if(!e||e.closest("[hidden]"))return delete last[id];
 var key=id===t[0]&&e.closest(t[1])?id+" (taking over)":id;var c=getComputedStyle(e),r=e.getBoundingClientRect();
 if(c.visibility==="hidden"||r.width<1||r.height<1||!e.textContent.trim())return delete last[id];var o=1,z=1;for(var p=e;p&&p!==st;p=p.parentElement){var k=getComputedStyle(p);o*=+k.opacity;z*=+k.zoom||1}if(o<0.3)return delete last[id];
 var now={words:e.textContent.trim().replace(/[0-9]+/g,"0"),middle:r.top+r.height/2-s.top,text:parseFloat(c.fontSize)*z,left:r.left-s.left,centre:r.left+r.width/2-s.left,right:r.right-s.left},was=last[id];
@@ -168,6 +175,7 @@ async function watch(page, base, name) {
   const page = await browser(chromium);
   let failed = 0;
   for (const name of names) {
+    if (MOVING[name]) { console.log(name.padEnd(16) + "moves by design: " + MOVING[name]); continue; }
     const r = await watch(page, base, name);
     const most = ALLOWED[name] ? ALLOWED[name][0] : 1;
     const sized = r.samples > 0 && r.boxes.length <= most;

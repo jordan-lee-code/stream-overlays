@@ -47,7 +47,7 @@ function makeEl(id) {
 const ids = ["wheel-app", "wheel-frame", "wheel-deco", "wheel-canvas", "confetti-canvas", "idle-message", "mode-badge",
   "entry-count", "open-badge", "goal-wrap", "goal-text", "goal-fill", "winner-overlay",
   "winner-eyebrow", "winner-name", "winner-sub", "follow-checks", "lock-badge", "service-problem", "entry-toast",
-  "wheel-font-link"];
+  "wheel-font-link", "wheel-layout"];
 const elements = {}; ids.forEach(id => elements[id] = makeEl(id));
 const document = { getElementById: id => elements[id] || null, createElement: () => makeEl("x"), head: makeEl("head"), body: makeEl("body") };
 
@@ -303,7 +303,7 @@ function ok(cond, msg) { if (cond) { pass++; console.log("  PASS " + msg); } els
   const source = fs.readFileSync(ROOT + "/widget/widget.js", "utf8");
   ok(!/SE_API|listener === "message"|\.open\("(POST|PUT|DELETE)/.test(source), "it reads no chat, keeps no list of its own and never writes to the service");
   await load(fresh({ entries: [who("ann")] }));
-  window.dispatchEvent(new CustomEvent("onEventReceived", { detail: { listener: "message", event: { data: { text: "!spin", badges: [{ type: "broadcaster" }] } } } }));
+  window.dispatchEvent(new CustomEvent("onEventReceived", { detail: { listener: "message", event: { data: { text: "!giveaway spin", badges: [{ type: "broadcaster" }] } } } }));
   await wait(3000);
   ok(!card(), "so a chat command does nothing here");
   elements["winner-name"].textContent = "";

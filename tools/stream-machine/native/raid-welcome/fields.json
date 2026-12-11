@@ -1,0 +1,20 @@
+{
+  "headline": {"type": "text", "label": "The big word", "value": "RAID!", "group": "Words"},
+  "line": {"type": "text", "label": "Under their name ({amount} is how many)", "value": "is here with {amount} friends", "group": "Words"},
+  "lineAlone": {"type": "text", "label": "When they come alone", "value": "is here", "group": "Words"},
+  "least": {"type": "number", "label": "Smallest raid to welcome", "value": 1, "min": 0, "max": 100000, "step": 1, "group": "What shows"},
+  "seconds": {"type": "number", "label": "Seconds on screen", "value": 12, "min": 3, "max": 60, "step": 1, "group": "What shows"},
+  "showFace": {"type": "checkbox", "label": "Their picture", "value": true, "group": "What shows"},
+  "showGame": {"type": "checkbox", "label": "What they were playing", "value": true, "group": "What shows"},
+  "confetti": {"type": "checkbox", "label": "A burst of confetti", "value": true, "group": "What shows"},
+  "sound": {"type": "sound-input", "label": "A sound as they arrive", "value": "", "group": "Sound"},
+  "volume": {"type": "slider", "label": "Volume", "value": 70, "min": 0, "max": 100, "step": 5, "group": "Sound"},
+  "scale": {"type": "number", "label": "Size (percent)", "value": 100, "min": 50, "max": 200, "step": 5, "group": "Look"},
+  "fontFamily": {"type": "googleFont", "label": "Font", "value": "Baloo 2", "group": "Look"},
+  "cText": {"type": "colorpicker", "label": "Text colour", "value": "#E8EEFF", "group": "Look"},
+  "cAccent": {"type": "colorpicker", "label": "Accent colour", "value": "#BF94FF", "group": "Look"},
+  "colorPanel": {"type": "colorpicker", "label": "Card colour", "value": "#12101A", "group": "Look"},
+  "borderWidth": {"type": "number", "label": "Border, in pixels", "value": 6, "min": 0, "max": 30, "step": 1, "group": "Look"},
+  "radius": {"type": "number", "label": "Corner roundness, in pixels", "value": 28, "min": 0, "max": 100, "step": 1, "group": "Look"},
+  "view": {"type": "dropdown", "label": "How it's shown", "value": "standard", "options": {"standard": "As it is now", "banner": "Banner across the top", "shout": "Big words, no card"}, "group": "Look"}
+}

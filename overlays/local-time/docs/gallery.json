@@ -49,5 +49,19 @@
         "decorationPlacement": "offset"
       }
     }
+  ],
+  "variants": [
+    {
+      "label": "inline",
+      "fields": {
+        "view": "inline"
+      }
+    },
+    {
+      "label": "tiles",
+      "fields": {
+        "view": "tiles"
+      }
+    }
   ]
 }

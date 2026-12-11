@@ -280,7 +280,7 @@ def request(url, method="GET", headers=None, form=None, body=None, query=None):
         data = json.dumps(body).encode()
         headers["Content-Type"] = "application/json"
     try:
-        with urlopen(Request(url, data=data, headers=headers, method=method), timeout=8) as result:
+        with urlopen(Request(url, data=data, headers=headers, method=method), timeout=8) as result:  # nosec B310  # only fixed https addresses are passed in
             raw = result.read()
             if not raw.strip():
                 return {}
@@ -1329,6 +1329,19 @@ class Bot:
         return self.twitch.api(HELIX + "/channel_points/custom_rewards", method=method,
                                query=query, **kwargs)
 
+    def set_requests(self, enabled):
+        """Open or close requests, and pause or resume the channel point reward with them. Returns False when the reward
+        couldn't be updated."""
+        self.state["enabled"] = bool(enabled)
+        self.persist()
+        if self.config.get("reward_id"):
+            try:
+                self.reward("PATCH", query={"id": self.config["reward_id"]}, body={"is_paused": not enabled})
+            except (ApiError, OSError) as error:
+                LOG.warning("Reward update failed: %s", error)
+                return False
+        return True
+
     def handle(self, tags, user, message):
         user_id = tags.get("user-id")
         if not user_id:
@@ -1370,18 +1383,10 @@ class Bot:
         if command in {"!sblock", "!sunblock"}:
             return self.block(command, user, argument)
         if command == "!togglesr":
-            self.state["enabled"] = not self.state["enabled"]
-            self.persist()
-            enabled = self.state["enabled"]
+            enabled = not self.state["enabled"]
+            updated = self.set_requests(enabled)
             reply = self.reply(command, "changed", state="enabled" if enabled else "disabled")
-            if self.config.get("reward_id"):
-                try:
-                    self.reward("PATCH", query={"id": self.config["reward_id"]},
-                                body={"is_paused": not enabled})
-                except (ApiError, OSError) as error:
-                    LOG.warning("Reward update failed: %s", error)
-                    reply += " The Twitch reward couldn't be updated."
-            return reply
+            return reply if updated else reply + " The Twitch reward couldn't be updated."
         if command in {"!snext", "!splay", "!spause"}:
             path, method, key = {
                 "!snext": ("next", "POST", "skipped"),
@@ -1746,7 +1751,7 @@ def send_command(root, command):
 
 def fetch_queue(port, timeout=3):
     """The queue as the bot shares it, from this computer's own address. Raises OSError or ValueError when it cannot be had."""
-    with urlopen(f"http://127.0.0.1:{int(port)}/queue.json", timeout=timeout) as answer:
+    with urlopen(f"http://127.0.0.1:{int(port)}/queue.json", timeout=timeout) as answer:  # nosec B310  # this computer only
         data = json.loads(answer.read(2_000_000).decode("utf-8"))
     if not isinstance(data, dict):
         raise ValueError("The bot's queue was not readable.")
@@ -1844,7 +1849,13 @@ def feed_port(config):
     return port
 
 
-def serve_chat(bot):
+def serve_chat(bot, stopped=None, tasks=None, status=None, feed=True):
+    """Listen to chat and answer it, until `stopped` is set. Another program that hosts the bot, as Stream Machine does,
+    can stop it that way, hand it jobs to do between commands through `tasks` (so that Spotify is only ever used by one
+    thread), hear how the connection is doing through `status`, and serve the queue itself instead of `feed`."""
+    stopped = stopped or threading.Event()
+    status = status or (lambda state, detail="": None)
+    line_open = []
     LOG.info("Song Requests %s on Python %s, %s, in %s", updater.read_version(ROOT), platform.python_version(),
              platform.platform(), ROOT)
     LOG.info("Settings: %s", ", ".join(f"{key}={value}" for key, value in bot.limits.items()))
@@ -1862,11 +1873,19 @@ def serve_chat(bot):
     else:
         LOG.info("Spotify's web service is used for everything%s.",
                  "" if local_player.available() else ", because Spotify on this computer can only be used on Windows")
-    start_feed(bot, feed_port(bot.config))
+    if feed:
+        start_feed(bot, feed_port(bot.config))
     identity = bot.identity
     channel = "#" + identity["login"]
     events = queue.Queue(maxsize=100)
 
+    def hang_up():
+        stopped.wait()
+        for connection in line_open[-1:]:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
     def wake():
         try:
             events.put_nowait(None)         # nothing to say, only to end the one second wait so a button press is done at once
@@ -1875,11 +1894,16 @@ def serve_chat(bot):
     bot.poke = wake
 
     def handle_events():
-        while True:
+        while not stopped.is_set():
             try:
                 event = events.get(timeout=1)
             except queue.Empty:
                 event = None
+            while tasks is not None and not tasks.empty():
+                try:
+                    tasks.get_nowait()()
+                except (Exception, SystemExit) as error:
+                    LOG.warning("Couldn't do what the app asked: %s", error)
             try:
                 bot.reload_settings()
             except Exception as error:
@@ -1928,9 +1952,11 @@ def serve_chat(bot):
             except (Exception, SystemExit) as error:
                 LOG.warning("Removal check paused: %s", error)
 
-    threading.Thread(target=handle_events, daemon=True).start()
+    worker = threading.Thread(target=handle_events, daemon=True)
+    worker.start()
+    threading.Thread(target=hang_up, daemon=True).start()
     retry = 2
-    while True:
+    while not stopped.is_set():
         try:
             token = bot.twitch.access()
             checked = request("https://id.twitch.tv/oauth2/validate",
@@ -1939,7 +1965,12 @@ def serve_chat(bot):
                 raise SystemExit("Twitch authorization changed. Run setup again.")
             reconnect_at = time.monotonic() + min(3000, max(60, checked["expires_in"] - 60))
             raw = socket.create_connection(("irc.chat.twitch.tv", 6697), timeout=15)
-            with ssl.create_default_context().wrap_socket(raw, server_hostname="irc.chat.twitch.tv") as sock:
+            secure = ssl.create_default_context()
+            secure.minimum_version = ssl.TLSVersion.TLSv1_2
+            with secure.wrap_socket(raw, server_hostname="irc.chat.twitch.tv") as sock:
+                line_open[:] = [sock]
+                if stopped.is_set():
+                    break
                 sock.settimeout(420)
                 lock = threading.Lock()
 
@@ -1960,6 +1991,7 @@ def serve_chat(bot):
                             send("PONG " + line[5:])
                         if " 001 " in line:
                             LOG.info("Connected to Twitch chat as %s.", identity["login"])
+                            status("connected")
                             retry = 2
                         if line.endswith(" :Login authentication failed"):
                             raise SystemExit("Twitch login failed. Run setup and authorize again.")
@@ -1978,9 +2010,12 @@ def serve_chat(bot):
                         except queue.Full:
                             LOG.warning("Chat command backlog full.")
         except (OSError, ApiError, ValueError) as error:
-            LOG.warning("Twitch chat disconnected: %s", error)
-        time.sleep(retry)
+            if not stopped.is_set():
+                LOG.warning("Twitch chat disconnected: %s", error)
+                status("retrying", str(error))
+        stopped.wait(retry)
         retry = min(60, 2 * retry)
+    worker.join(timeout=10)
 
 
 def saved_wait():
@@ -1992,7 +2027,7 @@ def saved_wait():
         return 0.0
 
 
-def block_links(spotify, links):
+def block_links(spotify, links, say=print):
     """Add pasted Spotify track links to the blocked list. Needs only the Spotify sign-in, so the app can
     run it while the bot is running, and the bot reads the list afresh for every request. It stops asking Spotify
     while the bot is waiting out a rate limit, and when Spotify rate-limits it, because those requests count too."""
@@ -2001,11 +2036,11 @@ def block_links(spotify, links):
         try:
             ident = track_id(link.strip())
         except ChatError:
-            print(f"Not a Spotify track link: {link.strip()[:80]}")
+            say(f"Not a Spotify track link: {link.strip()[:80]}")
             continue
         left = saved_wait()
         if left:
-            print(f"Spotify has asked the bot to wait {format_wait(left)}, so the rest weren't looked up. Try again after that.")
+            say(f"Spotify has asked the bot to wait {format_wait(left)}, so the rest weren't looked up. Try again after that.")
             LOG.warning("Blocking links stopped: Spotify has asked for a wait and %s is left.", format_wait(left))
             break
         try:
@@ -2013,21 +2048,21 @@ def block_links(spotify, links):
         except ApiError as error:
             if error.status == 429:
                 told = retry_after(error.headers) or 60
-                print(f"Spotify is rate-limiting requests, so the rest weren't looked up. Try again in {format_wait(told)}.")
+                say(f"Spotify is rate-limiting requests, so the rest weren't looked up. Try again in {format_wait(told)}.")
                 LOG.warning("Blocking links stopped: Spotify rate-limited the lookup and asked for %s.",
                             f"{told}s" if retry_after(error.headers) else "no particular time")
                 break
-            print(f"Spotify couldn't look that one up ({error}).")
+            say(f"Spotify couldn't look that one up ({error}).")
             continue
         except OSError as error:
-            print(f"Spotify couldn't look that one up ({error}).")
+            say(f"Spotify couldn't look that one up ({error}).")
             continue
         label = track_label(track)
         if any(row.get("uri") == track["uri"] for row in rows):
-            print(f"Already blocked: {label}")
+            say(f"Already blocked: {label}")
             continue
         rows.append({"uri": track["uri"], "label": label})
-        print(f"Blocked: {label}")
+        say(f"Blocked: {label}")
     save_json(BLACKLIST, rows)
 
 
@@ -2059,8 +2094,8 @@ def quote_exec(value):
     return '"' + escaped.replace("\\", "\\\\") + '"'
 
 
-def desktop_entry(name, python, launcher, root, icon):
-    return "\n".join(["[Desktop Entry]", "Type=Application", f"Name={name}", "Comment=Song requests for Twitch and Spotify",
+def desktop_entry(name, python, launcher, root, icon, comment="Song requests for Twitch and Spotify"):
+    return "\n".join(["[Desktop Entry]", "Type=Application", f"Name={name}", f"Comment={comment}",
                       f"Exec={quote_exec(python)} {quote_exec(launcher)}", f"Path={root}", f"Icon={icon}", "Terminal=false",
                       "Categories=AudioVideo;Audio;", f"X-{MARKER}=1", ""])
 
@@ -2078,7 +2113,8 @@ def mac_plist(name):
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
             '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n'
             f"  <key>CFBundleName</key><string>{escape(name)}</string>\n  <key>CFBundleDisplayName</key><string>{escape(name)}</string>\n"
-            "  <key>CFBundleExecutable</key><string>run</string>\n  <key>CFBundleIdentifier</key><string>app.song-requests</string>\n"
+            "  <key>CFBundleExecutable</key><string>run</string>\n"
+            f"  <key>CFBundleIdentifier</key><string>app.{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-') or 'song-requests'}</string>\n"
             "  <key>CFBundlePackageType</key><string>APPL</string>\n  <key>CFBundleIconFile</key><string>icon</string>\n"
             f"  <key>{MARKER}</key><true/>\n</dict>\n</plist>\n")
 
@@ -2123,7 +2159,7 @@ def where_names():
     return "Applications folder" if sys.platform == "darwin" else "applications menu"
 
 
-def create_shortcut(kind, name, root, home=None):
+def create_shortcut(kind, name, root, home=None, comment="Song requests for Twitch and Spotify"):
     """Make the shortcut: kind is "desktop" or "menu". Returns the path made. Raises OSError, or RuntimeError with a plain reason."""
     root, home, name = Path(root), Path(home or Path.home()), file_name(name)
     python, launcher = launch_command(root)
@@ -2153,7 +2189,7 @@ def create_shortcut(kind, name, root, home=None):
     folder = menu if kind == "menu" else desktop
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / (re.sub(r"\s+", "-", name.lower()) + ".desktop")
-    path.write_text(desktop_entry(name, python, launcher, str(root), str(png)), encoding="utf-8")
+    path.write_text(desktop_entry(name, python, launcher, str(root), str(png), comment), encoding="utf-8")
     path.chmod(0o755)
     if kind == "desktop":
         try:
