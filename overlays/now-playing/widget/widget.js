@@ -784,7 +784,7 @@
   // Another arrangement of the same card, chosen under How it's shown.
   window.addEventListener("onWidgetLoad", function (obj) {
     var f = (obj && obj.detail && obj.detail.fieldData) || {}, card = document.getElementById("np-app");
-    if (card && card.classList) ["stacked", "vinyl", "strip"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
+    if (card && card.classList) ["stacked", "vinyl", "strip", "cassette"].forEach(function (kind) { card.classList[f.view === kind ? "add" : "remove"]("v-" + kind); });
   });
 
   window.addEventListener("onWidgetLoad", function (obj) {

@@ -1,0 +1,14 @@
+{
+  "most": {"type": "number", "label": "Most fish at once", "value": 24, "min": 1, "max": 80, "step": 1, "group": "Fish"},
+  "minutes": {"type": "number", "label": "Minutes a quiet chatter's fish stays", "value": 10, "min": 1, "max": 240, "step": 1, "group": "Fish"},
+  "size": {"type": "number", "label": "Fish size (percent)", "value": 100, "min": 40, "max": 300, "step": 5, "group": "Fish"},
+  "showNames": {"type": "checkbox", "label": "Names under the fish", "value": true, "group": "Fish"},
+  "showMessages": {"type": "checkbox", "label": "What they say, in a bubble", "value": true, "group": "Fish"},
+  "onRaid": {"type": "checkbox", "label": "A raid arrives as a shoal", "value": true, "group": "Events"},
+  "onCheer": {"type": "checkbox", "label": "Bits drop food for the fish", "value": true, "group": "Events"},
+  "onSub": {"type": "checkbox", "label": "A sub makes their fish golden", "value": true, "group": "Events"},
+  "water": {"type": "checkbox", "label": "Fill it with water (off leaves your stream showing through)", "value": false, "group": "Tank"},
+  "colorWater": {"type": "colorpicker", "label": "Water colour", "value": "#0E4F74", "group": "Tank"},
+  "weeds": {"type": "checkbox", "label": "Weeds along the bottom", "value": true, "group": "Tank"},
+  "fontFamily": {"type": "googleFont", "label": "Font", "value": "Baloo 2", "group": "Look"}
+}

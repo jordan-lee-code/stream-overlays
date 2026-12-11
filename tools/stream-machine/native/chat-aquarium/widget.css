@@ -1,0 +1,21 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+#aq { position: fixed; inset: 0; overflow: hidden; font-family: var(--font, "Baloo 2"), "Segoe UI", sans-serif; color: #fff; }
+#aq.water { background: linear-gradient(color-mix(in srgb, var(--water) 70%, #fff) 0, var(--water) 30%, color-mix(in srgb, var(--water) 45%, #000)); }
+#aq-fish, #aq-food, #aq-weeds, #aq-bubbles { position: absolute; inset: 0; pointer-events: none; }
+.fish { position: absolute; left: 0; top: 0; width: var(--long, 90px); text-align: center; will-change: transform; transition: opacity 1s ease; }
+.fish.gone { opacity: 0; }
+.fish svg { display: block; width: 100%; height: auto; overflow: visible; will-change: transform; }
+.fish .tail { transform-origin: 32px 30px; animation: aq-tail .6s ease-in-out infinite alternate; }
+.fish.golden svg { filter: drop-shadow(0 0 8px #ffd54a); }
+.fish b { display: block; font-size: calc(var(--long, 90px) * .17); text-shadow: 0 1px 3px #000, 0 0 3px #000; white-space: nowrap; }
+.fish p { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); width: max-content; max-width: 240px; margin: 0 0 6px; padding: 5px 12px; border-radius: 16px; background: rgba(255, 255, 255, .94); color: #1b1530;
+  font-size: calc(var(--long, 90px) * .17); line-height: 1.25; overflow-wrap: anywhere; box-shadow: 0 3px 8px rgba(0, 0, 0, .3); animation: aq-pop .25s ease; }
+.fish p img { height: 1.4em; vertical-align: middle; }
+.fish.little b, .fish.little p { display: none; }
+.pellet { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1a8, #d9902b); box-shadow: 0 0 6px #ffd54a; }
+.bubble { position: absolute; bottom: -20px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .65); background: rgba(255, 255, 255, .12); animation: aq-rise linear forwards; }
+.weed { position: absolute; bottom: -10px; width: 14px; border-radius: 14px 14px 0 0; background: linear-gradient(#5fd08a, #1d6b45); transform-origin: bottom; animation: aq-sway ease-in-out infinite alternate; opacity: .85; }
+@keyframes aq-tail { from { transform: skewY(-9deg) scaleX(1); } to { transform: skewY(9deg) scaleX(.86); } }
+@keyframes aq-pop { from { opacity: 0; transform: translateX(-50%) scale(.6); } }
+@keyframes aq-rise { to { transform: translate(18px, -108vh); } }
+@keyframes aq-sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }

@@ -440,6 +440,37 @@ class Songs:
         """Whether a song can be skipped right now."""
         return bool(self.bot) and self.state == "connected"
 
+    def faded(self, action, wait=6):
+        """Pause or play through the bot, so that the music fades as it does for chat and the buttons, and only the bot's own
+        thread is ever moving the volume. It is waited for, so that whoever asked can carry on knowing it has happened. False
+        when the bot is not there to do it, and the caller presses for itself."""
+        bot = self.bot
+        if not bot or self.state != "connected":
+            return False
+        started, done, given_up, trouble = threading.Event(), threading.Event(), threading.Event(), []
+
+        def work():
+            if given_up.is_set():
+                return
+            started.set()
+            try:
+                bot.press(action, "PUT")
+            except Exception as error:
+                trouble.append(error)
+            finally:
+                done.set()
+        try:
+            self.tasks.put_nowait(work)
+        except queue.Full:
+            return False
+        bot.poke()
+        if not done.wait(wait):
+            given_up.set()
+            return started.is_set()                # one already under way is left to finish, and not pressed a second time
+        if trouble:
+            raise trouble[0]
+        return True
+
     def queue_action(self, action, uri="", label=""):
         bot = self.bot
         if not bot or self.state != "connected":
@@ -447,7 +478,7 @@ class Songs:
         if action in ("open", "close"):
             self.tasks.put_nowait(lambda: bot.set_requests(action == "open"))
         elif action in ("play", "pause"):
-            self.tasks.put_nowait(lambda: bot.sp("/me/player/" + action, "PUT"))
+            self.tasks.put_nowait(lambda: bot.press(action, "PUT"))
         elif action == "skip":
             self.tasks.put_nowait(bot.skip_song)
         elif action == "remove" and self.sr.TRACK_URI.fullmatch(str(uri)):

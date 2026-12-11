@@ -24,8 +24,8 @@ class AppCase(helpers.Case):
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
 
-    def ask(self, path, body=None, method=None, headers=None, port=None):
-        connection = http.client.HTTPConnection("127.0.0.1", port or self.app.port, timeout=5)
+    def ask(self, path, body=None, method=None, headers=None, port=None, wait=5):
+        connection = http.client.HTTPConnection("127.0.0.1", port or self.app.port, timeout=wait)
         self.addCleanup(connection.close)
         headers = dict(headers or {})
         if body is not None and not isinstance(body, bytes):

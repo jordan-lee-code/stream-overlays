@@ -2,6 +2,27 @@
   <div id="bit-card">
     <video id="bit-back" muted playsinline aria-hidden="true"></video>
     <div id="bit-stage"></div>
+    <div id="bit-feed" hidden></div>
+    <div id="bit-look"></div>
+    <div id="feed-ui" hidden>
+      <div id="feed-tabs"><span>Following</span><span class="on">For you</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 3a7.500 7.500 0 0 1 5.900 12.100l4.8 4.8-1.700 1.700-4.8-4.8A7.500 7.500 0 1 1 10.500 3zm0 2.400a5.100 5.100 0 1 0 0 10.200 5.100 5.100 0 0 0 0-10.200z"/></svg></div>
+      <div id="feed-rail">
+        <div id="feed-face"><span id="feed-initial"></span><b>+</b></div>
+        <div class="feed-act" id="feed-heart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C6 16.6 2.5 13 2.5 8.8 2.5 6 4.7 4 7.3 4c1.9 0 3.6 1 4.7 2.7C13.1 5 14.800 4 16.700 4c2.600 0 4.800 2 4.800 4.8 0 4.200-3.500 7.800-9.500 12.200z"/></svg><span id="feed-likes"></span></div>
+        <div class="feed-act"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.500 3 2.500 6.600 2.500 11.1c0 4.500 4 8 9 8.100v2.600c5.500-2.600 10-6 10-10.7C21.500 6.600 17.500 3 12 3zM7.500 12.600a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm4.500 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm4.500 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3z" fill-rule="evenodd"/></svg><span id="feed-comments"></span></div>
+        <div class="feed-act"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.500L5 21V4a1 1 0 0 1 1-1z"/></svg><span id="feed-saves"></span></div>
+        <div class="feed-act"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 4l8.500 7.500-8.500 7.500v-4.300c-5 0-8.500 1.500-11 5 .8-6 4.500-10.5 11-11.3z"/></svg><span id="feed-shares"></span></div>
+        <div id="feed-disc"></div>
+      </div>
+      <div id="feed-about">
+        <div id="feed-amount"></div>
+        <div id="feed-name"></div>
+        <div id="feed-caption"></div>
+        <div id="feed-sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4l10-2v14a3.500 3.500 0 1 1-2-3.2V7l-6 1.200V18a3.500 3.500 0 1 1-2-3.2z"/></svg><span id="feed-track"></span></div>
+      </div>
+      <div id="feed-progress"><i></i></div>
+      <div id="feed-nav"><span class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9.500 8H19v9h-5v-6h-4v6H5v-9H2.500z"/></svg>Home</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11.500a3.800 3.800 0 1 0 0-7.600 3.800 3.800 0 0 0 0 7.600zm0 1.800c-4 0-7 2.2-7 5.2V20h14v-1.500c0-3-3-5.2-7-5.2zm8-2a3 3 0 1 0-1.500-5.600 5.600 5.600 0 0 1-.4 5c.5.400 1.2.6 1.900.6zm.2 2c1 1.200 1.6 2.600 1.6 4.200V19H22v-1.200c0-2.6-2.100-4.4-4.800-4.500z"/></svg>Friends</span><span><em>+</em></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v8h4l1.500 2.500h3L15 14h4V6z" fill-rule="evenodd"/></svg>Inbox</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zm0 1.800c-4.600 0-8 2.5-8 6V21h16v-1.200c0-3.5-3.400-6-8-6z"/></svg>Profile</span></div>
+    </div>
     <div id="bit-words">
       <div id="bit-title" hidden><span class="bit-line" id="bit-heading"></span></div>
       <div id="bit-who"><span class="bit-line"><span id="bit-name"></span> <span id="bit-amount"></span></span></div>

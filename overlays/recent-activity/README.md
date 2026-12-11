@@ -15,6 +15,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 | As it is now | The overlay as it has always looked |
 | Timeline | A line with a dot for each event |
 | Chips | Events as small pills that wrap along |
+| Till receipt | Black on white paper with a torn edge, and thanks at the bottom |
 
 ## Features
 

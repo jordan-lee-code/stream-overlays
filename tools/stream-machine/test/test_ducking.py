@@ -46,6 +46,21 @@ class Music(unittest.TestCase):
         self.assertTrue(self.music[0])
         self.assertEqual([a for a in self.asked if a[0] == "PUT"], [("PUT", "pause"), ("PUT", "play")])
 
+    def test_the_song_bot_does_the_pausing_and_playing_when_it_can_so_that_they_fade(self):
+        done = []
+
+        def faded(action):
+            done.append(action)
+            self.music[0] = action == "play"
+            return True
+        self.duck.faded = faded
+        self.duck.say("a", "walkons", True)
+        self.pass_time()
+        self.duck.say("a", "walkons", False)
+        self.pass_time(5)
+        self.assertEqual(done, ["pause", "play"])
+        self.assertEqual([a for a in self.asked if a[0] == "PUT"], [], "and Spotify is not told a second time")
+
     def test_music_that_was_not_playing_is_left_that_way(self):
         self.music[0] = False
         self.duck.say("a", "walkons", True)

@@ -16,6 +16,7 @@ It is a single self-contained widget in plain JavaScript, with no dependencies a
 | Cover on top | A large cover with the words under it |
 | Spinning record | The cover becomes a record that turns |
 | Slim strip | A thin single row, out of the way |
+| Cassette tape | The song written on a tape's label, with two reels turning |
 
 ## Features
 

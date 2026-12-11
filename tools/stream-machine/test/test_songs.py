@@ -151,6 +151,19 @@ class InTheApp(AppCase):
         status, said = self.ask(f"/control/{token}/volume-up")
         self.assertEqual((status, said["ok"], said["message"], done), (200, True, "Did volume-up.", ["volume-up"]))
 
+    def test_play_and_pause_from_the_app_go_through_the_bot_so_that_they_fade(self):
+        self.connected()
+        bot, done = self.app.songs.bot, []
+        bot.press = lambda action, method: done.append((action, method, threading.current_thread()))
+        self.assertEqual(self.ask("/api/songs/queue", {"action": "pause"})[0], 200)
+        self.assertTrue(until(lambda: done))
+        self.assertTrue(self.app.songs.faded("play"), "waited for, and done")
+        self.assertEqual([one[:2] for one in done], [("pause", "PUT"), ("play", "PUT")])
+        self.assertNotIn(threading.current_thread(), [one[2] for one in done], "the bot's own thread moves the volume")
+
+    def test_without_a_running_bot_the_caller_presses_for_itself(self):
+        self.assertFalse(self.app.songs.faded("pause"))
+
     def test_a_key_with_the_wrong_secret_or_an_unknown_action_gets_nothing(self):
         done, token = self.connected()
         self.assertEqual(self.ask("/control/" + "x" * 32 + "/next")[0], 404)
