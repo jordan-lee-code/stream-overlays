@@ -24,7 +24,9 @@ class AppCase(helpers.Case):
             self.addCleanup(server.server_close)
             self.addCleanup(server.shutdown)
 
-    def ask(self, path, body=None, method=None, headers=None, port=None, wait=5):
+    # No test here is about speed, and a busy test machine can take well over a few seconds to draw and zip the Stream Deck's
+    # keys, so the wait only has to be short enough to end a test that has truly hung.
+    def ask(self, path, body=None, method=None, headers=None, port=None, wait=60):
         connection = http.client.HTTPConnection("127.0.0.1", port or self.app.port, timeout=wait)
         self.addCleanup(connection.close)
         headers = dict(headers or {})

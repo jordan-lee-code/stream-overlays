@@ -118,17 +118,17 @@ class OnThePage(AppCase):
         self.assertEqual(pressed, ["marker", "hold-bits"])
 
     def test_the_pictures_the_plugin_and_the_button_zip_download(self):
-        status, raw = self.ask("/deck/icon/stop.png", wait=60)
+        status, raw = self.ask("/deck/icon/stop.png")
         self.assertEqual((status, raw[:4]), (200, b"\x89PNG"))
-        self.assertEqual(self.ask("/deck/icon/nothing.png", wait=60)[0], 404)
-        status, raw = self.ask("/deck/plugin", wait=60)
+        self.assertEqual(self.ask("/deck/icon/nothing.png")[0], 404)
+        status, raw = self.ask("/deck/plugin")
         self.assertEqual(status, 200)
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             self.assertIn(deck.FOLDER + "/imgs/keys/stop.png", archive.namelist())
             kept = json.loads(archive.read(deck.FOLDER + "/bin/config.json"))
         self.assertEqual(kept["base"], f"http://127.0.0.1:{self.app.port}")
         self.assertEqual(kept["key"], self.app.hotkeys.key())
-        status, raw = self.ask("/deck/pictures", wait=60)
+        status, raw = self.ask("/deck/pictures")
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             self.assertIn("stop.png", archive.namelist())
             self.assertTrue(all(re.fullmatch(r"[a-z0-9.-]+\.png", n) for n in archive.namelist()))
