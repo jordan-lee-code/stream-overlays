@@ -312,7 +312,11 @@ function world(env, opts) {
     let got = await heard();
     ok(got === standard, "someone who gets in is told, even with command answers off (" + got + ")");
     await w.chat("user1", "!enter");
-    ok(await heard() === "", "asking again while on the wheel says nothing more");
+    ok(await heard() === "@user1 you're already in the giveaway, good luck!", "asking again while on the wheel is told they are in already");
+    await w.chat("user1", "!enter");
+    ok(await heard() === "", "but not over and over");
+    await w.clock.advance(600000); await w.chat("user1", "!join");
+    ok((await heard()).indexOf("@user1 you're already in the giveaway, good luck!") !== -1, "and again once ten minutes have passed");
     await w.chat("subby", "!enter", { subscriber: true, id: "77" });
     ok(await heard() === "@subby you're in the giveaway, good luck!", "a subscriber let straight in is told too");
     await w.boss("!giveaway remove user1"); await w.chat("user1", "!enter");
@@ -341,6 +345,16 @@ function world(env, opts) {
     await w.chat("user1", "!enter"); await w.boss("!giveaway remove user1"); await w.chat("user2", "!enter"); await w.boss("!giveaway set who subscribers");
     await w.clock.advance(20000);
     ok(!/you're in/.test(w.said.join()), "someone taken off before the bot spoke is not then told they are in (" + w.said.join(" / ") + ")");
+    w.service.stop();
+
+    w = await world(Object.assign({ WHEEL_WHO: "anyone" }, on)).go();
+    await w.chat("user1", "!enter"); await w.chat("user1", "!enter"); await w.clock.advance(20000);
+    ok(w.said.join(" / ") === standard, "twice before the bot spoke gets one answer (" + w.said.join(" / ") + ")");
+    w.service.stop();
+
+    w = await world({ WHEEL_WHO: "anyone", WHEEL_SAY_ALREADY: "" }).go();
+    await w.chat("user1", "!enter"); await w.chat("user1", "!enter"); await w.clock.advance(20000);
+    ok(w.said.length === 0, "it can be turned off");
     w.service.stop();
 
     w = await world({ WHEEL_SAY_ENTERED: "Welcome {names}!" }).go();

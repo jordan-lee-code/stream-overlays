@@ -49,6 +49,7 @@ const CHATTERS_KEPT = 5000;
 const MESSAGES = {
   missed: "I lost touch with chat for a bit. If you tried to enter and aren't on the wheel, please type {join} again.",
   entered: "{names} you're in the giveaway, good luck!",
+  already: "{names} you're already in the giveaway, good luck!",
   notFollowing: "{names} sorry, you need to be following to enter this giveaway.",
   tooLate: "{names} sorry, you need to have followed on or before {date} to enter this giveaway.",
   notSubscriber: "{names} sorry, this giveaway is for subscribers.",
@@ -93,6 +94,7 @@ function readConfig(env, signIn) {
       notSubscriber: text("WHEEL_SAY_NOT_SUBSCRIBER", MESSAGES.notSubscriber),
       winner: text("WHEEL_SAY_WINNER", MESSAGES.winner),
       entered: text("WHEEL_SAY_ENTERED", MESSAGES.entered),
+      already: text("WHEEL_SAY_ALREADY", MESSAGES.already),
       missed: text("WHEEL_SAY_MISSED", MESSAGES.missed),
       followDate: text("WHEEL_SAY_FOLLOW_DATE", MESSAGES.followDate),
       followOff: text("WHEEL_SAY_FOLLOW_OFF", MESSAGES.followOff)
@@ -323,6 +325,8 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
     const key = reason + ":" + user.userId;
     // Getting in is news each time, so only refusals are held back from being said again.
     if (!cfg.messages[reason] || (reason !== "entered" && told.has(key) && now() - told.get(key) < REPLY_AGAIN_MS)) return;
+    // Someone who types twice before hearing they're in only needs the one answer.
+    if (reason === "already" && waiting.some((w) => w.reason === "entered" && w.userId === user.userId)) return;
     if (reason !== "entered") told.set(key, now());
     if (told.size > 5000) told.delete(told.keys().next().value);
     if (waiting.length >= 200) waiting.shift();
@@ -418,7 +422,7 @@ function createReplies({ cfg, fetchImpl, log, timers, now }) {
 
   // Someone taken off before the bot got round to it is not then told they're in.
   function withdraw(user) {
-    for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].reason === "entered" && waiting[i].userId === user.userId) waiting.splice(i, 1);
+    for (let i = waiting.length - 1; i >= 0; i--) if ((waiting[i].reason === "entered" || waiting[i].reason === "already") && waiting[i].userId === user.userId) waiting.splice(i, 1);
   }
 
   // Answers about who may enter belong to the rule they were judged against. Ones not yet said are dropped, and anyone may be told again.
@@ -516,7 +520,10 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     // Nothing is said to someone banned, so that trying again and again gets them no attention.
     if (bannedFor(m)) return;
     const was = data.people[m.userId];
-    if (was && !canAsk(was)) return;
+    if (was && !canAsk(was)) {
+      if (was.status === "in") replies.add("already", m);
+      return;
+    }
     if (was && was.status === "out" && now() - was.checkedAt < RECHECK_MS) return;
     decide(data.people[m.userId] = record(m, { asked: true }));
     save();

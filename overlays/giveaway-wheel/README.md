@@ -153,7 +153,7 @@ The bot also answers what you and your moderators type, so you know it worked ev
 - **Entering someone:** `!enter @name` says whether they're on the wheel or why not. Several names get one reply between them, once they've been checked. If a check is slow, the bot answers for the others after about 10 seconds and follows up.
 - **When nothing happens:** a spin or re-roll that can't be done says why, as does a rule or date that isn't understood.
 
-`!enter` while entries are closed, or from someone already on the wheel, gets no reply, so repeating it can't fill chat. Anyone turned away is told why, and winners are congratulated. To stop the bot answering commands, set `WHEEL_CONFIRM=0` on the service.
+**Anyone already on the wheel who types `!enter` again is told they're already in**, at most once in 10 minutes each, so repeating it can't fill chat. To turn this off, set `WHEEL_SAY_ALREADY` to nothing on the service. `!enter` while entries are closed gets no reply. Anyone turned away is told why, and winners are congratulated. To stop the bot answering commands, set `WHEEL_CONFIRM=0` on the service.
 
 ## Settings
 

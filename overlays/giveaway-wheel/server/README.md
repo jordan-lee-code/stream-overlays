@@ -169,6 +169,7 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 | `WHEEL_SAY_FOLLOW_DATE`, `WHEEL_SAY_FOLLOW_OFF` | What the bot says when `!giveaway show follows` sets or removes the date. `{date}` is the new date. Set one to nothing to say nothing. |
 | `WHEEL_CONFIRM` | `1` (the default) has the bot [answer commands](../README.md#what-the-bot-says-back) from the broadcaster and moderators. `0` turns those answers off. Replies to people turned away, and to winners, carry on. |
 | `WHEEL_SAY_ENTERED` | What the bot says to people who get in with a join word. `{names}` is who got in. Set it to nothing to say nothing. |
+| `WHEEL_SAY_ALREADY` | What the bot says to people who type a join word when they're already on the wheel, at most once in 10 minutes each. `{names}` is who asked. Set it to nothing to say nothing. |
 | `WHEEL_SAY_MISSED` | What the bot says after chat has been out of reach with entries open. `{join}` is the join word. Set it to nothing to say nothing. |
 | `WHEEL_SAY_WINNER` | What the bot says to a winner. `{names}` is the winner. Set it to nothing to say nothing. |
 | `WHEEL_SAY_WINNER_AFTER` | How many seconds after the wheel shows a winner to say it. 3 unless you change it. |
