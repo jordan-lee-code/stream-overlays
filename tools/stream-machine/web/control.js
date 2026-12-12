@@ -214,10 +214,20 @@
   function busy(id) { var a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && document.getElementById(id).contains(a); }
   function titles() {
     if (busy("stream")) return;
-    draw("stream", [stream && stream.title, stream && stream.game, stream && stream.recent, streamTrouble], function (host) {
+    draw("stream", [stream && stream.title, stream && stream.game, stream && stream.recent, stream && stream.plus, streamTrouble], function (host) {
       if (!stream) { host.appendChild(el("p", { "class": "soft", text: streamTrouble || "Asking Twitch." })); return; }
       var title = el("input", { type: "text", value: stream.title, maxlength: "140", "aria-label": "Stream title" });
       host.appendChild(el("form", { "class": "row", onsubmit: function (e) { e.preventDefault(); title.blur(); twitch("info", { title: title.value }, "Title changed."); } }, [title, el("button", { type: "submit", text: "Set title" })]));
+      var now = stream.plus, sofar = el("input", { type: "number", min: "0", max: "999999", value: now ? now.current : "0", "aria-label": "PlusPoints so far", style: "max-width:90px" });
+      var goal = el("input", { type: "number", min: "1", max: "999999", value: now ? now.goal : "", placeholder: "Goal", "aria-label": "PlusPoints goal", style: "max-width:90px" });
+      host.appendChild(el("p", { "class": "soft", text: now ? "PlusPoints in the title: PP: " + now.current + "/" + now.goal : "No PlusPoints in the title. Set a goal to add PP: x/y to it." }));
+      host.appendChild(el("form", { "class": "row", onsubmit: function (e) {
+        e.preventDefault(); document.activeElement.blur();
+        twitch("plus", { current: parseInt(sofar.value, 10), goal: parseInt(goal.value, 10) }, "PlusPoints set.");
+      } }, [sofar, el("span", { "class": "soft", text: "of" }), goal, el("button", { type: "submit", text: "Set PP" })]));
+      if (now) host.appendChild(el("div", { "class": "row" }, [-1, 1, 5].map(function (n) {
+        return button((n > 0 ? "+" : "") + n + " PP", function () { twitch("plus", { add: n }, "PlusPoints changed."); });
+      })));
       var game = el("input", { type: "text", placeholder: stream.game || "Category", "aria-label": "Find a category" }), found = el("div", { "class": "row" });
       host.appendChild(el("p", { "class": "soft", text: "Category: " + (stream.game || "none") }));
       if (stream.recent.length) {

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Stream Machine can keep PlusPoints in your title.** Under the title box on the **Control** page and the dock, set the points so far and the goal, or press `+1`, `-1` or `+5`, and the `PP: 12/50` in your title follows. The rest of the title is left alone. **To update:** use the update on the dashboard, or open the app again.
 - **Stream Machine can change your tags with your category.** On the new **Tags** page, give each category its tags and, if you like, top them up with ones picked at random from a list of your own. **To update:** use the update on the dashboard, or open the app again.
 - **The fade around pause and skips is smoother.** It now takes 7 smaller steps over a little more than a second each way, where it took 4 big ones. It costs more Spotify requests, about fifteen for a skip, so **Steps in the fade around pause, play and skips** on the Limits tab can be turned down if Spotify starts rate limiting. **To update:** type `!supdate`, or open the app again.
 - **`!sversion` says which version is running.** A moderator can check from chat whether `!supdate` took, without asking the streamer to look. In Stream Machine it gives Stream Machine's version. **To update:** type `!supdate`, or open the app again.

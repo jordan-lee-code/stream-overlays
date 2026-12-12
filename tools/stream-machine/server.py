@@ -947,6 +947,8 @@ class Handler(BaseHTTPRequestHandler):
             return {"found": tools.categories(sent.get("query", ""))}
         if what == ["info"]:
             return tools.change(sent.get("title"), sent.get("gameId"))
+        if what == ["plus"]:
+            return tools.plus(sent.get("current"), sent.get("goal"), sent.get("add"))
         if what == ["poll"]:
             return tools.poll(sent.get("title"), sent.get("choices"), sent.get("seconds"))
         if what == ["poll", "end"]:

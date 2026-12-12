@@ -73,6 +73,8 @@ Add **Alert Box** for follows, subs, resubs, gifts, bits, tips, raids and channe
 
   **Title and category** can be changed from the dock without opening Twitch, and the categories you use are kept in a drop down there, most used first.
 
+  **PlusPoints** can be kept in the title as `PP: 12/50`. Under the title box, set the points so far and the goal, or press `+1`, `-1` or `+5`. Only the `PP: x/y` part of the title is rewritten, and it is added to the end if the title has none.
+
   **Settings** at the top of the dock switches on more: polls and predictions (which Twitch allows affiliates and partners), ad breaks, reward sounds, viewers and time live, the moderators' page, chat and shoutouts, any other button of any overlay, and a box for typing an overlay's commands. Test and demo buttons are never in it.
 - **Adding sources.** In OBS, enable **Tools**, **WebSocket Server Settings**, and give the app the password under **OBS**. **Add** then makes the browser source in the scene you choose, at the size you give.
 - **Ready check** shows what is connected and which overlays are open, and can send a test alert.
