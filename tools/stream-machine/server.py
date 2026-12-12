@@ -392,6 +392,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(app.shortcut_page())
             if rest == ["deck"]:
                 return self.json(app.deck_page(f"http://127.0.0.1:{self.server.server_address[1]}"))
+            if rest == ["tags"]:
+                return self.json(app.tags.page())
             if rest == ["moves"]:
                 return self.json(app.moves.status())
             if rest == ["moves", "preview"]:
@@ -630,6 +632,12 @@ class Handler(BaseHTTPRequestHandler):
                 commandwords.check(app, [str(sent["word"]).strip().lower()], "moves")
             app.moves.save(sent)
             return self.json(app.moves.status())
+        if rest == ["tags"]:
+            app.tags.save(sent)
+            return self.json(app.tags.page())
+        if rest == ["tags", "apply"]:
+            app.tags.apply(str(sent.get("id", "")))
+            return self.json(app.tags.page())
         if rest == ["moves", "try"]:
             app.moves.check(str(sent.get("move", "")))
             app.moves.start(str(sent.get("move", "")))
@@ -939,6 +947,8 @@ class Handler(BaseHTTPRequestHandler):
             return {"found": tools.categories(sent.get("query", ""))}
         if what == ["info"]:
             return tools.change(sent.get("title"), sent.get("gameId"))
+        if what == ["plus"]:
+            return tools.plus(sent.get("current"), sent.get("goal"), sent.get("add"))
         if what == ["poll"]:
             return tools.poll(sent.get("title"), sent.get("choices"), sent.get("seconds"))
         if what == ["poll", "end"]:

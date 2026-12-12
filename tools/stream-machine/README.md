@@ -73,6 +73,8 @@ Add **Alert Box** for follows, subs, resubs, gifts, bits, tips, raids and channe
 
   **Title and category** can be changed from the dock without opening Twitch, and the categories you use are kept in a drop down there, most used first.
 
+  **PlusPoints** can be kept in the title as `PP: 12/50`. Under the title box, set the points so far and the goal, or press `+1`, `-1` or `+5`. Only the `PP: x/y` part of the title is rewritten, and it is added to the end if the title has none.
+
   **Settings** at the top of the dock switches on more: polls and predictions (which Twitch allows affiliates and partners), ad breaks, reward sounds, viewers and time live, the moderators' page, chat and shoutouts, any other button of any overlay, and a box for typing an overlay's commands. Test and demo buttons are never in it.
 - **Adding sources.** In OBS, enable **Tools**, **WebSocket Server Settings**, and give the app the password under **OBS**. **Add** then makes the browser source in the scene you choose, at the size you give.
 - **Ready check** shows what is connected and which overlays are open, and can send a test alert.
@@ -172,6 +174,12 @@ Anyone can ask: `!quote` for one at random, `!quote 3` by number, `!quote pizza`
 ## How commands answer
 
 Each command on the **Chat bot** page is set to **Say** (into chat), **Mention** (with the asker's name on the front), **Reply** (to their message) or **Whisper** (to them alone). The ready-made ones that answer a question, such as `!uptime`, `!followage` and your links, reply; the ones meant for everybody, such as `!hug` and the counters, are said. The app's own commands (`!points`, `!subs`, `!watchtime` and the like) reply unless you choose otherwise. Whispers need signing in again and a verified phone number on the account, Twitch limits them, and one that cannot be sent is never put in chat instead.
+
+## Tags
+
+On the **Tags** page, give each category you stream its own tags. They go on your channel when you change to that category, whether you change it here, from the dock or on Twitch itself, and they replace the tags that were there. Tick the box on a category to top it up to Twitch's 10 with tags picked at random from your own list, freshly each time. Twitch takes only letters and numbers in a tag, so `cozy gaming` becomes `CozyGaming`. A category with nothing set up leaves your tags as they are.
+
+If you signed in to Twitch before this, nothing needs doing: it uses the same permission as changing the title.
 
 ## Subs, bits and watch time
 

@@ -145,6 +145,7 @@ TWITCH = [
     ("channel.bits.use", "1", ("broadcaster_user_id",), bits, "Bits and Power-ups"),
     ("channel.follow", "2", ("broadcaster_user_id", "moderator_user_id"), follow, "Follows"),
     ("channel.raid", "1", ("to_broadcaster_user_id",), raid, "Raids"),
+    ("channel.update", "2", ("broadcaster_user_id",), None, "Title and category changes"),
     ("channel.ad_break.begin", "1", ("broadcaster_user_id",), None, "Ad breaks"),
     ("channel.channel_points_custom_reward_redemption.add", "1", ("broadcaster_user_id",), redemption, "Channel points"),
     ("channel.hype_train.begin", "2", ("broadcaster_user_id",), None, "Hype Trains starting"),

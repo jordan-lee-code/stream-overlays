@@ -3,6 +3,7 @@ and ads. Each is a plain request to Twitch with the signed-in channel's permissi
 import time
 import urllib.parse
 
+import pluspoints
 from twitch import TwitchError
 
 KEPT = 12                       # seconds an answer about the stream is reused
@@ -38,6 +39,7 @@ class StreamTools:
     def __init__(self, account, settings, clock=time.time):
         self.account, self.settings, self.clock = account, settings, clock
         self.names = {}                           # id -> name, for categories that have been searched for
+        self.category_changed = lambda ident: None           # told when the category is changed from here
         self.kept, self.at = None, 0
 
     def me(self):
@@ -94,7 +96,8 @@ class StreamTools:
         me = self.me()
         channel = self.one("channels?broadcaster_id=" + me)
         found = {"title": channel.get("title", ""), "game": channel.get("game_name", ""), "gameId": channel.get("game_id", ""),
-                 "poll": None, "prediction": None, "trouble": ""}
+                 "poll": None, "prediction": None, "trouble": "",
+                 "plus": pluspoints.find(channel.get("title", ""))}
         for key, path in (("poll", "polls"), ("prediction", "predictions")):
             try:
                 row = self.one(f"{path}?broadcaster_id={me}&first=1")
@@ -140,7 +143,13 @@ class StreamTools:
         self.ask("channels?broadcaster_id=" + self.me(), "PATCH", body)
         if game is not None:
             self.remember(str(game), self.name_of(str(game)), True)
+            self.category_changed(str(game))
         return self.done("Changed.")
+
+    def plus(self, current=None, goal=None, add=None):
+        """Set the PlusPoints in the title, or add to them, from what the title says right now."""
+        title = self.look(True)["title"]
+        return self.change(pluspoints.change(title, current, goal, add))
 
     def poll(self, title, options, length):
         body = {"broadcaster_id": self.me(), "title": words(title, 60), "duration": seconds(length, 15, 1800),

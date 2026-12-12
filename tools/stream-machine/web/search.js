@@ -21,6 +21,7 @@
     { view: "loyalty", title: "Loyalty points", words: "currency points viewers reward balance give", parts: [["Redeems", "spend airhorn command price"], ["Balances", "gift give everyone set remove"], ["Waiting for you", "requests refund done"], ["How points are gathered", "earn minutes sub on off switch"]] },
     { view: "code", title: "Your own code", words: "custom html css javascript widget streamelements import paste code overlay", parts: [["Your overlays", "new"]] },
     { view: "ads", title: "Ads", words: "ad break commercial snooze warn chat", parts: [["Next break", "snooze"], ["What chat is told", "warning start end"]] },
+    { view: "tags", title: "Tags", words: "tag tags stream category random twitch discover", parts: [["Random tags", "pool list"]] },
     { view: "triggers", title: "When things happen", words: "event action trigger discord webhook live automation first time chatter stream start", parts: [["Discord", "webhook post"], ["Rules", "sound picture chat scene"]] },
     { view: "shortcuts", title: "Shortcuts", words: "hotkey keyboard stream deck keys address button stop clip", parts: [["On a Stream Deck", "website get request"], ["Keys and addresses", "hotkey global"]] },
     { view: "lobby", title: "Viewer queue", words: "play with viewers lobby join game queue next players", parts: [["Now", "open close next"], ["How it works", "word subscribers"]] },

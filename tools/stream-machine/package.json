@@ -1,6 +1,6 @@
 {
   "name": "stream-machine-tool",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "An app on your streaming computer that serves these overlays as browser sources, fed straight from Twitch and your tip pages, with every setting, a live preview, themes and song requests built in.",
   "tool": {
     "title": "Stream Machine",
