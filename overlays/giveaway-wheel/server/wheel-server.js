@@ -50,6 +50,7 @@ const MESSAGES = {
   missed: "I lost touch with chat for a bit. If you tried to enter and aren't on the wheel, please type {join} again.",
   entered: "{names} you're in the giveaway, good luck!",
   already: "{names} you're already in the giveaway, good luck!",
+  left: "{names} you've left the giveaway.",
   notFollowing: "{names} sorry, you need to be following to enter this giveaway.",
   tooLate: "{names} sorry, you need to have followed on or before {date} to enter this giveaway.",
   notSubscriber: "{names} sorry, this giveaway is for subscribers.",
@@ -77,6 +78,7 @@ function readConfig(env, signIn) {
     followedBy: text("WHEEL_FOLLOWED_BY", ""),
     command: text("WHEEL_COMMAND", "!giveaway").toLowerCase() || "!giveaway",
     joinWords: words("WHEEL_JOIN_WORDS", "!enter, !join"),
+    leaveWords: words("WHEEL_LEAVE_WORDS", "!leave"),
     whoCanSpin: text("WHEEL_WHO_CAN_SPIN", "mods").toLowerCase(),
     confirm: flag("WHEEL_CONFIRM", true),
     removeWinner: flag("WHEEL_REMOVE_WINNER", true),
@@ -95,6 +97,7 @@ function readConfig(env, signIn) {
       winner: text("WHEEL_SAY_WINNER", MESSAGES.winner),
       entered: text("WHEEL_SAY_ENTERED", MESSAGES.entered),
       already: text("WHEEL_SAY_ALREADY", MESSAGES.already),
+      left: text("WHEEL_SAY_LEFT", MESSAGES.left),
       missed: text("WHEEL_SAY_MISSED", MESSAGES.missed),
       followDate: text("WHEEL_SAY_FOLLOW_DATE", MESSAGES.followDate),
       followOff: text("WHEEL_SAY_FOLLOW_OFF", MESSAGES.followOff)
@@ -526,6 +529,21 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
     }
     if (was && was.status === "out" && now() - was.checkedAt < RECHECK_MS) return;
     decide(data.people[m.userId] = record(m, { asked: true }));
+    save();
+    pump();
+  }
+
+  // Leaving works while entries are closed too. A winner's record stays, so that leaving is not a way back in after winning.
+  // Someone a moderator typed the name of is listed under a stand-in id, and is matched by login name instead.
+  function leave(m) {
+    if (!m.userId) return;
+    const mine = people().filter((p) => (p.status === "in" || p.status === "checking") && (p.userId === m.userId || (!twitchId(p.userId) && p.login === m.login)));
+    if (!mine.length) return;
+    mine.forEach((p) => { delete data.people[p.userId]; replies.withdraw(p); });
+    replies.withdraw(m);
+    replies.add("left", m);
+    log("Left: " + m.name);
+    answerFinished();
     save();
     pump();
   }
@@ -1102,6 +1120,9 @@ function createGiveaway({ cfg, auth, replies, file, fetchImpl, log, timers, now,
       const others = parts.slice(1).filter((w) => /^@[a-z0-9_]{1,25},?$/i.test(w)).map((w) => w.replace(/[@,]/g, "").toLowerCase());
       if (others.length && (m.broadcaster || m.mod)) enterFor(Array.from(new Set(others)));
       else join(m);
+    } else if (cfg.leaveWords.indexOf(first) !== -1) {
+      // It only ever takes off whoever typed it, so naming somebody else does nothing.
+      if (!parts.slice(1).some((w) => /^@[a-z0-9_]{1,25},?$/i.test(w))) leave(m);
     }
   }
 
