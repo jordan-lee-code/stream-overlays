@@ -4,7 +4,7 @@ A card that follows Twitch's Hype Trains, for the stream where chat would love t
 
 <p align="center"><img src="docs/default.png" alt="A card reading Golden Kappa Hype Train level 3 with the time left, a progress bar, and 60% to the next level" width="420"></p>
 
-**It needs [Stream Machine](../../tools/stream-machine).** StreamElements does not tell widgets about Hype Trains, so pasted into StreamElements on its own this card stays empty. In Stream Machine, add it from the **Overlays** page or the **Hype Train** page, and set your channel's kickoff rules on the latter.
+**It needs something to tell it about Hype Trains.** StreamElements does not tell widgets about them, so pasted into StreamElements on its own this card stays empty. It draws what it is sent in an event called `hype-train`, so it is here for anybody with an app of their own that listens to Twitch. `dev/harness.js` has an example of each.
 
 ## Other ways to show it
 

@@ -2024,7 +2024,7 @@ def feed_port(config):
 
 
 def serve_chat(bot, stopped=None, tasks=None, status=None, feed=True):
-    """Listen to chat and answer it, until `stopped` is set. Another program that hosts the bot, as Stream Machine does,
+    """Listen to chat and answer it, until `stopped` is set. Another program that hosts the bot
     can stop it that way, hand it jobs to do between commands through `tasks` (so that Spotify is only ever used by one
     thread), hear how the connection is doing through `status`, and serve the queue itself instead of `feed`."""
     stopped = stopped or threading.Event()

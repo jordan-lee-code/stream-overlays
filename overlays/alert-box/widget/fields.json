@@ -1087,7 +1087,7 @@
   },
   "readAloud": {
     "type": "checkbox",
-    "label": "Read messages aloud when they come as sound, as Stream Machine can make them",
+    "label": "Read messages aloud when they come with a sound of them (StreamElements does not send one)",
     "group": "Sounds",
     "value": true
   },

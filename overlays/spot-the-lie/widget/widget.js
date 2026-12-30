@@ -1738,7 +1738,7 @@
     var event = obj.detail.event || {};
     if (listener === "message") handleMessage(event.data || {});
     else if (listener === "widget-button") handleButton(event.field);
-    // Stream Machine hands each step of the round straight over, in place of an address to ask. StreamElements never sends this.
+    // An app that runs the round itself can hand each step straight over, in place of an address to ask. StreamElements never sends this.
     else if (listener === "lie-state") {
       if (followRev === null) followRev = -1;     // there was nothing before it to have missed
       applyState(event);

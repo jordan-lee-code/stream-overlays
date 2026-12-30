@@ -4,7 +4,7 @@
   "use strict";
   var CFG = {
     "title": "Tier 3 Spotlight Overlay",
-    "hint": "Press a button to see a Tier 3 supporter arrive, or send the list Stream Machine would.",
+    "hint": "Press a button to see a Tier 3 supporter arrive, or send a full list, as an app could.",
     "store": "tier3",
     "storeKey": "tier3_v1",
     "timeMachine": true,
@@ -36,7 +36,7 @@
             }
           },
           {
-            "label": "Stream Machine's list",
+            "label": "A full list",
             "listener": "tier3-roster",
             "event": {
               "people": [

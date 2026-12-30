@@ -1,7 +1,7 @@
 {
   "name": "hype-train-overlay",
   "version": "1.0.0",
-  "description": "A Hype Train tracker for Stream Machine: whether one can start, how close chat is to starting it, and the level it reaches.",
+  "description": "A Hype Train tracker, for an app that can tell it about them: whether one can start, how close chat is to starting it, and the level it reaches.",
   "category": "goals",
   "private": true,
   "license": "MIT",

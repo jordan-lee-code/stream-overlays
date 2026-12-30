@@ -31,8 +31,6 @@ If you already use these overlays, the **style maker** (the button on this tool'
 
 It shows what it made and a small sketch of the look (a sketch, not Super Sweet Bot itself), and you can turn the sparkles on or off or make everything lowercase before you copy or download the files. Everything happens in your browser: nothing is uploaded.
 
-A theme saved in Stream Machine works too: download it from the theme editor and choose it as a design file.
-
 A few things do not carry over, because these stylesheets are simpler than the overlays. Sparkles are the only decoration, so hearts, stars and the others become sparkles. A flag preset's stripes are used as the box's background, and a widget that can only take one colour shows that colour. The soft glow of the style with no box is not included. The style maker lists anything like this under **What it makes**.
 
 ## Using one

@@ -12,16 +12,12 @@ Every overlay command is written the same way:
 - `show` asks to see an overlay. Where an overlay lets viewers draw the eye to it, `show` is the one thing they may type.
 - What viewers type to take part stays short: `!enter`, `!join`, and votes such as `A` or `2`.
 
-Square brackets mark what can be left off. A moderator can still enter somebody else with `!enter @name`. In Stream Machine the bar's numbers are the app's, so they are put right with `!totals`, not `!bar set`. Chat bot commands such as `!lurk`, `!points` and `!so` are not overlay commands and are unchanged.
+Square brackets mark what can be left off. A moderator can still enter somebody else with `!enter @name`.
 
 | Overlay | Commands |
 | --- | --- |
 | Alert Box | `!alert skip`, `replay`, `pause`, `resume`, `clear`, `test [kind]` |
 | Be Right Back | `!brb show`, `start [time]`, `start at 20:30`, `start meeting [time]`, `start custom <words>`, `add [meeting] <time>`, `subtract <time>`, `stop` |
-| Bit Alerts (Stream Machine) | `!bits skip`, `hold`, `release` |
-| Text to speech (Stream Machine) | `!tts voice femme`, `masc`, `neutral`, `default` |
-| Scene moves (Stream Machine) | `!move <name> [seconds]`, `back`, `cam <spot>` (`top-left`, `top`, `top-right`, `left`, `middle`, `right`, `bottom-left`, `bottom`, `bottom-right`), `swipe up [scene]` (or `down`, `left`, `right`). Names are the moves you add for each scene |
-| Viewer Queue (Stream Machine) | `!lobby join`, `leave`, `open`, `close`, `next [n]`, `remove <name>`, `clear` |
 | Camera | `!camera show`, `hide`, `cover <words>`, `cover brb [time]`, `cover away [time]` |
 | Chat Feed | `!chatfeed show`, `clear`, `hide <name>`, `show <name>` |
 | Chat Poll | `!poll start [60s] A, B, C`, `end`, `add <seconds>`, `restart`, `cancel`, `undo`, `show results`, `hide` |
@@ -46,7 +42,6 @@ Square brackets mark what can be left off. A moderator can still enter somebody 
 | Two Truths and a Lie | `!lie next`, `skip`, `back`, `reset`, `reload`, `start [60s] [A, B, C]`, `reveal <letter>`, `end`, `add <seconds>`, `restart`, `cancel`, `undo`, `show results`, `show scores`, `clear scores`, `hide` |
 | Transitions | `!transition show [kind] [seconds]`, `close [kind]`, `open` |
 | Unified Bar | `!bar show [card]`, `hide`, `next`, `add <card> <part>`, `remove <card> [part]`, `clear <part>`, `set <what> <n>`, `reset` |
-| This stream (Stream Machine) | `!totals set bits <n>`, `set subs <n>`, `set bitsgoal <n>`, `set subsgoal <n>`, `reset` |
 
 ## Moving from the old commands
 

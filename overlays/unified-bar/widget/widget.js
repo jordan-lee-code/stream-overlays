@@ -424,7 +424,7 @@
   // ---- end of the decorations ----
 
   var TICK_MS = 250, SLOTS = 6;
-  // In Stream Machine each bar and column keeps its own counts and cards. The first one keeps the plain name.
+  // In an app that runs the overlays, each bar and column keeps its own counts and cards. The first one keeps the plain name.
   function keyName() {
     var app = window.__streamMachine;
     return "unifiedbar_v1" + (app && app.id && app.id !== "unified-bar" ? "_" + app.id : "");
@@ -596,7 +596,7 @@
     if (name === "message") return cfg.messageTitle || cfg.messageLine ? { icon: "megaphone", head: cfg.messageTitle, sub: cfg.messageLine } : null;
     return null;
   }
-  // Another overlay can only be shown inside this one where both come from the same place, which is Stream Machine.
+  // Another overlay can only be shown inside this one where both come from the same place, which an app says.
   function canFrame() { return !!(window.__streamMachine); }
   function available(name, slot) { return name.indexOf("overlay:") === 0 ? canFrame() : !!card(name, slot); }
   function pressing(name) { return urgent[name] > now() || (name === "hype" && !!feeds.hype && (feeds.hype.phase === "running" || feeds.hype.phase === "building")); }

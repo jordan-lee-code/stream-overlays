@@ -71,8 +71,6 @@ Choose **Custom** to use the colour pickers and font instead. They are ignored w
 2. Paste `widget/widget.html`, `widget/widget.css`, `widget/widget.js` and `widget/fields.json` into the matching tabs, then press **Done**.
 3. Give it a box about 420 wide and 220 tall, and press a **Test** button.
 
-In [Stream Machine](../../tools/stream-machine), add **Alert Box** and use its address as a browser source.
-
 ## Chat commands
 
 The streamer, and by default moderators, can use these. Viewers cannot.
@@ -97,7 +95,7 @@ npm test
 
 - StreamElements decides what it sends. A resub is only sent when the viewer shares it, and bits spent in extensions are not sent as cheers.
 - A video plays with its own sound, at the volume set for it. Use `.webm` for a see-through background.
-- Reading messages aloud needs Stream Machine, which makes the sound; StreamElements does not send any.
+- Reading messages aloud needs an app that runs the overlay and makes the sound; StreamElements does not send any.
 - Sounds need **Control audio via OBS** ticked on the browser source to be mixed in OBS.
 
 ## Support

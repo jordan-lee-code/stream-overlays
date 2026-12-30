@@ -4,7 +4,7 @@
   "use strict";
   var CFG = {
     "title": "Hype Train Overlay",
-    "hint": "Each button below is a moment in a Hype Train, as Stream Machine would tell it.",
+    "hint": "Each button below is a moment in a Hype Train, as an app that listens to Twitch would tell it.",
     "store": "hypetrain",
     "storeKey": "hypetrain_v1",
     "timeMachine": true,

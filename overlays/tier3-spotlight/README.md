@@ -17,7 +17,7 @@ A card that takes turns showing your Tier 3 subscribers, for the people who give
 
 ## Where the names come from
 
-- **In [Stream Machine](../../tools/stream-machine)**, the app asks Twitch for everyone subscribed at Tier 3 right now, so someone who has lapsed drops off. Your own channel is left out.
+- **With an app that runs the overlay**, it can be sent everyone subscribed at Tier 3 right now, in an event called `tier3-roster`, so someone who has lapsed drops off.
 - **In StreamElements**, widgets cannot ask for that list, so the card remembers each person it sees subscribe at Tier 3, for 31 days by default. It starts empty and fills as subs and resubs happen.
 - **Either way**, you can type names into the settings, or use chat.
 

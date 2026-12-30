@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Jordan Lee (https://ko-fi.com/journeyingjordan). Released under the MIT licence: this notice must be kept in copies and substantial portions of the code. See LICENSE. */
-/* Hype Train Overlay. A custom widget for Stream Machine, which is what knows of Twitch's Hype Trains. */
+/* Hype Train Overlay. A custom widget for an app that knows of Twitch's Hype Trains, as StreamElements does not say. */
 (function () {
   "use strict";
 
@@ -914,7 +914,7 @@
   var TICK_MS = 250;
   var el = {};
   var cfg = {};
-  var data = null;                 // how the Hype Train stands, as Stream Machine last told it
+  var data = null;                 // how the Hype Train stands, as it was last told
   var ended = null;                // {level, until}: the thanks shown just after a train
   var flashUntil = 0;
   var KINDS = { golden_kappa: "Golden Kappa", treasure: "Treasure", mythic: "Mythic" };
