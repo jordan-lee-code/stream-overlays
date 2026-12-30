@@ -155,7 +155,7 @@
   },
   "queueShow": {
     "type": "number",
-    "label": "The queue card: how many of the next songs take turns on it (Stream Machine only)",
+    "label": "The queue card: how many of the next songs take turns on it (StreamElements does not send these)",
     "value": 3,
     "group": "Words",
     "min": 1,

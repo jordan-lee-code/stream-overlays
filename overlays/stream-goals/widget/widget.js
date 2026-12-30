@@ -985,7 +985,7 @@
     state = blankState();
     state.lastSeen = now();
   }
-  // An app that runs the overlay itself can say that a goal is fed from a goal set on Twitch, as Stream Machine does for bits. The
+  // An app that runs the overlay itself can say that a goal is fed from a goal set on Twitch. The
   // goal then goes up by what Twitch's goal goes up by, and the cheers and messages that would otherwise add to it are left alone, so
   // nothing is counted twice. Adding or setting by hand works as it always does. StreamElements never says this.
   var fedBy = {};

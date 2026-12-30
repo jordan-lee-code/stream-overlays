@@ -16,24 +16,26 @@ One bar in place of a screen full of cards. It is split into up to six parts, an
 
 ## The cards
 
-| Card | What it shows | Needs Stream Machine |
+| Card | What it shows | In StreamElements |
 | --- | --- | --- |
-| `hype` | The Hype Train: ready, building, running or cooling down. It stays in front while one builds or runs | Yes |
-| `goal` | The bits goal, with today's bits and the sub goal under it | No |
-| `bitgoal`, `subgoal` | Either goal on its own | No |
-| `topbits`, `topgifter` | This stream's top supporter by bits, or by gifted subs | No |
-| `latest` | The latest follow, sub, gift, cheer, tip or raid | No |
-| `tier3` | Tier 3 subscribers, one each turn | Only for the full list |
-| `music` | What Spotify is playing | Yes |
-| `queue` | The next songs in the queue, one each turn, with who asked | Yes |
-| `clock`, `message` | The time, or two lines of your own | No |
-| `overlay:its-address-ending` | Any other overlay you have set up, such as `overlay:counter` | Yes |
+| `hype` | The Hype Train: ready, building, running or cooling down. It stays in front while one builds or runs | No |
+| `goal` | The bits goal, with today's bits and the sub goal under it | Yes |
+| `bitgoal`, `subgoal` | Either goal on its own | Yes |
+| `topbits`, `topgifter` | This stream's top supporter by bits, or by gifted subs | Yes |
+| `latest` | The latest follow, sub, gift, cheer, tip or raid | Yes |
+| `tier3` | Tier 3 subscribers, one each turn | Those it has seen subscribe |
+| `music` | What Spotify is playing | No |
+| `queue` | The next songs in the queue, one each turn, with who asked | No |
+| `clock`, `message` | The time, or two lines of your own | Yes |
+| `overlay:its-address-ending` | Any other overlay you have set up, such as `overlay:counter` | No |
+
+The cards marked **No** need an app that runs the bar itself and sends it what they show, as StreamElements does not.
 
 A card with nothing to show, such as a top supporter before anyone has cheered, is passed over. A part with nothing at all leaves the bar, and the others share its room.
 
 ## As a column
 
-Set **Which way the parts run** to **Down** and the parts stack from the top, for the side of the screen. In Stream Machine, the Unified Bar's card under **Add an overlay** has a button for adding it that way. It holds the same cards, takes the same commands and uses the same text size number.
+Set **Which way the parts run** to **Down** and the parts stack from the top, for the side of the screen. It holds the same cards, takes the same commands and uses the same text size number.
 
 <p align="center"><img src="docs/column.png" alt="A tall dark column with four parts stacked: Hype Train Ready, a bits goal of 2000 out of 5000, the top bits supporter, and No music playing" width="360"></p>
 
@@ -41,7 +43,7 @@ If you want both a bar and a column, give one of them another `Chat command`, su
 
 ## Changing it
 
-In Stream Machine, the bar has a **Cards** board above its settings: add cards to a part, drag them between parts and take them out, watch the preview, then **Save to stream**. In StreamElements, type the card names into the six **Cards** settings.
+Type the card names into the six **Cards** settings.
 
 While live, you and your moderators can change it from chat:
 
@@ -57,7 +59,7 @@ While live, you and your moderators can change it from chat:
 
 ## Music and the queue together
 
-Put `music` in one part and `queue` in the next, and in a column they sit one above the other. The queue comes from Stream Machine's song requests, so it fills once you are signed in to Twitch and the song bot is running.
+Put `music` in one part and `queue` in the next, and in a column they sit one above the other.
 
 ## Another overlay inside the bar
 

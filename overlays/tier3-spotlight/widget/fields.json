@@ -74,7 +74,7 @@
   },
   "keepDays": {
     "type": "number",
-    "label": "Without Stream Machine's list: days to keep someone after they were last seen subscribing",
+    "label": "Days to keep someone after they were last seen subscribing",
     "value": 31,
     "group": "Who is shown",
     "min": 1,

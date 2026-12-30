@@ -426,7 +426,7 @@
   var TICK_MS = 250, KEY = "tier3_v1", DAY = 86400000;
   var el = {}, cfg = {};
   var state = { seen: {}, added: [], removed: [] };
-  var roster = null;               // every current Tier 3 subscriber, when Stream Machine can say
+  var roster = null;               // every current Tier 3 subscriber, when an app can say
   var at = 0, since = 0, shownName = "", fresh = [], freshUntil = 0, loaded = false, waiting = [], lastKey = "";
 
   function now() { return Date.now(); }
@@ -463,7 +463,7 @@
   function namesIn(text) { return String(text).split(",").map(clean).filter(Boolean); }
   function without(list, name) { var low = name.toLowerCase(); return list.filter(function (n) { return String(n).toLowerCase() !== low; }); }
 
-  // With Stream Machine's list, that is who is subscribed now, and someone who has lapsed drops off it. Without it, the
+  // With a full list from an app, that is who is subscribed now, and someone who has lapsed drops off it. Without it, the
   // people seen subscribing at Tier 3 are kept for as long as the setting says. Names typed in or added from chat join either.
   function people() {
     var found = [], have = {}, hidden = {};

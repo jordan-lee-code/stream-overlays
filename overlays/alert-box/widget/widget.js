@@ -500,7 +500,7 @@
   // ---------------------------------------------------------------------------
   function fromFollow(e) {
     var name = nameOf(e), key = name.toLowerCase();
-    // Followers welcomed without being named share one stand-in, so each is still news. Stream Machine says which these are.
+    // Followers welcomed without being named share one stand-in, so each is still news. An app that runs the overlay can say which these are.
     if (e.anonymous !== true && followed.hasOwnProperty(key) && now() - followed[key] < FOLLOW_AGAIN_MS) return null;   // following again is not news
     followed[key] = now();
     return { kind: "follow", values: { name: name } };
@@ -568,7 +568,7 @@
     }
     var picked = current;
     var begin = function () { show(picked); timer = setTimeout(timeUp, cfg.durationMs); };
-    // Where whatever runs the overlay keeps one thing on stream at a time, as Stream Machine does, wait for a turn.
+    // Where whatever runs the overlay keeps one thing on stream at a time, wait for a turn.
     var enter = function () {
       if (!window.StreamTurn) return begin();
       var look = lookFor(picked);
@@ -727,7 +727,7 @@
     var playing = el.video.play && el.video.play();
     if (playing && typeof playing.catch === "function") playing.catch(function () {});
   }
-  // A message read aloud, when whatever runs the overlay has made it into sound, as Stream Machine can.
+  // A message read aloud, when whatever runs the overlay has made it into sound.
   function spoken(alert) {
     var url = String(alert.speech || "");
     return !!url && cfg.readAloud && !cfg.mute && !alert.replay && typeof Audio !== "undefined" && usable(url.replace(/^\/speech\//, "/media/"));
@@ -815,7 +815,7 @@
     debugLog(cfg, "alert-box", d.listener, ev);
     switch (d.listener) {
       case "message": handleChat(ev.data); break;
-      case "stream-stop": clearWaiting(); break;      // Stream Machine's "Stop everything"
+      case "stream-stop": clearWaiting(); break;      // everything on stream is to stop
       case "follower-latest": add(fromFollow(ev)); break;
       case "subscriber-latest": add(fromSub(ev)); break;
       case "cheer-latest": add(fromCheer(ev)); break;

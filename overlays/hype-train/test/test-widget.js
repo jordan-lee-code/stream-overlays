@@ -16,7 +16,7 @@ const fresh = async fields => { env.fake = T0; await load(fields || {}); };
 (async () => {
   section("before anything is heard");
   await fresh();
-  ok(!shown(), "nothing is shown until Stream Machine says how things stand");
+  ok(!shown(), "nothing is shown until an app says how things stand");
 
   section("a train running");
   tell(running(3, 1200));

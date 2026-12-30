@@ -107,9 +107,9 @@ const only = (list, more) => Object.assign({ slot1: list, slot2: "", slot3: "", 
   await fresh(only("Bit Goal, bits")); ok(texts()[0] === "0/5000", "and have other names");
 
   section("other overlays inside it");
-  await fresh(only("overlay:counter")); ok(!shown(), "outside Stream Machine another overlay cannot be shown");
+  await fresh(only("overlay:counter")); ok(!shown(), "without an app another overlay cannot be shown");
   await fresh(only("overlay:counter, message", { rotateSeconds: 5 }), true);
-  ok(texts()[0] === "[/o/counter]", "in Stream Machine it is shown from its own address (" + texts() + ")");
+  ok(texts()[0] === "[/o/counter]", "in an app it is shown from its own address (" + texts() + ")");
   const frame = slots()[0].children.filter(c => c.tagName === "iframe")[0];
   await w.advance(5200); ok(texts()[0] === "Welcome in" && frame.hidden, "it takes turns");
   await w.advance(5000); ok(slots()[0].children.filter(c => c.tagName === "iframe")[0] === frame, "and is loaded only once");

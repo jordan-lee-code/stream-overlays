@@ -316,7 +316,7 @@ const HOUR = 3600000;
   boss("!goals set subs 3,200"); ok(count("subs") === "0 / 50", "a count with a thousands separator is refused too, because a comma could mean either (" + count("subs") + ")");
   boss("!goals set subs 12"); chat("!goals add subs 5", { nick: "viewer" }); ok(count("subs") === "12 / 50", "and a viewer still cannot change anything");
 
-  section("bits fed from a goal set on Twitch, as Stream Machine does");
+  section("bits fed from a goal set on Twitch, by an app that runs the overlay");
   {
     const feed = on => env.ev("goal-feed", { kind: "bits", on });
     const rise = amount => env.ev("goal-bits", { amount });

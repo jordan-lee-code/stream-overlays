@@ -47,7 +47,7 @@ const list = (...names) => se("tier3-roster", { people: names.map(n => ({ name: 
   sub("Eve", { tier: "1000" }); sub("Gifter", { bulkGifted: true, amount: 5 }); await w.advance(300);
   ok(w.audioLog.length === heard + 1, "other tiers and the giver of a bundle are not Tier 3 subscribers");
 
-  section("without a list from Stream Machine");
+  section("without a full list");
   await fresh({ seconds: 5 });
   sub("Fay", { gifted: true, isCommunityGift: true }); await w.advance(10500);
   ok(name() === "Fay" && line() === "Gifted a Tier 3 sub", "the ones seen are remembered, gifts too (" + name() + ", " + line() + ")");
