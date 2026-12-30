@@ -164,12 +164,13 @@ These go in `/etc/wheel-server.env`. Restart with `sudo systemctl restart wheel-
 | `WHEEL_SUB_WEIGHT`, `WHEEL_VIP_WEIGHT` | Slots for subscribers and VIPs, 1 unless you change them. |
 | `WHEEL_MAX_ENTRIES` | The most entries, or 0 for no limit. |
 | `WHEEL_WHO_CAN_SPIN` | `mods` (the default) or `broadcaster`. |
-| `WHEEL_COMMAND`, `WHEEL_JOIN_WORDS` | `!giveaway`, and `!enter, !join`. |
+| `WHEEL_COMMAND`, `WHEEL_JOIN_WORDS`, `WHEEL_LEAVE_WORDS` | `!giveaway`, then `!enter, !join`, and `!leave`. |
 | `WHEEL_SAY_NOT_FOLLOWING`, `WHEEL_SAY_TOO_LATE`, `WHEEL_SAY_NOT_SUBSCRIBER` | What the bot says. `{names}` is who it is for and `{date}` is the follow date. |
 | `WHEEL_SAY_FOLLOW_DATE`, `WHEEL_SAY_FOLLOW_OFF` | What the bot says when `!giveaway show follows` sets or removes the date. `{date}` is the new date. Set one to nothing to say nothing. |
 | `WHEEL_CONFIRM` | `1` (the default) has the bot [answer commands](../README.md#what-the-bot-says-back) from the broadcaster and moderators. `0` turns those answers off. Replies to people turned away, and to winners, carry on. |
 | `WHEEL_SAY_ENTERED` | What the bot says to people who get in with a join word. `{names}` is who got in. Set it to nothing to say nothing. |
 | `WHEEL_SAY_ALREADY` | What the bot says to people who type a join word when they're already on the wheel, at most once in 10 minutes each. `{names}` is who asked. Set it to nothing to say nothing. |
+| `WHEEL_SAY_LEFT` | What the bot says to people who take themselves off the wheel, at most once in 10 minutes each. `{names}` is who left. Set it to nothing to say nothing. |
 | `WHEEL_SAY_MISSED` | What the bot says after chat has been out of reach with entries open. `{join}` is the join word. Set it to nothing to say nothing. |
 | `WHEEL_SAY_WINNER` | What the bot says to a winner. `{names}` is the winner. Set it to nothing to say nothing. |
 | `WHEEL_SAY_WINNER_AFTER` | How many seconds after the wheel shows a winner to say it. 3 unless you change it. |

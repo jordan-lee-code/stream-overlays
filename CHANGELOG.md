@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Anyone can take themselves off the Giveaway Wheel with `!leave`.** Until now they had to ask a moderator. It works while entries are closed too, and the bot tells them they've left. The word and the reply can be changed with `WHEEL_LEAVE_WORDS` and `WHEEL_SAY_LEFT`. **To update:** replace `wheel-server.js` on the machine running your service and restart it.
 - **Giveaway Wheel tells people they're already in.** Anyone on the wheel who types `!enter` or `!join` again now gets a short reply from the bot, at most once in 10 minutes each, where before there was silence. **To update:** replace `wheel-server.js` on the machine running your service and restart it.
 - **The fade around pause and skips is smoother.** It now takes 7 smaller steps over a little more than a second each way, where it took 4 big ones. It costs more Spotify requests, about fifteen for a skip, so **Steps in the fade around pause, play and skips** on the Limits tab can be turned down if Spotify starts rate limiting. **To update:** type `!supdate`, or open the app again.
 - **`!sversion` says which version is running.** A moderator can check from chat whether `!supdate` took, without asking the streamer to look. In Stream Machine it gives Stream Machine's version. **To update:** type `!supdate`, or open the app again.

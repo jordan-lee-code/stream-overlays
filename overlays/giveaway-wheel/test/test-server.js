@@ -365,6 +365,51 @@ function world(env, opts) {
     w.service.stop();
   }
 
+  console.log("\n[leaving]");
+  {
+    const env = { WHEEL_WHO: "anyone" };
+    w = await world(env).go();
+    const heard = async () => { await w.clock.advance(20000); return w.said.splice(0).join(" / "); };
+    await w.chat("user1", "!enter"); await w.chat("user2", "!enter"); await w.chat("user1", "!LEAVE please");
+    ok(w.names() === "user2", "!leave takes off whoever typed it, and nobody else (" + w.names() + ")");
+    let got = await heard();
+    ok(got === "@user1 you've left the giveaway.", "the bot tells them (" + got + ")");
+    await w.chat("user1", "!leave"); await w.chat("user3", "!leave"); await w.chat("user2", "please !leave");
+    ok(w.names() === "user2" && await heard() === "", "nothing happens for someone who isn't on the wheel, or away from the start of a message");
+    await w.chat("user1", "!leave @user2"); await w.chat("user2", "!leave @user1"); await w.chat("moddy", "!leave @user2", { moderator: true });
+    ok(w.names() === "user2" && await heard() === "", "naming somebody takes nobody off");
+    await w.chat("user1", "!enter");
+    ok(w.names() === "user2,user1", "they can enter again");
+    await w.chat("user1", "!leave");
+    ok(w.names() === "user2" && await heard() === "", "and leave again, without the bot repeating itself");
+    await w.boss("!giveaway close"); await w.chat("user2", "!leave");
+    ok(w.names() === "", "leaving works while entries are closed");
+    await w.boss("!giveaway add User4"); await w.chat("user4", "!leave");
+    ok(w.names() === "", "and for someone a moderator added by hand");
+    w.service.stop();
+
+    w = await world(env).go();
+    await w.chat("user1", "!enter"); await w.chat("user2", "!enter"); await w.boss("!giveaway spin");
+    const left = w.names(), winner = left === "user1" ? "user2" : "user1";
+    await w.chat(winner, "!leave"); await w.chat(winner, "!enter");
+    ok(w.names() === left, "a winner can't use it to get back on (" + w.names() + ")");
+    w.service.stop();
+
+    w = await world({ WHEEL_SAY_ENTERED: undefined }).go();
+    let release; const held = new Promise((r) => { release = r; });
+    w.follow = async () => { await held; return null; };
+    await w.chat("user1", "!enter"); await w.chat("user1", "!leave"); release();
+    got = await heard();
+    ok(w.names() === "" && w.state().checking === 0 && got === "@user1 you've left the giveaway.", "someone still being checked can leave, and isn't put on afterwards (" + got + ")");
+    w.service.stop();
+
+    w = await world({ WHEEL_WHO: "anyone", WHEEL_LEAVE_WORDS: "!out", WHEEL_SAY_LEFT: "" }).go();
+    await w.chat("user1", "!enter"); await w.chat("user1", "!leave");
+    const stayed = w.names(); await w.chat("user1", "!out");
+    ok(stayed === "user1" && w.names() === "" && await heard() === "", "the word and the reply are settings");
+    w.service.stop();
+  }
+
   console.log("\n[several entered at once]");
   {
     const mod = { moderator: true };
